@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bé Tập Tô Số 1 - 5</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js cho hiệu ứng âm thanh sinh động -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts: Nunito tròn trịa, thân thiện với trẻ em -->
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;900&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Nunito', sans-serif;
+            touch-action: none; /* Ngăn cuộn trang khi bé vẽ trên màn hình cảm ứng */
+            user-select: none;
+            -webkit-user-select: none;
+            background: linear-gradient(135deg, #FEF08A 0%, #BAE6FD 50%, #FBCFE8 100%);
+            overflow: hidden;
+        }
+
+        /* Hiệu ứng nút bấm nổi 3D ngộ nghĩnh */
+        .btn-kid {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.2);
+        }
+        .btn-kid:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+        }
+
+        /* Hiệu ứng nhún nhảy cho vật phẩm */
+        @keyframes bounce-gentle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
+        .animate-bounce-gentle {
+            animation: bounce-gentle 2s infinite ease-in-out;
+        }
+
+        /* Hiệu ứng pháo hoa sao khi hoàn thành */
+        @keyframes pop-in {
+            0% { transform: scale(0.5); opacity: 0; }
+            70% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: pop-in 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        #game-canvas {
+            cursor: crosshair;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between p-2 sm:p-4">
+
+    <!-- Thanh điều hướng & Chọn số phía trên -->
+    <header class="w-full max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 bg-white/90 backdrop-blur-sm p-2 sm:p-3 rounded-3xl shadow-lg border-4 border-amber-300 z-10">
+        <div class="flex items-center gap-2">
+            <span class="text-2xl sm:text-3xl">🎨</span>
+            <h1 class="text-xl sm:text-2xl font-black text-amber-600 tracking-wide">Bé Tập Tô Số</h1>
+        </div>
+
+        <!-- Các nút chọn số 1 - 5 -->
+        <div class="flex items-center gap-2 sm:gap-3" id="number-buttons">
+            <button onclick="selectNumber(1)" data-num="1" class="num-btn btn-kid w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-red-400 text-white font-black text-2xl sm:text-3xl border-2 border-red-500 flex items-center justify-center">1</button>
+            <button onclick="selectNumber(2)" data-num="2" class="num-btn btn-kid w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-orange-400 text-white font-black text-2xl sm:text-3xl border-2 border-orange-500 flex items-center justify-center">2</button>
+            <button onclick="selectNumber(3)" data-num="3" class="num-btn btn-kid w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-emerald-400 text-white font-black text-2xl sm:text-3xl border-2 border-emerald-500 flex items-center justify-center">3</button>
+            <button onclick="selectNumber(4)" data-num="4" class="num-btn btn-kid w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-sky-400 text-white font-black text-2xl sm:text-3xl border-2 border-sky-500 flex items-center justify-center">4</button>
+            <button onclick="selectNumber(5)" data-num="5" class="num-btn btn-kid w-11 h-11 sm:w-14 sm:h-14 rounded-2xl bg-purple-400 text-white font-black text-2xl sm:text-3xl border-2 border-purple-500 flex items-center justify-center">5</button>
+        </div>
+
+        <!-- Nút bật/tắt âm thanh & Làm lại -->
+        <div class="flex items-center gap-2">
+            <button onclick="speakCurrentNumber()" title="Nghe đọc số" class="btn-kid p-2.5 sm:p-3 rounded-2xl bg-yellow-400 text-amber-900 font-bold border-2 border-yellow-500 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                </svg>
+            </button>
+            <button onclick="resetCurrentNumber()" title="Tô lại số này" class="btn-kid p-2.5 sm:p-3 rounded-2xl bg-rose-400 text-white font-bold border-2 border-rose-500 flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Khu vực chơi chính -->
+    <main class="flex-1 w-full max-w-4xl mx-auto my-2 flex flex-col md:flex-row gap-3 items-stretch justify-center overflow-hidden relative">
+        
+        <!-- Bảng vẽ Canvas -->
+        <div id="canvas-container" class="flex-1 bg-white rounded-3xl shadow-xl border-4 border-sky-300 relative overflow-hidden flex items-center justify-center">
+            <canvas id="game-canvas" class="w-full h-full block"></canvas>
+            
+            <!-- Hướng dẫn nhỏ góc trên -->
+            <div class="absolute top-3 left-3 bg-amber-100/90 px-3 py-1.5 rounded-2xl border-2 border-amber-300 pointer-events-none flex items-center gap-2">
+                <span class="text-xl">👆</span>
+                <span id="instruction-text" class="text-sm sm:text-base font-bold text-amber-800">Nối các chấm tròn theo thứ tự nhé!</span>
+            </div>
+
+            <!-- Thanh tiến độ tô màu -->
+            <div class="absolute bottom-3 left-4 right-4 h-4 bg-slate-200 rounded-full overflow-hidden border-2 border-slate-300 pointer-events-none">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-green-400 to-emerald-500 transition-all duration-200 w-0"></div>
+            </div>
+        </div>
+
+        <!-- Khung minh họa đếm số lượng (Giúp bé hiểu giá trị của số) -->
+        <div class="w-full md:w-56 bg-white/95 rounded-3xl shadow-xl border-4 border-pink-300 p-3 flex md:flex-col items-center justify-between md:justify-center gap-2">
+            <div class="text-center">
+                <span class="text-xs sm:text-sm font-bold text-pink-500 uppercase tracking-wider">Số lượng</span>
+                <div id="count-label" class="text-2xl sm:text-4xl font-black text-pink-600">1 Quả Táo</div>
+            </div>
+            
+            <!-- Khu vực hiển thị các biểu tượng đếm -->
+            <div id="visual-items" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 p-2">
+                <!-- Sẽ được render bằng JS -->
+            </div>
+        </div>
+
+        <!-- Màn hình chúc mừng khi bé tô xong 1 số -->
+        <div id="celebration-modal" class="hidden absolute inset-0 bg-black/40 backdrop-blur-sm rounded-3xl z-20 flex items-center justify-center p-4">
+            <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center border-4 border-yellow-400 shadow-2xl animate-pop-in">
+                <div class="text-6xl sm:text-7xl mb-3 animate-bounce">🌟🎉🌟</div>
+                <h2 class="text-3xl sm:text-4xl font-black text-amber-500 mb-2">Giỏi Quá Bé Ơi!</h2>
+                <p id="celebration-text" class="text-lg sm:text-xl font-bold text-slate-600 mb-6">Bé đã tô xong số 1 rồi!</p>
+                
+                <div class="flex gap-3 justify-center">
+                    <button onclick="resetCurrentNumber()" class="btn-kid px-5 py-3 rounded-2xl bg-slate-200 text-slate-700 font-black text-lg border-2 border-slate-300">
+                        Tô Lại
+                    </button>
+                    <button onclick="nextNumber()" class="btn-kid px-6 py-3 rounded-2xl bg-green-500 text-white font-black text-lg border-2 border-green-600 flex items-center gap-2">
+                        <span>Số Tiếp Theo</span>
+                        <span>➡️</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Bảng chọn màu bút vẽ phía dưới -->
+    <footer class="w-full max-w-4xl mx-auto bg-white/90 backdrop-blur-sm p-2 sm:p-3 rounded-3xl shadow-lg border-4 border-emerald-300 flex items-center justify-center gap-3 sm:gap-5 z-10">
+        <span class="font-bold text-slate-600 hidden sm:inline">Chọn màu bút:</span>
+        <button onclick="setBrushColor('#EF4444', this)" class="color-btn w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-red-500 border-4 border-white ring-4 ring-red-500 transition-transform scale-110"></button>
+        <button onclick="setBrushColor('#F97316', this)" class="color-btn w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-orange-500 border-4 border-white transition-transform hover:scale-105"></button>
+        <button onclick="setBrushColor('#10B981', this)" class="color-btn w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-emerald-500 border-4 border-white transition-transform hover:scale-105"></button>
+        <button onclick="setBrushColor('#0EA5E9', this)" class="color-btn w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-sky-500 border-4 border-white transition-transform hover:scale-105"></button>
+        <button onclick="setBrushColor('#A855F7', this)" class="color-btn w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-purple-500 border-4 border-white transition-transform hover:scale-105"></button>
+        <button onclick="setBrushColor('#EC4899', this)" class="color-btn w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-pink-500 border-4 border-white transition-transform hover:scale-105"></button>
+    </footer>
+
+    <script>
+        /**
+         * CẤU TRÚC DỮ LIỆU CÁC SỐ TỪ 1 ĐẾN 5
+         * Tọa độ được chuẩn hóa trong hệ quy chiếu (0.0 -> 1.0) để tự động co giãn theo mọi màn hình.
+         * Mỗi số có thể gồm 1 hoặc nhiều nét (strokes) đúng chuẩn cách viết cho trẻ mầm non.
+         */
+        const NUMBER_DATA = {
+            1: {
+                name: "Số Một",
+                itemLabel: "1 Quả Táo",
+                emoji: "🍎",
+                // Số 1: Nét xiên lên từ trái qua phải, sau đó nét sổ thẳng xuống
+                strokes: [
+                    [
+                        { x: 0.36, y: 0.34 },
+                        { x: 0.44, y: 0.26 },
+                        { x: 0.52, y: 0.18 },
+                        { x: 0.52, y: 0.32 },
+                        { x: 0.52, y: 0.48 },
+                        { x: 0.52, y: 0.64 },
+                        { x: 0.52, y: 0.80 }
+                    ]
+                ]
+            },
+            2: {
+                name: "Số Hai",
+                itemLabel: "2 Chú Vịt",
+                emoji: "🦆",
+                // Số 2: Nét cong trên, xiên xuống trái, nét ngang dưới
+                strokes: [
+                    [
+                        { x: 0.34, y: 0.32 },
+                        { x: 0.42, y: 0.21 },
+                        { x: 0.56, y: 0.20 },
+                        { x: 0.65, y: 0.30 },
+                        { x: 0.62, y: 0.44 },
+                        { x: 0.50, y: 0.58 },
+                        { x: 0.35, y: 0.76 },
+                        { x: 0.50, y: 0.76 },
+                        { x: 0.66, y: 0.76 }
+                    ]
+                ]
+            },
+            3: {
+                name: "Số Ba",
+                itemLabel: "3 Bông Hoa",
+                emoji: "🌻",
+                // Số 3: Hai nét cong phải nối tiếp nhau
+                strokes: [
+                    [
+                        { x: 0.36, y: 0.25 },
+                        { x: 0.50, y: 0.19 },
+                        { x: 0.62, y: 0.28 },
+                        { x: 0.58, y: 0.41 },
+                        { x: 0.46, y: 0.47 },
+                        { x: 0.60, y: 0.54 },
+                        { x: 0.64, y: 0.68 },
+                        { x: 0.50, y: 0.79 },
+                        { x: 0.35, y: 0.72 }
+                    ]
+                ]
+            },
+            4: {
+                name: "Số Bốn",
+                itemLabel: "4 Ngôi Sao",
+                emoji: "⭐",
+                // Số 4: Nét 1 (xiên trái + ngang), Nét 2 (sổ thẳng)
+                strokes: [
+                    [
+                        { x: 0.54, y: 0.20 },
+                        { x: 0.44, y: 0.38 },
+                        { x: 0.32, y: 0.58 },
+                        { x: 0.48, y: 0.58 },
+                        { x: 0.68, y: 0.58 }
+                    ],
+                    [
+                        { x: 0.56, y: 0.36 },
+                        { x: 0.56, y: 0.58 },
+                        { x: 0.56, y: 0.80 }
+                    ]
+                ]
+            },
+            5: {
+                name: "Số Năm",
+                itemLabel: "5 Quả Dâu",
+                emoji: "🍓",
+                // Số 5: Nét 1 (sổ thẳng + cong phải), Nét 2 (nét ngang trên cùng)
+                strokes: [
+                    [
+                        { x: 0.40, y: 0.22 },
+                        { x: 0.40, y: 0.35 },
+                        { x: 0.38, y: 0.47 },
+                        { x: 0.52, y: 0.45 },
+                        { x: 0.64, y: 0.55 },
+                        { x: 0.62, y: 0.71 },
+                        { x: 0.48, y: 0.79 },
+                        { x: 0.35, y: 0.72 }
+                    ],
+                    [
+                        { x: 0.40, y: 0.22 },
+                        { x: 0.52, y: 0.22 },
+                        { x: 0.64, y: 0.22 }
+                    ]
+                ]
+            }
+        };
+
+        // Biến trạng thái trò chơi
+        let currentNumber = 1;
+        let brushColor = '#EF4444';
+        let isDrawing = false;
+        let currentStrokeIndex = 0;
+        let currentCheckpointIndex = 0;
+        let completedStrokes = []; // Lưu các nét đã tô hoàn chỉnh
+        let activeUserPath = [];   // Lưu đường vẽ hiện tại của bé
+        let particles = [];        // Hiệu ứng hạt lấp lánh khi bé tô trúng điểm
+        let isCompleted = false;
+
+        // Tham chiếu DOM
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('canvas-container');
+        const progressBar = document.getElementById('progress-bar');
+        const celebrationModal = document.getElementById('celebration-modal');
+
+        // Khởi tạo âm thanh với Tone.js
+        let synth = null;
+        let audioInitialized = false;
+
+        function initAudio() {
+            if (!audioInitialized && typeof Tone !== 'undefined') {
+                Tone.start();
+                synth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "triangle" },
+                    envelope: { attack: 0.02, decay: 0.1, sustain: 0.1, release: 0.4 }
+                }).toDestination();
+                audioInitialized = true;
+            }
+        }
+
+        // Phát nốt nhạc vui tai tăng dần theo từng điểm bé tô được
+        function playCheckpointSound(step) {
+            try {
+                initAudio();
+                if (!synth) return;
+                const notes = ["C5", "D5", "E5", "F5", "G5", "A5", "B5", "C6", "D6"];
+                const note = notes[step % notes.length];
+                synth.triggerAttackRelease(note, "16n");
+            } catch (e) {
+                console.warn("Audio error:", e);
+            }
+        }
+
+        // Phát giai điệu chiến thắng
+        function playWinSound() {
+            try {
+                initAudio();
+                if (!synth) return;
+                const now = Tone.now();
+                synth.triggerAttackRelease("C5", "8n", now);
+                synth.triggerAttackRelease("E5", "8n", now + 0.12);
+                synth.triggerAttackRelease("G5", "8n", now + 0.24);
+                synth.triggerAttackRelease("C6", "4n", now + 0.36);
+            } catch (e) {
+                console.warn("Audio error:", e);
+            }
+        }
+
+        // Đọc tên số bằng giọng nói tiếng Việt (Web Speech API)
+        function speakText(text) {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'vi-VN';
+                utterance.rate = 0.9; // Đọc chậm rãi cho bé dễ nghe
+                utterance.pitch = 1.2; // Giọng cao thân thiện
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        function speakCurrentNumber() {
+            initAudio();
+            const data = NUMBER_DATA[currentNumber];
+            speakText(`${data.name}. ${data.itemLabel}`);
+        }
+
+        // Thay đổi kích thước Canvas chuẩn xác theo khung chứa
+        function resizeCanvas() {
+            const rect = container.getBoundingClientRect();
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = rect.width * dpr;
+            canvas.height = rect.height * dpr;
+            ctx.scale(dpr, dpr);
+            render();
+        }
+
+        // Chuyển đổi tọa độ chuẩn hóa (0-1) sang tọa độ pixel trên Canvas
+        function toPixelCoords(normPt) {
+            const rect = container.getBoundingClientRect();
+            // Giữ tỷ lệ khung hình vuông ở giữa canvas để số không bị méo trên màn hình quá rộng
+            const size = Math.min(rect.width, rect.height) * 0.92;
+            const offsetX = (rect.width - size) / 2;
+            const offsetY = (rect.height - size) / 2;
+            return {
+                x: offsetX + normPt.x * size,
+                y: offsetY + normPt.y * size
+            };
+        }
+
+        // Lấy vị trí con trỏ chuột hoặc ngón tay chạm
+        function getPointerPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            let clientX, clientY;
+            if (e.touches && e.touches.length > 0) {
+                clientX = e.touches[0].clientX;
+                clientY = e.touches[0].clientY;
+            } else {
+                clientX = e.clientX;
+                clientY = e.clientY;
+            }
+            return {
+                x: clientX - rect.left,
+                y: clientY - rect.top
+            };
+        }
+
+        // Tạo hiệu ứng ngôi sao bay ra khi tô trúng điểm
+        function spawnParticles(x, y, color) {
+            for (let i = 0; i < 8; i++) {
+                const angle = (Math.PI * 2 * i) / 8;
+                const speed = 2 + Math.random() * 3;
+                particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1.0,
+                    color: color,
+                    size: 5 + Math.random() * 5
+                });
+            }
+        }
+
+        // Xử lý logic khi bé bắt đầu chạm/nhấn chuột
+        function handleStart(e) {
+            e.preventDefault();
+            initAudio();
+            if (isCompleted) return;
+
+            const pos = getPointerPos(e);
+            const strokes = NUMBER_DATA[currentNumber].strokes;
+            const currentStroke = strokes[currentStrokeIndex];
+            const targetPt = toPixelCoords(currentStroke[currentCheckpointIndex]);
+
+            // Bán kính nhận diện rộng (55px) để bé 4-5 tuổi dễ thao tác
+            const dist = Math.hypot(pos.x - targetPt.x, pos.y - targetPt.y);
+            if (dist < 65) {
+                isDrawing = true;
+                activeUserPath = [targetPt, pos];
+                advanceCheckpoint(targetPt);
+            }
+        }
+
+        // Xử lý logic khi bé di chuyển ngón tay/chuột
+        function handleMove(e) {
+            e.preventDefault();
+            if (!isDrawing || isCompleted) return;
+
+            const pos = getPointerPos(e);
+            activeUserPath.push(pos);
+
+            const strokes = NUMBER_DATA[currentNumber].strokes;
+            const currentStroke = strokes[currentStrokeIndex];
+
+            if (currentCheckpointIndex < currentStroke.length) {
+                const targetPt = toPixelCoords(currentStroke[currentCheckpointIndex]);
+                const dist = Math.hypot(pos.x - targetPt.x, pos.y - targetPt.y);
+
+                // Nếu bé đưa bút chạm gần điểm mục tiêu tiếp theo
+                if (dist < 55) {
+                    advanceCheckpoint(targetPt);
+                }
+            }
+        }
+
+        // Xử lý khi bé nhấc tay lên
+        function handleEnd(e) {
+            if (!isDrawing) return;
+            isDrawing = false;
+
+            // Nếu chưa hoàn thành nét hiện tại, giữ lại phần đã đi qua các checkpoint
+            const strokes = NUMBER_DATA[currentNumber].strokes;
+            const currentStroke = strokes[currentStrokeIndex];
+            if (currentCheckpointIndex < currentStroke.length) {
+                // Cắt đường vẽ về đúng checkpoint cuối cùng đạt được để bé tô tiếp từ đó
+                activeUserPath = currentStroke
+                    .slice(0, currentCheckpointIndex)
+                    .map(pt => toPixelCoords(pt));
+            }
+        }
+
+        // Tiến tới điểm kiểm tra tiếp theo
+        function advanceCheckpoint(pt) {
+            playCheckpointSound(currentCheckpointIndex);
+            spawnParticles(pt.x, pt.y, brushColor);
+            currentCheckpointIndex++;
+            updateProgress();
+
+            const strokes = NUMBER_DATA[currentNumber].strokes;
+            const currentStroke = strokes[currentStrokeIndex];
+
+            // Kiểm tra xem đã xong 1 nét chưa
+            if (currentCheckpointIndex >= currentStroke.length) {
+                // Lưu nét hoàn chỉnh chuẩn đẹp
+                completedStrokes.push({
+                    points: currentStroke.map(p => toPixelCoords(p)),
+                    color: brushColor
+                });
+                activeUserPath = [];
+                isDrawing = false;
+
+                // Chuyển sang nét tiếp theo (nếu số có 2 nét như số 4, số 5)
+                if (currentStrokeIndex + 1 < strokes.length) {
+                    currentStrokeIndex++;
+                    currentCheckpointIndex = 0;
+                    document.getElementById('instruction-text').textContent = "Tuyệt lắm! Tô tiếp nét thứ 2 nhé!";
+                } else {
+                    // Đã hoàn thành toàn bộ con số!
+                    completeNumber();
+                }
+            }
+        }
+
+        // Cập nhật thanh tiến độ
+        function updateProgress() {
+            const strokes = NUMBER_DATA[currentNumber].strokes;
+            let totalPts = 0;
+            let donePts = 0;
+
+            strokes.forEach((s, idx) => {
+                totalPts += s.length;
+                if (idx < currentStrokeIndex) {
+                    donePts += s.length;
+                } else if (idx === currentStrokeIndex) {
+                    donePts += currentCheckpointIndex;
+                }
+            });
+
+            const pct = Math.min(100, Math.round((donePts / totalPts) * 100));
+            progressBar.style.width = `${pct}%`;
+        }
+
+        // Xử lý khi hoàn thành tô 1 số
+        function completeNumber() {
+            isCompleted = true;
+            progressBar.style.width = '100%';
+            playWinSound();
+
+            const data = NUMBER_DATA[currentNumber];
+            document.getElementById('celebration-text').textContent = `Bé đã tô xong ${data.name} (${data.itemLabel}) rồi!`;
+            
+            setTimeout(() => {
+                celebrationModal.classList.remove('hidden');
+                speakText(`Hoan hô! Bé giỏi quá! Bé đã tô xong ${data.name} rồi!`);
+            }, 400);
+        }
+
+        // Chọn một số mới (1 - 5)
+        function selectNumber(num) {
+            initAudio();
+            currentNumber = num;
+            resetCurrentNumber(false);
+            updateUIForNumber();
+            speakCurrentNumber();
+        }
+
+        // Làm mới lại số hiện tại để tô lại
+        function resetCurrentNumber(shouldSpeak = true) {
+            currentStrokeIndex = 0;
+            currentCheckpointIndex = 0;
+            completedStrokes = [];
+            activeUserPath = [];
+            particles = [];
+            isDrawing = false;
+            isCompleted = false;
+            progressBar.style.width = '0%';
+            celebrationModal.classList.add('hidden');
+            document.getElementById('instruction-text').textContent = "Chạm vào hình tròn nhấp nháy để bắt đầu!";
+            if (shouldSpeak) {
+                speakCurrentNumber();
+            }
+        }
+
+        // Chuyển sang số tiếp theo
+        function nextNumber() {
+            const next = currentNumber >= 5 ? 1 : currentNumber + 1;
+            selectNumber(next);
+        }
+
+        // Đổi màu bút vẽ
+        function setBrushColor(color, btnElement) {
+            initAudio();
+            brushColor = color;
+            document.querySelectorAll('.color-btn').forEach(btn => {
+                btn.classList.remove('ring-4', 'scale-110');
+                btn.style.removeProperty('--tw-ring-color');
+            });
+            btnElement.classList.add('ring-4', 'scale-110');
+            btnElement.style.setProperty('--tw-ring-color', color);
+        }
+
+        // Cập nhật giao diện nút số & khung minh họa số lượng
+        function updateUIForNumber() {
+            // Highlight nút số đang chọn
+            document.querySelectorAll('.num-btn').forEach(btn => {
+                const btnNum = parseInt(btn.getAttribute('data-num'));
+                if (btnNum === currentNumber) {
+                    btn.classList.add('ring-4', 'ring-amber-400', 'scale-110');
+                } else {
+                    btn.classList.remove('ring-4', 'ring-amber-400', 'scale-110');
+                }
+            });
+
+            // Cập nhật khung đếm vật phẩm trực quan
+            const data = NUMBER_DATA[currentNumber];
+            document.getElementById('count-label').textContent = data.itemLabel;
+            
+            const visualContainer = document.getElementById('visual-items');
+            visualContainer.innerHTML = '';
+            for (let i = 0; i < currentNumber; i++) {
+                const item = document.createElement('div');
+                item.className = 'text-4xl sm:text-5xl animate-bounce-gentle select-none cursor-pointer';
+                item.style.animationDelay = `${i * 0.2}s`;
+                item.textContent = data.emoji;
+                item.onclick = () => {
+                    initAudio();
+                    playCheckpointSound(i);
+                    speakText(`${i + 1}`);
+                };
+                visualContainer.appendChild(item);
+            }
+        }
+
+        // Vòng lặp vẽ đồ họa trên Canvas (60fps)
+        function render() {
+            const rect = container.getBoundingClientRect();
+            ctx.clearRect(0, 0, rect.width, rect.height);
+
+            // 1. Vẽ đường kẻ ô ly mờ như vở tập viết của bé
+            drawGridLines(rect.width, rect.height);
+
+            const strokes = NUMBER_DATA[currentNumber].strokes;
+            const strokeWidth = Math.min(rect.width, rect.height) * 0.13; // Nét tô to, rõ ràng
+
+            // 2. Vẽ khung nền xám của toàn bộ con số (khuôn mẫu)
+            strokes.forEach(stroke => {
+                const pts = stroke.map(p => toPixelCoords(p));
+                drawSmoothPath(pts, '#E2E8F0', strokeWidth);
+                // Viền nét đứt ở giữa hướng dẫn hướng đi
+                drawDashedGuide(pts, '#94A3B8', 4);
+            });
+
+            // 3. Vẽ các nét bé đã tô hoàn thành
+            completedStrokes.forEach(item => {
+                drawSmoothPath(item.points, item.color, strokeWidth);
+            });
+
+            // 4. Vẽ nét bé đang tô dở
+            if (activeUserPath.length > 1) {
+                drawSmoothPath(activeUserPath, brushColor, strokeWidth);
+            }
+
+            // 5. Vẽ các điểm chấm tròn hướng dẫn & điểm mục tiêu nhấp nháy
+            if (!isCompleted) {
+                const currentStroke = strokes[currentStrokeIndex];
+                currentStroke.forEach((normPt, idx) => {
+                    const pt = toPixelCoords(normPt);
+                    
+                    if (idx < currentCheckpointIndex) {
+                        // Điểm đã đi qua (dấu tích trắng nhỏ)
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                        ctx.fill();
+                    } else if (idx === currentCheckpointIndex) {
+                        // Điểm mục tiêu tiếp theo: Vòng tròn phát sáng nhấp nháy thu hút sự chú ý của bé
+                        const pulse = Math.sin(Date.now() / 180) * 6;
+                        
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, 26 + pulse, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
+                        ctx.fill();
+
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, 18, 0, Math.PI * 2);
+                        ctx.fillStyle = '#FACC15';
+                        ctx.fill();
+                        ctx.lineWidth = 4;
+                        ctx.strokeStyle = '#FFFFFF';
+                        ctx.stroke();
+
+                        // Vẽ biểu tượng bàn tay hoặc số thứ tự điểm
+                        ctx.fillStyle = '#854D0E';
+                        ctx.font = '900 16px Nunito';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText(idx === 0 ? '★' : '●', pt.x, pt.y + 1);
+                    } else {
+                        // Các điểm sắp tới
+                        ctx.beginPath();
+                        ctx.arc(pt.x, pt.y, 9, 0, Math.PI * 2);
+                        ctx.fillStyle = '#CBD5E1';
+                        ctx.fill();
+                        ctx.lineWidth = 2;
+                        ctx.strokeStyle = '#FFFFFF';
+                        ctx.stroke();
+                    }
+                });
+            }
+
+            // 6. Vẽ hiệu ứng hạt ngôi sao lấp lánh
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.03;
+
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                } else {
+                    ctx.save();
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            requestAnimationFrame(render);
+        }
+
+        // Hàm vẽ đường kẻ ô ly vở tập tô
+        function drawGridLines(w, h) {
+            ctx.save();
+            ctx.strokeStyle = '#F1F5F9';
+            ctx.lineWidth = 2;
+            const step = 40;
+            for (let x = step; x < w; x += step) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, h);
+                ctx.stroke();
+            }
+            for (let y = step; y < h; y += step) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(w, y);
+                ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        // Hàm vẽ nét chữ dày bo tròn đầu
+        function drawSmoothPath(points, color, width) {
+            if (points.length < 2) return;
+            ctx.save();
+            ctx.beginPath();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+
+            ctx.moveTo(points[0].x, points[0].y);
+            for (let i = 1; i < points.length; i++) {
+                ctx.lineTo(points[i].x, points[i].y);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Hàm vẽ đường nét đứt hướng dẫn ở tâm nét chữ
+        function drawDashedGuide(points, color, width) {
+            if (points.length < 2) return;
+            ctx.save();
+            ctx.beginPath();
+            ctx.setLineDash([10, 12]);
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+
+            ctx.moveTo(points[0].x, points[0].y);
+            for (let i = 1; i < points.length; i++) {
+                ctx.lineTo(points[i].x, points[i].y);
+            }
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Đăng ký sự kiện chuột và cảm ứng đa điểm
+        canvas.addEventListener('mousedown', handleStart);
+        canvas.addEventListener('mousemove', handleMove);
+        window.addEventListener('mouseup', handleEnd);
+
+        canvas.addEventListener('touchstart', handleStart, { passive: false });
+        canvas.addEventListener('touchmove', handleMove, { passive: false });
+        window.addEventListener('touchend', handleEnd);
+
+        window.addEventListener('resize', resizeCanvas);
+
+        // Khởi chạy trò chơi khi tải xong trang
+        window.onload = function() {
+            resizeCanvas();
+            updateUIForNumber();
+            requestAnimationFrame(render);
+        };
+    </script>
+</body>
+</html>
