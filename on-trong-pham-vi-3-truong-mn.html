@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Bé Vui Học Toán - Chủ Điểm Trường Mầm Non</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js để tạo âm thanh sinh động không cần file ngoài -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa thân thiện với trẻ em -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none; /* Ngăn cuộn trang khi trẻ kéo thả trên màn hình cảm ứng */
+            overflow: hidden;
+            background: linear-gradient(135deg, #FFDEE9 0%, #B5FFFC 100%);
+        }
+
+        /* Hiệu ứng nảy cho các nút và vật phẩm */
+        @keyframes bounce-gentle {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-bounce-gentle {
+            animation: bounce-gentle 2s infinite ease-in-out;
+        }
+
+        @keyframes pop-in {
+            0% { transform: scale(0.5); opacity: 0; }
+            80% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in {
+            animation: pop-in 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* Kiểu dáng vật phẩm có thể kéo */
+        .draggable-item {
+            cursor: grab;
+            transition: transform 0.15s ease, filter 0.15s ease;
+            touch-action: none;
+        }
+        .draggable-item:active {
+            cursor: grabbing;
+        }
+        .dragging {
+            position: fixed !important;
+            z-index: 9999 !important;
+            pointer-events: none;
+            transform: scale(1.25) rotate(5deg) !important;
+            filter: drop-shadow(0 15px 15px rgba(0,0,0,0.25));
+        }
+
+        /* Vùng thả (Dropzone) */
+        .drop-zone {
+            transition: all 0.25s ease;
+        }
+        .drop-zone.highlight {
+            background-color: rgba(253, 224, 71, 0.45) !important;
+            border-color: #eab308 !important;
+            transform: scale(1.04);
+            box-shadow: 0 0 20px rgba(250, 204, 21, 0.6);
+        }
+
+        /* Nút bấm 3D nổi bật */
+        .btn-3d {
+            transition: all 0.1s;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.18);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.18);
+        }
+
+        /* Pháo hoa giấy ăn mừng */
+        .confetti {
+            position: fixed;
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            z-index: 1000;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between p-2 sm:p-4">
+
+    <!-- Thanh tiêu đề & Điều khiển trên cùng -->
+    <header class="w-full max-w-5xl mx-auto flex items-center justify-between bg-white/85 backdrop-blur-md rounded-3xl px-4 py-2 sm:py-3 shadow-lg border-4 border-white">
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div class="w-10 h-10 sm:w-12 sm:h-12 bg-yellow-400 rounded-2xl flex items-center justify-center shadow-inner text-2xl sm:text-3xl">
+                🏫
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-pink-600 leading-tight">Bé Vui Học Toán</h1>
+                <p class="text-xs sm:text-sm font-bold text-teal-600">Chủ điểm: Trường Mầm Non (Phạm vi 3)</p>
+            </div>
+        </div>
+
+        <!-- Thanh tiến trình ngôi sao -->
+        <div id="progress-stars" class="hidden sm:flex items-center gap-2 bg-sky-100 px-4 py-2 rounded-2xl border-2 border-sky-200">
+            <!-- Sao sẽ được render bằng JS -->
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Nút nghe lại yêu cầu -->
+            <button id="btn-speak" onclick="repeatInstruction()" class="btn-3d bg-amber-400 hover:bg-amber-500 text-white p-2.5 sm:p-3 rounded-2xl font-bold flex items-center gap-1" title="Nghe lại hướng dẫn">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"></path></svg>
+                <span class="hidden md:inline text-sm">Nghe lại</span>
+            </button>
+            <!-- Nút bật/tắt âm thanh -->
+            <button id="btn-mute" onclick="toggleMute()" class="btn-3d bg-sky-400 hover:bg-sky-500 text-white p-2.5 sm:p-3 rounded-2xl font-bold" title="Bật/Tắt nhạc">
+                <span id="mute-icon" class="text-xl leading-none">🔊</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Khu vực chơi chính -->
+    <main id="game-container" class="flex-1 w-full max-w-5xl mx-auto my-2 sm:my-4 bg-white/90 backdrop-blur-md rounded-[2rem] shadow-xl border-4 border-white relative overflow-hidden flex flex-col">
+        
+        <!-- Màn hình bắt đầu -->
+        <div id="start-screen" class="absolute inset-0 z-30 bg-gradient-to-b from-sky-200 via-pink-100 to-amber-100 flex flex-col items-center justify-center p-6 text-center">
+            <div class="flex gap-4 mb-4 animate-bounce-gentle">
+                <div class="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-3xl shadow-lg p-2 flex items-center justify-center" id="intro-icon-1"></div>
+                <div class="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-3xl shadow-lg p-2 flex items-center justify-center" id="intro-icon-2"></div>
+                <div class="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-3xl shadow-lg p-2 flex items-center justify-center" id="intro-icon-3"></div>
+                <div class="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-3xl shadow-lg p-2 flex items-center justify-center" id="intro-icon-4"></div>
+            </div>
+            <h2 class="text-3xl sm:text-5xl font-extrabold text-pink-600 drop-shadow-sm mb-3">Hành Trang Đến Trường</h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 max-w-lg mb-8">
+                Bé hãy cùng cô giáo sắp xếp <span class="text-blue-600">cặp xách</span>, <span class="text-pink-600">quyển vở</span>, <span class="text-amber-600">bút chì</span> và <span class="text-emerald-600">thước kẻ</span> nhé!
+            </p>
+            <button onclick="startGame()" class="btn-3d bg-gradient-to-r from-green-400 to-emerald-500 hover:from-green-500 hover:to-emerald-600 text-white text-2xl sm:text-3xl font-extrabold px-10 py-5 rounded-full flex items-center gap-3">
+                <span>BẮT ĐẦU CHƠI</span>
+                <span class="text-3xl">🚀</span>
+            </button>
+        </div>
+
+        <!-- Bảng hướng dẫn nhiệm vụ của từng màn -->
+        <div id="instruction-bar" class="bg-gradient-to-r from-indigo-500 via-purple-500 to-pink-500 text-white px-4 py-3 sm:py-4 text-center shadow-md flex items-center justify-center gap-3">
+            <span class="text-2xl sm:text-3xl bg-white/20 p-1.5 rounded-full">👩‍🏫</span>
+            <p id="instruction-text" class="text-base sm:text-2xl font-extrabold tracking-wide">
+                Đang tải nhiệm vụ...
+            </p>
+        </div>
+
+        <!-- Khu vực tương tác kéo thả động -->
+        <div id="play-area" class="flex-1 p-3 sm:p-6 flex flex-col justify-between relative overflow-hidden">
+            <!-- Nội dung từng màn chơi sẽ được JS vẽ vào đây -->
+        </div>
+
+        <!-- Màn hình chúc mừng hoàn thành màn chơi -->
+        <div id="level-complete-modal" class="hidden absolute inset-0 z-20 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+            <div class="bg-white rounded-[2.5rem] p-6 sm:p-8 max-w-md w-full text-center shadow-2xl border-8 border-yellow-300 pop-in">
+                <div class="text-6xl sm:text-7xl mb-3 animate-bounce">🌟🎉🌟</div>
+                <h3 id="modal-title" class="text-2xl sm:text-3xl font-extrabold text-pink-600 mb-2">Bé Giỏi Quá!</h3>
+                <p id="modal-desc" class="text-base sm:text-lg font-bold text-slate-600 mb-6">Bé đã hoàn thành xuất sắc nhiệm vụ!</p>
+                <button id="btn-next-level" onclick="nextLevel()" class="btn-3d w-full bg-gradient-to-r from-amber-400 to-orange-500 text-white text-xl sm:text-2xl font-extrabold py-4 rounded-2xl">
+                    Tiếp Tục Nào ➡️
+                </button>
+            </div>
+        </div>
+
+        <!-- Màn hình chiến thắng toàn bộ trò chơi -->
+        <div id="victory-screen" class="hidden absolute inset-0 z-30 bg-gradient-to-b from-yellow-200 via-pink-200 to-sky-200 flex flex-col items-center justify-center p-6 text-center">
+            <div class="text-7xl sm:text-8xl mb-4 animate-bounce">🏆</div>
+            <h2 class="text-3xl sm:text-5xl font-extrabold text-pink-600 mb-3">Chúc Mừng Bé Yêu!</h2>
+            <p class="text-lg sm:text-2xl font-bold text-slate-700 max-w-lg mb-6">
+                Bé đã nhận biết, đếm và sắp xếp thành thạo đồ dùng học tập trong phạm vi 3 rồi!
+            </p>
+            <div class="flex gap-3 text-4xl sm:text-5xl mb-8">
+                <span>⭐</span><span>⭐</span><span>⭐</span><span>⭐</span><span>⭐</span>
+            </div>
+            <button onclick="restartGame()" class="btn-3d bg-gradient-to-r from-pink-500 to-rose-500 text-white text-xl sm:text-2xl font-extrabold px-8 py-4 rounded-full">
+                Chơi Lại Từ Đầu 🔄
+            </button>
+        </div>
+
+    </main>
+
+    <!-- Thanh chọn nhanh màn chơi (dành cho cô giáo hoặc phụ huynh hỗ trợ bé) -->
+    <footer class="w-full max-w-5xl mx-auto flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm">
+        <span class="font-bold text-slate-700 bg-white/70 px-3 py-1 rounded-full">Chọn phần chơi:</span>
+        <button onclick="jumpToLevel(0)" class="level-tab px-3 py-1 rounded-full font-bold bg-white text-slate-700 shadow hover:bg-yellow-100">1. Tạo nhóm Cặp & Vở</button>
+        <button onclick="jumpToLevel(1)" class="level-tab px-3 py-1 rounded-full font-bold bg-white text-slate-700 shadow hover:bg-yellow-100">2. Tạo nhóm Bút & Thước</button>
+        <button onclick="jumpToLevel(2)" class="level-tab px-3 py-1 rounded-full font-bold bg-white text-slate-700 shadow hover:bg-yellow-100">3. Đếm & Gắn thẻ số</button>
+        <button onclick="jumpToLevel(3)" class="level-tab px-3 py-1 rounded-full font-bold bg-white text-slate-700 shadow hover:bg-yellow-100">4. Xếp tương ứng Vở - Cặp</button>
+        <button onclick="jumpToLevel(4)" class="level-tab px-3 py-1 rounded-full font-bold bg-white text-slate-700 shadow hover:bg-yellow-100">5. Xếp tương ứng Bút - Thước</button>
+    </footer>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ĐỒ HỌA SVG SINH ĐỘNG (Cặp xách, Vở, Bút chì, Thước kẻ)
+           ========================================================================= */
+        const SVG_ASSETS = {
+            backpack: `
+                <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                    <!-- Quai đeo -->
+                    <path d="M35 35 C20 35, 18 85, 32 95" fill="none" stroke="#1E40AF" stroke-width="8" stroke-linecap="round"/>
+                    <path d="M85 35 C100 35, 102 85, 88 95" fill="none" stroke="#1E40AF" stroke-width="8" stroke-linecap="round"/>
+                    <!-- Tay xách trên cùng -->
+                    <path d="M48 22 C48 10, 72 10, 72 22" fill="none" stroke="#F59E0B" stroke-width="7" stroke-linecap="round"/>
+                    <!-- Thân cặp -->
+                    <rect x="28" y="22" width="64" height="82" rx="22" fill="#3B82F6" stroke="#1D4ED8" stroke-width="3"/>
+                    <!-- Nắp cặp -->
+                    <path d="M28 42 Q60 62 92 42 L92 36 Q60 20 28 36 Z" fill="#60A5FA"/>
+                    <!-- Túi trước -->
+                    <rect x="38" y="62" width="44" height="32" rx="10" fill="#FBBF24" stroke="#D97706" stroke-width="2.5"/>
+                    <!-- Khóa cài dễ thương -->
+                    <circle cx="60" cy="52" r="7" fill="#FEF08A" stroke="#D97706" stroke-width="2"/>
+                    <!-- Mặt cười trên túi -->
+                    <circle cx="52" cy="76" r="2.5" fill="#78350F"/>
+                    <circle cx="68" cy="76" r="2.5" fill="#78350F"/>
+                    <path d="M55 82 Q60 87 65 82" fill="none" stroke="#78350F" stroke-width="2.5" stroke-linecap="round"/>
+                </svg>`,
+            notebook: `
+                <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                    <!-- Trang giấy dày phía dưới -->
+                    <rect x="30" y="18" width="66" height="86" rx="8" fill="#F8FAFC" stroke="#94A3B8" stroke-width="2.5"/>
+                    <!-- Bìa vở màu hồng tươi -->
+                    <rect x="26" y="15" width="66" height="86" rx="8" fill="#F43F5E" stroke="#BE123C" stroke-width="3"/>
+                    <!-- Gáy lò xo -->
+                    <rect x="20" y="24" width="12" height="6" rx="3" fill="#FDE047" stroke="#CA8A04" stroke-width="1.5"/>
+                    <rect x="20" y="42" width="12" height="6" rx="3" fill="#FDE047" stroke="#CA8A04" stroke-width="1.5"/>
+                    <rect x="20" y="60" width="12" height="6" rx="3" fill="#FDE047" stroke="#CA8A04" stroke-width="1.5"/>
+                    <rect x="20" y="78" width="12" height="6" rx="3" fill="#FDE047" stroke="#CA8A04" stroke-width="1.5"/>
+                    <!-- Nhãn vở trắng -->
+                    <rect x="42" y="28" width="38" height="22" rx="4" fill="#FFFFFF" stroke="#FDA4AF" stroke-width="2"/>
+                    <line x1="48" y1="36" x2="74" y2="36" stroke="#F43F5E" stroke-width="2.5" stroke-linecap="round"/>
+                    <line x1="48" y1="43" x2="68" y2="43" stroke="#FDA4AF" stroke-width="2.5" stroke-linecap="round"/>
+                    <!-- Ngôi sao trang trí -->
+                    <polygon points="61,60 64,68 72,68 66,73 68,81 61,76 54,81 56,73 50,68 58,68" fill="#FDE047"/>
+                </svg>`,
+            pencil: `
+                <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                    <g transform="rotate(-35 60 60)">
+                        <!-- Cục tẩy hồng -->
+                        <rect x="46" y="12" width="28" height="16" rx="6" fill="#FB7185" stroke="#E11D48" stroke-width="2.5"/>
+                        <!-- Đai kim loại -->
+                        <rect x="46" y="24" width="28" height="8" fill="#CBD5E1" stroke="#64748B" stroke-width="2"/>
+                        <!-- Thân bút chì vàng -->
+                        <rect x="46" y="32" width="28" height="54" fill="#FACC15" stroke="#CA8A04" stroke-width="2.5"/>
+                        <line x1="55" y1="32" x2="55" y2="86" stroke="#EAB308" stroke-width="2"/>
+                        <line x1="65" y1="32" x2="65" y2="86" stroke="#EAB308" stroke-width="2"/>
+                        <!-- Đầu gỗ gọt -->
+                        <polygon points="46,86 74,86 60,110" fill="#FDE68A" stroke="#D97706" stroke-width="2.5" stroke-linejoin="round"/>
+                        <!-- Ngòi chì -->
+                        <polygon points="55,101 65,101 60,110" fill="#334155"/>
+                    </g>
+                </svg>`,
+            ruler: `
+                <svg viewBox="0 0 120 120" class="w-full h-full drop-shadow-md">
+                    <g transform="rotate(35 60 60)">
+                        <!-- Thân thước xanh ngọc -->
+                        <rect x="42" y="12" width="36" height="96" rx="6" fill="#34D399" stroke="#059669" stroke-width="3"/>
+                        <!-- Các vạch chia cm -->
+                        <line x1="42" y1="26" x2="56" y2="26" stroke="#064E3B" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="42" y1="38" x2="50" y2="38" stroke="#064E3B" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="42" y1="50" x2="56" y2="50" stroke="#064E3B" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="42" y1="62" x2="50" y2="62" stroke="#064E3B" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="42" y1="74" x2="56" y2="74" stroke="#064E3B" stroke-width="3" stroke-linecap="round"/>
+                        <line x1="42" y1="86" x2="50" y2="86" stroke="#064E3B" stroke-width="2.5" stroke-linecap="round"/>
+                        <line x1="42" y1="98" x2="56" y2="98" stroke="#064E3B" stroke-width="3" stroke-linecap="round"/>
+                        <!-- Lỗ treo thước -->
+                        <circle cx="65" cy="24" r="4" fill="#FFFFFF" stroke="#059669" stroke-width="2"/>
+                    </g>
+                </svg>`
+        };
+
+        /* =========================================================================
+           2. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC (TONE.JS + WEB SPEECH API)
+           ========================================================================= */
+        let isMuted = false;
+        let synth = null;
+
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                Tone.start();
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -6;
+            }
+        }
+
+        function playSound(type) {
+            if (isMuted) return;
+            initAudio();
+            if (!synth) return;
+
+            const now = Tone.now();
+            try {
+                if (type === 'pickup') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                } else if (type === 'drop') {
+                    synth.triggerAttackRelease(["E5", "G5"], "16n", now);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease(["E3", "Eb3"], "8n", now);
+                } else if (type === 'count1') {
+                    synth.triggerAttackRelease("C5", "8n", now);
+                } else if (type === 'count2') {
+                    synth.triggerAttackRelease("E5", "8n", now);
+                } else if (type === 'count3') {
+                    synth.triggerAttackRelease("G5", "8n", now);
+                } else if (type === 'win') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.1);
+                    synth.triggerAttackRelease("G5", "16n", now + 0.2);
+                    synth.triggerAttackRelease("C6", "4n", now + 0.3);
+                }
+            } catch (e) {
+                console.warn("Audio play warning:", e);
+            }
+        }
+
+        // Đọc giọng nói tiếng Việt hướng dẫn trẻ
+        function speakText(text) {
+            if (isMuted || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'vi-VN';
+            utterance.rate = 0.92; // Đọc chậm rãi, rõ ràng cho trẻ 4-5 tuổi
+            utterance.pitch = 1.15; // Giọng cao, tươi vui giống cô giáo mầm non
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('mute-icon').textContent = isMuted ? '🔇' : '🔊';
+            if (isMuted && 'speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+        }
+
+        /* =========================================================================
+           3. CẤU TRÚC 5 MÀN CHƠI TOÁN HỌC PHẠM VI 3
+           ========================================================================= */
+        const LEVELS = [
+            {
+                id: 0,
+                type: 'sort_groups',
+                title: 'Tạo nhóm Cặp xách và Quyển vở',
+                instruction: 'Bé hãy kéo 3 chiếc cặp xách vào rổ xanh và 3 quyển vở vào rổ hồng nhé!',
+                speech: 'Bé hãy kéo 3 chiếc cặp xách vào rổ xanh, và 3 quyển vở vào rổ hồng nhé!',
+                groups: [
+                    { key: 'backpack', label: 'Cặp xách (3)', targetCount: 3, color: 'blue' },
+                    { key: 'notebook', label: 'Quyển vở (3)', targetCount: 3, color: 'pink' }
+                ],
+                pool: ['backpack', 'notebook', 'backpack', 'notebook', 'backpack', 'notebook']
+            },
+            {
+                id: 1,
+                type: 'sort_groups',
+                title: 'Tạo nhóm Bút chì và Thước kẻ',
+                instruction: 'Bé hãy giúp cô xếp 3 bút chì vào hộp vàng và 3 thước kẻ vào hộp xanh lá nào!',
+                speech: 'Bé hãy giúp cô xếp 3 bút chì vào hộp vàng, và 3 thước kẻ vào hộp xanh lá nào!',
+                groups: [
+                    { key: 'pencil', label: 'Bút chì (3)', targetCount: 3, color: 'amber' },
+                    { key: 'ruler', label: 'Thước kẻ (3)', targetCount: 3, color: 'emerald' }
+                ],
+                pool: ['ruler', 'pencil', 'ruler', 'pencil', 'pencil', 'ruler']
+            },
+            {
+                id: 2,
+                type: 'count_match',
+                title: 'Đếm số lượng và Gắn thẻ số (1 - 2 - 3)',
+                instruction: 'Bé hãy chạm vào từng đồ dùng để đếm, rồi kéo thẻ số 1, 2, 3 đặt vào đúng ô nhé!',
+                speech: 'Bé hãy chạm vào từng đồ dùng để đếm, rồi kéo thẻ số 1, 2, 3 đặt vào đúng ô nhé!',
+                rows: [
+                    { key: 'backpack', name: 'Cặp xách', count: 2, color: 'blue' },
+                    { key: 'notebook', name: 'Quyển vở', count: 3, color: 'pink' },
+                    { key: 'pencil', name: 'Bút chì', count: 1, color: 'amber' }
+                ],
+                numbers: [1, 2, 3]
+            },
+            {
+                id: 3,
+                type: 'one_to_one',
+                title: 'Xếp tương ứng 1 - 1 (Vở và Cặp xách)',
+                instruction: 'Có 3 chiếc cặp xách. Bé hãy kéo mỗi quyển vở xếp ngay dưới 1 chiếc cặp xách nhé!',
+                speech: 'Có 3 chiếc cặp xách. Bé hãy kéo mỗi quyển vở xếp ngay dưới 1 chiếc cặp xách nhé!',
+                topItem: 'backpack',
+                topName: 'Cặp xách',
+                bottomItem: 'notebook',
+                bottomName: 'Quyển vở',
+                count: 3
+            },
+            {
+                id: 4,
+                type: 'one_to_one',
+                title: 'Xếp tương ứng 1 - 1 (Thước kẻ và Bút chì)',
+                instruction: 'Có 3 chiếc bút chì. Bé hãy kéo mỗi chiếc thước kẻ xếp ngay dưới 1 chiếc bút chì nhé!',
+                speech: 'Có 3 chiếc bút chì. Bé hãy kéo mỗi chiếc thước kẻ xếp ngay dưới 1 chiếc bút chì nhé!',
+                topItem: 'pencil',
+                topName: 'Bút chì',
+                bottomItem: 'ruler',
+                bottomName: 'Thước kẻ',
+                count: 3
+            }
+        ];
+
+        let currentLevelIndex = 0;
+        let completedLevels = new Set();
+        let levelState = {};
+
+        // Khởi tạo icon màn hình chào
+        window.onload = function() {
+            document.getElementById('intro-icon-1').innerHTML = SVG_ASSETS.backpack;
+            document.getElementById('intro-icon-2').innerHTML = SVG_ASSETS.notebook;
+            document.getElementById('intro-icon-3').innerHTML = SVG_ASSETS.pencil;
+            document.getElementById('intro-icon-4').innerHTML = SVG_ASSETS.ruler;
+            renderStars();
+        };
+
+        function renderStars() {
+            const container = document.getElementById('progress-stars');
+            container.innerHTML = '';
+            LEVELS.forEach((lvl, idx) => {
+                const isDone = completedLevels.has(idx);
+                const isCurrent = idx === currentLevelIndex;
+                const star = document.createElement('span');
+                star.className = `text-2xl transition-transform ${isCurrent ? 'scale-125' : ''}`;
+                star.textContent = isDone ? '⭐' : '☆';
+                container.appendChild(star);
+            });
+
+            // Cập nhật tab dưới chân trang
+            document.querySelectorAll('.level-tab').forEach((btn, idx) => {
+                if (idx === currentLevelIndex) {
+                    btn.classList.add('bg-pink-500', 'text-white');
+                    btn.classList.remove('bg-white', 'text-slate-700');
+                } else {
+                    btn.classList.remove('bg-pink-500', 'text-white');
+                    btn.classList.add('bg-white', 'text-slate-700');
+                }
+            });
+        }
+
+        function startGame() {
+            initAudio();
+            playSound('win');
+            document.getElementById('start-screen').classList.add('hidden');
+            loadLevel(0);
+        }
+
+        function restartGame() {
+            completedLevels.clear();
+            document.getElementById('victory-screen').classList.add('hidden');
+            loadLevel(0);
+        }
+
+        function jumpToLevel(index) {
+            initAudio();
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('victory-screen').classList.add('hidden');
+            document.getElementById('level-complete-modal').classList.add('hidden');
+            loadLevel(index);
+        }
+
+        function repeatInstruction() {
+            initAudio();
+            const level = LEVELS[currentLevelIndex];
+            speakText(level.speech);
+        }
+
+        /* =========================================================================
+           4. RENDER GIAO DIỆN TỪNG DẠNG BÀI TẬP
+           ========================================================================= */
+        function loadLevel(index) {
+            currentLevelIndex = index;
+            renderStars();
+            const level = LEVELS[index];
+            document.getElementById('instruction-text').textContent = level.instruction;
+            speakText(level.speech);
+
+            const playArea = document.getElementById('play-area');
+            playArea.innerHTML = '';
+
+            if (level.type === 'sort_groups') {
+                renderSortGroupsLevel(level, playArea);
+            } else if (level.type === 'count_match') {
+                renderCountMatchLevel(level, playArea);
+            } else if (level.type === 'one_to_one') {
+                renderOneToOneLevel(level, playArea);
+            }
+        }
+
+        // DẠNG 1: TẠO NHÓM ĐỒ DÙNG (PHẠM VI 3)
+        function renderSortGroupsLevel(level, container) {
+            levelState = {
+                counts: { [level.groups[0].key]: 0, [level.groups[1].key]: 0 }
+            };
+
+            const colorMap = {
+                blue: 'bg-blue-50 border-blue-400 text-blue-700',
+                pink: 'bg-pink-50 border-pink-400 text-pink-700',
+                amber: 'bg-amber-50 border-amber-400 text-amber-700',
+                emerald: 'bg-emerald-50 border-emerald-400 text-emerald-700'
+            };
+
+            const badgeColorMap = {
+                blue: 'bg-blue-500',
+                pink: 'bg-pink-500',
+                amber: 'bg-amber-500',
+                emerald: 'bg-emerald-500'
+            };
+
+            // Khu vực 2 rổ đựng phía trên
+            const basketsGrid = document.createElement('div');
+            basketsGrid.className = 'grid grid-cols-2 gap-3 sm:gap-6 flex-1 max-h-[58%]';
+
+            level.groups.forEach(group => {
+                const basket = document.createElement('div');
+                basket.className = `drop-zone rounded-3xl border-4 border-dashed p-3 sm:p-4 flex flex-col items-center justify-between relative ${colorMap[group.color]}`;
+                basket.dataset.acceptType = group.key;
+
+                basket.innerHTML = `
+                    <div class="flex items-center justify-between w-full">
+                        <span class="font-extrabold text-base sm:text-xl">${group.label}</span>
+                        <span id="counter-${group.key}" class="${badgeColorMap[group.color]} text-white font-extrabold text-lg sm:text-2xl px-3 py-0.5 rounded-full shadow">0 / 3</span>
+                    </div>
+                    <div id="slots-${group.key}" class="grid grid-cols-3 gap-2 w-full flex-1 items-center justify-items-center my-2">
+                        <div class="w-16 h-16 sm:w-24 sm:h-24 rounded-2xl bg-white/60 border-2 border-dashed border-current/30 flex items-center justify-center text-2xl opacity-50">1</div>
+                        <div class="w-16 h-16 sm:w-24 sm:h-24 rounded-2xl bg-white/60 border-2 border-dashed border-current/30 flex items-center justify-center text-2xl opacity-50">2</div>
+                        <div class="w-16 h-16 sm:w-24 sm:h-24 rounded-2xl bg-white/60 border-2 border-dashed border-current/30 flex items-center justify-center text-2xl opacity-50">3</div>
+                    </div>
+                `;
+                basketsGrid.appendChild(basket);
+            });
+
+            // Khu vực đồ dùng ở dưới để bé kéo lên
+            const poolBox = document.createElement('div');
+            poolBox.className = 'bg-slate-100/90 rounded-3xl p-3 sm:p-4 border-2 border-slate-200 flex flex-wrap items-center justify-center gap-3 sm:gap-6 min-h-[120px] sm:min-h-[150px]';
+
+            level.pool.forEach((itemKey, idx) => {
+                const itemEl = document.createElement('div');
+                itemEl.className = 'draggable-item w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-2xl p-2 shadow-md border-2 border-slate-100 flex items-center justify-center';
+                itemEl.dataset.itemType = itemKey;
+                itemEl.dataset.id = `item-${idx}`;
+                itemEl.innerHTML = SVG_ASSETS[itemKey];
+                setupDraggable(itemEl, handleSortDrop);
+                poolBox.appendChild(itemEl);
+            });
+
+            container.appendChild(basketsGrid);
+            container.appendChild(poolBox);
+        }
+
+        function handleSortDrop(itemEl, dropZone) {
+            const itemType = itemEl.dataset.itemType;
+            const acceptType = dropZone.dataset.acceptType;
+
+            if (itemType === acceptType && levelState.counts[itemType] < 3) {
+                const currentCount = levelState.counts[itemType];
+                levelState.counts[itemType] = currentCount + 1;
+                const newCount = levelState.counts[itemType];
+
+                // Phát âm thanh đếm 1, 2, 3
+                playSound(`count${newCount}`);
+                speakText(`${newCount}`);
+
+                // Cập nhật bộ đếm
+                document.getElementById(`counter-${itemType}`).textContent = `${newCount} / 3`;
+
+                // Đặt hình vào ô tương ứng trong rổ
+                const slotsContainer = document.getElementById(`slots-${itemType}`);
+                const targetSlot = slotsContainer.children[currentCount];
+                targetSlot.className = 'w-16 h-16 sm:w-24 sm:h-24 rounded-2xl bg-white shadow-md p-1.5 flex items-center justify-center pop-in relative';
+                targetSlot.innerHTML = `
+                    ${SVG_ASSETS[itemType]}
+                    <span class="absolute -top-2 -right-2 bg-yellow-400 text-slate-900 font-extrabold text-xs sm:text-sm w-6 h-6 rounded-full flex items-center justify-center shadow">${newCount}</span>
+                `;
+
+                // Xóa vật phẩm khỏi khay dưới
+                itemEl.remove();
+
+                // Kiểm tra hoàn thành màn
+                const level = LEVELS[currentLevelIndex];
+                const allDone = level.groups.every(g => levelState.counts[g.key] === 3);
+                if (allDone) {
+                    setTimeout(() => completeLevel(`Bé đã tạo được nhóm 3 ${level.groups[0].key === 'backpack' ? 'cặp xách và 3 quyển vở' : 'bút chì và 3 thước kẻ'} thật chính xác!`), 600);
+                }
+                return true;
+            } else {
+                playSound('wrong');
+                speakText('Chưa đúng rổ rồi, bé thử lại nhé!');
+                return false;
+            }
+        }
+
+        // DẠNG 2: ĐẾM SỐ LƯỢNG VÀ GẮN THẺ SỐ 1 - 2 - 3
+        function renderCountMatchLevel(level, container) {
+            levelState = { matchedRows: 0 };
+
+            const rowsContainer = document.createElement('div');
+            rowsContainer.className = 'flex flex-col gap-2 sm:gap-3 flex-1 justify-center';
+
+            level.rows.forEach((row, rIdx) => {
+                const rowEl = document.createElement('div');
+                rowEl.className = 'bg-sky-50/90 border-2 border-sky-200 rounded-2xl px-3 py-2 sm:px-5 sm:py-3 flex items-center justify-between';
+
+                // Nhóm đồ dùng bên trái (cho phép bé chạm vào từng cái để đếm)
+                const itemsWrap = document.createElement('div');
+                itemsWrap.className = 'flex items-center gap-2 sm:gap-4';
+                let rowClickCount = 0;
+
+                for (let i = 0; i < row.count; i++) {
+                    const obj = document.createElement('button');
+                    obj.type = 'button';
+                    obj.className = 'w-14 h-14 sm:w-20 sm:h-20 bg-white rounded-2xl p-1.5 shadow border-2 border-slate-100 active:scale-90 transition-transform relative';
+                    obj.innerHTML = SVG_ASSETS[row.key];
+                    obj.onclick = () => {
+                        initAudio();
+                        rowClickCount = (rowClickCount % row.count) + 1;
+                        playSound(`count${rowClickCount}`);
+                        speakText(`${rowClickCount}`);
+                        obj.classList.add('ring-4', 'ring-yellow-400', 'scale-110');
+                        setTimeout(() => obj.classList.remove('ring-4', 'ring-yellow-400', 'scale-110'), 400);
+                    };
+                    itemsWrap.appendChild(obj);
+                }
+
+                // Ô trống gắn thẻ số bên phải
+                const dropSlot = document.createElement('div');
+                dropSlot.className = 'drop-zone w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border-4 border-dashed border-indigo-400 bg-white flex items-center justify-center text-indigo-300 font-extrabold text-2xl sm:text-3xl';
+                dropSlot.dataset.expectedNumber = row.count;
+                dropSlot.dataset.rowName = row.name;
+                dropSlot.textContent = '?';
+
+                rowEl.appendChild(itemsWrap);
+                rowEl.appendChild(dropSlot);
+                rowsContainer.appendChild(rowEl);
+            });
+
+            // Khay thẻ số 1, 2, 3 ở dưới
+            const numbersTray = document.createElement('div');
+            numbersTray.className = 'bg-amber-100/90 border-2 border-amber-300 rounded-3xl p-3 flex items-center justify-center gap-6 sm:gap-10';
+
+            level.numbers.forEach(num => {
+                const numCard = document.createElement('div');
+                numCard.className = 'draggable-item w-16 h-16 sm:w-20 sm:h-20 bg-gradient-to-b from-yellow-300 to-amber-400 border-4 border-white rounded-2xl shadow-lg flex items-center justify-center text-3xl sm:text-4xl font-extrabold text-red-600';
+                numCard.dataset.numberVal = num;
+                numCard.textContent = num;
+                setupDraggable(numCard, handleNumberDrop);
+                numbersTray.appendChild(numCard);
+            });
+
+            container.appendChild(rowsContainer);
+            container.appendChild(numbersTray);
+        }
+
+        function handleNumberDrop(cardEl, dropZone) {
+            const val = parseInt(cardEl.dataset.numberVal);
+            const expected = parseInt(dropZone.dataset.expectedNumber);
+
+            if (val === expected && !dropZone.dataset.filled) {
+                dropZone.dataset.filled = 'true';
+                levelState.matchedRows++;
+                playSound('drop');
+                speakText(`Số ${val}. Đúng rồi!`);
+
+                dropZone.className = 'w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-b from-green-400 to-emerald-500 border-4 border-white shadow-lg flex items-center justify-center text-3xl sm:text-4xl font-extrabold text-white pop-in';
+                dropZone.textContent = val;
+                cardEl.remove();
+
+                if (levelState.matchedRows === 3) {
+                    setTimeout(() => completeLevel('Bé đếm rất giỏi và nhận biết mặt số 1, 2, 3 siêu chuẩn!'), 600);
+                }
+                return true;
+            } else {
+                playSound('wrong');
+                speakText('Bé hãy đếm lại số đồ dùng ở hàng này nhé!');
+                return false;
+            }
+        }
+
+        // DẠNG 3: XẾP TƯƠNG ỨNG 1 - 1 TRONG PHẠM VI 3
+        function renderOneToOneLevel(level, container) {
+            levelState = { placedCount: 0 };
+
+            const board = document.createElement('div');
+            board.className = 'bg-emerald-50/90 border-4 border-emerald-200 rounded-3xl p-4 sm:p-6 flex-1 flex flex-col justify-around max-h-[65%]';
+
+            // Hàng trên: 3 vật mẫu cố định
+            const topRow = document.createElement('div');
+            topRow.className = 'grid grid-cols-3 gap-3 sm:gap-8 justify-items-center';
+            for (let i = 0; i < level.count; i++) {
+                const topCard = document.createElement('div');
+                topCard.className = 'w-20 h-20 sm:w-28 sm:h-28 bg-white rounded-3xl p-2 shadow-md border-2 border-emerald-200 flex items-center justify-center relative';
+                topCard.innerHTML = `
+                    ${SVG_ASSETS[level.topItem]}
+                    <span class="absolute -bottom-3 bg-emerald-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">${i + 1}</span>
+                `;
+                topRow.appendChild(topCard);
+            }
+
+            // Đường nối tương ứng trực quan
+            const arrowsRow = document.createElement('div');
+            arrowsRow.className = 'grid grid-cols-3 gap-3 sm:gap-8 justify-items-center text-emerald-500 font-extrabold text-xl sm:text-2xl';
+            arrowsRow.innerHTML = '<span>⬇️</span><span>⬇️</span><span>⬇️</span>';
+
+            // Hàng dưới: 3 ô trống tương ứng 1-1
+            const bottomRow = document.createElement('div');
+            bottomRow.className = 'grid grid-cols-3 gap-3 sm:gap-8 justify-items-center';
+            for (let i = 0; i < level.count; i++) {
+                const slot = document.createElement('div');
+                slot.className = 'drop-zone w-20 h-20 sm:w-28 sm:h-28 rounded-3xl border-4 border-dashed border-pink-400 bg-white/80 flex items-center justify-center text-pink-300 font-bold text-sm sm:text-base text-center p-1';
+                slot.dataset.slotIndex = i;
+                slot.textContent = 'Đặt vào đây';
+                bottomRow.appendChild(slot);
+            }
+
+            board.appendChild(topRow);
+            board.appendChild(arrowsRow);
+            board.appendChild(bottomRow);
+
+            // Khay vật phẩm phía dưới để bé kéo lên
+            const tray = document.createElement('div');
+            tray.className = 'bg-pink-100/90 border-2 border-pink-300 rounded-3xl p-3 flex items-center justify-center gap-6 sm:gap-10';
+            for (let i = 0; i < level.count; i++) {
+                const dragObj = document.createElement('div');
+                dragObj.className = 'draggable-item w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-2xl p-2 shadow-lg border-2 border-pink-200 flex items-center justify-center';
+                dragObj.innerHTML = SVG_ASSETS[level.bottomItem];
+                setupDraggable(dragObj, (el, zone) => handleOneToOneDrop(el, zone, level));
+                tray.appendChild(dragObj);
+            }
+
+            container.appendChild(board);
+            container.appendChild(tray);
+        }
+
+        function handleOneToOneDrop(itemEl, dropZone, level) {
+            if (!dropZone.dataset.filled) {
+                dropZone.dataset.filled = 'true';
+                levelState.placedCount++;
+                const count = levelState.placedCount;
+
+                playSound(`count${count}`);
+                speakText(`${count}`);
+
+                dropZone.className = 'w-20 h-20 sm:w-28 sm:h-28 bg-white rounded-3xl p-2 shadow-md border-4 border-pink-400 flex items-center justify-center pop-in relative';
+                dropZone.innerHTML = `
+                    ${SVG_ASSETS[level.bottomItem]}
+                    <span class="absolute -bottom-3 bg-pink-500 text-white text-xs font-bold px-2 py-0.5 rounded-full">${count}</span>
+                `;
+                itemEl.remove();
+
+                if (levelState.placedCount === level.count) {
+                    setTimeout(() => completeLevel(`3 ${level.topName.toLowerCase()} và 3 ${level.bottomName.toLowerCase()} xếp tương ứng 1 - 1 bằng nhau và đều bằng 3!`), 600);
+                }
+                return true;
+            }
+            return false;
+        }
+
+        /* =========================================================================
+           5. HỆ THỐNG KÉO THẢ MƯỢT MÀ (HỖ TRỢ CẢ CHUỘT & MÀN HÌNH CẢM ỨNG)
+           ========================================================================= */
+        function setupDraggable(el, onDropCallback) {
+            let isDragging = false;
+            let offsetX = 0;
+            let offsetY = 0;
+            let currentHoveredZone = null;
+
+            function onPointerDown(e) {
+                e.preventDefault();
+                initAudio();
+                playSound('pickup');
+
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                const rect = el.getBoundingClientRect();
+
+                offsetX = clientX - rect.left;
+                offsetY = clientY - rect.top;
+
+                isDragging = true;
+                el.style.width = `${rect.width}px`;
+                el.style.height = `${rect.height}px`;
+                el.style.left = `${rect.left}px`;
+                el.style.top = `${rect.top}px`;
+                el.classList.add('dragging');
+
+                document.addEventListener('mousemove', onPointerMove);
+                document.addEventListener('mouseup', onPointerUp);
+                document.addEventListener('touchmove', onPointerMove, { passive: false });
+                document.addEventListener('touchend', onPointerUp);
+            }
+
+            function onPointerMove(e) {
+                if (!isDragging) return;
+                e.preventDefault();
+
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                el.style.left = `${clientX - offsetX}px`;
+                el.style.top = `${clientY - offsetY}px`;
+
+                // Kiểm tra xem đang di chuyển qua vùng thả (drop-zone) nào
+                const zones = document.querySelectorAll('.drop-zone');
+                let foundZone = null;
+                zones.forEach(zone => {
+                    const zRect = zone.getBoundingClientRect();
+                    if (clientX >= zRect.left && clientX <= zRect.right &&
+                        clientY >= zRect.top && clientY <= zRect.bottom) {
+                        foundZone = zone;
+                    }
+                });
+
+                if (currentHoveredZone !== foundZone) {
+                    if (currentHoveredZone) currentHoveredZone.classList.remove('highlight');
+                    currentHoveredZone = foundZone;
+                    if (currentHoveredZone) currentHoveredZone.classList.add('highlight');
+                }
+            }
+
+            function onPointerUp(e) {
+                if (!isDragging) return;
+                isDragging = false;
+
+                document.removeEventListener('mousemove', onPointerMove);
+                document.removeEventListener('mouseup', onPointerUp);
+                document.removeEventListener('touchmove', onPointerMove);
+                document.removeEventListener('touchend', onPointerUp);
+
+                if (currentHoveredZone) {
+                    currentHoveredZone.classList.remove('highlight');
+                    const success = onDropCallback(el, currentHoveredZone);
+                    if (success) return;
+                }
+
+                // Trả vật phẩm về vị trí ban đầu nếu thả ra ngoài
+                el.classList.remove('dragging');
+                el.style.position = '';
+                el.style.left = '';
+                el.style.top = '';
+                el.style.width = '';
+                el.style.height = '';
+            }
+
+            el.addEventListener('mousedown', onPointerDown);
+            el.addEventListener('touchstart', onPointerDown, { passive: false });
+        }
+
+        /* =========================================================================
+           6. HIỆU ỨNG HOÀN THÀNH & PHÁO HOA ĂN MỪNG
+           ========================================================================= */
+        function completeLevel(message) {
+            completedLevels.add(currentLevelIndex);
+            renderStars();
+            playSound('win');
+            spawnConfetti();
+            speakText(`Hoan hô! Bé giỏi quá! ${message}`);
+
+            document.getElementById('modal-desc').textContent = message;
+            document.getElementById('level-complete-modal').classList.remove('hidden');
+        }
+
+        function nextLevel() {
+            document.getElementById('level-complete-modal').classList.add('hidden');
+            if (currentLevelIndex + 1 < LEVELS.length) {
+                loadLevel(currentLevelIndex + 1);
+            } else {
+                playSound('win');
+                spawnConfetti();
+                speakText('Chúc mừng bé yêu đã chiến thắng tất cả các trò chơi!');
+                document.getElementById('victory-screen').classList.remove('hidden');
+            }
+        }
+
+        function spawnConfetti() {
+            const colors = ['#F43F5E', '#3B82F6', '#FACC15', '#10B981', '#A855F7'];
+            for (let i = 0; i < 45; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.top = '-20px';
+                document.body.appendChild(conf);
+
+                const duration = 1200 + Math.random() * 1500;
+                const xDrift = (Math.random() - 0.5) * 200;
+
+                conf.animate([
+                    { transform: `translate(0, 0) rotate(0deg)`, opacity: 1 },
+                    { transform: `translate(${xDrift}px, 100vh) rotate(${360 + Math.random() * 360}deg)`, opacity: 0 }
+                ], {
+                    duration: duration,
+                    easing: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)'
+                }).onfinish = () => conf.remove();
+            }
+        }
+    </script>
+</body>
+</html>
