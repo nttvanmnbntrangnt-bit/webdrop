@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>So Sánh Số Lượng Trong Phạm Vi 3</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ tròn trịa dễ đọc cho trẻ mầm non -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            font-family: 'Nunito', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            /* Nền mặt bàn xanh lá tươi sáng giống nền bàn đặt trang sách */
+            background: radial-gradient(circle at 50% 25%, #86EFAC 0%, #4ADE80 45%, #22C55E 100%);
+        }
+
+        /* Hiệu ứng trang giấy vở toán học */
+        .workbook-page {
+            background: #FFFDF9;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22), -8px 0 0 #E2E8F0, -14px 0 0 #CBD5E1;
+        }
+
+        /* Nút 3D thân thiện với trẻ mầm non */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+        }
+
+        /* Hiệu ứng nét khoanh tròn tay xuất hiện mượt mà */
+        @keyframes drawCircle {
+            0% { stroke-dashoffset: 650; opacity: 0.2; }
+            100% { stroke-dashoffset: 0; opacity: 1; }
+        }
+        .circle-hand-drawn {
+            stroke-dasharray: 650;
+            stroke-dashoffset: 0;
+            animation: drawCircle 0.65s ease-out forwards;
+        }
+
+        /* Hiệu ứng bật nảy khi vẽ thêm bánh / bóng */
+        @keyframes popItem {
+            0% { transform: scale(0.1) rotate(-15deg); opacity: 0; }
+            70% { transform: scale(1.15) rotate(5deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .pop-in-item {
+            transform-origin: center;
+            animation: popItem 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Hiệu ứng lắc nhẹ khi chọn chưa đúng */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            75% { transform: translateX(7px); }
+        }
+        .shake-error {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-between min-h-screen py-2 px-2 sm:px-4">
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- THANH CÔNG CỤ TRÊN CÙNG -->
+    <header class="relative z-20 w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+            <button onclick="resetPage()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-amber-200 cursor-pointer">
+                <span class="text-xl">🔄</span>
+                <span>Làm lại trang sách</span>
+            </button>
+
+            <button onclick="toggleMode()" id="btn-mode" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-sky-200 cursor-pointer">
+                <span class="text-xl">✨</span>
+                <span id="mode-label">Cách làm: Vẽ thêm</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Tiến độ 4 nhiệm vụ trên trang sách -->
+            <div class="bg-white/95 px-4 py-2 min-h-[52px] rounded-2xl shadow-md border-2 border-rose-300 flex items-center gap-2" title="Tiến độ hoàn thành">
+                <span class="text-2xl">🌟</span>
+                <span id="progress-text" class="text-lg sm:text-xl font-black text-rose-600">0 / 4</span>
+            </div>
+
+            <!-- Bật / Tắt Âm thanh -->
+            <button id="btn-sound" onclick="toggleSound()" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-2xl w-[52px] h-[52px] flex items-center justify-center text-2xl border-2 border-emerald-200 cursor-pointer" aria-label="Bật tắt âm thanh">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- KHUNG LỜI HƯỚNG DẪN ĐỒNG BỘ GIỌNG NÓI TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ") -->
+    <div class="relative z-20 w-full max-w-4xl mb-3">
+        <div onclick="repeatSpeech()" class="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 shadow-md border-3 border-rose-400 flex items-center justify-center gap-3 cursor-pointer hover:bg-rose-50 transition" title="Chạm để nghe lại lời hướng dẫn">
+            <span class="text-2xl sm:text-3xl flex-shrink-0">📖</span>
+            <p id="instruction-banner" class="text-base sm:text-lg md:text-xl font-black text-slate-800 text-center leading-snug">
+                Hãy khoanh vào đĩa có ít bánh hơn, chú hề có ít quả bóng hơn, rồi vẽ thêm hoặc gạch bớt để hai bên bằng nhau nhé!
+            </p>
+            <span class="text-xl text-rose-500 flex-shrink-0">🔈</span>
+        </div>
+    </div>
+
+    <!-- TRANG SÁCH: SO SÁNH SỐ LƯỢNG TRONG PHẠM VI 3 -->
+    <main class="workbook-page relative z-10 w-full max-w-4xl rounded-r-3xl rounded-l-xl p-4 sm:p-7 border-2 border-stone-200 flex flex-col items-center">
+
+        <!-- TIÊU ĐỀ TRANG SÁCH: DẢI RUY BĂNG HỒNG -->
+        <div class="w-full bg-gradient-to-r from-rose-300 via-rose-500 to-rose-300 py-2 px-4 rounded-xl shadow-sm flex items-center justify-between mb-4">
+            <span class="text-white/80 font-black tracking-widest text-sm sm:text-base">❮❮❮</span>
+            <h1 class="text-lg sm:text-3xl font-black text-white tracking-wider drop-shadow text-center">
+                SO SÁNH SỐ LƯỢNG TRONG PHẠM VI 3
+            </h1>
+            <span class="text-white/80 font-black tracking-widest text-sm sm:text-base">❯❯❯</span>
+        </div>
+
+        <!-- =================================================================
+             PHẦN 1: CHÚ ĐẦU BẾP CẦM HAI ĐĨA BÁNH VÒNG (3 CHIẾC VÀ 2 CHIẾC)
+             ================================================================= -->
+        <section class="w-full pb-4 flex flex-col items-center">
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <span class="text-sm sm:text-base font-black text-rose-800 bg-rose-50 px-3.5 py-1 rounded-full border border-rose-200">
+                    🍩 Phần 1: So sánh số bánh trên hai đĩa của chú đầu bếp
+                </span>
+                <div class="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
+                    <span id="badge-plate-circle" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">1. Khoanh đĩa ít hơn: Chưa xong</span>
+                    <span id="badge-plate-equal" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">2. Làm bằng nhau: Chưa xong</span>
+                </div>
+            </div>
+
+            <!-- Hình minh họa chú đầu bếp cầm 2 đĩa bánh tương tác trực tiếp -->
+            <div id="chef-scene-box" class="w-full flex flex-col items-center">
+                <!-- SVG Chú đầu bếp & 2 đĩa bánh -->
+                <div id="chef-svg-holder" class="w-full max-w-2xl"></div>
+
+                <!-- Các nút thao tác lớn, rõ ràng bên dưới hai đĩa bánh -->
+                <div class="w-full max-w-2xl grid grid-cols-2 gap-3 sm:gap-6 mt-2">
+                    <!-- Cột điều khiển Đĩa Trái (3 bánh) -->
+                    <div class="bg-sky-50/80 border-2 border-sky-200 rounded-2xl p-2.5 flex flex-col items-center gap-2">
+                        <span id="left-plate-label" class="text-sm sm:text-base font-black text-sky-900">Đĩa bên trái: 3 chiếc bánh</span>
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <button onclick="handleCirclePlate('left')" class="btn-3d bg-white hover:bg-amber-50 text-amber-900 border-2 border-amber-400 font-extrabold text-xs sm:text-sm px-3 py-2 rounded-xl cursor-pointer">
+                                ⭕ Khoanh đĩa này
+                            </button>
+                            <button id="btn-cross-donut" onclick="handleCrossOutDonut()" class="btn-3d bg-rose-500 hover:bg-rose-400 text-white border-2 border-rose-200 font-extrabold text-xs sm:text-sm px-3 py-2 rounded-xl cursor-pointer">
+                                ❌ Gạch bớt 1 bánh
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Cột điều khiển Đĩa Phải (2 bánh) -->
+                    <div class="bg-pink-50/80 border-2 border-pink-200 rounded-2xl p-2.5 flex flex-col items-center gap-2">
+                        <span id="right-plate-label" class="text-sm sm:text-base font-black text-pink-900">Đĩa bên phải: 2 chiếc bánh</span>
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <button onclick="handleCirclePlate('right')" class="btn-3d bg-white hover:bg-amber-50 text-amber-900 border-2 border-amber-400 font-extrabold text-xs sm:text-sm px-3 py-2 rounded-xl cursor-pointer">
+                                ⭕ Khoanh đĩa này
+                            </button>
+                            <button id="btn-add-donut" onclick="handleAddDonut()" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white border-2 border-emerald-200 font-extrabold text-xs sm:text-sm px-3 py-2 rounded-xl cursor-pointer">
+                                ✏️ Vẽ thêm 1 bánh
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ĐƯỜNG LƯỢN SÓNG KÉP NGĂN CÁCH GIỮA TRANG SÁCH -->
+        <div class="w-full my-2">
+            <svg viewBox="0 0 800 22" class="w-full h-5" preserveAspectRatio="none">
+                <path d="M0 7 Q 25 1, 50 7 T 100 7 T 150 7 T 200 7 T 250 7 T 300 7 T 350 7 T 400 7 T 450 7 T 500 7 T 550 7 T 600 7 T 650 7 T 700 7 T 750 7 T 800 7" fill="none" stroke="#F43F5E" stroke-width="2.5"/>
+                <path d="M0 15 Q 25 9, 50 15 T 100 15 T 150 15 T 200 15 T 250 15 T 300 15 T 350 15 T 400 15 T 450 15 T 500 15 T 550 15 T 600 15 T 650 15 T 700 15 T 750 15 T 800 15" fill="none" stroke="#F43F5E" stroke-width="2.5"/>
+            </svg>
+        </div>
+
+        <!-- =================================================================
+             PHẦN 2: HAI CHÚ HỀ TUNG BÓNG (1 QUẢ BÓNG VÀ 3 QUẢ BÓNG)
+             ================================================================= -->
+        <section class="w-full pt-2 pb-4 flex flex-col items-center">
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <span class="text-sm sm:text-base font-black text-indigo-800 bg-indigo-50 px-3.5 py-1 rounded-full border border-indigo-200">
+                    🤡 Phần 2: So sánh số quả bóng của hai chú hề
+                </span>
+                <div class="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
+                    <span id="badge-clown-circle" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">3. Khoanh chú hề ít bóng: Chưa xong</span>
+                    <span id="badge-clown-equal" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">4. Làm bằng nhau: Chưa xong</span>
+                </div>
+            </div>
+
+            <!-- Hình minh họa hai chú hề -->
+            <div id="clowns-scene-box" class="w-full flex flex-col items-center">
+                <div id="clowns-svg-holder" class="w-full max-w-2xl"></div>
+
+                <!-- Các nút thao tác lớn bên dưới hai chú hề -->
+                <div class="w-full max-w-2xl grid grid-cols-2 gap-3 sm:gap-6 mt-2">
+                    <!-- Cột điều khiển Chú hề trái (1 quả bóng) -->
+                    <div class="bg-amber-50/80 border-2 border-amber-200 rounded-2xl p-2.5 flex flex-col items-center gap-2">
+                        <span id="left-clown-label" class="text-sm sm:text-base font-black text-amber-900">Chú hề bên trái: 1 quả bóng</span>
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <button onclick="handleCircleClown('left')" class="btn-3d bg-white hover:bg-amber-50 text-amber-900 border-2 border-amber-400 font-extrabold text-xs sm:text-sm px-3 py-2 rounded-xl cursor-pointer">
+                                ⭕ Khoanh chú hề này
+                            </button>
+                            <button id="btn-add-ball" onclick="handleAddBall()" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white border-2 border-emerald-200 font-extrabold text-xs sm:text-sm px-3 py-2 rounded-xl cursor-pointer">
+                                ✏️ Vẽ thêm bóng (1 quả)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Cột điều khiển Chú hề phải (3 quả bóng) -->
+                    <div class="bg-lime-50/80 border-2 border-lime-200 rounded-2xl p-2.5 flex flex-col items-center gap-2">
+                        <span id="right-clown-label" class="text-sm sm:text-base font-black text-lime-900">Chú hề bên phải: 3 quả bóng</span>
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <button onclick="handleCircleClown('right')" class="btn-3d bg-white hover:bg-amber-50 text-amber-900 border-2 border-amber-400 font-extrabold text-xs sm:text-sm px-3 py-2 rounded-xl cursor-pointer">
+                                ⭕ Khoanh chú hề này
+                            </button>
+                            <button id="btn-cross-ball" onclick="handleCrossOutBall()" class="btn-3d bg-rose-500 hover:bg-rose-400 text-white border-2 border-rose-200 font-extrabold text-xs sm:text-sm px-3 py-2 rounded-xl cursor-pointer">
+                                ❌ Gạch bớt bóng (1 quả)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- KHUNG GỢI Ý HƯỚNG DẪN TRẺ Ở CUỐI TRANG SÁCH (Y HỆT TRONG ẢNH) -->
+        <footer class="w-full mt-2 pt-3 border-t border-stone-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-2 text-xs sm:text-sm">
+            <div>
+                <h2 class="text-rose-600 font-black text-sm sm:text-base mb-1">Gợi ý hướng dẫn trẻ:</h2>
+                <ul class="space-y-1 text-slate-700 font-bold">
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Khoanh vào đĩa có ít bánh hơn, chú hề có ít quả bóng hơn.</li>
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Vẽ thêm hoặc gạch bớt để hai đĩa có số bánh bằng nhau, hai chú hề có số quả bóng bằng nhau.</li>
+                </ul>
+            </div>
+            <span class="font-black text-slate-500 self-end">7</span>
+        </footer>
+    </main>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT RÕ RÀNG (KHÔNG DÙNG TỪ "BÉ")
+           ========================================================================= */
+        const SoundSystem = {
+            enabled: true,
+            audioCtx: null,
+            voice: null,
+            lastText: "Hãy khoanh vào đĩa có ít bánh hơn, chú hề có ít quả bóng hơn, rồi vẽ thêm hoặc gạch bớt để hai bên bằng nhau nhé!",
+
+            init() {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx && !this.audioCtx) {
+                    this.audioCtx = new AudioCtx();
+                }
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.voice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Google') || v.name.includes('HoaiMy') || v.name.includes('Linh')))
+                                  || voices.find(v => v.lang.includes('vi'));
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            },
+
+            resume() {
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            speak(text, updateBanner = true) {
+                this.lastText = text;
+                if (updateBanner) {
+                    const banner = document.getElementById('instruction-banner');
+                    if (banner) banner.textContent = text;
+                }
+                if (!this.enabled || !('speechSynthesis' in window)) return;
+                try {
+                    window.speechSynthesis.cancel();
+                    const u = new SpeechSynthesisUtterance(text);
+                    u.lang = 'vi-VN';
+                    if (this.voice) u.voice = this.voice;
+                    u.rate = 0.92;
+                    u.pitch = 1.12;
+                    window.speechSynthesis.speak(u);
+                } catch (e) {}
+            },
+
+            playTone(freq, duration = 0.22, type = 'sine') {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.28, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + duration);
+            },
+
+            playSuccess() {
+                [523.25, 659.25, 783.99].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.3, 'triangle'), i * 95);
+                });
+            },
+
+            playWin() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.38, 'sine'), i * 110);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. TRẠNG THÁI TRÒ CHƠI (GAME STATE)
+           ========================================================================= */
+        const State = {
+            // Phần 1: Hai đĩa bánh (Trái = 3, Phải = 2)
+            plateCircled: false,        // Đã khoanh đĩa bên phải (ít bánh hơn)
+            leftDonuts: 3,              // Số bánh hiện tại đĩa trái (3, hoặc 2 nếu gạch bớt)
+            rightDonuts: 2,             // Số bánh hiện tại đĩa phải (2, hoặc 3 nếu vẽ thêm)
+            leftDonutCrossed: false,    // Đã gạch bớt 1 chiếc bên trái
+            rightDonutAdded: false,     // Đã vẽ thêm 1 chiếc bên phải
+
+            // Phần 2: Hai chú hề (Trái = 1 quả bóng, Phải = 3 quả bóng)
+            clownCircled: false,        // Đã khoanh chú hề bên trái (ít bóng hơn)
+            leftBalls: 1,               // Số bóng chú hề trái (1 -> 2 -> 3 nếu vẽ thêm)
+            rightBalls: 3,              // Số bóng chú hề phải (3 -> 2 -> 1 nếu gạch bớt)
+            clownActionMode: null       // 'add' (vẽ thêm cho chú hề trái) hoặc 'cross' (gạch bớt của chú hề phải)
+        };
+
+        window.onload = function () {
+            SoundSystem.init();
+            setupConfetti();
+            renderScenes();
+            updateUI();
+        };
+
+        function toggleSound() {
+            SoundSystem.enabled = !SoundSystem.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (SoundSystem.enabled) {
+                btn.textContent = '🔊';
+                btn.classList.replace('bg-slate-400', 'bg-emerald-600');
+                SoundSystem.speak("Âm thanh đã được bật!", false);
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.replace('bg-emerald-600', 'bg-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            }
+        }
+
+        function repeatSpeech() {
+            SoundSystem.speak(SoundSystem.lastText, false);
+        }
+
+        function toggleMode() {
+            // Gợi ý nhanh giữa cách "Vẽ thêm" và "Gạch bớt"
+            const label = document.getElementById('mode-label');
+            if (label.textContent.includes('Vẽ thêm')) {
+                label.textContent = 'Cách làm: Gạch bớt';
+                SoundSystem.speak("Có thể chọn gạch bớt ở bên nhiều hơn để hai bên có số lượng bằng nhau nhé!");
+            } else {
+                label.textContent = 'Cách làm: Vẽ thêm';
+                SoundSystem.speak("Có thể chọn vẽ thêm ở bên ít hơn để hai bên có số lượng bằng nhau nhé!");
+            }
+        }
+
+        function resetPage() {
+            State.plateCircled = false;
+            State.leftDonuts = 3;
+            State.rightDonuts = 2;
+            State.leftDonutCrossed = false;
+            State.rightDonutAdded = false;
+
+            State.clownCircled = false;
+            State.leftBalls = 1;
+            State.rightBalls = 3;
+            State.clownActionMode = null;
+
+            renderScenes();
+            updateUI();
+            SoundSystem.playTone(520, 0.16);
+            SoundSystem.speak("Trang sách đã sẵn sàng! Hãy khoanh vào đĩa có ít bánh hơn, chú hề có ít quả bóng hơn, rồi vẽ thêm hoặc gạch bớt để hai bên bằng nhau nhé!");
+        }
+
+        /* =========================================================================
+           3. VẼ MINH HỌA SVG ĐẸP MẮT: CHÚ ĐẦU BẾP & HAI CHÚ HỀ
+           ========================================================================= */
+        function renderScenes() {
+            renderChefSVG();
+            renderClownsSVG();
+        }
+
+        // Vẽ 1 chiếc bánh donut phủ kem hồng rắc cốm màu xinh xắn
+        function drawDonutSVG(cx, cy, isAdded = false, isCrossed = false) {
+            return `
+                <g transform="translate(${cx}, ${cy})" class="${isAdded ? 'pop-in-item' : ''}">
+                    <!-- Đế bánh vàng nướng -->
+                    <ellipse cx="0" cy="4" rx="22" ry="15" fill="#D97706" stroke="#78350F" stroke-width="2"/>
+                    <!-- Lớp kem hồng phủ trên -->
+                    <ellipse cx="0" cy="0" rx="22" ry="14" fill="#F472B6" stroke="#9D174D" stroke-width="2"/>
+                    <!-- Lỗ tròn giữa bánh -->
+                    <ellipse cx="0" cy="0" rx="7" ry="4.5" fill="#FFFDF9" stroke="#9D174D" stroke-width="1.8"/>
+                    <!-- Hạt cốm trang trí -->
+                    <line x1="-11" y1="-5" x2="-7" y2="-4" stroke="#FEF08A" stroke-width="2.2" stroke-linecap="round"/>
+                    <line x1="8" y1="-6" x2="12" y2="-4" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+                    <line x1="-10" y1="6" x2="-6" y2="7" stroke="#67E8F9" stroke-width="2.2" stroke-linecap="round"/>
+                    <line x1="7" y1="5" x2="11" y2="6" stroke="#FEF08A" stroke-width="2.2" stroke-linecap="round"/>
+                    ${isCrossed ? `
+                        <!-- Dấu gạch chéo đỏ khi gạch bớt bánh -->
+                        <line x1="-22" y1="-16" x2="22" y2="18" stroke="#DC2626" stroke-width="5" stroke-linecap="round"/>
+                        <line x1="22" y1="-16" x2="-22" y2="18" stroke="#DC2626" stroke-width="5" stroke-linecap="round"/>
+                    ` : ''}
+                </g>
+            `;
+        }
+
+        function renderChefSVG() {
+            const holder = document.getElementById('chef-svg-holder');
+            holder.innerHTML = `
+                <svg viewBox="0 0 600 220" class="w-full h-auto drop-shadow-sm overflow-visible">
+                    <!-- NHÂN VẬT CHÚ ĐẦU BẾP Ở GIỮA -->
+                    <g transform="translate(300, 118)">
+                        <!-- Hai cánh tay giơ sang hai bên đỡ đĩa -->
+                        <path d="M-45 22 Q-95 45 -135 16" fill="none" stroke="#E0F2FE" stroke-width="22" stroke-linecap="round"/>
+                        <path d="M-45 22 Q-95 45 -135 16" fill="none" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                        <path d="M45 22 Q95 45 135 16" fill="none" stroke="#E0F2FE" stroke-width="22" stroke-linecap="round"/>
+                        <path d="M45 22 Q95 45 135 16" fill="none" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                        <!-- Bàn tay đỡ đĩa -->
+                        <ellipse cx="-142" cy="12" rx="14" ry="8" fill="#FED7AA" stroke="#9A3412" stroke-width="2"/>
+                        <ellipse cx="142" cy="12" rx="14" ry="8" fill="#FED7AA" stroke="#9A3412" stroke-width="2"/>
+
+                        <!-- Thân áo đầu bếp trắng -->
+                        <path d="M-52 88 L-44 16 L44 16 L52 88 Z" fill="#F0F9FF" stroke="#0284C7" stroke-width="2.5" stroke-linejoin="round"/>
+                        <line x1="0" y1="26" x2="0" y2="88" stroke="#0284C7" stroke-width="2"/>
+                        <circle cx="-12" cy="48" r="3.5" fill="#38BDF8"/>
+                        <circle cx="12" cy="48" r="3.5" fill="#38BDF8"/>
+                        <circle cx="-12" cy="68" r="3.5" fill="#38BDF8"/>
+                        <circle cx="12" cy="68" r="3.5" fill="#38BDF8"/>
+
+                        <!-- Khăn quàng cổ màu đỏ cam -->
+                        <path d="M-30 14 Q0 28 30 14 L24 28 L0 24 L-24 28 Z" fill="#EA580C" stroke="#7C2D12" stroke-width="2"/>
+                        <path d="M-4 24 L-14 44 L-2 42 Z" fill="#EA580C" stroke="#7C2D12" stroke-width="1.8"/>
+                        <path d="M4 24 L16 42 L4 44 Z" fill="#EA580C" stroke="#7C2D12" stroke-width="1.8"/>
+
+                        <!-- Khuôn mặt chú đầu bếp vui tươi -->
+                        <circle cx="0" cy="-22" r="32" fill="#FED7AA" stroke="#9A3412" stroke-width="2.5"/>
+                        <!-- Tóc nâu -->
+                        <path d="M-30 -28 Q-34 -46 -16 -46 Q0 -52 16 -46 Q34 -46 30 -28" fill="#78350F"/>
+                        <!-- Mắt & Mũi tròn hồng -->
+                        <circle cx="-12" cy="-24" r="3.5" fill="#1E293B"/>
+                        <path d="M8 -24 Q13 -29 18 -24" fill="none" stroke="#1E293B" stroke-width="2.5" stroke-linecap="round"/>
+                        <circle cx="-2" cy="-14" r="6" fill="#FB7185" stroke="#BE123C" stroke-width="1.5"/>
+                        <circle cx="-18" cy="-12" r="5" fill="#FDA4AF" opacity="0.7"/>
+                        <circle cx="18" cy="-12" r="5" fill="#FDA4AF" opacity="0.7"/>
+                        <path d="M-10 -4 Q0 6 10 -4" fill="none" stroke="#9A3412" stroke-width="2.5" stroke-linecap="round"/>
+
+                        <!-- Mũ đầu bếp phồng trắng -->
+                        <path d="M-28 -44 C-46 -56, -38 -88, -14 -84 C-4 -98, 22 -96, 28 -80 C48 -82, 50 -52, 28 -44 Z"
+                              fill="#FFFFFF" stroke="#0284C7" stroke-width="2.5" stroke-linejoin="round"/>
+                        <rect x="-28" y="-48" width="56" height="10" rx="4" fill="#E0F2FE" stroke="#0284C7" stroke-width="2"/>
+                    </g>
+
+                    <!-- ĐĨA BÊN TRÁI (CÓ 3 CHIẾC BÁNH VÒNG) -->
+                    <g onclick="handlePlateTap('left')" class="cursor-pointer">
+                        <ellipse cx="135" cy="116" rx="96" ry="20" fill="#BAE6FD" stroke="#0284C7" stroke-width="2.5"/>
+                        <ellipse cx="135" cy="114" rx="74" ry="12" fill="#E0F2FE" stroke="#38BDF8" stroke-width="1.5"/>
+                        <!-- 3 chiếc bánh -->
+                        ${drawDonutSVG(82, 92, false, false)}
+                        ${drawDonutSVG(132, 102, false, false)}
+                        ${drawDonutSVG(184, 88, false, State.leftDonutCrossed)}
+                    </g>
+
+                    <!-- ĐĨA BÊN PHẢI (CÓ 2 CHIẾC BÁNH VÒNG + VỊ TRÍ VẼ THÊM CHIẾC THỨ 3) -->
+                    <g onclick="handlePlateTap('right')" class="cursor-pointer">
+                        <ellipse cx="465" cy="116" rx="96" ry="20" fill="#BAE6FD" stroke="#0284C7" stroke-width="2.5"/>
+                        <ellipse cx="465" cy="114" rx="74" ry="12" fill="#E0F2FE" stroke="#38BDF8" stroke-width="1.5"/>
+                        <!-- 2 chiếc bánh có sẵn -->
+                        ${drawDonutSVG(414, 88, false, false)}
+                        ${drawDonutSVG(466, 98, false, false)}
+                        <!-- Chiếc bánh thứ 3 nếu được vẽ thêm -->
+                        ${State.rightDonutAdded ? drawDonutSVG(518, 92, true, false) : ''}
+
+                        <!-- Nét khoanh tròn tay màu đỏ bao quanh đĩa bên phải khi khoanh đúng -->
+                        ${State.plateCircled ? `
+                            <ellipse cx="465" cy="100" rx="106" ry="44" fill="none" stroke="#E11D48" stroke-width="5" stroke-linecap="round" class="circle-hand-drawn"/>
+                        ` : ''}
+                    </g>
+                </svg>
+            `;
+        }
+
+        // Vẽ 1 quả bóng sọc màu sắc của chú hề
+        function drawClownBallSVG(cx, cy, colorType, isAdded = false, isCrossed = false) {
+            const styles = {
+                gold: { bg: '#F59E0B', stripe: '#FEF08A', stroke: '#92400E' },
+                red: { bg: '#EF4444', stripe: '#FCA5A5', stroke: '#7F1D1D' },
+                blue: { bg: '#38BDF8', stripe: '#FEF08A', stroke: '#0369A1' },
+                green: { bg: '#84CC16', stripe: '#FACC15', stroke: '#365314' }
+            };
+            const st = styles[colorType] || styles.gold;
+
+            return `
+                <g transform="translate(${cx}, ${cy})" class="${isAdded ? 'pop-in-item' : ''}">
+                    <circle cx="0" cy="0" r="23" fill="${st.bg}" stroke="${st.stroke}" stroke-width="2.2"/>
+                    <!-- Vân sóng trang trí trên quả bóng -->
+                    <path d="M-18 -5 Q-9 -12 0 -5 T18 -5" fill="none" stroke="${st.stripe}" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M-19 5 Q-9 -2 0 5 T19 5" fill="none" stroke="${st.stripe}" stroke-width="3.5" stroke-linecap="round"/>
+                    <ellipse cx="-8" cy="-9" rx="4" ry="7" transform="rotate(-25 -8 -9)" fill="#FFFFFF" opacity="0.55"/>
+                    ${isCrossed ? `
+                        <line x1="-22" y1="-22" x2="22" y2="22" stroke="#DC2626" stroke-width="5" stroke-linecap="round"/>
+                        <line x1="22" y1="-22" x2="-22" y2="22" stroke="#DC2626" stroke-width="5" stroke-linecap="round"/>
+                    ` : ''}
+                </g>
+            `;
+        }
+
+        function renderClownsSVG() {
+            const holder = document.getElementById('clowns-svg-holder');
+
+            // Các quả bóng của chú hề bên trái (bắt đầu 1 quả, có thể vẽ thêm thành 2 và 3 quả)
+            let leftBallsHtml = drawClownBallSVG(238, 134, 'gold', false, false);
+            if (State.leftBalls >= 2) {
+                leftBallsHtml += drawClownBallSVG(238, 86, 'blue', State.leftBalls === 2, false);
+            }
+            if (State.leftBalls >= 3) {
+                leftBallsHtml += drawClownBallSVG(238, 38, 'green', true, false);
+            }
+
+            // Các quả bóng của chú hề bên phải (bắt đầu 3 quả, có thể gạch bớt thành 2 và 1 quả)
+            const rightBallsHtml = `
+                ${drawClownBallSVG(362, 134, 'red', false, false)}
+                ${drawClownBallSVG(362, 86, 'blue', false, State.rightBalls <= 1)}
+                ${drawClownBallSVG(362, 38, 'green', false, State.rightBalls <= 2)}
+            `;
+
+            holder.innerHTML = `
+                <svg viewBox="0 0 600 245" class="w-full h-auto drop-shadow-sm overflow-visible">
+                    <!-- =====================================================
+                         CHÚ HỀ BÊN TRÁI (MŨ SỌC ĐỎ VÀNG, TÓC XANH LÁ, CẦM 1 BÓNG)
+                         ===================================================== -->
+                    <g onclick="handleClownTap('left')" class="cursor-pointer">
+                        <g transform="translate(135, 145)">
+                            <!-- Tóc xoăn xanh lá hai bên -->
+                            <circle cx="-34" cy="-36" r="14" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                            <circle cx="-38" cy="-20" r="13" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                            <circle cx="34" cy="-36" r="14" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                            <circle cx="38" cy="-20" r="13" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+
+                            <!-- Tay phải giơ sang đỡ bóng -->
+                            <path d="M35 16 Q68 24 95 12" fill="none" stroke="#FDE047" stroke-width="18" stroke-linecap="round"/>
+                            <path d="M35 16 Q68 24 95 12" fill="none" stroke="#A16207" stroke-width="2" stroke-linecap="round"/>
+                            <ellipse cx="102" cy="12" rx="12" ry="7" fill="#FED7AA" stroke="#9A3412" stroke-width="2"/>
+
+                            <!-- Thân áo sọc vàng cam & quần yếm xanh ngọc -->
+                            <path d="M-40 95 L-34 8 L34 8 L40 95 Z" fill="#FDE047" stroke="#A16207" stroke-width="2.2"/>
+                            <rect x="-32" y="54" width="64" height="41" fill="#5EEAD4" stroke="#0F766E" stroke-width="2"/>
+                            <!-- Dây yếm -->
+                            <rect x="-22" y="8" width="9" height="48" fill="#5EEAD4" stroke="#0F766E" stroke-width="1.8"/>
+                            <rect x="13" y="8" width="9" height="48" fill="#5EEAD4" stroke="#0F766E" stroke-width="1.8"/>
+                            <!-- Cúc áo hình hoa hồng -->
+                            <circle cx="0" cy="24" r="5" fill="#F43F5E"/>
+                            <circle cx="0" cy="40" r="5" fill="#F43F5E"/>
+
+                            <!-- Cổ áo bèo trắng -->
+                            <path d="M-32 6 Q-16 18 0 10 Q16 18 32 6 L24 -4 L-24 -4 Z" fill="#FFFFFF" stroke="#64748B" stroke-width="2"/>
+
+                            <!-- Đầu & Khuôn mặt chú hề -->
+                            <circle cx="0" cy="-26" r="28" fill="#FED7AA" stroke="#9A3412" stroke-width="2.2"/>
+                            <ellipse cx="0" cy="-16" rx="14" ry="9" fill="#FFFFFF"/>
+                            <circle cx="0" cy="-22" r="7" fill="#EF4444" stroke="#991B1B" stroke-width="1.5"/>
+                            <circle cx="-11" cy="-30" r="3" fill="#1E293B"/>
+                            <circle cx="11" cy="-30" r="3" fill="#1E293B"/>
+                            <path d="M-8 -14 Q0 -8 8 -14" fill="none" stroke="#E11D48" stroke-width="2.5" stroke-linecap="round"/>
+
+                            <!-- Mũ hề 3 chóp sọc đỏ vàng -->
+                            <path d="M-26 -46 L-36 -74 L-12 -58 L0 -84 L12 -58 L36 -74 L26 -46 Z"
+                                  fill="#EF4444" stroke="#7F1D1D" stroke-width="2" stroke-linejoin="round"/>
+                            <circle cx="-36" cy="-76" r="4.5" fill="#FACC15"/>
+                            <circle cx="0" cy="-86" r="5" fill="#FACC15"/>
+                            <circle cx="36" cy="-76" r="4.5" fill="#FACC15"/>
+                        </g>
+
+                        <!-- Các quả bóng của chú hề trái -->
+                        ${leftBallsHtml}
+
+                        <!-- Nét khoanh tròn bao quanh chú hề bên trái khi khoanh đúng -->
+                        ${State.clownCircled ? `
+                            <ellipse cx="165" cy="135" rx="112" ry="105" fill="none" stroke="#E11D48" stroke-width="5" stroke-linecap="round" class="circle-hand-drawn"/>
+                        ` : ''}
+                    </g>
+
+                    <!-- =====================================================
+                         CHÚ HỀ BÊN PHẢI (TÓC HỒNG, ÁO XANH LÁ, TUNG 3 QUẢ BÓNG)
+                         ===================================================== -->
+                    <g onclick="handleClownTap('right')" class="cursor-pointer">
+                        <g transform="translate(465, 145)">
+                            <!-- Tóc xoăn hồng hai bên -->
+                            <circle cx="-34" cy="-36" r="14" fill="#F472B6" stroke="#9D174D" stroke-width="2"/>
+                            <circle cx="-38" cy="-20" r="13" fill="#F472B6" stroke="#9D174D" stroke-width="2"/>
+                            <circle cx="34" cy="-36" r="14" fill="#F472B6" stroke="#9D174D" stroke-width="2"/>
+                            <circle cx="38" cy="-20" r="13" fill="#F472B6" stroke="#9D174D" stroke-width="2"/>
+
+                            <!-- Tay trái giơ sang đỡ chồng 3 quả bóng -->
+                            <path d="M-35 16 Q-68 24 -95 12" fill="none" stroke="#84CC16" stroke-width="18" stroke-linecap="round"/>
+                            <path d="M-35 16 Q-68 24 -95 12" fill="none" stroke="#365314" stroke-width="2" stroke-linecap="round"/>
+                            <ellipse cx="-102" cy="12" rx="12" ry="7" fill="#FED7AA" stroke="#9A3412" stroke-width="2"/>
+
+                            <!-- Áo xanh lá chấm bi & quần sọc hồng -->
+                            <path d="M-40 95 L-34 8 L34 8 L40 95 Z" fill="#84CC16" stroke="#365314" stroke-width="2.2"/>
+                            <circle cx="-18" cy="28" r="3" fill="#FFFFFF" opacity="0.8"/>
+                            <circle cx="18" cy="28" r="3" fill="#FFFFFF" opacity="0.8"/>
+                            <circle cx="-22" cy="44" r="3" fill="#FFFFFF" opacity="0.8"/>
+                            <circle cx="22" cy="44" r="3" fill="#FFFFFF" opacity="0.8"/>
+                            <rect x="-32" y="56" width="64" height="39" fill="#F9A8D4" stroke="#9D174D" stroke-width="2"/>
+
+                            <!-- Nơ bướm vàng ở cổ -->
+                            <polygon points="0,8 -16,0 -16,16" fill="#FACC15" stroke="#854D0E" stroke-width="1.8"/>
+                            <polygon points="0,8 16,0 16,16" fill="#FACC15" stroke="#854D0E" stroke-width="1.8"/>
+                            <circle cx="0" cy="8" r="4" fill="#F97316"/>
+
+                            <!-- Đầu & Khuôn mặt chú hề cười tươi -->
+                            <circle cx="0" cy="-26" r="28" fill="#FED7AA" stroke="#9A3412" stroke-width="2.2"/>
+                            <ellipse cx="0" cy="-16" rx="15" ry="10" fill="#FFFFFF"/>
+                            <circle cx="0" cy="-23" r="7" fill="#EF4444" stroke="#991B1B" stroke-width="1.5"/>
+                            <circle cx="-11" cy="-30" r="3" fill="#1E293B"/>
+                            <circle cx="11" cy="-30" r="3" fill="#1E293B"/>
+                            <path d="M-9 -15 Q0 -5 9 -15 Z" fill="#F43F5E"/>
+
+                            <!-- Mũ phớt xanh lá gắn bông hoa vàng -->
+                            <ellipse cx="0" cy="-50" rx="34" ry="8" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                            <path d="M-20 -50 C-20 -72, 20 -72, 20 -50 Z" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                            <circle cx="26" cy="-56" r="6" fill="#FACC15" stroke="#854D0E" stroke-width="1.5"/>
+                        </g>
+
+                        <!-- Các quả bóng của chú hề phải -->
+                        ${rightBallsHtml}
+                    </g>
+                </svg>
+            `;
+        }
+
+        /* =========================================================================
+           4. XỬ LÝ TƯƠNG TÁC: ĐẾM, KHOANH TRÒN ÍT HƠN & VẼ THÊM / GẠCH BỚT BẰNG NHAU
+           ========================================================================= */
+        function handlePlateTap(side) {
+            SoundSystem.playTone(side === 'left' ? 659.25 : 523.25, 0.22);
+            if (side === 'left') {
+                if (State.leftDonuts === 3) {
+                    SoundSystem.speak("Đĩa bên trái có một, hai, ba chiếc bánh vòng! Nhiều hơn đĩa bên phải!");
+                } else {
+                    SoundSystem.speak("Đĩa bên trái đã gạch bớt một chiếc nên còn hai chiếc bánh, bằng với đĩa bên phải rồi!");
+                }
+            } else {
+                if (State.rightDonuts === 2) {
+                    SoundSystem.speak("Đĩa bên phải có một, hai chiếc bánh vòng! Ít hơn đĩa bên trái!");
+                } else {
+                    SoundSystem.speak("Đĩa bên phải đã được vẽ thêm nên có ba chiếc bánh, bằng với đĩa bên trái rồi!");
+                }
+            }
+        }
+
+        function handleClownTap(side) {
+            SoundSystem.playTone(side === 'right' ? 659.25 : 523.25, 0.22);
+            if (side === 'left') {
+                SoundSystem.speak(`Chú hề bên trái đang tung ${State.leftBalls} quả bóng!`);
+            } else {
+                SoundSystem.speak(`Chú hề bên phải đang tung ${State.rightBalls} quả bóng!`);
+            }
+        }
+
+        // Nhiệm vụ 1: Khoanh vào đĩa có ít bánh hơn (Đĩa bên phải có 2 chiếc bánh)
+        function handleCirclePlate(side) {
+            if (side === 'right') {
+                State.plateCircled = true;
+                SoundSystem.playSuccess();
+                renderChefSVG();
+                updateUI();
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak("Chính xác! Đĩa bên phải có hai chiếc bánh, ít hơn đĩa bên trái! Đã khoanh tròn đĩa bên phải!");
+                }
+            } else {
+                SoundSystem.playTone(260, 0.25);
+                const box = document.getElementById('chef-scene-box');
+                box.classList.remove('shake-error');
+                void box.offsetWidth;
+                box.classList.add('shake-error');
+                SoundSystem.speak("Đĩa bên trái có ba chiếc bánh là nhiều hơn! Hãy khoanh vào đĩa bên phải có hai chiếc bánh nhé!");
+            }
+        }
+
+        // Nhiệm vụ 2A: Vẽ thêm 1 bánh vào đĩa phải để 2 đĩa cùng có 3 bánh
+        function handleAddDonut() {
+            if (State.leftDonuts === State.rightDonuts) {
+                SoundSystem.speak("Hai đĩa bánh đã có số lượng bằng nhau rồi!");
+                return;
+            }
+            State.rightDonuts = 3;
+            State.rightDonutAdded = true;
+            SoundSystem.playSuccess();
+            renderChefSVG();
+            updateUI();
+            if (!checkAllCompleted()) {
+                SoundSystem.speak("Tuyệt vời! Đã vẽ thêm một chiếc bánh! Bây giờ cả hai đĩa đều có ba chiếc bánh bằng nhau rồi!");
+            }
+        }
+
+        // Nhiệm vụ 2B: Gạch bớt 1 bánh ở đĩa trái để 2 đĩa cùng có 2 bánh
+        function handleCrossOutDonut() {
+            if (State.leftDonuts === State.rightDonuts) {
+                SoundSystem.speak("Hai đĩa bánh đã có số lượng bằng nhau rồi!");
+                return;
+            }
+            State.leftDonuts = 2;
+            State.leftDonutCrossed = true;
+            SoundSystem.playSuccess();
+            renderChefSVG();
+            updateUI();
+            if (!checkAllCompleted()) {
+                SoundSystem.speak("Giỏi lắm! Đã gạch bớt một chiếc bánh ở đĩa bên trái! Bây giờ cả hai đĩa đều có hai chiếc bánh bằng nhau rồi!");
+            }
+        }
+
+        // Nhiệm vụ 3: Khoanh vào chú hề có ít quả bóng hơn (Chú hề bên trái có 1 quả bóng)
+        function handleCircleClown(side) {
+            if (side === 'left') {
+                State.clownCircled = true;
+                SoundSystem.playSuccess();
+                renderClownsSVG();
+                updateUI();
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak("Đúng rồi! Chú hề bên trái có một quả bóng, ít hơn chú hề bên phải! Đã khoanh tròn chú hề bên trái!");
+                }
+            } else {
+                SoundSystem.playTone(260, 0.25);
+                const box = document.getElementById('clowns-scene-box');
+                box.classList.remove('shake-error');
+                void box.offsetWidth;
+                box.classList.add('shake-error');
+                SoundSystem.speak("Chú hề bên phải có ba quả bóng là nhiều hơn! Hãy khoanh vào chú hề bên trái có một quả bóng nhé!");
+            }
+        }
+
+        // Nhiệm vụ 4A: Vẽ thêm bóng cho chú hề bên trái (từ 1 lên 2, rồi lên 3 để bằng chú hề phải)
+        function handleAddBall() {
+            if (State.leftBalls === State.rightBalls) {
+                SoundSystem.speak("Hai chú hề đã có số quả bóng bằng nhau rồi!");
+                return;
+            }
+            if (State.clownActionMode === 'cross') {
+                SoundSystem.speak("Đang thực hiện gạch bớt bóng ở chú hề bên phải, hãy bấm nút gạch bớt tiếp nhé!");
+                return;
+            }
+            State.clownActionMode = 'add';
+            State.leftBalls++;
+            SoundSystem.playSuccess();
+            renderClownsSVG();
+            updateUI();
+
+            if (State.leftBalls === State.rightBalls) {
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak("Hoan hô! Đã vẽ thêm đủ hai quả bóng! Bây giờ cả hai chú hề đều có ba quả bóng bằng nhau rồi!");
+                }
+            } else {
+                SoundSystem.speak("Đã vẽ thêm một quả bóng! Chú hề bên trái mới có hai quả, hãy vẽ thêm một quả nữa để bằng ba quả nhé!");
+            }
+        }
+
+        // Nhiệm vụ 4B: Gạch bớt bóng của chú hề bên phải (từ 3 xuống 2, rồi xuống 1 để bằng chú hề trái)
+        function handleCrossOutBall() {
+            if (State.leftBalls === State.rightBalls) {
+                SoundSystem.speak("Hai chú hề đã có số quả bóng bằng nhau rồi!");
+                return;
+            }
+            if (State.clownActionMode === 'add') {
+                SoundSystem.speak("Đang thực hiện vẽ thêm bóng cho chú hề bên trái, hãy bấm nút vẽ thêm tiếp nhé!");
+                return;
+            }
+            State.clownActionMode = 'cross';
+            State.rightBalls--;
+            SoundSystem.playSuccess();
+            renderClownsSVG();
+            updateUI();
+
+            if (State.leftBalls === State.rightBalls) {
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak("Tuyệt vời! Đã gạch bớt hai quả bóng! Bây giờ cả hai chú hề đều có một quả bóng bằng nhau rồi!");
+                }
+            } else {
+                SoundSystem.speak("Đã gạch bớt một quả bóng! Chú hề bên phải còn hai quả, hãy gạch bớt một quả nữa để bằng một quả nhé!");
+            }
+        }
+
+        /* =========================================================================
+           5. CẬP NHẬT GIAO DIỆN TRẠNG THÁI & CHÚC MỪNG HOÀN THÀNH
+           ========================================================================= */
+        function updateUI() {
+            const platesEqual = State.leftDonuts === State.rightDonuts;
+            const clownsEqual = State.leftBalls === State.rightBalls;
+
+            const doneSteps = (State.plateCircled ? 1 : 0)
+                            + (platesEqual ? 1 : 0)
+                            + (State.clownCircled ? 1 : 0)
+                            + (clownsEqual ? 1 : 0);
+
+            document.getElementById('progress-text').textContent = `${doneSteps} / 4`;
+
+            // Cập nhật nhãn số lượng hiện tại
+            document.getElementById('left-plate-label').textContent = `Đĩa bên trái: ${State.leftDonuts} chiếc bánh`;
+            document.getElementById('right-plate-label').textContent = `Đĩa bên phải: ${State.rightDonuts} chiếc bánh`;
+            document.getElementById('left-clown-label').textContent = `Chú hề bên trái: ${State.leftBalls} quả bóng`;
+            document.getElementById('right-clown-label').textContent = `Chú hề bên phải: ${State.rightBalls} quả bóng`;
+
+            // Ẩn/hiện nút sau khi đã làm bằng nhau
+            document.getElementById('btn-cross-donut').style.display = platesEqual ? 'none' : 'inline-block';
+            document.getElementById('btn-add-donut').style.display = platesEqual ? 'none' : 'inline-block';
+            document.getElementById('btn-add-ball').style.display = (clownsEqual || State.clownActionMode === 'cross') ? 'none' : 'inline-block';
+            document.getElementById('btn-cross-ball').style.display = (clownsEqual || State.clownActionMode === 'add') ? 'none' : 'inline-block';
+
+            // Cập nhật huy hiệu tiến độ
+            const setBadge = (id, ok, text) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.textContent = ok ? `${text}: Đã xong ✓` : `${text}: Chưa xong`;
+                el.className = ok
+                    ? "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                    : "px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+            };
+
+            setBadge('badge-plate-circle', State.plateCircled, '1. Khoanh đĩa ít hơn');
+            setBadge('badge-plate-equal', platesEqual, '2. Làm bằng nhau');
+            setBadge('badge-clown-circle', State.clownCircled, '3. Khoanh chú hề ít bóng');
+            setBadge('badge-clown-equal', clownsEqual, '4. Làm bằng nhau');
+        }
+
+        function checkAllCompleted() {
+            const allDone = State.plateCircled
+                         && (State.leftDonuts === State.rightDonuts)
+                         && State.clownCircled
+                         && (State.leftBalls === State.rightBalls);
+            if (allDone) {
+                SoundSystem.playWin();
+                fireConfetti(95);
+                SoundSystem.speak("Hoan hô! Trang sách So sánh số lượng trong phạm vi 3 đã hoàn thành xuất sắc! Hai đĩa bánh đã bằng nhau và hai chú hề cũng có số quả bóng bằng nhau rồi!");
+            }
+            return allDone;
+        }
+
+        /* =========================================================================
+           6. HIỆU ỨNG PHÁO GIẤY CHÚC MỪNG
+           ========================================================================= */
+        let particles = [];
+        let animId = null;
+
+        function setupConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function fireConfetti(count = 85) {
+            const canvas = document.getElementById('confetti-canvas');
+            const colors = ['#F43F5E', '#FACC15', '#22C55E', '#3B82F6', '#F97316', '#A855F7'];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: canvas.width * (0.2 + Math.random() * 0.6),
+                    y: canvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 13 - 3,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+            if (!animId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rot += p.vRot;
+                p.alpha -= 0.013;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateConfetti);
+            } else {
+                animId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
