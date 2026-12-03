@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hộp Quà Bí Mật 3D - Bé Học Đếm 1 Đến 10</title>
+    <!-- Tải Tailwind CSS, Three.js và Font chữ thân thiện cho trẻ em -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700&family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* Thiết lập font chữ bo tròn dễ đọc cho trẻ mầm non */
+        body {
+            font-family: 'Baloo 2', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(180deg, #60A5FA 0%, #BAE6FD 60%, #86EFAC 100%);
+            height: 100vh;
+            width: 100vw;
+            touch-action: none;
+        }
+
+        /* Canvas 3D toàn màn hình */
+        #game-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            z-index: 1;
+        }
+
+        /* Lớp giao diện HUD nổi phía trên 3D */
+        .hud-layer {
+            position: relative;
+            z-index: 10;
+            pointer-events: none;
+        }
+        .hud-interactive {
+            pointer-events: auto;
+        }
+
+        /* Hiệu ứng số đếm bay lên */
+        @keyframes numberBounce {
+            0% { transform: scale(0) translateY(15px); opacity: 0; }
+            60% { transform: scale(1.25) translateY(-6px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .number-badge {
+            animation: numberBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Nút bấm nổi khối 3D mềm mại cho trẻ em */
+        .kid-btn {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.2);
+        }
+        .kid-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2);
+        }
+
+        /* Nhãn số nổi 3D chiếu lên màn hình */
+        .floating-number-tag {
+            position: fixed;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 15;
+            transition: transform 0.2s ease;
+        }
+
+        /* Pháo giấy chúc mừng */
+        .confetti {
+            position: fixed;
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            pointer-events: none;
+            z-index: 100;
+            animation: confettiFall 2.5s linear forwards;
+        }
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between">
+
+    <!-- CANVAS 3D THREE.JS -->
+    <canvas id="game-canvas"></canvas>
+
+    <!-- LỚP CHỨA CÁC NHÃN SỐ 3D ĐƯỢC CHIẾU LÊN MÀN HÌNH -->
+    <div id="floating-labels-layer" class="fixed inset-0 pointer-events-none z-15"></div>
+
+    <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG -->
+    <header class="hud-layer w-full max-w-6xl mx-auto px-2.5 pt-2 pb-1 flex flex-wrap items-center justify-between gap-1.5">
+        <!-- Tiêu đề game 3D -->
+        <div class="hud-interactive flex items-center gap-2 bg-white/95 px-3 py-1 rounded-3xl border-3 border-pink-400 shadow-md">
+            <span class="text-xl md:text-2xl">🎁</span>
+            <div>
+                <h1 class="text-base md:text-xl font-extrabold text-pink-600 tracking-wide leading-none">HỘP QUÀ BÍ MẬT 3D</h1>
+                <p class="text-[11px] md:text-xs font-bold text-amber-600">Bé học đếm từ 1 đến 10</p>
+            </div>
+        </div>
+
+        <!-- Cụm nút Chọn Nhiệm Vụ, Phạm Vi Số, Loa & Chơi Lại -->
+        <div class="hud-interactive flex flex-wrap items-center gap-1.5 md:gap-2">
+            <!-- Nút chọn phạm vi số 1-5 (chuẩn 4-5 tuổi) hoặc 1-10 -->
+            <button onclick="toggleNumberRange()" id="range-btn" class="kid-btn bg-amber-300 hover:bg-amber-200 text-amber-950 font-extrabold text-xs md:text-base px-3 py-1.5 rounded-3xl border-3 border-white flex items-center gap-1 cursor-pointer">
+                <span>🔢</span>
+                <span id="range-label">Số 1 – 5</span>
+            </button>
+
+            <!-- Nút chọn mức độ -->
+            <button onclick="openLevelModal()" class="kid-btn bg-sky-400 hover:bg-sky-300 text-sky-950 font-extrabold text-xs md:text-base px-3 py-1.5 rounded-3xl border-3 border-white flex items-center gap-1 cursor-pointer">
+                <span>⭐</span>
+                <span id="current-level-label">Mức 2: Bé Tự Đếm</span>
+            </button>
+
+            <!-- Nút nghe lại lời hướng dẫn -->
+            <button onclick="speakCurrentInstruction()" title="Nghe lại lời cô hướng dẫn" class="kid-btn bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-bold p-1.5 md:p-2 rounded-full border-3 border-white text-base md:text-lg cursor-pointer">
+                🔊
+            </button>
+
+            <!-- Nút chơi lại -->
+            <button onclick="resetGame3D()" title="Chơi lại từ đầu" class="kid-btn bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-xs md:text-base px-3 py-1.5 rounded-3xl border-3 border-white flex items-center gap-1 cursor-pointer">
+                <span>🔄</span>
+                <span>Chơi lại</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- KHUNG LỜI HƯỚNG DẪN CỦA CÔ THỎ NGỌC (GỌN GÀNG ĐỂ KHÔNG CHE HÌNH 3D) -->
+    <section class="hud-layer w-full max-w-4xl mx-auto px-2.5 mt-0.5 mb-auto">
+        <div onclick="speakCurrentInstruction()" class="hud-interactive bg-white/95 backdrop-blur-sm rounded-3xl border-3 border-amber-300 px-3 py-1.5 md:py-2 shadow-md flex items-center gap-2.5 cursor-pointer">
+            <div class="w-10 h-10 md:w-12 md:h-12 rounded-full bg-pink-100 border-3 border-pink-400 flex items-center justify-center text-xl md:text-2xl shrink-0">
+                🐰
+            </div>
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-pink-600 bg-pink-100 px-2 py-0.5 rounded-full">Cô Thỏ Ngọc</span>
+                    <span id="object-title-pill" class="hidden text-[11px] md:text-xs font-extrabold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300 truncate"></span>
+                </div>
+                <p id="instruction-text" class="text-sm md:text-lg font-bold text-slate-800 mt-0.5 leading-tight">
+                    Bé hãy chạm vào một hộp quà 3D đầy màu sắc để khám phá điều bí mật nhé!
+                </p>
+            </div>
+            <!-- Bộ đếm trực quan góc phải khung hướng dẫn -->
+            <div id="hud-counter-box" class="hidden bg-rose-50 border-3 border-rose-300 px-3 py-1 rounded-2xl flex flex-col items-center shrink-0">
+                <span class="text-[11px] font-bold text-rose-700 leading-none">Đã đếm</span>
+                <span id="count-display" class="text-xl md:text-2xl font-extrabold text-rose-600 leading-tight">0</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- KHU VỰC TƯƠNG TÁC PHÍA DƯỚI (CÂU HỎI MỨC 3 & NÚT ĐIỀU HƯỚNG KHI MỞ HỘP) -->
+    <footer class="hud-layer w-full max-w-4xl mx-auto px-2.5 pb-2 flex flex-col items-center gap-1.5">
+        <!-- Bảng chọn thẻ số 1-10 cho Mức độ 3 -->
+        <div id="level3-quiz-area" class="hud-interactive hidden w-full bg-white/95 border-4 border-sky-400 rounded-3xl p-2.5 shadow-xl text-center">
+            <p id="quiz-question-text" class="text-base md:text-lg font-extrabold text-sky-900 mb-1.5">
+                Đố bé có tất cả bao nhiêu đồ vật? Bé hãy chọn thẻ số đúng nhé!
+            </p>
+            <div id="quiz-options" class="flex flex-wrap items-center justify-center gap-2.5 md:gap-4">
+                <!-- Các thẻ số lựa chọn lớn -->
+            </div>
+        </div>
+
+        <!-- Cụm nút điều khiển khi đang mở hộp quà -->
+        <div id="opened-controls" class="hud-interactive hidden flex flex-wrap items-center justify-center gap-2.5">
+            <button onclick="recountCurrentBox3D()" class="kid-btn bg-amber-300 hover:bg-amber-200 text-amber-950 font-extrabold text-sm md:text-lg px-4 py-2 rounded-3xl border-3 border-white flex items-center gap-1.5 cursor-pointer">
+                <span>🔁</span> Đếm lại hộp này
+            </button>
+            <button onclick="backToGiftBoxes3D()" class="kid-btn bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold text-sm md:text-lg px-5 py-2 rounded-3xl border-3 border-white flex items-center gap-1.5 cursor-pointer">
+                <span>🎁</span> Chọn hộp quà khác
+            </button>
+        </div>
+
+        <!-- Gợi ý xoay góc nhìn 3D -->
+        <div id="camera-hint" class="bg-white/80 backdrop-blur-sm px-3.5 py-0.5 rounded-full text-[11px] md:text-xs font-bold text-slate-700 shadow">
+            ✨ Chạm vào hộp quà hoặc đồ vật 3D để đếm • Kéo nhẹ màn hình để xoay góc nhìn 3D ✨
+        </div>
+    </footer>
+
+    <!-- MÀN HÌNH CHÀO MỪNG (KÍCH HOẠT ÂM THANH & GIỌNG NÓI) -->
+    <div id="welcome-overlay" class="fixed inset-0 bg-sky-950/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-[2.5rem] border-8 border-amber-400 max-w-lg w-full p-6 md:p-8 text-center shadow-2xl flex flex-col items-center gap-4">
+            <div class="text-7xl animate-bounce">🎁</div>
+            <h2 class="text-3xl md:text-4xl font-extrabold text-pink-600">Hộp Quà Bí Mật</h2>
+            <p class="text-lg md:text-xl font-bold text-slate-700 leading-relaxed">
+                Chào bé yêu! Hãy mở 6 hộp quà rực rỡ và cùng cô Thỏ Ngọc tập đếm các bạn đồ vật, con vật quen thuộc nhé!
+            </p>
+            <button onclick="startGame()" class="kid-btn mt-1 bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold text-2xl md:text-3xl px-8 py-4 rounded-full border-4 border-white flex items-center gap-3 cursor-pointer">
+                <span>▶️</span> Bắt đầu chơi!
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL CHỌN MỨC ĐỘ NHIỆM VỤ -->
+    <div id="level-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden items-center justify-center p-3">
+        <div class="bg-white rounded-[2rem] border-8 border-sky-400 w-full max-w-2xl flex flex-col shadow-2xl overflow-hidden">
+            <div class="bg-sky-400 px-6 py-4 flex items-center justify-between">
+                <h2 class="text-2xl md:text-3xl font-extrabold text-sky-950 flex items-center gap-2">
+                    <span>⭐</span> Chọn Nhiệm Vụ Cho Bé
+                </h2>
+                <button onclick="closeLevelModal()" class="kid-btn bg-white text-rose-600 font-extrabold w-11 h-11 rounded-full text-2xl flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+            <div class="p-5 flex flex-col gap-3.5">
+                <button onclick="selectLevel(1)" class="kid-btn text-left bg-emerald-100 hover:bg-emerald-200 border-4 border-emerald-400 p-4 rounded-3xl flex items-center gap-4 cursor-pointer">
+                    <div class="w-14 h-14 rounded-2xl bg-emerald-500 text-white font-extrabold text-3xl flex items-center justify-center shrink-0">1</div>
+                    <div>
+                        <h3 class="text-xl md:text-2xl font-extrabold text-emerald-900">Mức độ 1: Khám phá & Nghe đếm 3D</h3>
+                        <p class="text-emerald-800 text-base">Mở hộp quà 3D, quan sát các đồ vật bay lên và nghe tiếng đếm mẫu từ 1 đến 10.</p>
+                    </div>
+                </button>
+
+                <button onclick="selectLevel(2)" class="kid-btn text-left bg-amber-100 hover:bg-amber-200 border-4 border-amber-400 p-4 rounded-3xl flex items-center gap-4 cursor-pointer">
+                    <div class="w-14 h-14 rounded-2xl bg-amber-500 text-white font-extrabold text-3xl flex items-center justify-center shrink-0">2</div>
+                    <div>
+                        <h3 class="text-xl md:text-2xl font-extrabold text-amber-900">Mức độ 2: Bé tự chạm để đếm</h3>
+                        <p class="text-amber-800 text-base">Tự chạm vào từng đồ vật 3D để phát sáng, nhảy múa và đếm số lượng.</p>
+                    </div>
+                </button>
+
+                <button onclick="selectLevel(3)" class="kid-btn text-left bg-rose-100 hover:bg-rose-200 border-4 border-rose-400 p-4 rounded-3xl flex items-center gap-4 cursor-pointer">
+                    <div class="w-14 h-14 rounded-2xl bg-rose-500 text-white font-extrabold text-3xl flex items-center justify-center shrink-0">3</div>
+                    <div>
+                        <h3 class="text-xl md:text-2xl font-extrabold text-rose-900">Mức độ 3: Đếm & Chọn thẻ số 1–10</h3>
+                        <p class="text-rose-800 text-base">Tự đếm các đồ vật 3D và chọn thẻ số đúng với tổng số lượng.</p>
+                    </div>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * 1. CẤU HÌNH DỮ LIỆU ĐẾM TỪ 1 ĐẾN 10 & ĐỒ VẬT 3D
+         * ============================================================================
+         */
+        const FAMILIAR_ITEMS_3D = [
+            { id: 'apple', singular: 'quả táo', plural: 'quả táo đỏ', color: 0xef4444 },
+            { id: 'flower', singular: 'bông hoa', plural: 'bông hoa xinh', color: 0xfacc15 },
+            { id: 'car', singular: 'chiếc ô tô', plural: 'chiếc ô tô', color: 0x3b82f6 },
+            { id: 'fish', singular: 'bạn cá', plural: 'bạn cá vàng', color: 0xf97316 },
+            { id: 'chick', singular: 'bạn gà con', plural: 'bạn gà con', color: 0xfde047 },
+            { id: 'butterfly', singular: 'bạn bướm', plural: 'bạn bướm xinh', color: 0xec4899 }
+        ];
+
+        const GIFT_BOX_COLORS = [
+            { box: 0xf43f5e, ribbon: 0xfde047, name: 'Hộp Đỏ' },
+            { box: 0x0ea5e9, ribbon: 0xfbbf24, name: 'Hộp Xanh Dương' },
+            { box: 0x10b981, ribbon: 0xf9a8d4, name: 'Hộp Xanh Lá' },
+            { box: 0xf59e0b, ribbon: 0xffffff, name: 'Hộp Vàng Cam' },
+            { box: 0x8b5cf6, ribbon: 0xfde047, name: 'Hộp Tím' },
+            { box: 0xec4899, ribbon: 0xa5f3fc, name: 'Hộp Hồng' }
+        ];
+
+        // Từ đọc số tiếng Việt chuẩn từ 1 đến 10
+        const NUMBER_WORDS = [
+            '', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm',
+            'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'
+        ];
+
+        const PRAISES = [
+            'Hoan hô! Bé giỏi quá!',
+            'Tuyệt vời! Bé đếm rất chính xác!',
+            'Cô khen bé thật thông minh!',
+            'Xuất sắc! Bé đếm siêu quá!'
+        ];
+
+        /**
+         * ============================================================================
+         * 2. TRẠNG THÁI TRÒ CHƠI (GAME STATE)
+         * ============================================================================
+         */
+        let currentLevel = 2;
+        let maxNumberRange = 5;       // Mặc định chuẩn lứa tuổi mẫu giáo 4-5 tuổi (có thể bấm nút đổi sang 1-10)
+        let boxesData = [];
+        let activeBoxIndex = null;
+        let currentCount = 0;
+        let autoDemoTimer = null;
+        let currentInstruction = '';
+        let sceneMode = 'GRID';       // 'GRID' (6 hộp quà) hoặc 'OPENED' (bên trong hộp)
+
+        /**
+         * ============================================================================
+         * 3. HỆ THỐNG ÂM THANH & GIỌNG NỮ TIẾNG VIỆT
+         * ============================================================================
+         */
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        let audioCtx = null;
+
+        function playTone(freq, type = 'sine', duration = 0.18, delay = 0) {
+            try {
+                if (!audioCtx) audioCtx = new AudioCtx();
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+
+                gain.gain.setValueAtTime(0.18, audioCtx.currentTime + delay);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(audioCtx.currentTime + delay);
+                osc.stop(audioCtx.currentTime + delay + duration);
+            } catch (e) {}
+        }
+
+        function playPopSound(stepIndex = 1) {
+            // Cao độ tăng dần theo từng số đếm 1->10 tạo cảm giác hào hứng
+            const baseFreq = 440 + (stepIndex * 35);
+            playTone(baseFreq, 'sine', 0.14, 0);
+            playTone(baseFreq * 1.25, 'sine', 0.16, 0.06);
+        }
+
+        function playBoxOpenSound() {
+            playTone(392.00, 'triangle', 0.15, 0);
+            playTone(523.25, 'triangle', 0.18, 0.08);
+            playTone(783.99, 'triangle', 0.25, 0.16);
+        }
+
+        function playSuccessFanfare() {
+            playTone(523.25, 'triangle', 0.18, 0);
+            playTone(659.25, 'triangle', 0.18, 0.12);
+            playTone(783.99, 'triangle', 0.18, 0.24);
+            playTone(1046.50, 'triangle', 0.45, 0.36);
+        }
+
+        function playGentleTryAgain() {
+            playTone(392.00, 'sine', 0.2, 0);
+            playTone(440.00, 'sine', 0.25, 0.15);
+        }
+
+        function speakVietnamese(text, rate = 0.94, pitch = 1.15) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'vi-VN';
+            utterance.rate = rate;
+            utterance.pitch = pitch;
+
+            const voices = window.speechSynthesis.getVoices();
+            const viVoice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Female') || v.name.includes('HoaiMy') || v.name.includes('Linh') || v.name.includes('Google')))
+                         || voices.find(v => v.lang.includes('vi'));
+            if (viVoice) utterance.voice = viVoice;
+
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function setInstruction(text, shouldSpeak = true) {
+            currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (shouldSpeak) speakVietnamese(text);
+        }
+
+        function speakCurrentInstruction() {
+            playPopSound(2);
+            speakVietnamese(currentInstruction);
+        }
+
+        /**
+         * ============================================================================
+         * 4. KHỞI TẠO CẢNH 3D THREE.JS (SÂN CHƠI MẦM NON RỰC RỠ)
+         * ============================================================================
+         */
+        let scene, camera, renderer, raycaster, pointer;
+        let giftMeshes = [];      // Nhóm 6 hộp quà 3D
+        let itemMeshes = [];      // Nhóm các đồ vật 3D bên trong hộp
+        let openedBoxGroup = null;// Hộp quà đang mở nắp ở trung tâm dưới
+        let decorClouds = [];     // Mây 3D trang trí
+
+        // Biến điều khiển xoay camera 3D mượt mà bằng chuột/cảm ứng
+        let isDragging = false;
+        let dragMoved = false;
+        let prevPointer = { x: 0, y: 0 };
+        let cameraAngleY = 0;
+        let cameraAngleX = 0.28;
+        let targetCameraZ = 13.5;
+
+        function initThreeJS() {
+            const canvas = document.getElementById('game-canvas');
+            scene = new THREE.Scene();
+
+            // Camera phối cảnh
+            camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+            updateCameraPosition();
+
+            // Renderer khử răng cưa và đổ bóng mềm
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+            // Ánh sáng ấm áp, tươi sáng
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.78);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
+            dirLight.position.set(8, 16, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.4);
+            fillLight.position.set(-8, 6, -6);
+            scene.add(fillLight);
+
+            // Bãi cỏ 3D tròn mềm mại làm sân khấu
+            const groundGeo = new THREE.CylinderGeometry(14, 14, 1.2, 48);
+            const groundMat = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.8 });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.position.y = -2.6;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Viền hoa trang trí quanh bãi cỏ 3D
+            const flowerColors = [0xf43f5e, 0xfacc15, 0xffffff, 0xc084fc];
+            for (let i = 0; i < 24; i++) {
+                const angle = (i / 24) * Math.PI * 2;
+                const fl = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.24, 12, 12),
+                    new THREE.MeshStandardMaterial({ color: flowerColors[i % flowerColors.length] })
+                );
+                fl.position.set(Math.cos(angle) * 12.8, -1.9, Math.sin(angle) * 12.8);
+                scene.add(fl);
+            }
+
+            // Mây 3D bồng bềnh trên bầu trời
+            createClouds3D();
+
+            // Raycaster để bắt sự kiện chạm vào vật thể 3D
+            raycaster = new THREE.Raycaster();
+            pointer = new THREE.Vector2();
+
+            // Sự kiện tương tác chuột & cảm ứng
+            canvas.addEventListener('pointerdown', onPointerDown);
+            window.addEventListener('pointermove', onPointerMove);
+            window.addEventListener('pointerup', onPointerUp);
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function createClouds3D() {
+            const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+            const positions = [
+                [-9, 6.5, -8], [8, 7, -9], [0, 8, -11], [-12, 5.5, -4], [11, 6, -5]
+            ];
+            positions.forEach((pos, idx) => {
+                const group = new THREE.Group();
+                const s1 = new THREE.Mesh(new THREE.SphereGeometry(1.1, 16, 16), cloudMat);
+                const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 16, 16), cloudMat);
+                const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.8, 16, 16), cloudMat);
+                s2.position.set(-0.9, -0.15, 0);
+                s3.position.set(0.9, -0.2, 0);
+                group.add(s1, s2, s3);
+                group.position.set(pos[0], pos[1], pos[2]);
+                group.userData = { speed: 0.004 + idx * 0.001, baseX: pos[0] };
+                scene.add(group);
+                decorClouds.push(group);
+            });
+        }
+
+        function updateCameraPosition() {
+            const isMobile = window.innerWidth < 640;
+            const dist = isMobile ? targetCameraZ + 3.8 : targetCameraZ;
+            camera.position.x = Math.sin(cameraAngleY) * dist * Math.cos(cameraAngleX);
+            camera.position.y = Math.sin(cameraAngleX) * dist + 1.4;
+            camera.position.z = Math.cos(cameraAngleY) * dist * Math.cos(cameraAngleX);
+            // Hướng tâm nhìn lên cao một chút để toàn bộ vật thể 3D hạ thấp xuống dưới khung chữ phía trên
+            camera.lookAt(0, 0.9, 0);
+        }
+
+        /**
+         * ============================================================================
+         * 5. TẠO MÔ HÌNH 3D CHO HỘP QUÀ & 6 LOẠI ĐỒ VẬT / CON VẬT
+         * ============================================================================
+         */
+        function createGiftBoxMesh(colorConfig, boxIndex) {
+            const group = new THREE.Group();
+
+            // Thân hộp quà
+            const bodyGeo = new THREE.BoxGeometry(2.1, 1.8, 2.1);
+            const bodyMat = new THREE.MeshStandardMaterial({ color: colorConfig.box, roughness: 0.35 });
+            const body = new THREE.Mesh(bodyGeo, bodyMat);
+            body.castShadow = true;
+            body.receiveShadow = true;
+            group.add(body);
+
+            // Ruy băng dọc & ngang quanh thân hộp
+            const ribMat = new THREE.MeshStandardMaterial({ color: colorConfig.ribbon, roughness: 0.3 });
+            const rib1 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.84, 2.16), ribMat);
+            const rib2 = new THREE.Mesh(new THREE.BoxGeometry(2.16, 1.84, 0.38), ribMat);
+            group.add(rib1, rib2);
+
+            // Nhóm nắp hộp quà (có thể mở bật lên)
+            const lidGroup = new THREE.Group();
+            lidGroup.position.set(0, 1.0, 0);
+
+            const lid = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.42, 2.3), bodyMat);
+            lid.castShadow = true;
+            const lidRib1 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.45, 2.34), ribMat);
+            const lidRib2 = new THREE.Mesh(new THREE.BoxGeometry(2.34, 0.45, 0.4), ribMat);
+
+            // Chiếc nơ 3D xinh xắn trên đỉnh nắp
+            const bowLeft = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.12, 12, 24), ribMat);
+            bowLeft.position.set(-0.32, 0.35, 0);
+            bowLeft.rotation.y = 0.3;
+
+            const bowRight = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.12, 12, 24), ribMat);
+            bowRight.position.set(0.32, 0.35, 0);
+            bowRight.rotation.y = -0.3;
+
+            const bowCenter = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 16), ribMat);
+            bowCenter.position.set(0, 0.32, 0);
+
+            lidGroup.add(lid, lidRib1, lidRib2, bowLeft, bowRight, bowCenter);
+            group.add(lidGroup);
+
+            // Vòng sáng dưới chân hộp nếu bé đã mở xong
+            const ringGeo = new THREE.RingGeometry(1.3, 1.55, 32);
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0xfde047, side: THREE.DoubleSide, visible: false });
+            const doneRing = new THREE.Mesh(ringGeo, ringMat);
+            doneRing.rotation.x = -Math.PI / 2;
+            doneRing.position.y = -0.92;
+            group.add(doneRing);
+
+            group.userData = {
+                type: 'GIFT_BOX',
+                boxIndex: boxIndex,
+                lidGroup: lidGroup,
+                doneRing: doneRing,
+                baseY: -1.0
+            };
+
+            return group;
+        }
+
+        // Tạo mô hình 3D đáng yêu cho từng loại đối tượng (Táo, Hoa, Ô tô, Cá, Gà, Bướm)
+        function create3DObjectModel(itemType) {
+            const group = new THREE.Group();
+
+            if (itemType === 'apple') {
+                // Quả táo đỏ 3D căng mọng + cuống + lá xanh
+                const appleBody = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.68, 24, 24),
+                    new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.25 })
+                );
+                appleBody.scale.set(1.05, 0.95, 1.05);
+                appleBody.castShadow = true;
+
+                const stem = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.06, 0.08, 0.35, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x78350f })
+                );
+                stem.position.y = 0.68;
+
+                const leaf = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.22, 12, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x22c55e })
+                );
+                leaf.scale.set(1.4, 0.35, 0.7);
+                leaf.position.set(0.22, 0.72, 0);
+                leaf.rotation.z = 0.4;
+
+                group.add(appleBody, stem, leaf);
+            } else if (itemType === 'flower') {
+                // Bông hoa 3D 6 cánh vàng rực + nhụy cam
+                const center = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.32, 16, 16),
+                    new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+                );
+                group.add(center);
+
+                const petalMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 });
+                for (let i = 0; i < 6; i++) {
+                    const angle = (i / 6) * Math.PI * 2;
+                    const petal = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), petalMat);
+                    petal.scale.set(1, 1, 0.45);
+                    petal.position.set(Math.cos(angle) * 0.48, Math.sin(angle) * 0.48, 0);
+                    petal.castShadow = true;
+                    group.add(petal);
+                }
+            } else if (itemType === 'car') {
+                // Ô tô đồ chơi 3D dễ thương
+                const chassis = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.35, 0.45, 0.8),
+                    new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.3 })
+                );
+                chassis.castShadow = true;
+
+                const cabin = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.75, 0.4, 0.72),
+                    new THREE.MeshStandardMaterial({ color: 0x93c5fd, roughness: 0.2 })
+                );
+                cabin.position.set(-0.05, 0.4, 0);
+
+                const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+                const wheelGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.16, 16);
+                wheelGeo.rotateX(Math.PI / 2);
+
+                const wPositions = [[-0.4, -0.22, 0.42], [0.4, -0.22, 0.42], [-0.4, -0.22, -0.42], [0.4, -0.22, -0.42]];
+                wPositions.forEach(p => {
+                    const w = new THREE.Mesh(wheelGeo, wheelMat);
+                    w.position.set(p[0], p[1], p[2]);
+                    group.add(w);
+                });
+
+                group.add(chassis, cabin);
+            } else if (itemType === 'fish') {
+                // Bạn cá vàng 3D béo tròn
+                const body = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.6, 20, 20),
+                    new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 })
+                );
+                body.scale.set(1.25, 0.85, 0.65);
+                body.castShadow = true;
+
+                const tail = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.42, 0.55, 16),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15 })
+                );
+                tail.rotation.z = -Math.PI / 2;
+                tail.position.set(-0.82, 0, 0);
+
+                const eye = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.1, 12, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x0f172a })
+                );
+                eye.position.set(0.45, 0.15, 0.32);
+
+                group.add(body, tail, eye);
+            } else if (itemType === 'chick') {
+                // Bạn gà con 3D vàng ươm
+                const body = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.55, 20, 20),
+                    new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.4 })
+                );
+                body.castShadow = true;
+
+                const head = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.38, 18, 18),
+                    new THREE.MeshStandardMaterial({ color: 0xfef08a })
+                );
+                head.position.set(0.18, 0.58, 0);
+
+                const beak = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.12, 0.25, 12),
+                    new THREE.MeshStandardMaterial({ color: 0xf97316 })
+                );
+                beak.rotation.z = -Math.PI / 2;
+                beak.position.set(0.58, 0.55, 0);
+
+                const comb = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.13, 12, 12),
+                    new THREE.MeshStandardMaterial({ color: 0xef4444 })
+                );
+                comb.position.set(0.15, 0.96, 0);
+
+                group.add(body, head, beak, comb);
+            } else {
+                // Bạn bướm 3D đôi cánh rực rỡ
+                const body = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.1, 0.1, 0.85, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x4c1d95 })
+                );
+                const wingMat = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.3 });
+                const wing1 = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 16), wingMat);
+                wing1.scale.set(1.1, 1.2, 0.18);
+                wing1.position.set(-0.45, 0.12, 0);
+
+                const wing2 = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 16), wingMat);
+                wing2.scale.set(1.1, 1.2, 0.18);
+                wing2.position.set(0.45, 0.12, 0);
+
+                group.add(body, wing1, wing2);
+            }
+
+            // Vòng hào quang phát sáng khi bé chạm đếm
+            const glowRing = new THREE.Mesh(
+                new THREE.TorusGeometry(0.85, 0.08, 12, 32),
+                new THREE.MeshBasicMaterial({ color: 0xfde047, visible: false })
+            );
+            group.add(glowRing);
+            group.userData.glowRing = glowRing;
+
+            return group;
+        }
+
+        /**
+         * ============================================================================
+         * 6. QUẢN LÝ DỮ LIỆU 6 HỘP QUÀ & CẢNH 3D
+         * ============================================================================
+         */
+        function generateBoxesData() {
+            // Tạo 6 số lượng ngẫu nhiên không trùng lặp trong phạm vi 1..maxNumberRange
+            const pool = [];
+            for (let n = 1; n <= maxNumberRange; n++) pool.push(n);
+            pool.sort(() => Math.random() - 0.5);
+            const selectedQuantities = pool.slice(0, 6);
+
+            const shuffledItems = [...FAMILIAR_ITEMS_3D].sort(() => Math.random() - 0.5);
+
+            boxesData = shuffledItems.map((item, idx) => ({
+                id: idx,
+                colorConfig: GIFT_BOX_COLORS[idx],
+                item: item,
+                quantity: selectedQuantities[idx],
+                completed: false
+            }));
+        }
+
+        function clearSceneObjects() {
+            giftMeshes.forEach(m => scene.remove(m));
+            giftMeshes = [];
+            itemMeshes.forEach(m => scene.remove(m));
+            itemMeshes = [];
+            if (openedBoxGroup) {
+                scene.remove(openedBoxGroup);
+                openedBoxGroup = null;
+            }
+            document.getElementById('floating-labels-layer').innerHTML = '';
+        }
+
+        // Hiển thị 6 hộp quà 3D xếp thành 2 hàng x 3 cột trên bãi cỏ
+        function showGiftBoxesGrid3D() {
+            sceneMode = 'GRID';
+            clearSceneObjects();
+            cameraAngleY = 0;
+            cameraAngleX = 0.28;
+            targetCameraZ = 13.5;
+
+            document.getElementById('opened-controls').classList.add('hidden');
+            document.getElementById('level3-quiz-area').classList.add('hidden');
+            document.getElementById('hud-counter-box').classList.add('hidden');
+            document.getElementById('object-title-pill').classList.add('hidden');
+
+            const cols = 3;
+            const spacingX = 3.8;
+            const spacingZ = 3.6;
+
+            boxesData.forEach((box, idx) => {
+                const mesh = createGiftBoxMesh(box.colorConfig, idx);
+                const r = Math.floor(idx / cols);
+                const c = idx % cols;
+                mesh.position.set(
+                    (c - 1) * spacingX,
+                    -1.0,
+                    (r - 0.5) * spacingZ
+                );
+                if (box.completed) {
+                    mesh.userData.doneRing.material.visible = true;
+                }
+                scene.add(mesh);
+                giftMeshes.push(mesh);
+            });
+        }
+
+        // Mở hộp quà 3D và phóng các đối tượng 3D (từ 1 đến 10) bay lên đẹp mắt
+        function openGiftBox3D(boxIndex) {
+            clearTimeout(autoDemoTimer);
+            playBoxOpenSound();
+
+            sceneMode = 'OPENED';
+            activeBoxIndex = boxIndex;
+            currentCount = 0;
+            clearSceneObjects();
+
+            cameraAngleY = 0;
+            cameraAngleX = 0.24;
+            targetCameraZ = 15.2;
+
+            const box = boxesData[boxIndex];
+
+            // Cập nhật HUD
+            document.getElementById('opened-controls').classList.remove('hidden');
+            document.getElementById('level3-quiz-area').classList.add('hidden');
+            document.getElementById('hud-counter-box').classList.remove('hidden');
+            document.getElementById('count-display').textContent = '0';
+
+            const pill = document.getElementById('object-title-pill');
+            pill.textContent = `Bên trong có: ${box.item.plural}`;
+            pill.classList.remove('hidden');
+            // Đặt chiếc hộp quà đã mở nắp ở phía dưới cùng, gọn gàng không che vật thể
+            openedBoxGroup = createGiftBoxMesh(box.colorConfig, boxIndex);
+            openedBoxGroup.position.set(0, -1.9, 2.6);
+            openedBoxGroup.scale.set(0.68, 0.68, 0.68);
+            // Bật nắp hộp quà nghiêng về phía sau
+            openedBoxGroup.userData.lidGroup.position.set(0, 1.35, -0.95);
+            openedBoxGroup.userData.lidGroup.rotation.x = -0.85;
+            scene.add(openedBoxGroup);
+
+            // Sắp xếp tối đa 10 đối tượng 3D vào vùng trung tâm thông thoáng (không chạm thanh chữ trên hay nút dưới)
+            const total = box.quantity;
+            const topRowCount = total <= 5 ? total : Math.ceil(total / 2);
+            const bottomRowCount = total - topRowCount;
+
+            for (let i = 0; i < total; i++) {
+                const objMesh = create3DObjectModel(box.item.id);
+                const isTopRow = i < topRowCount;
+                const rowCount = isTopRow ? topRowCount : bottomRowCount;
+                const colIdx = isTopRow ? i : (i - topRowCount);
+
+                const spacingX = rowCount >= 5 ? 2.45 : 2.75;
+                const targetX = (colIdx - (rowCount - 1) / 2) * spacingX;
+                // Hạ thấp độ cao 2 hàng đối tượng để chừa khoảng trống lớn cho con số to phía trên và tránh khung chữ header
+                const targetY = total <= 5 ? 0.35 : (isTopRow ? 1.55 : -0.75);
+                const targetZ = 0;
+
+                // Bắt đầu từ trong hộp quà và bay vút lên vị trí đích
+                objMesh.position.set(0, -1.6, 2.4);
+                objMesh.scale.set(0.01, 0.01, 0.01);
+
+                objMesh.userData = {
+                    type: 'COUNT_ITEM',
+                    itemIndex: i,
+                    counted: false,
+                    assignedNumber: 0,
+                    targetPos: new THREE.Vector3(targetX, targetY, targetZ),
+                    spawnDelay: i * 0.08,
+                    spawnProgress: 0,
+                    bouncePhase: i * 0.7,
+                    glowRing: objMesh.userData.glowRing
+                };
+
+                scene.add(objMesh);
+                itemMeshes.push(objMesh);
+            }
+
+            // Hướng dẫn theo 3 mức độ
+            if (currentLevel === 1) {
+                setInstruction(`Oa! Trong hộp quà có ${box.item.plural}. Bé hãy quan sát và nghe cô đếm từ 1 nhé!`, true);
+                runLevel1AutoCount(box);
+            } else if (currentLevel === 2) {
+                setInstruction(`Oa! Trong hộp quà có ${box.item.plural}. Bé hãy chạm vào từng ${box.item.singular} 3D để đếm nhé!`, true);
+            } else if (currentLevel === 3) {
+                setInstruction(`Bé hãy chạm vào từng ${box.item.singular} 3D để đếm xem có tất cả bao nhiêu nhé!`, true);
+            }
+        }
+
+        // Mức độ 1: Tự động đếm mẫu từng đối tượng 3D
+        function runLevel1AutoCount(box) {
+            let step = 0;
+            function nextStep() {
+                if (sceneMode !== 'OPENED' || activeBoxIndex === null) return;
+                if (step >= box.quantity) {
+                    box.completed = true;
+                    playSuccessFanfare();
+                    launchConfetti();
+                    setInstruction(`Có tất cả ${NUMBER_WORDS[box.quantity].toLowerCase()} ${box.item.plural}. Bé giỏi quá!`, true);
+                    return;
+                }
+                countItem3D(step, false);
+                step++;
+                autoDemoTimer = setTimeout(nextStep, 1250);
+            }
+            autoDemoTimer = setTimeout(nextStep, 1300);
+        }
+
+        // Thực hiện đếm một đối tượng 3D (Mức 1, 2, 3)
+        function countItem3D(itemIdx, isInteractive) {
+            const mesh = itemMeshes[itemIdx];
+            if (!mesh) return;
+
+            if (mesh.userData.counted) {
+                if (isInteractive) {
+                    playPopSound(mesh.userData.assignedNumber);
+                    speakVietnamese(`Bạn này là số ${NUMBER_WORDS[mesh.userData.assignedNumber].toLowerCase()} rồi bé nhé!`);
+                }
+                return;
+            }
+
+            const box = boxesData[activeBoxIndex];
+            currentCount++;
+            mesh.userData.counted = true;
+            mesh.userData.assignedNumber = currentCount;
+            mesh.userData.glowRing.material.visible = true;
+
+            // Cập nhật số trên HUD
+            document.getElementById('count-display').textContent = currentCount;
+
+            // Tạo nhãn số nổi bật gắn theo vật thể 3D
+            createFloatingNumberTag(itemIdx, currentCount);
+
+            // Âm thanh vui nhộn & đọc số tiếng Việt từ 1 đến 10
+            playPopSound(currentCount);
+            speakVietnamese(NUMBER_WORDS[currentCount], 0.96, 1.2);
+
+            // Kiểm tra khi bé đã đếm xong toàn bộ số lượng
+            if (isInteractive && currentCount === box.quantity) {
+                setTimeout(() => {
+                    if (currentLevel === 2) {
+                        box.completed = true;
+                        playSuccessFanfare();
+                        launchConfetti();
+                        const praise = PRAISES[Math.floor(Math.random() * PRAISES.length)];
+                        setInstruction(`${praise} Có tất cả ${NUMBER_WORDS[box.quantity].toLowerCase()} ${box.item.plural}!`, true);
+                    } else if (currentLevel === 3) {
+                        showLevel3Quiz(box);
+                    }
+                }, 850);
+            }
+        }
+
+        function createFloatingNumberTag(itemIdx, numberValue) {
+            const layer = document.getElementById('floating-labels-layer');
+            const tag = document.createElement('div');
+            tag.id = `float-tag-${itemIdx}`;
+            // Kích thước con số rất lớn, nổi bật với viền trắng dày và nền đỏ cam rực rỡ
+            tag.className = 'floating-number-tag number-badge w-16 h-16 md:w-20 md:h-20 rounded-full bg-gradient-to-b from-rose-500 to-red-600 text-white font-extrabold text-4xl md:text-5xl border-4 border-white ring-4 ring-amber-300 shadow-2xl flex items-center justify-center';
+            tag.textContent = numberValue;
+            layer.appendChild(tag);
+        }
+
+        // Cập nhật tọa độ nhãn số 2D nằm cao hẳn phía trên đỉnh vật thể 3D mỗi khung hình
+        function updateFloatingLabels() {
+            if (sceneMode !== 'OPENED') return;
+            itemMeshes.forEach((mesh, idx) => {
+                if (!mesh.userData.counted) return;
+                const tag = document.getElementById(`float-tag-${idx}`);
+                if (!tag) return;
+
+                const worldPos = mesh.position.clone();
+                // Nâng cao vị trí số lên hẳn phía trên đỉnh đối tượng 3D để không che khuất hình ảnh
+                worldPos.y += 1.65;
+                worldPos.project(camera);
+
+                const x = (worldPos.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-(worldPos.y * 0.5) + 0.5) * window.innerHeight;
+                tag.style.left = `${x}px`;
+                tag.style.top = `${y}px`;
+            });
+        }
+
+        /**
+         * ============================================================================
+         * 7. MỨC ĐỘ 3: CÂU HỎI CHỌN THẺ SỐ TỪ 1 ĐẾN 10
+         * ============================================================================
+         */
+        function showLevel3Quiz(box) {
+            const quizArea = document.getElementById('level3-quiz-area');
+            const quizText = document.getElementById('quiz-question-text');
+            const optionsContainer = document.getElementById('quiz-options');
+
+            quizArea.classList.remove('hidden');
+            const qText = `Đố bé có tất cả bao nhiêu ${box.item.plural}? Bé hãy chọn thẻ số đúng nhé!`;
+            quizText.textContent = qText;
+            setInstruction(qText, true);
+
+            const correct = box.quantity;
+            const choices = new Set([correct]);
+            while (choices.size < 4) {
+                const rand = Math.floor(Math.random() * maxNumberRange) + 1;
+                choices.add(rand);
+            }
+            const shuffledChoices = Array.from(choices).sort(() => Math.random() - 0.5);
+
+            optionsContainer.innerHTML = '';
+            shuffledChoices.forEach(num => {
+                const btn = document.createElement('button');
+                btn.className = 'kid-btn w-16 h-16 md:w-20 md:h-20 bg-white hover:bg-amber-100 border-4 border-sky-400 rounded-3xl text-3xl md:text-4xl font-extrabold text-sky-900 flex items-center justify-center cursor-pointer shadow-md';
+                btn.textContent = num;
+                btn.onclick = () => checkLevel3Answer(num, correct, btn, box);
+                optionsContainer.appendChild(btn);
+            });
+        }
+
+        function checkLevel3Answer(selected, correct, btnElement, box) {
+            if (selected === correct) {
+                btnElement.classList.remove('bg-white', 'border-sky-400', 'text-sky-900');
+                btnElement.classList.add('bg-emerald-500', 'border-emerald-200', 'text-white', 'scale-110');
+                box.completed = true;
+                playSuccessFanfare();
+                launchConfetti();
+
+                const praise = PRAISES[Math.floor(Math.random() * PRAISES.length)];
+                setInstruction(`${praise} Đúng là số ${NUMBER_WORDS[correct].toLowerCase()}, có ${NUMBER_WORDS[correct].toLowerCase()} ${box.item.plural}!`, true);
+
+                const allBtns = document.getElementById('quiz-options').querySelectorAll('button');
+                allBtns.forEach(b => b.disabled = true);
+            } else {
+                playGentleTryAgain();
+                btnElement.classList.add('bg-amber-100', 'opacity-70');
+                speakVietnamese(`Đó là số ${NUMBER_WORDS[selected].toLowerCase()}. Bé thử đếm lại và chọn thẻ số khác nhé!`);
+            }
+        }
+
+        /**
+         * ============================================================================
+         * 8. TƯƠNG TÁC CHẠM RAYCASTER 3D & XOAY CAMERA
+         * ============================================================================
+         */
+        function onPointerDown(e) {
+            isDragging = true;
+            dragMoved = false;
+            prevPointer = { x: e.clientX, y: e.clientY };
+        }
+
+        function onPointerMove(e) {
+            if (!isDragging) return;
+            const dx = e.clientX - prevPointer.x;
+            const dy = e.clientY - prevPointer.y;
+            if (Math.abs(dx) > 5 || Math.abs(dy) > 5) {
+                dragMoved = true;
+            }
+            cameraAngleY -= dx * 0.006;
+            cameraAngleY = Math.max(-0.65, Math.min(0.65, cameraAngleY));
+            cameraAngleX += dy * 0.004;
+            cameraAngleX = Math.max(0.08, Math.min(0.55, cameraAngleX));
+            prevPointer = { x: e.clientX, y: e.clientY };
+            updateCameraPosition();
+        }
+
+        function onPointerUp(e) {
+            if (!isDragging) return;
+            isDragging = false;
+
+            // Nếu người dùng chạm (không phải kéo xoay camera) thì kiểm tra vật thể 3D được chạm
+            if (!dragMoved) {
+                handle3DTap(e.clientX, e.clientY);
+            }
+        }
+
+        function handle3DTap(clientX, clientY) {
+            pointer.x = (clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(pointer, camera);
+
+            if (sceneMode === 'GRID') {
+                const intersects = raycaster.intersectObjects(giftMeshes, true);
+                if (intersects.length > 0) {
+                    let obj = intersects[0].object;
+                    while (obj.parent && obj.userData.type !== 'GIFT_BOX') {
+                        obj = obj.parent;
+                    }
+                    if (obj.userData.type === 'GIFT_BOX') {
+                        openGiftBox3D(obj.userData.boxIndex);
+                    }
+                }
+            } else if (sceneMode === 'OPENED' && currentLevel !== 1) {
+                const intersects = raycaster.intersectObjects(itemMeshes, true);
+                if (intersects.length > 0) {
+                    let obj = intersects[0].object;
+                    while (obj.parent && obj.userData.type !== 'COUNT_ITEM') {
+                        obj = obj.parent;
+                    }
+                    if (obj.userData.type === 'COUNT_ITEM') {
+                        countItem3D(obj.userData.itemIndex, true);
+                    }
+                }
+            }
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            updateCameraPosition();
+        }
+
+        /**
+         * ============================================================================
+         * 9. VÒNG LẶP HOẠT HỌA 3D (ANIMATION LOOP)
+         * ============================================================================
+         */
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsed = clock.getElapsedTime();
+            const delta = clock.getDelta();
+
+            // Mây trôi nhẹ nhàng
+            decorClouds.forEach(c => {
+                c.position.x = c.userData.baseX + Math.sin(elapsed * 0.4 + c.userData.baseX) * 0.8;
+            });
+
+            // Hoạt họa 6 hộp quà 3D nhún nhảy mời gọi
+            if (sceneMode === 'GRID') {
+                giftMeshes.forEach((box, idx) => {
+                    box.position.y = box.userData.baseY + Math.sin(elapsed * 2.5 + idx) * 0.1;
+                    box.rotation.y = Math.sin(elapsed * 1.4 + idx) * 0.12;
+                });
+            }
+
+            // Hoạt họa các đối tượng 3D khi mở hộp
+            if (sceneMode === 'OPENED') {
+                itemMeshes.forEach((item) => {
+                    // Hiệu ứng bay từ trong hộp ra vị trí hiển thị
+                    if (item.userData.spawnDelay > 0) {
+                        item.userData.spawnDelay -= 0.016;
+                        return;
+                    }
+                    if (item.userData.spawnProgress < 1) {
+                        item.userData.spawnProgress = Math.min(1, item.userData.spawnProgress + 0.055);
+                        const t = 1 - Math.pow(1 - item.userData.spawnProgress, 3); // EaseOutCubic
+                        item.position.lerpVectors(new THREE.Vector3(0, -1.2, 2.0), item.userData.targetPos, t);
+                        const s = 0.01 + 0.99 * t;
+                        item.scale.set(s, s, s);
+                    } else {
+                        // Sau khi bay ra, vật thể nhún nhảy và xoay nhẹ 3D
+                        const bounceAmp = item.userData.counted ? 0.18 : 0.08;
+                        const rotSpeed = item.userData.counted ? 2.4 : 0.9;
+                        item.position.y = item.userData.targetPos.y + Math.sin(elapsed * 3.2 + item.userData.bouncePhase) * bounceAmp;
+                        item.rotation.y = Math.sin(elapsed * rotSpeed + item.userData.bouncePhase) * 0.45;
+
+                        if (item.userData.counted) {
+                            const pulse = 1.15 + Math.sin(elapsed * 6) * 0.06;
+                            item.scale.set(pulse, pulse, pulse);
+                            item.userData.glowRing.rotation.z = elapsed * 2;
+                        }
+                    }
+                });
+
+                updateFloatingLabels();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        /**
+         * ============================================================================
+         * 10. ĐIỀU KHIỂN GIAO DIỆN & CHỨC NĂNG PHỤ TRỢ
+         * ============================================================================
+         */
+        function recountCurrentBox3D() {
+            if (activeBoxIndex !== null) {
+                openGiftBox3D(activeBoxIndex);
+            }
+        }
+
+        function backToGiftBoxes3D() {
+            clearTimeout(autoDemoTimer);
+            playPopSound(3);
+            activeBoxIndex = null;
+            showGiftBoxesGrid3D();
+
+            const allDone = boxesData.every(b => b.completed);
+            if (allDone) {
+                playSuccessFanfare();
+                launchConfetti();
+                setInstruction('Chúc mừng bé đã mở hết cả 6 hộp quà 3D! Bé có thể bấm Chơi lại để khám phá thêm nhé!', true);
+            } else {
+                setInstruction('Bé hãy chọn tiếp một hộp quà 3D bí mật khác nhé!', true);
+            }
+        }
+
+        function resetGame3D() {
+            clearTimeout(autoDemoTimer);
+            playPopSound(2);
+            activeBoxIndex = null;
+            generateBoxesData();
+            showGiftBoxesGrid3D();
+            setInstruction(`Bé hãy chạm vào một hộp quà 3D đầy màu sắc để tập đếm từ 1 đến ${maxNumberRange} nhé!`, true);
+        }
+
+        function toggleNumberRange() {
+            playPopSound(4);
+            maxNumberRange = maxNumberRange === 10 ? 5 : 10;
+            document.getElementById('range-label').textContent = maxNumberRange === 10 ? 'Số 1 – 10' : 'Số 1 – 5';
+            resetGame3D();
+        }
+
+        function startGame() {
+            document.getElementById('welcome-overlay').classList.add('hidden');
+            playSuccessFanfare();
+            setInstruction('Chào bé yêu! Bé hãy chạm vào một hộp quà 3D đầy màu sắc để khám phá điều bí mật nhé!', true);
+        }
+
+        function openLevelModal() {
+            playPopSound(2);
+            const modal = document.getElementById('level-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeLevelModal() {
+            playPopSound(2);
+            const modal = document.getElementById('level-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function selectLevel(level) {
+            currentLevel = level;
+            const labels = {
+                1: 'Mức 1: Nghe Đếm',
+                2: 'Mức 2: Bé Tự Đếm',
+                3: 'Mức 3: Chọn Thẻ Số'
+            };
+            document.getElementById('current-level-label').textContent = labels[level];
+            closeLevelModal();
+
+            if (sceneMode === 'OPENED' && activeBoxIndex !== null) {
+                openGiftBox3D(activeBoxIndex);
+            } else {
+                const levelIntro = {
+                    1: 'Mức độ 1: Bé hãy mở hộp quà 3D, quan sát và nghe cô đếm từ 1 đến 10 nhé!',
+                    2: 'Mức độ 2: Bé hãy mở hộp quà và tự chạm vào từng đồ vật 3D để đếm nhé!',
+                    3: 'Mức độ 3: Bé hãy mở hộp quà, tự đếm và chọn thẻ số đúng nhé!'
+                };
+                setInstruction(levelIntro[level], true);
+            }
+        }
+
+        function launchConfetti() {
+            const colors = ['#FF595E', '#FFCA3A', '#8AC926', '#1982C4', '#6A4C93', '#FF99C8'];
+            for (let i = 0; i < 40; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.animationDuration = (Math.random() * 1.5 + 1.5) + 's';
+                conf.style.width = (Math.random() * 8 + 8) + 'px';
+                conf.style.height = (Math.random() * 8 + 8) + 'px';
+                document.body.appendChild(conf);
+                setTimeout(() => conf.remove(), 3000);
+            }
+        }
+
+        // Khởi chạy toàn bộ trò chơi 3D sau khi tải xong trang
+        window.onload = function () {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.getVoices();
+            }
+            initThreeJS();
+            generateBoxesData();
+            showGiftBoxesGrid3D();
+            animate();
+        };
+    </script>
+</body>
+</html>
