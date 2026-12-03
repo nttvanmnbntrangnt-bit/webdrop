@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ghép Cây Táo Đếm Số (1 - 8)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ tròn trịa dễ đọc cho trẻ mầm non -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            font-family: 'Nunito', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            /* Nền bảng xanh lá tươi sáng gợi nhớ mặt bàn học cụ trong hình */
+            background: radial-gradient(circle at 50% 25%, #86EFAC 0%, #4ADE80 45%, #22C55E 100%);
+        }
+
+        /* Hiệu ứng nổi bật khi chọn tán cây hoặc thân cây */
+        .piece-card {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease, box-shadow 0.22s ease;
+        }
+        .piece-card:hover {
+            transform: scale(1.06) translateY(-4px);
+        }
+        .piece-card:active {
+            transform: scale(0.95);
+        }
+        .piece-selected {
+            transform: scale(1.12) translateY(-8px) !important;
+            filter: drop-shadow(0 0 18px rgba(250, 204, 21, 0.98));
+            border-color: #FACC15 !important;
+            background-color: #FEF9C3 !important;
+        }
+
+        /* Hiệu ứng ghép cây hoàn chỉnh bật nảy vui mắt */
+        @keyframes treeBloom {
+            0% { transform: scale(0.75); opacity: 0.5; }
+            65% { transform: scale(1.08); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .tree-completed {
+            animation: treeBloom 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Hiệu ứng lắc nhẹ khi ghép chưa khớp số lượng */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px) rotate(-2deg); }
+            75% { transform: translateX(8px) rotate(2deg); }
+        }
+        .shake-hint {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        /* Hiệu ứng quả táo nảy lên khi chạm vào để đếm */
+        @keyframes applePop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.35); }
+            100% { transform: scale(1.1); }
+        }
+        .apple-counted {
+            animation: applePop 0.35s ease-out forwards;
+        }
+
+        /* Nút nổi 3D thân thiện với trẻ 4-5 tuổi */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col justify-between min-h-screen select-none">
+
+    <!-- Canvas Pháo Giấy Chúc Mừng -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- THANH ĐIỀU KHIỂN TRÊN CÙNG -->
+    <header class="relative z-20 w-full px-3 py-2.5 sm:px-6 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 sm:gap-3">
+            <button id="btn-home" onclick="goHome()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold rounded-2xl px-4 py-2.5 min-h-[56px] flex items-center gap-2 text-base sm:text-lg border-2 border-amber-200 cursor-pointer">
+                <span class="text-2xl">🏠</span>
+                <span>Chọn mức độ</span>
+            </button>
+
+            <button id="btn-replay" onclick="replayRound()" class="hidden btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold rounded-2xl px-4 py-2.5 min-h-[56px] flex items-center gap-2 text-base sm:text-lg border-2 border-sky-200 cursor-pointer">
+                <span class="text-2xl">🔄</span>
+                <span>Chơi lại</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div id="level-badge" class="hidden bg-white/95 backdrop-blur-sm px-4 py-2 rounded-2xl shadow-md border-2 border-emerald-300 text-emerald-900 font-extrabold text-sm sm:text-base md:text-lg">
+                Mức độ 1: Dễ
+            </div>
+
+            <!-- Giỏ táo thành tích -->
+            <div class="bg-white/95 backdrop-blur-sm px-4 py-2 min-h-[56px] rounded-2xl shadow-md border-2 border-rose-300 flex items-center gap-2" title="Giỏ táo thu hoạch">
+                <span class="text-2xl sm:text-3xl">🧺</span>
+                <span id="score-count" class="text-xl sm:text-2xl font-black text-rose-600">0</span>
+            </div>
+
+            <!-- Nút Bật/Tắt Âm Thanh -->
+            <button id="btn-sound" onclick="toggleSound()" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-2xl w-[56px] h-[56px] flex items-center justify-center text-2xl sm:text-3xl border-2 border-emerald-200 cursor-pointer" aria-label="Bật tắt âm thanh">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- BẢNG LỜI HƯỚNG DẪN ĐỒNG BỘ ÂM THANH (KHÔNG DÙNG TỪ "BÉ") -->
+    <div class="relative z-20 w-full max-w-4xl mx-auto px-3 sm:px-4 my-1">
+        <div onclick="repeatSpeech()" class="bg-white/95 backdrop-blur-md rounded-3xl px-4 py-3 sm:px-6 sm:py-3.5 shadow-lg border-4 border-amber-400 flex items-center justify-center gap-3 cursor-pointer hover:bg-amber-50 transition" title="Chạm để nghe lại lời hướng dẫn">
+            <span class="text-3xl sm:text-4xl flex-shrink-0">🍎</span>
+            <p id="instruction-text" class="text-lg sm:text-xl md:text-2xl font-black text-slate-800 text-center leading-snug">
+                Hãy chọn một mức độ từ dễ đến khó để ghép các cây táo nhé!
+            </p>
+            <span class="text-2xl text-amber-500 flex-shrink-0">🔈</span>
+        </div>
+    </div>
+
+    <!-- KHU VỰC NỘI DUNG CHÍNH -->
+    <main class="relative z-10 flex-1 w-full max-w-6xl mx-auto px-3 sm:px-4 pb-5 flex flex-col items-center justify-center">
+
+        <!-- MÀN HÌNH 1: CHỌN MỨC ĐỘ TỪ DỄ ĐẾN KHÓ (TRẺ 4–5 TUỔI) -->
+        <section id="screen-menu" class="w-full flex flex-col items-center justify-center py-2">
+            <div class="text-center mb-5 sm:mb-7">
+                <div class="inline-block bg-gradient-to-r from-rose-500 via-amber-400 to-lime-500 p-1.5 rounded-3xl shadow-xl">
+                    <div class="bg-white rounded-[20px] px-6 py-3 sm:px-10 sm:py-4">
+                        <h1 class="text-3xl sm:text-5xl font-black text-emerald-700 tracking-wide">
+                            🌳 GHÉP CÂY TÁO 🍎
+                        </h1>
+                    </div>
+                </div>
+                <p class="text-emerald-950 font-extrabold text-base sm:text-lg bg-white/90 inline-block px-5 py-1 rounded-full mt-2 shadow-sm">
+                    Đếm số quả táo trên tán cây và ghép đúng với thân cây mang chữ số!
+                </p>
+            </div>
+
+            <!-- 3 Mức độ từ Dễ -> Vừa -> Khó -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 w-full max-w-5xl">
+                <!-- Mức độ 1: DỄ -->
+                <button onclick="startLevel(1)" class="btn-3d bg-gradient-to-b from-lime-400 to-emerald-600 hover:from-lime-300 hover:to-emerald-500 text-white rounded-3xl p-6 border-4 border-white flex flex-col items-center text-center cursor-pointer group">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-full flex items-center justify-center text-4xl sm:text-5xl shadow-inner mb-3 group-hover:scale-110 transition">
+                        🌱
+                    </div>
+                    <span class="bg-emerald-900/40 px-4 py-1 rounded-full text-sm sm:text-base font-extrabold mb-2">MỨC ĐỘ 1 • DỄ</span>
+                    <h2 class="text-2xl sm:text-3xl font-black mb-2">Vườn Táo Nhỏ (1 – 3)</h2>
+                    <p class="text-emerald-50 font-bold text-base sm:text-lg">
+                        Làm quen với 3 cây táo mang số 1, 2, 3. Chạm vào từng quả táo để nghe đếm số!
+                    </p>
+                </button>
+
+                <!-- Mức độ 2: TRUNG BÌNH -->
+                <button onclick="startLevel(2)" class="btn-3d bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-white rounded-3xl p-6 border-4 border-white flex flex-col items-center text-center cursor-pointer group">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-full flex items-center justify-center text-4xl sm:text-5xl shadow-inner mb-3 group-hover:scale-110 transition">
+                        🌳
+                    </div>
+                    <span class="bg-orange-900/40 px-4 py-1 rounded-full text-sm sm:text-base font-extrabold mb-2">MỨC ĐỘ 2 • VỪA</span>
+                    <h2 class="text-2xl sm:text-3xl font-black mb-2">Khu Vườn Xanh (1 – 5)</h2>
+                    <p class="text-amber-50 font-bold text-base sm:text-lg">
+                        Đếm và ghép 4 cây táo trong phạm vi từ 1 đến 5 quả táo đỏ!
+                    </p>
+                </button>
+
+                <!-- Mức độ 3: KHÓ -->
+                <button onclick="startLevel(3)" class="btn-3d bg-gradient-to-b from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 text-white rounded-3xl p-6 border-4 border-white flex flex-col items-center text-center cursor-pointer group">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-full flex items-center justify-center text-4xl sm:text-5xl shadow-inner mb-3 group-hover:scale-110 transition">
+                        👑
+                    </div>
+                    <span class="bg-red-950/40 px-4 py-1 rounded-full text-sm sm:text-base font-extrabold mb-2">MỨC ĐỘ 3 • KHÓ</span>
+                    <h2 class="text-2xl sm:text-3xl font-black mb-2">Vườn Táo Bội Thu (4 – 8)</h2>
+                    <p class="text-rose-50 font-bold text-base sm:text-lg">
+                        Thử thách đếm nhiều quả táo (từ 4 đến 8) và ghép đúng thân cây tương ứng!
+                    </p>
+                </button>
+            </div>
+        </section>
+
+        <!-- MÀN HÌNH 2: BÀN CHƠI GHÉP TÁN CÂY VÀ THÂN CÂY -->
+        <section id="screen-play" class="hidden w-full flex-col items-center justify-between gap-4">
+
+            <!-- HÀNG TRÊN: CÁC TÁN CÂY XANH CÓ QUẢ TÁO ĐỎ (VỊ TRÍ GHÉP CÂY) -->
+            <div class="w-full max-w-5xl bg-emerald-900/20 backdrop-blur-sm rounded-[32px] p-3 sm:p-5 border-4 border-white/60 shadow-inner">
+                <div class="flex items-center justify-between px-2 mb-2">
+                    <span class="text-white font-extrabold text-base sm:text-lg drop-shadow">
+                        🍏 Hàng trên: Tán cây táo (Chạm vào quả táo để đếm hoặc chọn tán cây)
+                    </span>
+                    <span id="progress-badge" class="bg-white text-emerald-800 font-black px-3.5 py-1 rounded-full text-sm sm:text-base shadow">
+                        Đã ghép: 0/3 cây
+                    </span>
+                </div>
+
+                <div id="canopies-area" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-5 justify-items-center">
+                    <!-- Các tán cây (và cây hoàn chỉnh sau khi ghép) sẽ hiển thị ở đây -->
+                </div>
+            </div>
+
+            <!-- HÀNG DƯỚI: CÁC THÂN CÂY GỖ MANG CHỮ SỐ 1 - 8 -->
+            <div class="w-full max-w-5xl bg-white/90 backdrop-blur-md rounded-[32px] p-4 sm:p-5 shadow-xl border-4 border-amber-200 flex flex-col items-center">
+                <div class="w-full flex items-center justify-between mb-2 px-2">
+                    <span class="text-base sm:text-lg font-extrabold text-amber-900 flex items-center gap-2">
+                        <span>🪵</span>
+                        <span>Hàng dưới: Chọn thân cây có chữ số tương ứng để ghép lên tán cây nhé!</span>
+                    </span>
+                </div>
+
+                <div id="trunks-tray" class="w-full min-h-[145px] sm:min-h-[165px] flex flex-wrap items-center justify-center gap-4 sm:gap-7 py-1">
+                    <!-- Các thân cây số 1..8 hiển thị ở đây -->
+                </div>
+
+                <!-- Bảng Chúc Mừng Hoàn Thành Lượt Chơi -->
+                <div id="round-complete-panel" class="hidden w-full mt-3 pt-3 border-t-2 border-emerald-200 flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <div class="bg-gradient-to-r from-emerald-500 to-lime-500 text-white px-6 py-3 rounded-2xl text-xl sm:text-2xl font-black shadow-md text-center">
+                        🎉 Xuất sắc! Tất cả các cây táo đã được ghép hoàn chỉnh!
+                    </div>
+                    <button onclick="nextRound()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-black rounded-2xl px-6 py-3.5 min-h-[60px] text-lg sm:text-xl border-2 border-amber-200 flex items-center gap-2 cursor-pointer">
+                        <span>➡️</span>
+                        <span>Chơi lượt tiếp theo</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ÂM THANH RÕ RÀNG & GIỌNG ĐỌC TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ")
+           ========================================================================= */
+        const SoundSystem = {
+            enabled: true,
+            audioCtx: null,
+            vietnameseVoice: null,
+            lastText: "Hãy chọn một mức độ từ dễ đến khó để ghép các cây táo nhé!",
+
+            init() {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext && !this.audioCtx) {
+                    this.audioCtx = new AudioContext();
+                }
+
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.vietnameseVoice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Google') || v.name.includes('HoaiMy') || v.name.includes('Linh') || v.name.includes('Female')))
+                                            || voices.find(v => v.lang.includes('vi'));
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            },
+
+            resume() {
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            speak(text, updateBanner = true) {
+                this.lastText = text;
+                if (updateBanner) {
+                    const banner = document.getElementById('instruction-text');
+                    if (banner) banner.textContent = text;
+                }
+
+                if (!this.enabled || !('speechSynthesis' in window)) return;
+
+                try {
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(text);
+                    utter.lang = 'vi-VN';
+                    if (this.vietnameseVoice) utter.voice = this.vietnameseVoice;
+                    utter.rate = 0.92; // Tốc độ rõ ràng, rành mạch cho trẻ 4-5 tuổi
+                    utter.pitch = 1.12;
+                    utter.volume = 1.0;
+                    window.speechSynthesis.speak(utter);
+                } catch (e) {
+                    console.warn("Speech error:", e);
+                }
+            },
+
+            // Tiếng chạm chọn mảnh ghép vui tai
+            playSelectTone() {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(480, this.audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(720, this.audioCtx.currentTime + 0.14);
+
+                gain.gain.setValueAtTime(0.28, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.audioCtx.currentTime + 0.14);
+
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + 0.14);
+            },
+
+            // Tiếng chuông đếm từng quả táo (cao độ tăng dần theo số đếm)
+            playCountBell(num) {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+
+                const notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50, 1174.66, 1318.51];
+                const freq = notes[(num - 1) % notes.length];
+
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+
+                gain.gain.setValueAtTime(0.32, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.35);
+
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + 0.35);
+            },
+
+            // Giai điệu ghép cây thành công
+            playMatchSuccess() {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+
+                const notes = [523.25, 659.25, 783.99];
+                notes.forEach((freq, i) => {
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    const t = this.audioCtx.currentTime + i * 0.09;
+                    osc.frequency.setValueAtTime(freq, t);
+
+                    gain.gain.setValueAtTime(0.28, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.3);
+                });
+            },
+
+            // Âm thanh trầm ấm khi ghép chưa khớp (nhẹ nhàng, không gây giật mình)
+            playGentleRetry() {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, this.audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(230, this.audioCtx.currentTime + 0.25);
+
+                gain.gain.setValueAtTime(0.22, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.25);
+
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + 0.25);
+            },
+
+            // Nhạc chúc mừng hoàn thành tất cả các cây
+            playWinFanfare() {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+
+                const melody = [523.25, 659.25, 783.99, 1046.50];
+                melody.forEach((freq, i) => {
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    const t = this.audioCtx.currentTime + i * 0.12;
+                    osc.frequency.setValueAtTime(freq, t);
+
+                    gain.gain.setValueAtTime(0.28, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.42);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. HÌNH VẼ SVG TÁN CÂY TÁO & THÂN CÂY GỖ (MÔ PHỎNG SÁT HÌNH ẢNH)
+           ========================================================================= */
+        const NUMBER_WORDS = ["", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám"];
+
+        // Tọa độ sắp xếp 1 đến 8 quả táo đỏ cân đối trên tán cây 5 thùy xanh lá
+        const APPLE_LAYOUTS = {
+            1: [{ x: 80, y: 74 }],
+            2: [{ x: 64, y: 70 }, { x: 96, y: 82 }],
+            3: [{ x: 80, y: 54 }, { x: 60, y: 86 }, { x: 100, y: 86 }],
+            4: [{ x: 62, y: 58 }, { x: 98, y: 58 }, { x: 62, y: 92 }, { x: 98, y: 92 }],
+            5: [{ x: 80, y: 46 }, { x: 52, y: 70 }, { x: 108, y: 70 }, { x: 62, y: 100 }, { x: 98, y: 100 }],
+            6: [{ x: 62, y: 50 }, { x: 98, y: 50 }, { x: 48, y: 78 }, { x: 80, y: 78 }, { x: 112, y: 78 }, { x: 80, y: 106 }],
+            7: [{ x: 62, y: 46 }, { x: 98, y: 46 }, { x: 46, y: 74 }, { x: 80, y: 74 }, { x: 114, y: 74 }, { x: 60, y: 102 }, { x: 100, y: 102 }],
+            8: [{ x: 62, y: 44 }, { x: 98, y: 44 }, { x: 44, y: 72 }, { x: 80, y: 70 }, { x: 116, y: 72 }, { x: 48, y: 100 }, { x: 80, y: 102 }, { x: 112, y: 100 }]
+        };
+
+        // Vẽ 1 quả táo đỏ nhỏ xinh trên tán cây
+        function renderSingleAppleSVG(x, y, idx, treeIdx, isCounted) {
+            const scale = isCounted ? 1.18 : 1;
+            const strokeColor = isCounted ? "#FACC15" : "#991B1B";
+            const strokeW = isCounted ? "2.5" : "1.2";
+            return `
+                <g transform="translate(${x}, ${y}) scale(${scale})" class="cursor-pointer" onclick="handleAppleTap(event, ${treeIdx}, ${idx})">
+                    <!-- Vùng chạm rộng hơn để trẻ dễ nhấn -->
+                    <circle cx="0" cy="0" r="16" fill="transparent"/>
+                    <!-- Cuống & lá táo -->
+                    <path d="M0 -8 Q2 -14 6 -13" stroke="#78350F" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                    <ellipse cx="4" cy="-11" rx="4" ry="2.2" transform="rotate(-20 4 -11)" fill="#15803D"/>
+                    <!-- Thân quả táo đỏ -->
+                    <path d="M0 -7 C-7 -10, -13 -4, -11 4 C-9 11, -3 13, 0 11 C3 13, 9 11, 11 4 C13 -4, 7 -10, 0 -7 Z"
+                          fill="#EF4444" stroke="${strokeColor}" stroke-width="${strokeW}"/>
+                    <!-- Điểm sáng bóng trên quả táo -->
+                    <ellipse cx="-4" cy="-2" rx="2" ry="3.5" transform="rotate(-20 -4 -2)" fill="#FCA5A5" opacity="0.85"/>
+                </g>
+            `;
+        }
+
+        // Vẽ Tán Cây Xanh 5 Thùy (y hệt tán cây cắt thủ công trong ảnh)
+        function createCanopySVG(treeItem, treeIdx) {
+            const coords = APPLE_LAYOUTS[treeItem.count] || APPLE_LAYOUTS[1];
+            const applesHtml = coords.map((pos, idx) =>
+                renderSingleAppleSVG(pos.x, pos.y, idx, treeIdx, treeItem.countedApples[idx])
+            ).join('');
+
+            return `
+                <svg viewBox="0 0 160 140" class="w-32 h-28 sm:w-40 sm:h-36 drop-shadow-md overflow-visible">
+                    <!-- Tán lá xanh 5 cánh tròn mềm mại như trong hình -->
+                    <g fill="#A3E635" stroke="#65A30D" stroke-width="3">
+                        <circle cx="80" cy="42" r="32"/>
+                        <circle cx="44" cy="64" r="30"/>
+                        <circle cx="116" cy="64" r="30"/>
+                        <circle cx="56" cy="100" r="29"/>
+                        <circle cx="104" cy="100" r="29"/>
+                    </g>
+                    <!-- Lớp phủ liền mạch bên trong tán cây -->
+                    <circle cx="80" cy="74" r="42" fill="#A3E635"/>
+                    ${applesHtml}
+                </svg>
+            `;
+        }
+
+        // Vẽ Thân Cây Gỗ có hoa cam & cỏ xanh ở gốc (y hệt thân cây trong hình)
+        function createTrunkSVG(number, sizeClass = "w-24 h-28 sm:w-28 sm:h-32") {
+            return `
+                <svg viewBox="0 0 120 140" class="${sizeClass} drop-shadow-md pointer-events-none">
+                    <!-- Thân cây hình thang màu nâu vàng ấm áp -->
+                    <path d="M40 8 L80 8 L96 132 L24 132 Z" fill="#EAB354" stroke="#92400E" stroke-width="3" stroke-linejoin="round"/>
+                    <!-- Vân gỗ nhẹ -->
+                    <path d="M48 16 L42 100" stroke="#D97706" stroke-width="2" opacity="0.45" stroke-linecap="round"/>
+                    <path d="M72 20 L78 96" stroke="#D97706" stroke-width="2" opacity="0.45" stroke-linecap="round"/>
+                    
+                    <!-- Khóm cỏ xanh ở chân gốc cây -->
+                    <path d="M25 131 L32 118 L40 129 L48 117 L56 129 L64 117 L72 129 L80 118 L88 129 L95 131 Z" fill="#4ADE80" stroke="#15803D" stroke-width="1.5"/>
+                    
+                    <!-- 3 Bông hoa cam nhỏ xinh ở gốc cây như trong ảnh -->
+                    <circle cx="42" cy="112" r="6" fill="#F97316" stroke="#C2410C" stroke-width="1.5"/>
+                    <circle cx="42" cy="112" r="2" fill="#FEF08A"/>
+                    <circle cx="60" cy="110" r="6.5" fill="#F97316" stroke="#C2410C" stroke-width="1.5"/>
+                    <circle cx="60" cy="110" r="2.2" fill="#FEF08A"/>
+                    <circle cx="78" cy="112" r="6" fill="#F97316" stroke="#C2410C" stroke-width="1.5"/>
+                    <circle cx="78" cy="112" r="2" fill="#FEF08A"/>
+
+                    <!-- Chữ số đen đậm rõ nét ở giữa thân cây -->
+                    <text x="60" y="68" text-anchor="middle" dominant-baseline="central"
+                          font-size="52" font-weight="900" fill="#1E293B">
+                        ${number}
+                    </text>
+                </svg>
+            `;
+        }
+
+        // Vẽ Cây Táo Hoàn Chỉnh (khi tán cây và thân cây đã được ghép đúng với nhau)
+        function createCompleteTreeSVG(treeItem) {
+            const coords = APPLE_LAYOUTS[treeItem.count] || APPLE_LAYOUTS[1];
+            const applesHtml = coords.map(pos => `
+                <g transform="translate(${pos.x}, ${pos.y})">
+                    <path d="M0 -8 Q2 -14 6 -13" stroke="#78350F" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+                    <path d="M0 -7 C-7 -10, -13 -4, -11 4 C-9 11, -3 13, 0 11 C3 13, 9 11, 11 4 C13 -4, 7 -10, 0 -7 Z" fill="#EF4444" stroke="#991B1B" stroke-width="1.2"/>
+                    <ellipse cx="-4" cy="-2" rx="2" ry="3.5" transform="rotate(-20 -4 -2)" fill="#FCA5A5" opacity="0.85"/>
+                </g>
+            `).join('');
+
+            return `
+                <svg viewBox="0 0 160 235" class="w-36 h-48 sm:w-44 sm:h-56 drop-shadow-lg pointer-events-none">
+                    <!-- Thân cây bên dưới -->
+                    <g transform="translate(20, 92)">
+                        <path d="M40 8 L80 8 L96 132 L24 132 Z" fill="#EAB354" stroke="#92400E" stroke-width="3" stroke-linejoin="round"/>
+                        <path d="M25 131 L32 118 L40 129 L48 117 L56 129 L64 117 L72 129 L80 118 L88 129 L95 131 Z" fill="#4ADE80" stroke="#15803D" stroke-width="1.5"/>
+                        <circle cx="42" cy="112" r="6" fill="#F97316"/>
+                        <circle cx="60" cy="110" r="6.5" fill="#F97316"/>
+                        <circle cx="78" cy="112" r="6" fill="#F97316"/>
+                        <text x="60" y="68" text-anchor="middle" dominant-baseline="central" font-size="52" font-weight="900" fill="#1E293B">
+                            ${treeItem.count}
+                        </text>
+                    </g>
+                    <!-- Tán cây đè lên trên đỉnh thân cây -->
+                    <g fill="#A3E635" stroke="#65A30D" stroke-width="3">
+                        <circle cx="80" cy="42" r="32"/>
+                        <circle cx="44" cy="64" r="30"/>
+                        <circle cx="116" cy="64" r="30"/>
+                        <circle cx="56" cy="100" r="29"/>
+                        <circle cx="104" cy="100" r="29"/>
+                    </g>
+                    <circle cx="80" cy="74" r="42" fill="#A3E635"/>
+                    ${applesHtml}
+                </svg>
+            `;
+        }
+
+        /* =========================================================================
+           3. TRẠNG THÁI TRÒ CHƠI (GAME STATE)
+           ========================================================================= */
+        const GameState = {
+            level: 1,
+            score: 0,
+            trees: [],              // Danh sách các tán cây trong lượt hiện tại
+            trunks: [],             // Danh sách các thân cây ở khay dưới
+            selectedTrunkNum: null, // Số trên thân cây đang được chọn
+            selectedTreeIdx: null,  // Index tán cây đang được chọn
+            matchedCount: 0
+        };
+
+        window.onload = function () {
+            SoundSystem.init();
+            setupConfetti();
+        };
+
+        function toggleSound() {
+            SoundSystem.enabled = !SoundSystem.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (SoundSystem.enabled) {
+                btn.textContent = '🔊';
+                btn.classList.replace('bg-slate-400', 'bg-emerald-600');
+                SoundSystem.speak("Âm thanh đã được bật!", false);
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.replace('bg-emerald-600', 'bg-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            }
+        }
+
+        function repeatSpeech() {
+            SoundSystem.speak(SoundSystem.lastText, false);
+        }
+
+        function goHome() {
+            document.getElementById('screen-play').classList.add('hidden');
+            document.getElementById('screen-play').classList.remove('flex');
+            document.getElementById('screen-menu').classList.remove('hidden');
+            document.getElementById('screen-menu').classList.add('flex');
+            document.getElementById('btn-replay').classList.add('hidden');
+            document.getElementById('level-badge').classList.add('hidden');
+            SoundSystem.speak("Hãy chọn một mức độ từ dễ đến khó để ghép các cây táo nhé!");
+        }
+
+        /* =========================================================================
+           4. KHỞI TẠO CÁC MỨC ĐỘ TỪ DỄ ĐẾN KHÓ (PHÙ HỢP TRẺ 4–5 TUỔI)
+           ========================================================================= */
+        function startLevel(level) {
+            SoundSystem.resume();
+            SoundSystem.playSelectTone();
+            GameState.level = level;
+
+            const badge = document.getElementById('level-badge');
+            badge.classList.remove('hidden');
+            const titles = {
+                1: "Mức độ 1: Dễ (Số 1 – 3)",
+                2: "Mức độ 2: Vừa (Số 1 – 5)",
+                3: "Mức độ 3: Khó (Số 4 – 8)"
+            };
+            badge.textContent = titles[level];
+            document.getElementById('btn-replay').classList.remove('hidden');
+
+            document.getElementById('screen-menu').classList.add('hidden');
+            document.getElementById('screen-menu').classList.remove('flex');
+            document.getElementById('screen-play').classList.remove('hidden');
+            document.getElementById('screen-play').classList.add('flex');
+
+            generateRound();
+        }
+
+        function replayRound() {
+            SoundSystem.playSelectTone();
+            generateRound();
+        }
+
+        function nextRound() {
+            SoundSystem.playSelectTone();
+            generateRound();
+        }
+
+        function generateRound() {
+            GameState.selectedTrunkNum = null;
+            GameState.selectedTreeIdx = null;
+            GameState.matchedCount = 0;
+            document.getElementById('round-complete-panel').classList.add('hidden');
+
+            let selectedNumbers = [];
+            let distractorNumbers = [];
+
+            if (GameState.level === 1) {
+                // MỨC ĐỘ 1 (DỄ): 3 cây mang số 1, 2, 3 (giống hàng trên trong ảnh mẫu)
+                selectedNumbers = [1, 2, 3];
+                SoundSystem.speak("Hãy đếm số quả táo trên từng tán cây và ghép với thân cây số một, hai, ba nhé!");
+            } else if (GameState.level === 2) {
+                // MỨC ĐỘ 2 (VỪA): 4 cây ngẫu nhiên trong phạm vi 1 đến 5 + 1 thân cây nhiễu
+                const pool = [1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
+                selectedNumbers = pool.slice(0, 4).sort((a, b) => a - b);
+                distractorNumbers = [pool[4]];
+                SoundSystem.speak("Hãy đếm số quả táo trên mỗi tán cây và tìm đúng thân cây từ một đến năm để ghép nhé!");
+            } else {
+                // MỨC ĐỘ 3 (KHÓ): 4 cây trong phạm vi 4 đến 8 + 2 thân cây nhiễu
+                const pool = [4, 5, 6, 7, 8].sort(() => Math.random() - 0.5);
+                selectedNumbers = pool.slice(0, 4).sort((a, b) => a - b);
+                // Thêm 2 số nhiễu khác để thử thách khả năng nhận biết chữ số đến 8
+                const extraPool = [2, 3, 4, 5, 6, 7, 8].filter(n => !selectedNumbers.includes(n));
+                distractorNumbers = extraPool.sort(() => Math.random() - 0.5).slice(0, 2);
+                SoundSystem.speak("Hãy đếm thật kỹ các quả táo trên tán cây và chọn đúng thân cây mang chữ số tương ứng nhé!");
+            }
+
+            // Ở Mức độ 1 xếp theo thứ tự 1-2-3 để trẻ dễ quan sát; Mức 2 & 3 xáo trộn vị trí tán cây
+            const canopyOrder = GameState.level === 1 ? [...selectedNumbers] : [...selectedNumbers].sort(() => Math.random() - 0.5);
+
+            GameState.trees = canopyOrder.map(num => ({
+                count: num,
+                matched: false,
+                countedApples: new Array(num).fill(false)
+            }));
+
+            // Danh sách thân cây ở hàng dưới được xáo trộn ngẫu nhiên
+            const allTrunks = [...selectedNumbers, ...distractorNumbers].sort(() => Math.random() - 0.5);
+            GameState.trunks = allTrunks.map((num, idx) => ({
+                id: idx,
+                number: num,
+                used: false
+            }));
+
+            renderCanopies();
+            renderTrunks();
+            updateProgressBadge();
+        }
+
+        /* =========================================================================
+           5. HIỂN THỊ GIAO DIỆN TÁN CÂY & THÂN CÂY
+           ========================================================================= */
+        function renderCanopies() {
+            const area = document.getElementById('canopies-area');
+            area.innerHTML = '';
+
+            // Điều chỉnh cột lưới đẹp mắt theo số lượng cây (3 cây hoặc 4 cây)
+            if (GameState.trees.length === 3) {
+                area.className = "grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 justify-items-center";
+            } else {
+                area.className = "grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-5 justify-items-center";
+            }
+
+            GameState.trees.forEach((tree, idx) => {
+                const card = document.createElement('div');
+                card.id = `tree-card-${idx}`;
+
+                if (tree.matched) {
+                    // Đã ghép xong: Hiển thị cây táo hoàn chỉnh rực rỡ
+                    card.className = "tree-completed bg-white/95 rounded-3xl p-3 sm:p-4 border-4 border-amber-400 shadow-lg flex flex-col items-center justify-center w-full max-w-[210px]";
+                    card.innerHTML = `
+                        ${createCompleteTreeSVG(tree)}
+                        <span class="mt-1 bg-emerald-500 text-white font-black px-3 py-0.5 rounded-full text-sm sm:text-base">
+                            Cây số ${tree.count} ✓
+                        </span>
+                    `;
+                } else {
+                    // Chưa ghép: Hiển thị tán cây táo + vùng đặt thân cây phía dưới
+                    const isSelected = GameState.selectedTreeIdx === idx;
+                    card.className = `piece-card bg-white/85 rounded-3xl p-3 sm:p-4 border-4 ${isSelected ? 'piece-selected' : 'border-lime-300'} shadow-md flex flex-col items-center justify-between w-full max-w-[210px] cursor-pointer`;
+                    card.onclick = () => handleCanopyClick(idx);
+
+                    const countedTotal = tree.countedApples.filter(Boolean).length;
+                    const countHint = countedTotal > 0 ? `Đã đếm: ${countedTotal} quả` : `Chạm táo để đếm`;
+
+                    card.innerHTML = `
+                        ${createCanopySVG(tree, idx)}
+                        <!-- Khung nét đứt gợi ý vị trí ghép thân cây -->
+                        <div class="w-20 h-16 sm:w-24 sm:h-20 mt-1 border-3 border-dashed border-amber-500/70 bg-amber-100/50 rounded-2xl flex flex-col items-center justify-center text-amber-800">
+                            <span class="text-xl font-black">?</span>
+                            <span class="text-xs font-bold">${countHint}</span>
+                        </div>
+                    `;
+                }
+
+                area.appendChild(card);
+            });
+        }
+
+        function renderTrunks() {
+            const tray = document.getElementById('trunks-tray');
+            tray.innerHTML = '';
+
+            GameState.trunks.forEach(trunk => {
+                if (trunk.used) return; // Ẩn thân cây đã được ghép lên tán
+
+                const isSelected = GameState.selectedTrunkNum === trunk.number;
+                const btn = document.createElement('button');
+                btn.id = `trunk-btn-${trunk.id}`;
+                btn.className = `piece-card bg-amber-50 rounded-3xl p-2.5 sm:p-3 border-4 ${isSelected ? 'piece-selected' : 'border-amber-300'} shadow-md flex flex-col items-center justify-center cursor-pointer min-w-[96px] sm:min-w-[116px]`;
+                btn.onclick = () => handleTrunkClick(trunk);
+
+                btn.innerHTML = `
+                    ${createTrunkSVG(trunk.number)}
+                `;
+                tray.appendChild(btn);
+            });
+        }
+
+        function updateProgressBadge() {
+            document.getElementById('progress-badge').textContent = `Đã ghép: ${GameState.matchedCount}/${GameState.trees.length} cây`;
+        }
+
+        /* =========================================================================
+           6. XỬ LÝ TƯƠNG TÁC ĐẾM TÁO VÀ GHÉP CÂY (HỖ TRỢ CHẠM 2 CHIỀU LINH HOẠT)
+           ========================================================================= */
+
+        // Khi trẻ chạm trực tiếp vào từng quả táo đỏ trên tán cây để tập đếm
+        function handleAppleTap(event, treeIdx, appleIdx) {
+            event.stopPropagation(); // Không kích hoạt click của thẻ tán cây bên ngoài
+            const tree = GameState.trees[treeIdx];
+            if (!tree || tree.matched) return;
+
+            // Nếu quả táo này chưa đếm -> đánh dấu đã đếm và đọc số tăng dần
+            if (!tree.countedApples[appleIdx]) {
+                tree.countedApples[appleIdx] = true;
+            } else {
+                // Nếu đã đếm hết tất cả các quả trên tán này rồi -> reset để đếm lại từ 1
+                if (tree.countedApples.every(Boolean)) {
+                    tree.countedApples = new Array(tree.count).fill(false);
+                    tree.countedApples[appleIdx] = true;
+                }
+            }
+
+            const currentCount = tree.countedApples.filter(Boolean).length;
+            SoundSystem.playCountBell(currentCount);
+
+            if (currentCount === tree.count) {
+                const word = NUMBER_WORDS[currentCount];
+                SoundSystem.speak(`${word}! Tán cây này có tất cả ${word} quả táo! Hãy ghép với thân cây số ${word} nhé!`);
+            } else {
+                SoundSystem.speak(NUMBER_WORDS[currentCount]);
+            }
+
+            GameState.selectedTreeIdx = treeIdx;
+            renderCanopies();
+
+            // Nếu trước đó đã chọn sẵn 1 thân cây ở dưới -> tự động kiểm tra ghép luôn!
+            if (GameState.selectedTrunkNum !== null) {
+                attemptMatch(treeIdx, GameState.selectedTrunkNum);
+            }
+        }
+
+        // Khi trẻ chạm vào tán cây ở hàng trên
+        function handleCanopyClick(treeIdx) {
+            const tree = GameState.trees[treeIdx];
+            if (!tree || tree.matched) return;
+
+            SoundSystem.playSelectTone();
+            GameState.selectedTreeIdx = treeIdx;
+            renderCanopies();
+
+            // Nếu đã chọn sẵn thân cây ở dưới -> tiến hành kiểm tra ghép
+            if (GameState.selectedTrunkNum !== null) {
+                attemptMatch(treeIdx, GameState.selectedTrunkNum);
+            } else {
+                const word = NUMBER_WORDS[tree.count];
+                SoundSystem.speak(`Tán cây này có ${word} quả táo! Hãy chọn thân cây số ${word} ở hàng dưới để ghép nhé!`);
+            }
+        }
+
+        // Khi trẻ chạm vào thân cây mang số ở hàng dưới
+        function handleTrunkClick(trunk) {
+            if (trunk.used) return;
+
+            SoundSystem.playSelectTone();
+            GameState.selectedTrunkNum = trunk.number;
+            renderTrunks();
+
+            const word = NUMBER_WORDS[trunk.number];
+
+            // Nếu đã chọn sẵn một tán cây ở hàng trên -> tiến hành kiểm tra ghép ngay!
+            if (GameState.selectedTreeIdx !== null) {
+                attemptMatch(GameState.selectedTreeIdx, trunk.number);
+            } else {
+                SoundSystem.speak(`Đã chọn thân cây số ${word}! Hãy chạm vào tán cây có ${word} quả táo ở hàng trên nhé!`);
+            }
+        }
+
+        // Kiểm tra khớp giữa Tán cây (số quả táo) và Thân cây (chữ số)
+        function attemptMatch(treeIdx, trunkNumber) {
+            const tree = GameState.trees[treeIdx];
+            if (!tree || tree.matched) return;
+
+            if (tree.count === trunkNumber) {
+                // GHÉP ĐÚNG!
+                tree.matched = true;
+                const trunkObj = GameState.trunks.find(t => !t.used && t.number === trunkNumber);
+                if (trunkObj) trunkObj.used = true;
+
+                GameState.selectedTreeIdx = null;
+                GameState.selectedTrunkNum = null;
+                GameState.matchedCount++;
+
+                SoundSystem.playMatchSuccess();
+                renderCanopies();
+                renderTrunks();
+                updateProgressBadge();
+
+                const word = NUMBER_WORDS[trunkNumber];
+
+                if (GameState.matchedCount >= GameState.trees.length) {
+                    // Hoàn thành toàn bộ lượt chơi!
+                    GameState.score++;
+                    document.getElementById('score-count').textContent = GameState.score;
+                    SoundSystem.playWinFanfare();
+                    fireConfetti(90);
+                    document.getElementById('round-complete-panel').classList.remove('hidden');
+                    SoundSystem.speak(`Tuyệt vời! Tất cả các cây táo đã được ghép hoàn chỉnh! Hãy bấm chơi lượt tiếp theo hoặc thử mức độ mới nhé!`);
+                } else {
+                    SoundSystem.speak(`Chính xác! Cây táo số ${word} thật đẹp! Hãy ghép tiếp các cây còn lại nhé!`);
+                }
+            } else {
+                // GHÉP CHƯA KHỚP -> Lắc nhẹ và hướng dẫn đếm lại (không dùng từ "Bé")
+                SoundSystem.playGentleRetry();
+                const cardEl = document.getElementById(`tree-card-${treeIdx}`);
+                if (cardEl) {
+                    cardEl.classList.remove('shake-hint');
+                    void cardEl.offsetWidth;
+                    cardEl.classList.add('shake-hint');
+                }
+
+                const appleWord = NUMBER_WORDS[tree.count];
+                const trunkWord = NUMBER_WORDS[trunkNumber];
+                SoundSystem.speak(`Tán cây này có ${appleWord} quả táo, chưa khớp với thân cây số ${trunkWord}. Hãy chọn lại cho đúng nhé!`);
+
+                // Giữ lại lựa chọn hiện tại hoặc đặt lại để trẻ chọn tiếp dễ dàng
+                GameState.selectedTreeIdx = null;
+                GameState.selectedTrunkNum = null;
+                setTimeout(() => {
+                    renderCanopies();
+                    renderTrunks();
+                }, 400);
+            }
+        }
+
+        /* =========================================================================
+           7. HIỆU ỨNG PHÁO GIẤY CHÚC MỪNG
+           ========================================================================= */
+        let particles = [];
+        let animId = null;
+
+        function setupConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function fireConfetti(count = 75) {
+            const canvas = document.getElementById('confetti-canvas');
+            const colors = ['#EF4444', '#FACC15', '#22C55E', '#3B82F6', '#F97316', '#EC4899'];
+
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: canvas.width * (0.25 + Math.random() * 0.5),
+                    y: canvas.height * 0.4,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 13 - 3,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+            if (!animId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rot += p.vRot;
+                p.alpha -= 0.013;
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateConfetti);
+            } else {
+                animId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
