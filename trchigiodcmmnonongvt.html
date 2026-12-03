@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ong Về Tổ - Bé Vui Học Số 1 - 10</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ tròn trịa dễ đọc cho trẻ mầm non -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        * {
+            font-family: 'Nunito', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            /* Nền đồng cỏ và bầu trời tươi sáng gợi nhớ mặt bàn xanh lá trong hình */
+            background: linear-gradient(180deg, #BAE6FD 0%, #E0F2FE 45%, #86EFAC 45%, #4ADE80 100%);
+        }
+
+        /* Hiệu ứng vỗ cánh cho chú ong */
+        @keyframes wingFlapLeft {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(-18deg); }
+        }
+        @keyframes wingFlapRight {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(18deg); }
+        }
+        .bee-wing-left {
+            transform-origin: 48px 42px;
+            animation: wingFlapLeft 0.35s ease-in-out infinite;
+        }
+        .bee-wing-right {
+            transform-origin: 72px 42px;
+            animation: wingFlapRight 0.35s ease-in-out infinite;
+        }
+
+        /* Hiệu ứng bay bồng bềnh nhẹ */
+        @keyframes beeFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .bee-card {
+            animation: beeFloat 2.6s ease-in-out infinite;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+        .bee-card:hover {
+            transform: scale(1.08) translateY(-4px);
+            animation-play-state: paused;
+        }
+        .bee-card:active {
+            transform: scale(0.95);
+        }
+
+        /* Hiệu ứng khi chú ong được chọn */
+        .bee-selected {
+            transform: scale(1.14) translateY(-8px) !important;
+            animation: none !important;
+            filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.95));
+            border-color: #F59E0B !important;
+            background-color: #FEF9C3 !important;
+        }
+
+        /* Hiệu ứng khi ong bay vào ô tổ ong */
+        @keyframes popInCell {
+            0% { transform: scale(0.3); opacity: 0; }
+            70% { transform: scale(1.15); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .bee-in-cell {
+            animation: popInCell 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Hiệu ứng lắc nhẹ khi chọn chưa đúng (không gây áp lực) */
+        @keyframes gentleWiggle {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px) rotate(-3deg); }
+            75% { transform: translateX(7px) rotate(3deg); }
+        }
+        .wiggle-error {
+            animation: gentleWiggle 0.4s ease-in-out;
+        }
+
+        /* Nút nổi 3D thân thiện trẻ mầm non */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.18);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18);
+        }
+
+        /* Ô tổ ong lục giác tương tác */
+        .hex-slot {
+            cursor: pointer;
+            transition: transform 0.2s ease, filter 0.2s ease;
+        }
+        .hex-slot:hover {
+            transform: scale(1.05);
+            filter: brightness(1.06);
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col justify-between min-h-screen select-none">
+
+    <!-- Canvas Pháo Giấy Chúc Mừng -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- THANH ĐIỀU KHIỂN TRÊN CÙNG -->
+    <header class="relative z-20 w-full px-3 py-2.5 sm:px-6 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 sm:gap-3">
+            <button id="btn-home" onclick="goHome()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold rounded-2xl px-4 py-2.5 min-h-[56px] flex items-center gap-2 text-base sm:text-lg border-2 border-amber-200 cursor-pointer">
+                <span class="text-2xl">🏠</span>
+                <span>Chọn mức độ</span>
+            </button>
+
+            <button id="btn-replay" onclick="replayRound()" class="hidden btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold rounded-2xl px-4 py-2.5 min-h-[56px] flex items-center gap-2 text-base sm:text-lg border-2 border-sky-200 cursor-pointer">
+                <span class="text-2xl">🔄</span>
+                <span>Chơi lại</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <div id="level-badge" class="hidden bg-white/95 backdrop-blur-sm px-4 py-2 rounded-2xl shadow-md border-2 border-amber-300 text-amber-900 font-extrabold text-sm sm:text-base md:text-lg">
+                Mức độ 1: Dễ
+            </div>
+
+            <!-- Bộ đếm Hũ Mật Ong / Ngôi Sao khích lệ -->
+            <div class="bg-white/95 backdrop-blur-sm px-4 py-2 min-h-[56px] rounded-2xl shadow-md border-2 border-yellow-400 flex items-center gap-2" title="Hũ mật ngọt ngào của bé">
+                <span class="text-2xl sm:text-3xl">🍯</span>
+                <span id="score-count" class="text-xl sm:text-2xl font-black text-amber-600">0</span>
+            </div>
+
+            <!-- Nút Bật/Tắt Âm Thanh -->
+            <button id="btn-sound" onclick="toggleSound()" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold rounded-2xl w-[56px] h-[56px] flex items-center justify-center text-2xl sm:text-3xl border-2 border-emerald-200 cursor-pointer" aria-label="Bật tắt âm thanh">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- BẢNG YÊU CẦU / LỜI HƯỚNG DẪN (LUÔN BẮT ĐẦU BẰNG "HÃY...") -->
+    <div class="relative z-20 w-full max-w-4xl mx-auto px-3 sm:px-4 my-1">
+        <div onclick="repeatSpeech()" class="bg-white/95 backdrop-blur-md rounded-3xl px-4 py-3 sm:px-6 sm:py-3.5 shadow-lg border-4 border-amber-400 flex items-center justify-center gap-3 cursor-pointer hover:bg-amber-50 transition" title="Chạm để nghe lại yêu cầu">
+            <span class="text-3xl sm:text-4xl flex-shrink-0">🐝</span>
+            <p id="instruction-text" class="text-lg sm:text-xl md:text-2xl font-black text-slate-800 text-center leading-snug">
+                Hãy chọn một mức độ chơi để đưa các chú ong về tổ nhé!
+            </p>
+            <span class="text-2xl text-amber-500 flex-shrink-0">🔈</span>
+        </div>
+    </div>
+
+    <!-- KHU VỰC NỘI DUNG CHÍNH -->
+    <main class="relative z-10 flex-1 w-full max-w-6xl mx-auto px-3 sm:px-4 pb-5 flex flex-col items-center justify-center">
+
+        <!-- MÀN HÌNH 1: CHỌN MỨC ĐỘ TỪ DỄ ĐẾN KHÓ -->
+        <section id="screen-menu" class="w-full flex flex-col items-center justify-center py-2">
+            <div class="text-center mb-5 sm:mb-7">
+                <div class="inline-block bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 p-1.5 rounded-3xl shadow-xl">
+                    <div class="bg-white rounded-[20px] px-6 py-3 sm:px-10 sm:py-4">
+                        <h1 class="text-3xl sm:text-5xl font-black text-amber-600 tracking-wide">
+                            🐝 ONG VỀ TỔ 🍯
+                        </h1>
+                    </div>
+                </div>
+                <p class="text-slate-800 font-extrabold text-base sm:text-lg bg-white/85 inline-block px-5 py-1 rounded-full mt-2 shadow-sm">
+                    Bé nhận biết chữ số và đưa ong về đúng tổ nhé!
+                </p>
+            </div>
+
+            <!-- 3 Mức độ từ Dễ -> Trung bình -> Khó -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 w-full max-w-5xl">
+                <!-- Mức độ 1: DỄ -->
+                <button onclick="startLevel(1)" class="btn-3d bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-300 hover:to-green-500 text-white rounded-3xl p-6 border-4 border-white flex flex-col items-center text-center cursor-pointer group">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-full flex items-center justify-center text-4xl sm:text-5xl shadow-inner mb-3 group-hover:scale-110 transition">
+                        🌱
+                    </div>
+                    <span class="bg-green-800/40 px-4 py-1 rounded-full text-sm sm:text-base font-extrabold mb-2">MỨC ĐỘ 1 • DỄ</span>
+                    <h2 class="text-2xl sm:text-3xl font-black mb-2">Tìm Ong Cùng Số</h2>
+                    <p class="text-green-50 font-bold text-base sm:text-lg">
+                        Một tổ ong (số 1 – 5). Tìm các chú ong có số giống với số ở giữa tổ!
+                    </p>
+                </button>
+
+                <!-- Mức độ 2: TRUNG BÌNH -->
+                <button onclick="startLevel(2)" class="btn-3d bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-white rounded-3xl p-6 border-4 border-white flex flex-col items-center text-center cursor-pointer group">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-full flex items-center justify-center text-4xl sm:text-5xl shadow-inner mb-3 group-hover:scale-110 transition">
+                        🌻
+                    </div>
+                    <span class="bg-orange-800/40 px-4 py-1 rounded-full text-sm sm:text-base font-extrabold mb-2">MỨC ĐỘ 2 • VỪA</span>
+                    <h2 class="text-2xl sm:text-3xl font-black mb-2">Hai Tổ Ong Song Sinh</h2>
+                    <p class="text-amber-50 font-bold text-base sm:text-lg">
+                        Hai tổ ong cùng lúc (số 1 – 10). Phân loại và đưa ong về đúng tổ của mình!
+                    </p>
+                </button>
+
+                <!-- Mức độ 3: KHÓ -->
+                <button onclick="startLevel(3)" class="btn-3d bg-gradient-to-b from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white rounded-3xl p-6 border-4 border-white flex flex-col items-center text-center cursor-pointer group">
+                    <div class="w-20 h-20 sm:w-24 sm:h-24 bg-white rounded-full flex items-center justify-center text-4xl sm:text-5xl shadow-inner mb-3 group-hover:scale-110 transition">
+                        👑
+                    </div>
+                    <span class="bg-pink-900/40 px-4 py-1 rounded-full text-sm sm:text-base font-extrabold mb-2">MỨC ĐỘ 3 • KHÓ</span>
+                    <h2 class="text-2xl sm:text-3xl font-black mb-2">Ong Liền Kề & Đếm Chấm</h2>
+                    <p class="text-pink-50 font-bold text-base sm:text-lg">
+                        Tìm ong có số liền sau hoặc đếm chấm tròn trên lưng ong để đưa về tổ!
+                    </p>
+                </button>
+            </div>
+        </section>
+
+        <!-- MÀN HÌNH 2: BÀN CHƠI TỔ ONG VÀ ĐÀN ONG -->
+        <section id="screen-play" class="hidden w-full flex-col items-center justify-between gap-4">
+            
+            <!-- KHU VỰC CÁC TỔ ONG (HÌNH LỤC GIÁC MÀU VÀNG NHƯ TRONG ẢNH) -->
+            <div id="hives-area" class="w-full flex flex-wrap items-center justify-center gap-4 sm:gap-8 md:gap-12 pt-1">
+                <!-- Các tổ ong SVG sẽ được render tại đây -->
+            </div>
+
+            <!-- KHU VỰC ĐÀN ONG ĐANG CHỜ VỀ TỔ (PHÍA DƯỚI BÀN) -->
+            <div class="w-full max-w-5xl bg-white/80 backdrop-blur-md rounded-[32px] p-4 sm:p-5 shadow-xl border-4 border-white flex flex-col items-center">
+                <div class="w-full flex items-center justify-between mb-2 px-2">
+                    <span class="text-base sm:text-lg font-extrabold text-emerald-900 flex items-center gap-2">
+                        <span>🌼</span>
+                        <span id="tray-hint">Chạm vào chú ong bên dưới rồi chạm vào ô trống trên tổ ong nhé!</span>
+                    </span>
+                    <span id="remaining-badge" class="bg-amber-200 text-amber-950 font-black px-3 py-1 rounded-full text-sm sm:text-base">
+                        Còn lại: 0 chú ong
+                    </span>
+                </div>
+
+                <!-- Danh sách các chú ong -->
+                <div id="bees-tray" class="w-full min-h-[125px] sm:min-h-[145px] flex flex-wrap items-center justify-center gap-3 sm:gap-5 py-2">
+                    <!-- Các chú ong mang số sẽ xuất hiện ở đây -->
+                </div>
+
+                <!-- Bảng Chúc Mừng Hoàn Thành Lượt Chơi -->
+                <div id="round-complete-panel" class="hidden w-full mt-2 pt-3 border-t-2 border-emerald-200 flex flex-col sm:flex-row items-center justify-center gap-4">
+                    <div class="bg-gradient-to-r from-amber-400 to-orange-500 text-white px-6 py-3 rounded-2xl text-xl sm:text-2xl font-black shadow-md text-center">
+                        🎉 Tuyệt vời! Tất cả các chú ong đã về đúng tổ!
+                    </div>
+                    <button onclick="nextRound()" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-black rounded-2xl px-6 py-3.5 min-h-[60px] text-lg sm:text-xl border-2 border-emerald-200 flex items-center gap-2 cursor-pointer">
+                        <span>➡️</span>
+                        <span>Chơi lượt tiếp theo</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT
+           ========================================================================= */
+        const SoundSystem = {
+            enabled: true,
+            audioCtx: null,
+            vietnameseVoice: null,
+            lastText: "Hãy chọn một mức độ chơi để đưa các chú ong về tổ nhé!",
+
+            init() {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext && !this.audioCtx) {
+                    this.audioCtx = new AudioContext();
+                }
+
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.vietnameseVoice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Google') || v.name.includes('HoaiMy') || v.name.includes('Linh') || v.name.includes('Female')))
+                                            || voices.find(v => v.lang.includes('vi'));
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            },
+
+            resume() {
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            speak(text, updateBanner = true) {
+                this.lastText = text;
+                if (updateBanner) {
+                    const banner = document.getElementById('instruction-text');
+                    if (banner) banner.textContent = text;
+                }
+
+                if (!this.enabled || !('speechSynthesis' in window)) return;
+
+                try {
+                    window.speechSynthesis.cancel();
+                    const utter = new SpeechSynthesisUtterance(text);
+                    utter.lang = 'vi-VN';
+                    if (this.vietnameseVoice) utter.voice = this.vietnameseVoice;
+                    utter.rate = 0.9;
+                    utter.pitch = 1.15;
+                    window.speechSynthesis.speak(utter);
+                } catch (e) {
+                    console.warn("Speech error:", e);
+                }
+            },
+
+            // Tiếng ong kêu "bzz" nhẹ vui nhộn khi chạm vào ong
+            playBeeSelect() {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, this.audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(660, this.audioCtx.currentTime + 0.14);
+
+                gain.gain.setValueAtTime(0.25, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.audioCtx.currentTime + 0.14);
+
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + 0.14);
+            },
+
+            // Tiếng đặt ong vào tổ thành công
+            playPlaceSuccess(step) {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+
+                const notes = [523.25, 587.33, 659.25, 783.99, 880.00, 1046.50];
+                const freq = notes[(step - 1) % notes.length];
+
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+
+                gain.gain.setValueAtTime(0.3, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.35);
+
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + 0.35);
+            },
+
+            // Âm thanh nhẹ nhàng khi đặt nhầm tổ (không gây giật mình)
+            playGentleRetry() {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(310, this.audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(240, this.audioCtx.currentTime + 0.25);
+
+                gain.gain.setValueAtTime(0.2, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.25);
+
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + 0.25);
+            },
+
+            // Giai điệu hoàn thành xuất sắc
+            playWinFanfare() {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+
+                const melody = [523.25, 659.25, 783.99, 1046.50];
+                melody.forEach((freq, idx) => {
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    const t = this.audioCtx.currentTime + idx * 0.12;
+                    osc.frequency.setValueAtTime(freq, t);
+
+                    gain.gain.setValueAtTime(0.25, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start(t);
+                    osc.stop(t + 0.4);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. CẤU HÌNH HÌNH HỌC TỔ ONG LỤC GIÁC & VẼ ONG SVG
+           ========================================================================= */
+        const NUMBER_WORDS = ["", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười"];
+
+        // Tọa độ 6 ô lục giác vệ tinh xung quanh 1 ô trung tâm (giống hệt bộ đồ chơi trong hình)
+        const HEX_SIZE = 44;
+        const SQRT3 = Math.sqrt(3);
+        // 6 hướng xung quanh ô trung tâm (0,0)
+        const SURROUNDING_OFFSETS = [
+            { dx: 0, dy: -SQRT3 * HEX_SIZE },                  // Trên
+            { dx: 1.5 * HEX_SIZE, dy: -0.5 * SQRT3 * HEX_SIZE }, // Trên phải
+            { dx: 1.5 * HEX_SIZE, dy: 0.5 * SQRT3 * HEX_SIZE },  // Dưới phải
+            { dx: 0, dy: SQRT3 * HEX_SIZE },                   // Dưới
+            { dx: -1.5 * HEX_SIZE, dy: 0.5 * SQRT3 * HEX_SIZE }, // Dưới trái
+            { dx: -1.5 * HEX_SIZE, dy: -0.5 * SQRT3 * HEX_SIZE } // Trên trái
+        ];
+
+        function getHexPoints(cx, cy, r) {
+            const pts = [];
+            for (let i = 0; i < 6; i++) {
+                const angle = (Math.PI / 180) * (60 * i);
+                pts.push(`${(cx + r * Math.cos(angle)).toFixed(1)},${(cy + r * Math.sin(angle)).toFixed(1)}`);
+            }
+            return pts.join(' ');
+        }
+
+        // Tạo SVG Chú Ong dễ thương (hiển thị chữ số hoặc chấm tròn tùy mức độ)
+        function createBeeSVG(beeObj, sizeClass = "w-24 h-24") {
+            let bellyContent = '';
+            if (beeObj.displayType === 'dots') {
+                // Mức 3 nâng cao: Hiển thị các chấm tròn trên bụng ong để bé đếm
+                const count = beeObj.value;
+                const dotPositions = getDotCoords(count);
+                bellyContent = dotPositions.map(p => 
+                    `<circle cx="${p.x}" cy="${p.y}" r="4.2" fill="#1E293B"/>`
+                ).join('');
+            } else {
+                // Hiển thị chữ số rõ nét ở bụng ong như trong ảnh
+                bellyContent = `
+                    <text x="60" y="92" text-anchor="middle" dominant-baseline="central"
+                          font-size="${beeObj.value === 10 ? '24' : '28'}" font-weight="900"
+                          fill="#FFFFFF" stroke="#1E293B" stroke-width="5" paint-order="stroke">
+                        ${beeObj.value}
+                    </text>
+                `;
+            }
+
+            return `
+                <svg viewBox="0 0 120 120" class="${sizeClass} pointer-events-none drop-shadow-md">
+                    <!-- Cánh trái & phải -->
+                    <ellipse class="bee-wing-left" cx="30" cy="54" rx="22" ry="14" transform="rotate(-25 30 54)" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+                    <ellipse class="bee-wing-right" cx="90" cy="54" rx="22" ry="14" transform="rotate(25 90 54)" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="2.5"/>
+                    
+                    <!-- Râu ong -->
+                    <path d="M52 24 Q44 10 38 14" stroke="#1E293B" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                    <circle cx="38" cy="14" r="3.5" fill="#1E293B"/>
+                    <path d="M68 24 Q76 10 82 14" stroke="#1E293B" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                    <circle cx="82" cy="14" r="3.5" fill="#1E293B"/>
+
+                    <!-- Thân ong bầu bĩnh sọc vàng đen -->
+                    <ellipse cx="60" cy="80" rx="28" ry="27" fill="#FACC15" stroke="#1E293B" stroke-width="3"/>
+                    <!-- Các sọc đen trên thân -->
+                    <path d="M35 70 Q60 76 85 70" stroke="#1E293B" stroke-width="6" fill="none"/>
+                    <path d="M34 86 Q60 92 86 86" stroke="#1E293B" stroke-width="6" fill="none"/>
+                    <path d="M42 100 Q60 105 78 100" stroke="#1E293B" stroke-width="5" fill="none"/>
+
+                    <!-- Nền trắng tròn ở bụng để làm nổi bật chữ số / chấm tròn -->
+                    <circle cx="60" cy="84" r="17" fill="#FEF08A" opacity="0.92"/>
+                    ${bellyContent}
+
+                    <!-- Đầu ong -->
+                    <circle cx="60" cy="40" r="21" fill="#FDE047" stroke="#1E293B" stroke-width="3"/>
+                    <!-- Đôi mắt to tròn long lanh -->
+                    <circle cx="52" cy="38" r="5" fill="#1E293B"/>
+                    <circle cx="50.5" cy="36.5" r="1.8" fill="#FFFFFF"/>
+                    <circle cx="68" cy="38" r="5" fill="#1E293B"/>
+                    <circle cx="66.5" cy="36.5" r="1.8" fill="#FFFFFF"/>
+                    <!-- Má hồng & Miệng cười -->
+                    <circle cx="45" cy="44" r="3.5" fill="#FB7185" opacity="0.7"/>
+                    <circle cx="75" cy="44" r="3.5" fill="#FB7185" opacity="0.7"/>
+                    <path d="M54 47 Q60 53 66 47" stroke="#1E293B" stroke-width="3" stroke-linecap="round" fill="none"/>
+                </svg>
+            `;
+        }
+
+        function getDotCoords(n) {
+            const cx = 60, cy = 84;
+            const layouts = {
+                1: [{x: cx, y: cy}],
+                2: [{x: cx-6, y: cy}, {x: cx+6, y: cy}],
+                3: [{x: cx, y: cy-6}, {x: cx-6, y: cy+5}, {x: cx+6, y: cy+5}],
+                4: [{x: cx-6, y: cy-6}, {x: cx+6, y: cy-6}, {x: cx-6, y: cy+6}, {x: cx+6, y: cy+6}],
+                5: [{x: cx-7, y: cy-7}, {x: cx+7, y: cy-7}, {x: cx, y: cy}, {x: cx-7, y: cy+7}, {x: cx+7, y: cy+7}],
+                6: [{x: cx-6, y: cy-8}, {x: cx+6, y: cy-8}, {x: cx-6, y: cy}, {x: cx+6, y: cy}, {x: cx-6, y: cy+8}, {x: cx+6, y: cy+8}]
+            };
+            return layouts[n] || layouts[1];
+        }
+
+        /* =========================================================================
+           3. TRẠNG THÁI TRÒ CHƠI (GAME STATE)
+           ========================================================================= */
+        const GameState = {
+            level: 1,
+            score: 0,
+            hives: [],           // Danh sách các tổ ong trong lượt hiện tại
+            bees: [],            // Danh sách các chú ong ở khay bên dưới
+            selectedBeeId: null, // ID chú ong bé đang chọn
+            placedCount: 0,
+            totalRequired: 0
+        };
+
+        window.onload = function () {
+            SoundSystem.init();
+            setupConfetti();
+        };
+
+        function toggleSound() {
+            SoundSystem.enabled = !SoundSystem.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (SoundSystem.enabled) {
+                btn.textContent = '🔊';
+                btn.classList.replace('bg-slate-400', 'bg-emerald-500');
+                SoundSystem.speak("Hãy tiếp tục lắng nghe âm thanh nhé!", false);
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.replace('bg-emerald-500', 'bg-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            }
+        }
+
+        function repeatSpeech() {
+            SoundSystem.speak(SoundSystem.lastText, false);
+        }
+
+        function goHome() {
+            document.getElementById('screen-play').classList.add('hidden');
+            document.getElementById('screen-play').classList.remove('flex');
+            document.getElementById('screen-menu').classList.remove('hidden');
+            document.getElementById('screen-menu').classList.add('flex');
+            document.getElementById('btn-replay').classList.add('hidden');
+            document.getElementById('level-badge').classList.add('hidden');
+            SoundSystem.speak("Hãy chọn một mức độ chơi từ dễ đến khó nhé!");
+        }
+
+        /* =========================================================================
+           4. KHỞI TẠO CÁC MỨC ĐỘ CHƠI (TỪ DỄ ĐẾN KHÓ)
+           ========================================================================= */
+        function startLevel(level) {
+            SoundSystem.resume();
+            SoundSystem.playBeeSelect();
+            GameState.level = level;
+
+            const badge = document.getElementById('level-badge');
+            badge.classList.remove('hidden');
+            const titles = {
+                1: "Mức độ 1: Dễ (Tìm số giống nhau)",
+                2: "Mức độ 2: Vừa (Hai tổ ong)",
+                3: "Mức độ 3: Khó (Số liền sau & Đếm chấm)"
+            };
+            badge.textContent = titles[level];
+            document.getElementById('btn-replay').classList.remove('hidden');
+
+            document.getElementById('screen-menu').classList.add('hidden');
+            document.getElementById('screen-menu').classList.remove('flex');
+            document.getElementById('screen-play').classList.remove('hidden');
+            document.getElementById('screen-play').classList.add('flex');
+
+            generateRoundData();
+        }
+
+        function replayRound() {
+            SoundSystem.playBeeSelect();
+            generateRoundData();
+        }
+
+        function nextRound() {
+            SoundSystem.playBeeSelect();
+            generateRoundData();
+        }
+
+        function generateRoundData() {
+            GameState.selectedBeeId = null;
+            GameState.placedCount = 0;
+            GameState.hives = [];
+            GameState.bees = [];
+            document.getElementById('round-complete-panel').classList.add('hidden');
+
+            const level = GameState.level;
+            let beeIdCounter = 1;
+
+            if (level === 1) {
+                // MỨC ĐỘ 1 (DỄ): 1 tổ ong có số từ 1 đến 5. Bé tìm 3 chú ong có số GIỐNG HỆT số trên tổ.
+                const targetNum = Math.floor(Math.random() * 5) + 1;
+                GameState.hives.push({
+                    id: 0,
+                    centerNumber: targetNum,
+                    acceptedValue: targetNum,
+                    ruleLabel: `Số ${targetNum}`,
+                    slots: new Array(6).fill(null) // 6 ô xung quanh
+                });
+
+                GameState.totalRequired = 3;
+                // Tạo 3 chú ong đúng
+                for (let i = 0; i < 3; i++) {
+                    GameState.bees.push({
+                        id: beeIdCounter++,
+                        value: targetNum,
+                        displayType: 'number',
+                        placed: false
+                    });
+                }
+                // Tạo 3 chú ong nhiễu khác số
+                while (GameState.bees.length < 6) {
+                    const distractor = Math.floor(Math.random() * 5) + 1;
+                    if (distractor !== targetNum) {
+                        GameState.bees.push({
+                            id: beeIdCounter++,
+                            value: distractor,
+                            displayType: 'number',
+                            placed: false
+                        });
+                    }
+                }
+
+                const word = NUMBER_WORDS[targetNum];
+                SoundSystem.speak(`Hãy tìm các chú ong mang số ${word} và đưa về tổ số ${word} nhé!`);
+
+            } else if (level === 2) {
+                // MỨC ĐỘ 2 (TRUNG BÌNH): 2 tổ ong (giống hệt hình ảnh minh họa!). Số từ 1 đến 10.
+                const num1 = Math.floor(Math.random() * 5) + 1; // 1..5
+                let num2 = Math.floor(Math.random() * 5) + 6;   // 6..10
+
+                GameState.hives.push({
+                    id: 0,
+                    centerNumber: num1,
+                    acceptedValue: num1,
+                    ruleLabel: `Số ${num1}`,
+                    slots: new Array(6).fill(null)
+                });
+                GameState.hives.push({
+                    id: 1,
+                    centerNumber: num2,
+                    acceptedValue: num2,
+                    ruleLabel: `Số ${num2}`,
+                    slots: new Array(6).fill(null)
+                });
+
+                GameState.totalRequired = 6; // Mỗi tổ 3 chú ong
+                for (let i = 0; i < 3; i++) {
+                    GameState.bees.push({ id: beeIdCounter++, value: num1, displayType: 'number', placed: false });
+                    GameState.bees.push({ id: beeIdCounter++, value: num2, displayType: 'number', placed: false });
+                }
+                // Thêm 2 chú ong nhiễu
+                while (GameState.bees.length < 8) {
+                    const d = Math.floor(Math.random() * 10) + 1;
+                    if (d !== num1 && d !== num2) {
+                        GameState.bees.push({ id: beeIdCounter++, value: d, displayType: 'number', placed: false });
+                    }
+                }
+
+                SoundSystem.speak(`Hãy đưa các chú ong mang số ${NUMBER_WORDS[num1]} và số ${NUMBER_WORDS[num2]} về đúng tổ của mình nhé!`);
+
+            } else if (level === 3) {
+                // MỨC ĐỘ 3 (KHÓ): Tổ ong yêu cầu tìm số LIỀN SAU (ví dụ tổ số 3 -> tìm ong số 4) hoặc đếm chấm tròn!
+                const base1 = Math.floor(Math.random() * 4) + 1; // 1..4 -> liền sau là 2..5
+                const base2 = Math.floor(Math.random() * 4) + 5; // 5..8 -> liền sau là 6..9
+
+                GameState.hives.push({
+                    id: 0,
+                    centerNumber: base1,
+                    acceptedValue: base1 + 1,
+                    ruleLabel: `Liền sau ${base1}`,
+                    slots: new Array(6).fill(null)
+                });
+                GameState.hives.push({
+                    id: 1,
+                    centerNumber: base2,
+                    acceptedValue: base2 + 1,
+                    ruleLabel: `Liền sau ${base2}`,
+                    slots: new Array(6).fill(null)
+                });
+
+                GameState.totalRequired = 4; // Mỗi tổ 2 chú ong
+                // Tổ 1: 1 ong số, 1 ong chấm tròn (nếu <= 6)
+                GameState.bees.push({ id: beeIdCounter++, value: base1 + 1, displayType: 'number', placed: false });
+                GameState.bees.push({ id: beeIdCounter++, value: base1 + 1, displayType: (base1 + 1 <= 6 ? 'dots' : 'number'), placed: false });
+
+                // Tổ 2: 2 ong số liền sau
+                GameState.bees.push({ id: beeIdCounter++, value: base2 + 1, displayType: 'number', placed: false });
+                GameState.bees.push({ id: beeIdCounter++, value: base2 + 1, displayType: (base2 + 1 <= 6 ? 'dots' : 'number'), placed: false });
+
+                // Thêm 3 ong nhiễu (chính là số ở giữa tổ để thử thách tư duy của bé)
+                GameState.bees.push({ id: beeIdCounter++, value: base1, displayType: 'number', placed: false });
+                GameState.bees.push({ id: beeIdCounter++, value: base2, displayType: 'number', placed: false });
+
+                SoundSystem.speak(`Hãy tìm chú ong có số liền sau của ${NUMBER_WORDS[base1]} và liền sau của ${NUMBER_WORDS[base2]} để đưa về tổ nhé!`);
+            }
+
+            // Xáo trộn thứ tự đàn ong
+            GameState.bees.sort(() => Math.random() - 0.5);
+
+            renderHives();
+            renderBeesTray();
+            updateRemainingCounter();
+        }
+
+        /* =========================================================================
+           5. HIỂN THỊ TỔ ONG & ĐÀN ONG TRÊN GIAO DIỆN
+           ========================================================================= */
+        function renderHives() {
+            const hivesArea = document.getElementById('hives-area');
+            hivesArea.innerHTML = '';
+
+            GameState.hives.forEach((hive, hiveIdx) => {
+                const wrapper = document.createElement('div');
+                wrapper.id = `hive-wrapper-${hiveIdx}`;
+                wrapper.className = "flex flex-col items-center bg-white/60 backdrop-blur-sm rounded-[36px] p-3 sm:p-4 shadow-lg border-4 border-amber-300";
+
+                // Vẽ cụm 7 ô lục giác (1 ô trắng ở giữa chứa chữ số + 6 ô vàng mật ong xung quanh)
+                const svgCx = 160;
+                const svgCy = 145;
+
+                let surroundingHexHtml = '';
+                SURROUNDING_OFFSETS.forEach((offset, slotIdx) => {
+                    const cx = svgCx + offset.dx;
+                    const cy = svgCy + offset.dy;
+                    const pts = getHexPoints(cx, cy, HEX_SIZE - 2);
+                    const occupantBee = hive.slots[slotIdx];
+
+                    surroundingHexHtml += `
+                        <g class="hex-slot" onclick="handleSlotClick(${hiveIdx}, ${slotIdx})">
+                            <polygon points="${pts}" fill="#FACC15" stroke="#EAB308" stroke-width="5" stroke-linejoin="round"/>
+                            <polygon points="${getHexPoints(cx, cy, HEX_SIZE - 9)}" fill="#FEF08A" opacity="0.65"/>
+                            ${occupantBee ? `
+                                <g transform="translate(${cx - 34}, ${cy - 34})" class="bee-in-cell">
+                                    ${createBeeSVG(occupantBee, "w-[68px] h-[68px]")}
+                                </g>
+                            ` : `
+                                <circle cx="${cx}" cy="${cy}" r="6" fill="#CA8A04" opacity="0.35"/>
+                            `}
+                        </g>
+                    `;
+                });
+
+                // Ô lục giác trung tâm màu trắng viền đen giống hệt trong hình ảnh
+                const centerPts = getHexPoints(svgCx, svgCy, HEX_SIZE - 2);
+                const centerHexHtml = `
+                    <g onclick="handleHiveCenterClick(${hiveIdx})" class="cursor-pointer">
+                        <polygon points="${centerPts}" fill="#FFFFFF" stroke="#1E293B" stroke-width="6" stroke-linejoin="round"/>
+                        <text x="${svgCx}" y="${svgCy + 2}" text-anchor="middle" dominant-baseline="central"
+                              font-size="${hive.centerNumber === 10 ? '40' : '46'}" font-weight="900" fill="#1E293B">
+                            ${hive.centerNumber}
+                        </text>
+                    </g>
+                `;
+
+                wrapper.innerHTML = `
+                    <svg viewBox="0 0 320 290" class="w-[260px] h-[235px] sm:w-[310px] sm:h-[280px] drop-shadow-md overflow-visible">
+                        <!-- Viền nền vàng tổng thể của tổ ong -->
+                        <circle cx="${svgCx}" cy="${svgCy}" r="126" fill="#FDE047" opacity="0.35"/>
+                        ${surroundingHexHtml}
+                        ${centerHexHtml}
+                    </svg>
+                    <div class="mt-1 bg-amber-500 text-white font-black px-4 py-1 rounded-full text-sm sm:text-base shadow">
+                        Tổ ong: ${hive.ruleLabel}
+                    </div>
+                `;
+
+                hivesArea.appendChild(wrapper);
+            });
+        }
+
+        function renderBeesTray() {
+            const tray = document.getElementById('bees-tray');
+            tray.innerHTML = '';
+
+            GameState.bees.forEach((bee, idx) => {
+                if (bee.placed) return; // Ẩn những chú ong đã bay về tổ
+
+                const isSelected = GameState.selectedBeeId === bee.id;
+                const btn = document.createElement('button');
+                btn.id = `bee-btn-${bee.id}`;
+                btn.className = `bee-card relative bg-white rounded-3xl p-2 sm:p-3 border-4 ${isSelected ? 'bee-selected' : 'border-amber-200'} shadow-md flex flex-col items-center justify-center cursor-pointer min-w-[92px] sm:min-w-[112px]`;
+                btn.style.animationDelay = `${idx * 0.2}s`;
+                btn.onclick = () => selectBee(bee.id);
+
+                btn.innerHTML = `
+                    ${createBeeSVG(bee, "w-20 h-20 sm:w-24 sm:h-24")}
+                `;
+                tray.appendChild(btn);
+            });
+        }
+
+        function updateRemainingCounter() {
+            const remaining = GameState.totalRequired - GameState.placedCount;
+            document.getElementById('remaining-badge').textContent = `Cần tìm: ${Math.max(0, remaining)} chú ong`;
+        }
+
+        /* =========================================================================
+           6. XỬ LÝ TƯƠNG TÁC CHỌN ONG VÀ ĐƯA ONG VÀO TỔ
+           ========================================================================= */
+        function selectBee(beeId) {
+            const bee = GameState.bees.find(b => b.id === beeId);
+            if (!bee || bee.placed) return;
+
+            GameState.selectedBeeId = beeId;
+            SoundSystem.playBeeSelect();
+            renderBeesTray();
+
+            const word = NUMBER_WORDS[bee.value];
+            if (bee.displayType === 'dots') {
+                SoundSystem.speak(`Hãy đếm số chấm tròn trên lưng chú ong này và chạm vào tổ phù hợp nhé!`);
+            } else {
+                SoundSystem.speak(`Chú ong số ${word}! Hãy chạm vào ô trống trên tổ ong để đưa bạn ấy về nhà nhé!`);
+            }
+        }
+
+        function handleHiveCenterClick(hiveIdx) {
+            // Nếu bé đã chọn ong mà chạm vào số ở giữa tổ -> tự động tìm ô trống đầu tiên của tổ đó để hỗ trợ bé!
+            if (GameState.selectedBeeId !== null) {
+                const hive = GameState.hives[hiveIdx];
+                const emptySlotIdx = hive.slots.findIndex(s => s === null);
+                if (emptySlotIdx !== -1) {
+                    handleSlotClick(hiveIdx, emptySlotIdx);
+                }
+            } else {
+                const hive = GameState.hives[hiveIdx];
+                SoundSystem.speak(`Hãy chọn một chú ong bên dưới để đưa vào tổ số ${NUMBER_WORDS[hive.centerNumber]} nhé!`);
+            }
+        }
+
+        function handleSlotClick(hiveIdx, slotIdx) {
+            const hive = GameState.hives[hiveIdx];
+
+            // Nếu ô này đã có ong rồi
+            if (hive.slots[slotIdx] !== null) {
+                SoundSystem.speak("Hãy chọn một ô lục giác còn trống trên tổ ong nhé!");
+                return;
+            }
+
+            // Nếu bé chưa chọn chú ong nào bên dưới
+            if (GameState.selectedBeeId === null) {
+                SoundSystem.playGentleRetry();
+                SoundSystem.speak("Hãy chạm chọn một chú ong ở phía dưới trước nhé!");
+                return;
+            }
+
+            const selectedBee = GameState.bees.find(b => b.id === GameState.selectedBeeId);
+            if (!selectedBee) return;
+
+            // Kiểm tra điều kiện đúng/sai
+            if (selectedBee.value === hive.acceptedValue) {
+                // ĐÚNG TỔ!
+                selectedBee.placed = true;
+                hive.slots[slotIdx] = selectedBee;
+                GameState.selectedBeeId = null;
+                GameState.placedCount++;
+
+                SoundSystem.playPlaceSuccess(GameState.placedCount);
+                renderHives();
+                renderBeesTray();
+                updateRemainingCounter();
+
+                if (GameState.placedCount >= GameState.totalRequired) {
+                    // Hoàn thành lượt chơi!
+                    GameState.score++;
+                    document.getElementById('score-count').textContent = GameState.score;
+                    SoundSystem.playWinFanfare();
+                    fireConfetti(85);
+                    document.getElementById('round-complete-panel').classList.remove('hidden');
+                    SoundSystem.speak("Hoan hô! Bé giỏi quá! Hãy bấm nút chơi lượt tiếp theo hoặc thử mức độ khó hơn nhé!");
+                } else {
+                    const praises = [
+                        "Đúng rồi! Hãy tìm tiếp chú ong tiếp theo nhé!",
+                        "Giỏi lắm! Hãy đưa thêm một chú ong nữa về tổ nào!",
+                        "Tuyệt vời! Hãy chọn tiếp chú ong bên dưới nhé!"
+                    ];
+                    SoundSystem.speak(praises[GameState.placedCount % praises.length]);
+                }
+            } else {
+                // CHƯA ĐÚNG TỔ -> Nhắc nhở nhẹ nhàng, bắt đầu bằng "Hãy..."
+                SoundSystem.playGentleRetry();
+                const hiveEl = document.getElementById(`hive-wrapper-${hiveIdx}`);
+                if (hiveEl) {
+                    hiveEl.classList.remove('wiggle-error');
+                    void hiveEl.offsetWidth;
+                    hiveEl.classList.add('wiggle-error');
+                }
+
+                if (GameState.level === 3) {
+                    SoundSystem.speak(`Chú ong số ${NUMBER_WORDS[selectedBee.value]} chưa đúng tổ rồi! Hãy tìm số liền sau của ${NUMBER_WORDS[hive.centerNumber]} nhé!`);
+                } else {
+                    SoundSystem.speak(`Chú ong này mang số ${NUMBER_WORDS[selectedBee.value]}! Hãy đưa bạn ấy về đúng tổ số ${NUMBER_WORDS[selectedBee.value]} nhé!`);
+                }
+            }
+        }
+
+        /* =========================================================================
+           7. HIỆU ỨNG PHÁO GIẤY CHÚC MỪNG
+           ========================================================================= */
+        let particles = [];
+        let animId = null;
+
+        function setupConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function fireConfetti(count = 70) {
+            const canvas = document.getElementById('confetti-canvas');
+            const colors = ['#FACC15', '#F97316', '#EF4444', '#22C55E', '#3B82F6', '#EC4899'];
+
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: canvas.width * (0.25 + Math.random() * 0.5),
+                    y: canvas.height * 0.4,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 13 - 3,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+            if (!animId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rot += p.vRot;
+                p.alpha -= 0.013;
+
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateConfetti);
+            } else {
+                animId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
