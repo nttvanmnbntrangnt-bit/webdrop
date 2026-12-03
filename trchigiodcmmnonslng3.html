@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Vở Tập Đếm: Số Lượng 3</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ tròn trịa dễ đọc cho trẻ mầm non -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            font-family: 'Nunito', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            /* Nền mặt bàn xanh lá tươi sáng giống nền bàn đặt cuốn sách */
+            background: radial-gradient(circle at 50% 25%, #86EFAC 0%, #4ADE80 45%, #22C55E 100%);
+        }
+
+        /* Hiệu ứng trang giấy vở toán học */
+        .workbook-page {
+            background: #FFFDF9;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22), -8px 0 0 #E2E8F0, -14px 0 0 #CBD5E1;
+        }
+
+        /* Nút 3D thân thiện với trẻ nhỏ */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+        }
+
+        /* Thẻ nhóm đồ vật dạng khung mây xanh nhạt như trong sách */
+        .group-card {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+        }
+        .group-card:hover {
+            transform: scale(1.04);
+        }
+        .group-card:active {
+            transform: scale(0.96);
+        }
+        .selected-ring {
+            transform: scale(1.06) !important;
+            box-shadow: 0 0 0 6px #FACC15, 0 12px 24px rgba(250, 204, 21, 0.55) !important;
+        }
+
+        /* Hiệu ứng lắc nhẹ khi nối chưa đúng */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            75% { transform: translateX(7px); }
+        }
+        .shake-error {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        /* Hiệu ứng bật nảy khi tô màu chữ số 3 */
+        @keyframes popBounce {
+            0% { transform: scale(0.85); }
+            50% { transform: scale(1.15); }
+            100% { transform: scale(1); }
+        }
+        .colored-pop {
+            animation: popBounce 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Bút sáp màu đang chọn */
+        .crayon-btn {
+            transition: transform 0.18s ease;
+        }
+        .crayon-active {
+            transform: translateY(-7px) scale(1.15);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.22);
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-between min-h-screen py-2 px-2 sm:px-4">
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- THANH CÔNG CỤ TRÊN CÙNG -->
+    <header class="relative z-20 w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+            <button onclick="resetWorkbook()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-amber-200 cursor-pointer">
+                <span class="text-xl">🔄</span>
+                <span>Làm lại trang sách</span>
+            </button>
+
+            <button onclick="toggleShuffle()" id="btn-shuffle" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-sky-200 cursor-pointer">
+                <span class="text-xl">🎲</span>
+                <span id="shuffle-label">Đổi vị trí hình</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Tiến độ hoàn thành 3 nhiệm vụ chính trên trang sách -->
+            <div class="bg-white/95 px-4 py-2 min-h-[52px] rounded-2xl shadow-md border-2 border-rose-300 flex items-center gap-2" title="Tiến độ hoàn thành">
+                <span class="text-2xl">🌟</span>
+                <span id="progress-text" class="text-lg sm:text-xl font-black text-rose-600">0 / 3</span>
+            </div>
+
+            <!-- Bật / Tắt Âm thanh -->
+            <button id="btn-sound" onclick="toggleSound()" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-2xl w-[52px] h-[52px] flex items-center justify-center text-2xl border-2 border-emerald-200 cursor-pointer" aria-label="Bật tắt âm thanh">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- KHUNG LỜI HƯỚNG DẪN ĐỒNG BỘ GIỌNG NÓI TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ") -->
+    <div class="relative z-20 w-full max-w-4xl mb-3">
+        <div onclick="repeatSpeech()" class="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 shadow-md border-3 border-rose-400 flex items-center justify-center gap-3 cursor-pointer hover:bg-rose-50 transition" title="Chạm để nghe lại lời hướng dẫn">
+            <span class="text-2xl sm:text-3xl flex-shrink-0">📖</span>
+            <p id="instruction-banner" class="text-base sm:text-lg md:text-xl font-black text-slate-800 text-center leading-snug">
+                Hãy chạm vào từng nhóm đồ vật để gọi tên và đếm số, tô màu chữ số 3, rồi nối các nhóm có số lượng là 3 với chữ số 3 nhé!
+            </p>
+            <span class="text-xl text-rose-500 flex-shrink-0">🔈</span>
+        </div>
+    </div>
+
+    <!-- TRANG SÁCH: SỐ LƯỢNG 3 -->
+    <main id="workbook-container" class="workbook-page relative z-10 w-full max-w-4xl rounded-r-3xl rounded-l-xl p-4 sm:p-7 border-2 border-stone-200 flex flex-col items-center">
+
+        <!-- Lớp SVG Vẽ Đường Nối Giữa Nhóm Đồ Vật Và Khối Chữ Số 3 -->
+        <svg id="lines-layer" class="absolute inset-0 w-full h-full pointer-events-none z-20"></svg>
+
+        <!-- TIÊU ĐỀ TRANG SÁCH: DẢI RUY BĂNG HỒNG -->
+        <div class="w-full bg-gradient-to-r from-rose-300 via-rose-500 to-rose-300 py-2 px-4 rounded-xl shadow-sm flex items-center justify-between mb-4">
+            <span class="text-white/80 font-black tracking-widest text-sm sm:text-base">❮❮❮</span>
+            <h1 class="text-xl sm:text-3xl font-black text-white tracking-wider drop-shadow text-center">
+                SỐ LƯỢNG 3
+            </h1>
+            <span class="text-white/80 font-black tracking-widest text-sm sm:text-base">❯❯❯</span>
+        </div>
+
+        <!-- HỘP BÚT SÁP MÀU TƯƠNG TÁC ĐỂ TÔ CHỮ SỐ 3 -->
+        <div class="w-full bg-amber-50/90 border-2 border-amber-200 rounded-2xl px-3 py-2 mb-5 flex flex-wrap items-center justify-center gap-2 sm:gap-4">
+            <span class="text-sm sm:text-base font-extrabold text-amber-900">🖍️ Chọn màu sáp rồi chạm vào chữ số 3 để tô màu:</span>
+            <div id="crayon-palette" class="flex items-center gap-2.5">
+                <button onclick="selectCrayon('#FACC15', 'màu vàng')" data-color="#FACC15" class="crayon-btn crayon-active w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-yellow-400 border-4 border-white shadow cursor-pointer" title="Màu vàng"></button>
+                <button onclick="selectCrayon('#F97316', 'màu cam')" data-color="#F97316" class="crayon-btn w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-orange-500 border-4 border-white shadow cursor-pointer" title="Màu cam"></button>
+                <button onclick="selectCrayon('#EF4444', 'màu đỏ')" data-color="#EF4444" class="crayon-btn w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-red-500 border-4 border-white shadow cursor-pointer" title="Màu đỏ"></button>
+                <button onclick="selectCrayon('#EC4899', 'màu hồng')" data-color="#EC4899" class="crayon-btn w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-pink-500 border-4 border-white shadow cursor-pointer" title="Màu hồng"></button>
+                <button onclick="selectCrayon('#3B82F6', 'màu xanh dương')" data-color="#3B82F6" class="crayon-btn w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-blue-500 border-4 border-white shadow cursor-pointer" title="Màu xanh dương"></button>
+                <button onclick="selectCrayon('#22C55E', 'màu xanh lá')" data-color="#22C55E" class="crayon-btn w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-green-500 border-4 border-white shadow cursor-pointer" title="Màu xanh lá"></button>
+            </div>
+        </div>
+
+        <!-- PHẦN TRÊN: BÀN TAY GIƠ 3 NGÓN & KHỐI LẬP PHƯƠNG 3 CHẤM VỚI CHỮ SỐ 3 RỖNG NÉT -->
+        <section class="w-full flex items-center justify-center gap-8 sm:gap-16 mb-6">
+            <!-- Hình tròn vàng bàn tay giơ 3 ngón -->
+            <div onclick="handleHandClick()" class="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-yellow-200/90 border-4 border-yellow-300 shadow-md flex items-center justify-center cursor-pointer hover:scale-105 transition" title="Chạm để nghe đếm 3 ngón tay">
+                <svg viewBox="0 0 120 120" class="w-24 h-24 sm:w-28 sm:h-28">
+                    <!-- Cổ tay -->
+                    <path d="M44 108 L46 84 L74 84 L76 108 Z" fill="#FDBA74" stroke="#9A3412" stroke-width="2.5"/>
+                    <!-- Lòng bàn tay -->
+                    <rect x="38" y="54" width="44" height="34" rx="16" fill="#FED7AA" stroke="#9A3412" stroke-width="2.5"/>
+                    <!-- 3 Ngón tay giơ thẳng (Ngón áp út, ngón giữa, ngón trỏ) -->
+                    <rect x="42" y="20" width="11" height="42" rx="5.5" transform="rotate(-14 47 42)" fill="#FED7AA" stroke="#9A3412" stroke-width="2.5"/>
+                    <rect x="55" y="14" width="12" height="46" rx="6" fill="#FED7AA" stroke="#9A3412" stroke-width="2.5"/>
+                    <rect x="69" y="18" width="11" height="44" rx="5.5" transform="rotate(14 74 42)" fill="#FED7AA" stroke="#9A3412" stroke-width="2.5"/>
+                    <!-- Ngón út gập -->
+                    <rect x="35" y="56" width="12" height="22" rx="6" fill="#FDBA74" stroke="#9A3412" stroke-width="2.2"/>
+                    <!-- Ngón cái vắt ngang -->
+                    <rect x="44" y="64" width="28" height="12" rx="6" fill="#FED7AA" stroke="#9A3412" stroke-width="2.2"/>
+                </svg>
+            </div>
+
+            <!-- Khối lập phương 3D có 3 chấm tròn mặt trên và chữ số 3 rỗng nét mặt trước -->
+            <div id="cube-3" onclick="handleCubeClick()" class="relative cursor-pointer hover:scale-105 transition" title="Chạm để tô màu chữ số 3 hoặc nối với nhóm có 3 đồ vật">
+                <svg viewBox="0 0 145 150" class="w-32 h-32 sm:w-36 sm:h-36 drop-shadow-md">
+                    <!-- Mặt trên hình bình hành -->
+                    <polygon points="38,14 130,14 106,40 14,40" fill="#F8FAFC" stroke="#0F766E" stroke-width="3" stroke-linejoin="round"/>
+                    <!-- 3 chấm tròn đen trên mặt trên -->
+                    <ellipse cx="44" cy="31" rx="6.5" ry="4.2" fill="#1E293B"/>
+                    <ellipse cx="73" cy="27" rx="6.5" ry="4.2" fill="#1E293B"/>
+                    <ellipse cx="102" cy="22" rx="6.5" ry="4.2" fill="#1E293B"/>
+                    <!-- Mặt bên phải -->
+                    <polygon points="106,40 130,14 130,106 106,132" fill="#E2E8F0" stroke="#0F766E" stroke-width="3" stroke-linejoin="round"/>
+                    <!-- Mặt trước -->
+                    <rect x="14" y="40" width="92" height="92" fill="#FFFFFF" stroke="#0F766E" stroke-width="3" stroke-linejoin="round"/>
+                    <!-- Chữ số 3 rỗng nét để tô màu -->
+                    <text id="num-text-3" x="60" y="88" text-anchor="middle" dominant-baseline="central"
+                          font-size="72" font-weight="900"
+                          fill="#FFFFFF" stroke="#1E293B" stroke-width="3.5" paint-order="stroke">
+                        3
+                    </text>
+                </svg>
+                <span id="badge-color-3" class="hidden absolute -top-2 -right-2 bg-emerald-500 text-white text-xs font-black px-2.5 py-0.5 rounded-full shadow">Đã tô ✓</span>
+            </div>
+        </section>
+
+        <!-- PHẦN GIỮA: LƯỚI 4 NHÓM ĐỒ VẬT (2x2 GIỐNG HỆT TRANG SÁCH) -->
+        <section id="groups-grid" class="w-full max-w-2xl grid grid-cols-1 sm:grid-cols-2 gap-5 sm:gap-8 justify-items-center pb-5">
+            <!-- 4 nhóm đồ vật sẽ được render tại đây -->
+        </section>
+
+        <!-- KHUNG GỢI Ý HƯỚNG DẪN TRẺ Ở CUỐI TRANG SÁCH (Y HỆT TRONG ẢNH) -->
+        <footer class="w-full mt-2 pt-3 border-t border-stone-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-2 text-xs sm:text-sm">
+            <div>
+                <h2 class="text-rose-600 font-black text-sm sm:text-base mb-1">Gợi ý hướng dẫn trẻ:</h2>
+                <ul class="space-y-1 text-slate-700 font-bold">
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Gọi tên và đếm số đồ vật trong mỗi nhóm.</li>
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Tô màu chữ số 3.</li>
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Nối các nhóm đồ vật có số lượng là 3 với chữ số 3.</li>
+                </ul>
+            </div>
+            <span class="font-black text-slate-500 self-end">6</span>
+        </footer>
+    </main>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT RÕ RÀNG (KHÔNG DÙNG TỪ "BÉ")
+           ========================================================================= */
+        const SoundSystem = {
+            enabled: true,
+            audioCtx: null,
+            voice: null,
+            lastText: "Hãy chạm vào từng nhóm đồ vật để gọi tên và đếm số, tô màu chữ số 3, rồi nối các nhóm có số lượng là 3 với chữ số 3 nhé!",
+
+            init() {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx && !this.audioCtx) {
+                    this.audioCtx = new AudioCtx();
+                }
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.voice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Google') || v.name.includes('HoaiMy') || v.name.includes('Linh')))
+                                  || voices.find(v => v.lang.includes('vi'));
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            },
+
+            resume() {
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            speak(text, updateBanner = true) {
+                this.lastText = text;
+                if (updateBanner) {
+                    const banner = document.getElementById('instruction-banner');
+                    if (banner) banner.textContent = text;
+                }
+                if (!this.enabled || !('speechSynthesis' in window)) return;
+                try {
+                    window.speechSynthesis.cancel();
+                    const u = new SpeechSynthesisUtterance(text);
+                    u.lang = 'vi-VN';
+                    if (this.voice) u.voice = this.voice;
+                    u.rate = 0.92;
+                    u.pitch = 1.12;
+                    window.speechSynthesis.speak(u);
+                } catch (e) {}
+            },
+
+            playTone(freq, duration = 0.22, type = 'sine') {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.28, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + duration);
+            },
+
+            playSuccess() {
+                [523.25, 659.25, 783.99].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.3, 'triangle'), i * 95);
+                });
+            },
+
+            playWin() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.38, 'sine'), i * 110);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. DỮ LIỆU 4 NHÓM ĐỒ VẬT Y HỆT TRANG SÁCH TRONG HÌNH ẢNH
+           ========================================================================= */
+        const GROUPS_BASE = [
+            {
+                id: 'group-bowls',
+                count: 2,
+                isTargetThree: false,
+                name: 'cái bát',
+                countSpeech: 'Nhóm cái bát: Một, hai! Có hai cái bát!',
+                svg: `
+                    <svg viewBox="0 0 220 155" class="w-48 h-36 sm:w-56 sm:h-40 pointer-events-none">
+                        <!-- Bát 1 (Trên trái) -->
+                        <g transform="translate(65, 50)">
+                            <ellipse cx="0" cy="-16" rx="40" ry="10" fill="#E2E8F0" stroke="#78350F" stroke-width="2"/>
+                            <path d="M-40 -16 C-38 14, -18 22, 0 22 C18 22, 38 14, 40 -16 Q0 -7 -40 -16 Z" fill="#EA580C" stroke="#7C2D12" stroke-width="2"/>
+                            <rect x="-14" y="21" width="28" height="6" rx="2" fill="#C2410C" stroke="#7C2D12" stroke-width="1.8"/>
+                            <!-- Hoa văn vàng trên thân bát -->
+                            <circle cx="-18" cy="2" r="5" fill="#FACC15" opacity="0.85"/>
+                            <circle cx="0" cy="6" r="5.5" fill="#FACC15" opacity="0.85"/>
+                            <circle cx="18" cy="2" r="5" fill="#FACC15" opacity="0.85"/>
+                        </g>
+                        <!-- Bát 2 (Dưới phải) -->
+                        <g transform="translate(152, 105)">
+                            <ellipse cx="0" cy="-16" rx="40" ry="10" fill="#E2E8F0" stroke="#78350F" stroke-width="2"/>
+                            <path d="M-40 -16 C-38 14, -18 22, 0 22 C18 22, 38 14, 40 -16 Q0 -7 -40 -16 Z" fill="#EA580C" stroke="#7C2D12" stroke-width="2"/>
+                            <rect x="-14" y="21" width="28" height="6" rx="2" fill="#C2410C" stroke="#7C2D12" stroke-width="1.8"/>
+                            <circle cx="-18" cy="2" r="5" fill="#FACC15" opacity="0.85"/>
+                            <circle cx="0" cy="6" r="5.5" fill="#FACC15" opacity="0.85"/>
+                            <circle cx="18" cy="2" r="5" fill="#FACC15" opacity="0.85"/>
+                        </g>
+                    </svg>
+                `
+            },
+            {
+                id: 'group-spoons',
+                count: 3,
+                isTargetThree: true,
+                name: 'cái thìa',
+                countSpeech: 'Nhóm cái thìa: Một, hai, ba! Có ba cái thìa!',
+                svg: `
+                    <svg viewBox="0 0 220 155" class="w-48 h-36 sm:w-56 sm:h-40 pointer-events-none">
+                        <!-- Thìa 1 (Trên trái) -->
+                        <g transform="translate(68, 52) rotate(-32)">
+                            <ellipse cx="-26" cy="0" rx="16" ry="10" fill="#CBD5E1" stroke="#334155" stroke-width="2"/>
+                            <ellipse cx="-26" cy="0" rx="10" ry="5.5" fill="#94A3B8"/>
+                            <path d="M-10 -3 L36 -5 Q42 0 36 5 L-10 3 Z" fill="#F59E0B" stroke="#78350F" stroke-width="2"/>
+                            <circle cx="28" cy="0" r="3" fill="#FEF08A"/>
+                        </g>
+                        <!-- Thìa 2 (Trên phải) -->
+                        <g transform="translate(148, 52) rotate(-32)">
+                            <ellipse cx="-26" cy="0" rx="16" ry="10" fill="#CBD5E1" stroke="#334155" stroke-width="2"/>
+                            <ellipse cx="-26" cy="0" rx="10" ry="5.5" fill="#94A3B8"/>
+                            <path d="M-10 -3 L36 -5 Q42 0 36 5 L-10 3 Z" fill="#F59E0B" stroke="#78350F" stroke-width="2"/>
+                            <circle cx="28" cy="0" r="3" fill="#FEF08A"/>
+                        </g>
+                        <!-- Thìa 3 (Dưới giữa) -->
+                        <g transform="translate(118, 108) rotate(-32)">
+                            <ellipse cx="-26" cy="0" rx="16" ry="10" fill="#CBD5E1" stroke="#334155" stroke-width="2"/>
+                            <ellipse cx="-26" cy="0" rx="10" ry="5.5" fill="#94A3B8"/>
+                            <path d="M-10 -3 L36 -5 Q42 0 36 5 L-10 3 Z" fill="#F59E0B" stroke="#78350F" stroke-width="2"/>
+                            <circle cx="28" cy="0" r="3" fill="#FEF08A"/>
+                        </g>
+                    </svg>
+                `
+            },
+            {
+                id: 'group-clocks',
+                count: 3,
+                isTargetThree: true,
+                name: 'chiếc đồng hồ báo thức',
+                countSpeech: 'Nhóm đồng hồ báo thức: Một, hai, ba! Có ba chiếc đồng hồ báo thức!',
+                svg: `
+                    <svg viewBox="0 0 220 155" class="w-48 h-36 sm:w-56 sm:h-40 pointer-events-none">
+                        <!-- Hàm vẽ 1 đồng hồ báo thức xanh lá có tai thỏ & nơ hồng như trong sách -->
+                        <!-- Đồng hồ 1 (Trên giữa) -->
+                        <g transform="translate(110, 46)">
+                            <ellipse cx="-14" cy="-24" rx="5" ry="11" transform="rotate(-12 -14 -24)" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                            <ellipse cx="14" cy="-24" rx="5" ry="11" transform="rotate(12 14 -24)" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                            <circle cx="12" cy="-16" r="4.5" fill="#F472B6"/>
+                            <circle cx="0" cy="0" r="22" fill="#84CC16" stroke="#365314" stroke-width="2.2"/>
+                            <circle cx="0" cy="0" r="16" fill="#FEF9C3" stroke="#365314" stroke-width="1.5"/>
+                            <line x1="0" y1="0" x2="-5" y2="-8" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round"/>
+                            <line x1="0" y1="0" x2="7" y2="-5" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                            <circle cx="0" cy="0" r="2" fill="#1E293B"/>
+                            <rect x="-14" y="20" width="6" height="5" rx="2" fill="#365314"/>
+                            <rect x="8" y="20" width="6" height="5" rx="2" fill="#365314"/>
+                        </g>
+                        <!-- Đồng hồ 2 (Dưới trái) -->
+                        <g transform="translate(62, 108)">
+                            <ellipse cx="-14" cy="-24" rx="5" ry="11" transform="rotate(-12 -14 -24)" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                            <ellipse cx="14" cy="-24" rx="5" ry="11" transform="rotate(12 14 -24)" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                            <circle cx="12" cy="-16" r="4.5" fill="#F472B6"/>
+                            <circle cx="0" cy="0" r="22" fill="#84CC16" stroke="#365314" stroke-width="2.2"/>
+                            <circle cx="0" cy="0" r="16" fill="#FEF9C3" stroke="#365314" stroke-width="1.5"/>
+                            <line x1="0" y1="0" x2="-5" y2="-8" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round"/>
+                            <line x1="0" y1="0" x2="7" y2="-5" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                            <circle cx="0" cy="0" r="2" fill="#1E293B"/>
+                            <rect x="-14" y="20" width="6" height="5" rx="2" fill="#365314"/>
+                            <rect x="8" y="20" width="6" height="5" rx="2" fill="#365314"/>
+                        </g>
+                        <!-- Đồng hồ 3 (Dưới phải) -->
+                        <g transform="translate(158, 108)">
+                            <ellipse cx="-14" cy="-24" rx="5" ry="11" transform="rotate(-12 -14 -24)" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                            <ellipse cx="14" cy="-24" rx="5" ry="11" transform="rotate(12 14 -24)" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                            <circle cx="12" cy="-16" r="4.5" fill="#F472B6"/>
+                            <circle cx="0" cy="0" r="22" fill="#84CC16" stroke="#365314" stroke-width="2.2"/>
+                            <circle cx="0" cy="0" r="16" fill="#FEF9C3" stroke="#365314" stroke-width="1.5"/>
+                            <line x1="0" y1="0" x2="-5" y2="-8" stroke="#1E293B" stroke-width="2.2" stroke-linecap="round"/>
+                            <line x1="0" y1="0" x2="7" y2="-5" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/>
+                            <circle cx="0" cy="0" r="2" fill="#1E293B"/>
+                            <rect x="-14" y="20" width="6" height="5" rx="2" fill="#365314"/>
+                            <rect x="8" y="20" width="6" height="5" rx="2" fill="#365314"/>
+                        </g>
+                    </svg>
+                `
+            },
+            {
+                id: 'group-lamps',
+                count: 2,
+                isTargetThree: false,
+                name: 'chiếc đèn ngủ',
+                countSpeech: 'Nhóm đèn ngủ: Một, hai! Có hai chiếc đèn ngủ!',
+                svg: `
+                    <svg viewBox="0 0 220 155" class="w-48 h-36 sm:w-56 sm:h-40 pointer-events-none">
+                        <!-- Đèn ngủ 1 (Dưới trái) -->
+                        <g transform="translate(68, 92)">
+                            <!-- Chân đèn vàng cam -->
+                            <ellipse cx="0" cy="40" rx="16" ry="5" fill="#0284C7" stroke="#1E293B" stroke-width="1.8"/>
+                            <path d="M-9 38 C-14 24, -10 14, -5 8 L5 8 C10 14, 14 24, 9 38 Z" fill="#F59E0B" stroke="#78350F" stroke-width="2"/>
+                            <!-- Chụp đèn xanh dương -->
+                            <path d="M-14 -24 L14 -24 L26 8 Q0 14 -26 8 Z" fill="#38BDF8" stroke="#0369A1" stroke-width="2" stroke-linejoin="round"/>
+                            <ellipse cx="0" cy="-24" rx="14" ry="3.5" fill="#FACC15" stroke="#78350F" stroke-width="1.5"/>
+                        </g>
+                        <!-- Đèn ngủ 2 (Trên phải) -->
+                        <g transform="translate(152, 62)">
+                            <ellipse cx="0" cy="40" rx="16" ry="5" fill="#0284C7" stroke="#1E293B" stroke-width="1.8"/>
+                            <path d="M-9 38 C-14 24, -10 14, -5 8 L5 8 C10 14, 14 24, 9 38 Z" fill="#F59E0B" stroke="#78350F" stroke-width="2"/>
+                            <path d="M-14 -24 L14 -24 L26 8 Q0 14 -26 8 Z" fill="#38BDF8" stroke="#0369A1" stroke-width="2" stroke-linejoin="round"/>
+                            <ellipse cx="0" cy="-24" rx="14" ry="3.5" fill="#FACC15" stroke="#78350F" stroke-width="1.5"/>
+                        </g>
+                    </svg>
+                `
+            }
+        ];
+
+        /* =========================================================================
+           3. TRẠNG THÁI TRÒ CHƠI (GAME STATE)
+           ========================================================================= */
+        const State = {
+            selectedCrayon: '#FACC15',
+            numberColored: false,
+            selectedGroupId: null,
+            cubeSelected: false,
+            connectedGroupIds: new Set(), // Lưu các nhóm số lượng 3 đã nối đúng (group-spoons, group-clocks)
+            shuffled: false,
+            groups: [...GROUPS_BASE]
+        };
+
+        window.onload = function () {
+            SoundSystem.init();
+            setupConfetti();
+            renderGroups();
+            window.addEventListener('resize', redrawAllLines);
+        };
+
+        function toggleSound() {
+            SoundSystem.enabled = !SoundSystem.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (SoundSystem.enabled) {
+                btn.textContent = '🔊';
+                btn.classList.replace('bg-slate-400', 'bg-emerald-600');
+                SoundSystem.speak("Âm thanh đã được bật!", false);
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.replace('bg-emerald-600', 'bg-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            }
+        }
+
+        function repeatSpeech() {
+            SoundSystem.speak(SoundSystem.lastText, false);
+        }
+
+        function selectCrayon(hex, name) {
+            State.selectedCrayon = hex;
+            SoundSystem.playTone(580, 0.14);
+            document.querySelectorAll('.crayon-btn').forEach(btn => {
+                btn.classList.toggle('crayon-active', btn.dataset.color === hex);
+            });
+            SoundSystem.speak(`Đã chọn bút sáp ${name}! Hãy chạm vào chữ số 3 để tô màu nhé!`);
+        }
+
+        function toggleShuffle() {
+            State.shuffled = !State.shuffled;
+            SoundSystem.playTone(500, 0.16);
+            if (State.shuffled) {
+                State.groups = [...GROUPS_BASE].sort(() => Math.random() - 0.5);
+                document.getElementById('shuffle-label').textContent = "Về vị trí như sách";
+                SoundSystem.speak("Đã đổi vị trí các nhóm đồ vật! Hãy đếm thật kỹ rồi nối nhé!");
+            } else {
+                State.groups = [...GROUPS_BASE];
+                document.getElementById('shuffle-label').textContent = "Đổi vị trí hình";
+                SoundSystem.speak("Đã sắp xếp các nhóm đúng như trong trang sách!");
+            }
+            resetWorkbook(false);
+        }
+
+        function resetWorkbook(announce = true) {
+            State.numberColored = false;
+            State.selectedGroupId = null;
+            State.cubeSelected = false;
+            State.connectedGroupIds.clear();
+
+            const numText = document.getElementById('num-text-3');
+            if (numText) numText.setAttribute('fill', '#FFFFFF');
+            const badge = document.getElementById('badge-color-3');
+            if (badge) badge.classList.add('hidden');
+            highlightCube(false);
+
+            renderGroups();
+            redrawAllLines();
+            updateProgress();
+
+            if (announce) {
+                SoundSystem.speak("Trang sách đã sẵn sàng! Hãy gọi tên và đếm số đồ vật trong mỗi nhóm, tô màu chữ số 3, rồi nối nhóm có số lượng là 3 với chữ số 3 nhé!");
+            }
+        }
+
+        /* =========================================================================
+           4. HIỂN THỊ 4 NHÓM ĐỒ VẬT DẠNG KHUNG XANH NHẠT NHƯ TRONG SÁCH
+           ========================================================================= */
+        function renderGroups() {
+            const grid = document.getElementById('groups-grid');
+            grid.innerHTML = '';
+
+            State.groups.forEach(group => {
+                const isConnected = State.connectedGroupIds.has(group.id);
+                const isSelected = State.selectedGroupId === group.id;
+
+                const card = document.createElement('button');
+                card.id = `card-${group.id}`;
+                card.className = `group-card relative w-full max-w-[270px] h-44 sm:h-48 rounded-[36px] bg-emerald-100/70 hover:bg-emerald-100 border-4 ${isConnected ? 'border-emerald-500' : 'border-emerald-200/80'} ${isSelected ? 'selected-ring' : ''} flex flex-col items-center justify-center p-2 shadow-sm cursor-pointer`;
+                card.onclick = () => handleGroupClick(group);
+
+                const badgeHtml = isConnected
+                    ? `<span class="absolute -bottom-2.5 bg-emerald-500 text-white text-xs sm:text-sm font-black px-3 py-0.5 rounded-full shadow">Số lượng 3 ✓</span>`
+                    : '';
+
+                card.innerHTML = `
+                    ${group.svg}
+                    ${badgeHtml}
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        /* =========================================================================
+           5. XỬ LÝ TƯƠNG TÁC: ĐẾM ĐỒ VẬT, TÔ MÀU SỐ 3 VÀ NỐI NHÓM SỐ LƯỢNG 3
+           ========================================================================= */
+        function handleHandClick() {
+            SoundSystem.playTone(659.25, 0.24);
+            SoundSystem.speak("Bàn tay giơ ba ngón tay! Một, hai, ba! Số ba!");
+        }
+
+        function handleCubeClick() {
+            // 1. Tô màu chữ số 3 bằng màu bút sáp đang chọn
+            const numText = document.getElementById('num-text-3');
+            if (numText) {
+                numText.setAttribute('fill', State.selectedCrayon);
+                const cubeEl = document.getElementById('cube-3');
+                cubeEl.classList.remove('colored-pop');
+                void cubeEl.offsetWidth;
+                cubeEl.classList.add('colored-pop');
+            }
+            if (!State.numberColored) {
+                State.numberColored = true;
+                document.getElementById('badge-color-3').classList.remove('hidden');
+                updateProgress();
+            }
+
+            // 2. Nếu đã chọn sẵn một nhóm đồ vật trước đó -> tiến hành kiểm tra nối ngay!
+            if (State.selectedGroupId !== null) {
+                const groupObj = State.groups.find(g => g.id === State.selectedGroupId);
+                if (groupObj) {
+                    attemptConnect(groupObj);
+                    return;
+                }
+            }
+
+            // 3. Nếu chưa chọn nhóm đồ vật -> chọn khối số 3 và phát âm hướng dẫn
+            State.cubeSelected = true;
+            highlightCube(true);
+            SoundSystem.playTone(659.25, 0.22);
+
+            if (!checkAllCompleted()) {
+                SoundSystem.speak("Đã tô màu chữ số 3! Hãy chọn nhóm đồ vật có số lượng là 3 để nối với chữ số 3 nhé!");
+            }
+        }
+
+        function handleGroupClick(group) {
+            // Đọc tên và đếm số đồ vật trong nhóm (thực hiện gợi ý 1 trong sách)
+            SoundSystem.playTone(group.count === 3 ? 659.25 : 523.25, 0.2);
+
+            if (State.connectedGroupIds.has(group.id)) {
+                SoundSystem.speak(`${group.countSpeech} Nhóm này đã được nối đúng với chữ số 3 rồi!`);
+                return;
+            }
+
+            State.selectedGroupId = group.id;
+            renderGroups();
+
+            // Nếu đã chọn sẵn khối số 3 -> kiểm tra nối luôn!
+            if (State.cubeSelected) {
+                attemptConnect(group);
+            } else {
+                if (group.isTargetThree) {
+                    SoundSystem.speak(`${group.countSpeech} Hãy chạm vào khối chữ số 3 ở phía trên để nối nhé!`);
+                } else {
+                    SoundSystem.speak(`${group.countSpeech} Nhóm này có 2 đồ vật nên không nối với chữ số 3 nhé!`);
+                }
+            }
+        }
+
+        function highlightCube(active) {
+            const cubeEl = document.getElementById('cube-3');
+            if (!cubeEl) return;
+            cubeEl.style.filter = active ? 'drop-shadow(0 0 15px #FACC15)' : '';
+        }
+
+        function attemptConnect(group) {
+            if (group.isTargetThree) {
+                // ĐÚNG SỐ LƯỢNG 3!
+                State.connectedGroupIds.add(group.id);
+                State.selectedGroupId = null;
+                State.cubeSelected = false;
+                highlightCube(false);
+
+                SoundSystem.playSuccess();
+                renderGroups();
+                redrawAllLines();
+                updateProgress();
+
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak(`Chính xác! ${group.countSpeech} Đã nối với chữ số 3! Hãy tìm nhóm còn lại có số lượng là 3 nhé!`);
+                }
+            } else {
+                // SAI (nhóm chỉ có 2 đồ vật: cái bát hoặc đèn ngủ)
+                SoundSystem.playTone(260, 0.25);
+                const cardEl = document.getElementById(`card-${group.id}`);
+                if (cardEl) {
+                    cardEl.classList.remove('shake-error');
+                    void cardEl.offsetWidth;
+                    cardEl.classList.add('shake-error');
+                }
+
+                SoundSystem.speak(`${group.countSpeech} Nhóm này chỉ có 2 đồ vật, chưa đủ 3! Hãy tìm nhóm có 3 đồ vật để nối với chữ số 3 nhé!`);
+
+                State.selectedGroupId = null;
+                State.cubeSelected = false;
+                highlightCube(false);
+                renderGroups();
+            }
+        }
+
+        /* =========================================================================
+           6. VẼ ĐƯỜNG NỐI TRỰC QUAN TRÊN TRANG SÁCH
+           ========================================================================= */
+        function redrawAllLines() {
+            const svgLayer = document.getElementById('lines-layer');
+            const container = document.getElementById('workbook-container');
+            const cubeEl = document.getElementById('cube-3');
+            if (!svgLayer || !container || !cubeEl) return;
+
+            svgLayer.innerHTML = '';
+            const containerRect = container.getBoundingClientRect();
+            const cubeRect = cubeEl.getBoundingClientRect();
+
+            const x1 = (cubeRect.left + cubeRect.width / 2) - containerRect.left;
+            const y1 = (cubeRect.bottom - 12) - containerRect.top;
+
+            State.connectedGroupIds.forEach(groupId => {
+                const cardEl = document.getElementById(`card-${groupId}`);
+                if (!cardEl) return;
+
+                const cardRect = cardEl.getBoundingClientRect();
+                const x2 = (cardRect.left + cardRect.width / 2) - containerRect.left;
+                const y2 = (cardRect.top + 10) - containerRect.top;
+
+                const midY = (y1 + y2) / 2;
+                const pathD = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', pathD);
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke', '#0D9488');
+                path.setAttribute('stroke-width', '4.5');
+                path.setAttribute('stroke-linecap', 'round');
+                svgLayer.appendChild(path);
+
+                [ [x1, y1], [x2, y2] ].forEach(([cx, cy]) => {
+                    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    dot.setAttribute('cx', cx);
+                    dot.setAttribute('cy', cy);
+                    dot.setAttribute('r', '5.5');
+                    dot.setAttribute('fill', '#0D9488');
+                    svgLayer.appendChild(dot);
+                });
+            });
+        }
+
+        function updateProgress() {
+            const done = (State.numberColored ? 1 : 0) + State.connectedGroupIds.size;
+            document.getElementById('progress-text').textContent = `${done} / 3`;
+        }
+
+        function checkAllCompleted() {
+            const allDone = State.numberColored && State.connectedGroupIds.size === 2;
+            if (allDone) {
+                SoundSystem.playWin();
+                fireConfetti(95);
+                SoundSystem.speak("Hoan hô! Trang sách Số lượng 3 đã hoàn thành xuất sắc! Chữ số 3 đã được tô màu thật đẹp và cả hai nhóm có 3 đồ vật đều đã được nối chính xác!");
+            }
+            return allDone;
+        }
+
+        /* =========================================================================
+           7. HIỆU ỨNG PHÁO GIẤY CHÚC MỪNG
+           ========================================================================= */
+        let particles = [];
+        let animId = null;
+
+        function setupConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function fireConfetti(count = 85) {
+            const canvas = document.getElementById('confetti-canvas');
+            const colors = ['#F43F5E', '#FACC15', '#22C55E', '#3B82F6', '#F97316', '#A855F7'];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: canvas.width * (0.2 + Math.random() * 0.6),
+                    y: canvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 13 - 3,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+            if (!animId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rot += p.vRot;
+                p.alpha -= 0.013;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateConfetti);
+            } else {
+                animId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
