@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Số Thứ Tự - Bạn Thỏ Đi Hái Nấm (Trang 18)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ tròn trịa dễ đọc cho trẻ mầm non -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            font-family: 'Nunito', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            /* Nền mặt bàn xanh lá tươi sáng giống nền bàn đặt cuốn sách */
+            background: radial-gradient(circle at 50% 25%, #86EFAC 0%, #4ADE80 45%, #22C55E 100%);
+        }
+
+        /* Hiệu ứng trang giấy vở toán học */
+        .workbook-page {
+            background: #FFFDF9;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22), -8px 0 0 #E2E8F0, -14px 0 0 #CBD5E1;
+        }
+
+        /* Nút 3D thân thiện với trẻ nhỏ */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+        }
+
+        /* Hiệu ứng nét tô màu con đường chạy mượt mà từ điểm này sang điểm tiếp theo */
+        @keyframes traceSegment {
+            0% { stroke-dashoffset: 380; }
+            100% { stroke-dashoffset: 0; }
+        }
+        .traced-path {
+            stroke-dasharray: 380;
+            stroke-dashoffset: 0;
+            animation: traceSegment 0.7s ease-out forwards;
+        }
+
+        /* Hiệu ứng nhún nhẹ cho điểm số tiếp theo cần chạm */
+        @keyframes pulseTarget {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.16); }
+        }
+        .next-point-pulse {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: pulseTarget 1.4s ease-in-out infinite;
+        }
+
+        /* Hiệu ứng lắc nhẹ khi chọn sai thứ tự */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            75% { transform: translateX(7px); }
+        }
+        .shake-error {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        /* Bút sáp màu đang chọn */
+        .crayon-btn {
+            transition: transform 0.18s ease;
+        }
+        .crayon-active {
+            transform: translateY(-7px) scale(1.15);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.22);
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-between min-h-screen py-2 px-2 sm:px-4">
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- THANH CÔNG CỤ TRÊN CÙNG -->
+    <header class="relative z-20 w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+            <button onclick="resetWorkbook()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-amber-200 cursor-pointer">
+                <span class="text-xl">🔄</span>
+                <span>Làm lại trang sách</span>
+            </button>
+
+            <button onclick="tellFullStory()" class="btn-3d bg-rose-500 hover:bg-rose-400 text-white font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-rose-200 cursor-pointer">
+                <span class="text-xl">🐰</span>
+                <span>Nghe kể chuyện Thỏ hái nấm</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Tiến độ hoàn thành 5 chặng số thứ tự 1 -> 5 -->
+            <div class="bg-white/95 px-4 py-2 min-h-[52px] rounded-2xl shadow-md border-2 border-rose-300 flex items-center gap-2" title="Số thứ tự đã tô">
+                <span class="text-2xl">🍄</span>
+                <span id="progress-text" class="text-lg sm:text-xl font-black text-rose-600">0 / 5</span>
+            </div>
+
+            <!-- Nút Đổi Giọng Đọc Nam / Nữ Tiếng Việt -->
+            <button id="btn-voice-gender" onclick="toggleVoiceGender()" class="btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold rounded-2xl px-3.5 py-2.5 min-h-[52px] flex items-center gap-1.5 text-sm sm:text-base border-2 border-indigo-200 cursor-pointer" title="Đổi giọng đọc tiếng Việt Nam hoặc Nữ">
+                <span class="text-xl">🗣️</span>
+                <span id="voice-gender-label">Giọng Nam</span>
+            </button>
+
+            <!-- Bật / Tắt Âm thanh -->
+            <button id="btn-sound" onclick="toggleSound()" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-2xl w-[52px] h-[52px] flex items-center justify-center text-2xl border-2 border-emerald-200 cursor-pointer" aria-label="Bật tắt âm thanh">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- KHUNG LỜI HƯỚNG DẪN ĐỒNG BỘ GIỌNG NÓI TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ") -->
+    <div class="relative z-20 w-full max-w-4xl mb-3">
+        <div onclick="repeatSpeech()" class="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 shadow-md border-3 border-rose-400 flex items-center justify-center gap-3 cursor-pointer hover:bg-rose-50 transition" title="Chạm để nghe lại lời hướng dẫn">
+            <span class="text-2xl sm:text-3xl flex-shrink-0">📖</span>
+            <p id="instruction-banner" class="text-base sm:text-lg md:text-xl font-black text-slate-800 text-center leading-snug">
+                Hãy tô theo nét chấm mờ con đường từ số 1 đến số 5 và đếm xem bạn thỏ hái được bao nhiêu chiếc nấm nhé!
+            </p>
+            <span class="text-xl text-rose-500 flex-shrink-0">🔈</span>
+        </div>
+    </div>
+
+    <!-- TRANG SÁCH: SỐ THỨ TỰ (TRANG 18) -->
+    <main class="workbook-page relative z-10 w-full max-w-4xl rounded-r-3xl rounded-l-xl p-4 sm:p-7 border-2 border-stone-200 flex flex-col items-center">
+
+        <!-- TIÊU ĐỀ TRANG SÁCH: DẢI RUY BĂNG HỒNG -->
+        <div class="w-full bg-gradient-to-r from-rose-300 via-rose-500 to-rose-300 py-2 px-4 rounded-xl shadow-sm flex items-center justify-between mb-3">
+            <span class="text-white/80 font-black tracking-widest text-sm sm:text-base">❮❮❮</span>
+            <h1 class="text-xl sm:text-3xl font-black text-white tracking-wider drop-shadow text-center">
+                SỐ THỨ TỰ
+            </h1>
+            <span class="text-white/80 font-black tracking-widest text-sm sm:text-base">❯❯❯</span>
+        </div>
+
+        <!-- THANH CHỌN MÀU BÚT SÁP TÔ CON ĐƯỜNG & THÔNG TIN SỐ NẤM TRONG GIỎ -->
+        <div class="w-full bg-amber-50/90 border-2 border-amber-200 rounded-2xl px-3 py-2 mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs sm:text-sm font-extrabold text-amber-900">🖍️ Chọn màu bút để tô theo nét chấm mờ:</span>
+                <div id="crayon-palette" class="flex items-center gap-2">
+                    <button onclick="selectCrayon('#EA580C', 'màu cam')" data-color="#EA580C" class="crayon-btn crayon-active w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-orange-600 border-3 border-white shadow cursor-pointer" title="Màu cam"></button>
+                    <button onclick="selectCrayon('#EF4444', 'màu đỏ')" data-color="#EF4444" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-red-500 border-3 border-white shadow cursor-pointer" title="Màu đỏ"></button>
+                    <button onclick="selectCrayon('#EC4899', 'màu hồng')" data-color="#EC4899" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-pink-500 border-3 border-white shadow cursor-pointer" title="Màu hồng"></button>
+                    <button onclick="selectCrayon('#22C55E', 'màu xanh lá')" data-color="#22C55E" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-green-500 border-3 border-white shadow cursor-pointer" title="Màu xanh lá"></button>
+                    <button onclick="selectCrayon('#3B82F6', 'màu xanh dương')" data-color="#3B82F6" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-blue-500 border-3 border-white shadow cursor-pointer" title="Màu xanh dương"></button>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+                <span id="mushroom-count-badge" class="px-3 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300">
+                    🍄 Số nấm trong giỏ: 0 chiếc nấm
+                </span>
+            </div>
+        </div>
+
+        <!-- =================================================================
+             KHUNG TRANH TƯƠNG TÁC CON ĐƯỜNG SỐ THỨ TỰ 1 -> 2 -> 3 -> 4 -> 5
+             MÔ PHỎNG SÁT BỐ CỤC TRANG 18 TRONG SÁCH
+             ================================================================= -->
+        <section id="forest-scene-box" class="w-full max-w-3xl bg-gradient-to-b from-amber-50/30 via-lime-50/20 to-emerald-50/30 rounded-3xl border-2 border-stone-200/80 p-1 sm:p-2 mb-3">
+            <!-- SVG Cảnh rừng 5 chặng của bạn Thỏ hồng khăn vàng -->
+            <div id="forest-svg-holder" class="w-full"></div>
+        </section>
+
+        <!-- KHUNG GỢI Ý HƯỚNG DẪN TRẺ Ở CUỐI TRANG SÁCH (Y HỆT TRONG ẢNH) -->
+        <footer class="w-full mt-1 pt-3 border-t border-stone-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-2 text-xs sm:text-sm">
+            <div>
+                <h2 class="text-rose-600 font-black text-sm sm:text-base mb-1">Gợi ý hướng dẫn trẻ:</h2>
+                <ul class="space-y-1 text-slate-700 font-bold">
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Tô theo nét chấm mờ con đường từ số 1 đến số 5 và đếm xem bạn thỏ hái được bao nhiêu chiếc nấm.</li>
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Kể cho các bạn nghe câu chuyện về bạn thỏ đi hái nấm.</li>
+                </ul>
+            </div>
+            <span class="font-black text-slate-500 self-end">18</span>
+        </footer>
+    </main>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (CÓ DỰ PHÒNG ONLINE)
+           ========================================================================= */
+        const SoundSystem = {
+            enabled: true,
+            audioCtx: null,
+            voices: [],
+            voice: null,
+            gender: 'male',
+            unlocked: false,
+            currentAudio: null,
+            lastText: "Hãy tô theo nét chấm mờ con đường từ số 1 đến số 5 và đếm xem bạn thỏ hái được bao nhiêu chiếc nấm nhé!",
+
+            init() {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx && !this.audioCtx) {
+                    this.audioCtx = new AudioCtx();
+                }
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+
+                const label = document.getElementById('voice-gender-label');
+                if (label) label.textContent = this.gender === 'male' ? 'Giọng Nam' : 'Giọng Nữ';
+
+                const unlockHandler = () => {
+                    if (!this.unlocked) {
+                        this.unlocked = true;
+                        this.resume();
+                        if ('speechSynthesis' in window && window.speechSynthesis.getVoices().length > 0) {
+                            const allVoices = window.speechSynthesis.getVoices();
+                            this.voices = allVoices.filter(v =>
+                                v.lang.toLowerCase().startsWith('vi') ||
+                                v.name.toLowerCase().includes('vietnam') ||
+                                v.name.toLowerCase().includes('tiếng việt')
+                            );
+                            this.selectBestVoice();
+                        }
+                    }
+                    document.removeEventListener('pointerdown', unlockHandler);
+                    document.removeEventListener('touchstart', unlockHandler);
+                };
+                document.addEventListener('pointerdown', unlockHandler, { once: true });
+                document.addEventListener('touchstart', unlockHandler, { once: true });
+            },
+
+            selectBestVoice() {
+                if (!this.voices || this.voices.length === 0) {
+                    this.voice = null;
+                    return;
+                }
+                if (this.gender === 'male') {
+                    this.voice = this.voices.find(v => /nam|minh|an|male/i.test(v.name)) || this.voices[0];
+                } else {
+                    this.voice = this.voices.find(v => /hoaimy|linh|mai|nu|female|google/i.test(v.name)) || this.voices[0];
+                }
+            },
+
+            resume() {
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            splitTextChunks(text) {
+                const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+                const chunks = [];
+                parts.forEach(p => {
+                    const clean = p.trim();
+                    if (!clean) return;
+                    if (clean.length <= 140) {
+                        chunks.push(clean);
+                    } else {
+                        clean.split(/[,;]/).forEach(sub => {
+                            if (sub.trim()) chunks.push(sub.trim());
+                        });
+                    }
+                });
+                return chunks;
+            },
+
+            // Tự động phát âm thanh giọng đọc tiếng Việt Nam chuẩn từ dịch vụ giọng nói trực tuyến nếu thiết bị chưa cài sẵn gói vi-VN cục bộ
+            playVietnameseOnlineTTS(text) {
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+                const chunks = this.splitTextChunks(text);
+                let idx = 0;
+
+                const playNext = () => {
+                    if (!this.enabled || idx >= chunks.length) return;
+                    const q = encodeURIComponent(chunks[idx]);
+                    const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${q}`;
+                    const audio = new Audio(url);
+                    audio.playbackRate = this.gender === 'male' ? 0.96 : 1.02;
+                    this.currentAudio = audio;
+                    idx++;
+                    audio.onended = playNext;
+                    audio.onerror = () => {
+                        this.fallbackLocalSpeech(text);
+                    };
+                    audio.play().catch(() => {
+                        this.fallbackLocalSpeech(text);
+                    });
+                };
+                playNext();
+            },
+
+            fallbackLocalSpeech(text) {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'vi-VN';
+                if (this.voice) u.voice = this.voice;
+                u.rate = 0.92;
+                u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                window._currentUtterance = u;
+                window.speechSynthesis.speak(u);
+            },
+
+            speak(text, updateBanner = true) {
+                this.lastText = text;
+                if (updateBanner) {
+                    const banner = document.getElementById('instruction-banner');
+                    if (banner) banner.textContent = text;
+                }
+                if (!this.enabled) return;
+
+                try {
+                    if ('speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    }
+
+                    // Kiểm tra đúng giọng tiếng Việt (vi-VN) cục bộ trên thiết bị
+                    if (this.voice) {
+                        if (this.currentAudio) {
+                            this.currentAudio.pause();
+                            this.currentAudio = null;
+                        }
+                        if (window.speechSynthesis.paused) {
+                            window.speechSynthesis.resume();
+                        }
+                        const u = new SpeechSynthesisUtterance(text);
+                        u.lang = 'vi-VN';
+                        u.voice = this.voice;
+                        u.rate = 0.92;
+                        u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                        u.volume = 1.0;
+                        window._currentUtterance = u;
+                        window.speechSynthesis.speak(u);
+                    } else {
+                        // Thiết bị chưa cài sẵn gói giọng đọc tiếng Việt cục bộ -> Tự động phát giọng tiếng Việt Nam chuẩn trực tuyến
+                        this.playVietnameseOnlineTTS(text);
+                    }
+                } catch (e) {
+                    this.playVietnameseOnlineTTS(text);
+                }
+            },
+
+            playTone(freq, duration = 0.22, type = 'sine') {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.28, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + duration);
+            },
+
+            playStepNote(step) {
+                const scale = [523.25, 587.33, 659.25, 783.99, 1046.50];
+                this.playTone(scale[(step - 1) % scale.length], 0.28, 'triangle');
+            },
+
+            playWin() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.38, 'sine'), i * 110);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. DỮ LIỆU 5 CHẶNG SỐ THỨ TỰ CỦA BẠN THỎ HỒNG ĐI HÁI NẤM (TRANG 18)
+           ========================================================================= */
+        const STORY_STAGES = [
+            {
+                step: 1,
+                mushroomsInBasket: 1,
+                dotX: 255,
+                dotY: 168,
+                numX: 255,
+                numY: 132,
+                storyText: "Số thứ tự 1: Bạn Thỏ hồng quàng khăn vàng xách giỏ vào khu rừng xanh và tìm thấy chiếc nấm đầu tiên! Trong giỏ có 1 chiếc nấm!"
+            },
+            {
+                step: 2,
+                mushroomsInBasket: 2,
+                dotX: 432,
+                dotY: 192,
+                numX: 432,
+                numY: 156,
+                storyText: "Số thứ tự 2: Đi tiếp sang bãi cỏ bên phải, bạn Thỏ hái thêm được chiếc nấm thứ hai! Trong giỏ đã có 2 chiếc nấm!"
+            },
+            {
+                step: 3,
+                mushroomsInBasket: 3,
+                dotX: 365,
+                dotY: 318,
+                numX: 365,
+                numY: 282,
+                storyText: "Số thứ tự 3: Vòng qua hàng cây lá vàng, bạn Thỏ reo vui hái thêm được chiếc nấm thứ ba! Trong giỏ có 3 chiếc nấm!"
+            },
+            {
+                step: 4,
+                mushroomsInBasket: 4,
+                dotX: 225,
+                dotY: 405,
+                numX: 262,
+                numY: 405,
+                storyText: "Số thứ tự 4: Đến bên gốc cây cổ thụ rải đầy lá phong đỏ, bạn Thỏ hái thêm được chiếc nấm thứ tư! Trong giỏ có 4 chiếc nấm!"
+            },
+            {
+                step: 5,
+                mushroomsInBasket: 5,
+                dotX: 375,
+                dotY: 518,
+                numX: 342,
+                numY: 492,
+                storyText: "Số thứ tự 5: Dưới tán cây xanh lớn cuối con đường, bạn Thỏ hái được chiếc nấm thứ năm! Đếm tất cả trong giỏ: Một, hai, ba, bốn, năm chiếc nấm thật ngon!"
+            }
+        ];
+
+        // 4 đoạn đường cong nối liền từ 1 -> 2 -> 3 -> 4 -> 5 giống hệt nét chấm mờ trong sách
+        const PATH_SEGMENTS = [
+            { from: 1, to: 2, d: "M 255 168 C 275 215, 395 170, 432 192" },
+            { from: 2, to: 3, d: "M 432 192 C 495 225, 465 305, 365 318" },
+            { from: 3, to: 4, d: "M 365 318 C 285 330, 225 365, 225 405" },
+            { from: 4, to: 5, d: "M 225 405 C 225 465, 310 505, 375 518" }
+        ];
+
+        /* =========================================================================
+           3. TRẠNG THÁI TRÒ CHƠI (GAME STATE)
+           ========================================================================= */
+        const State = {
+            selectedColor: '#EA580C',
+            currentStep: 0, // 0 = chưa bắt đầu; 1..5 = số thứ tự cao nhất đã tô tới
+            segmentColors: {}
+        };
+
+        window.onload = function () {
+            SoundSystem.init();
+            setupConfetti();
+            renderForestScene();
+            updateUI();
+        };
+
+        function toggleSound() {
+            SoundSystem.enabled = !SoundSystem.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (SoundSystem.enabled) {
+                btn.textContent = '🔊';
+                btn.classList.replace('bg-slate-400', 'bg-emerald-600');
+                SoundSystem.speak("Âm thanh tiếng Việt đã được bật!", false);
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.replace('bg-emerald-600', 'bg-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                if (SoundSystem.currentAudio) SoundSystem.currentAudio.pause();
+            }
+        }
+
+        function toggleVoiceGender() {
+            SoundSystem.gender = SoundSystem.gender === 'female' ? 'male' : 'female';
+            SoundSystem.selectBestVoice();
+            const label = document.getElementById('voice-gender-label');
+            if (SoundSystem.gender === 'male') {
+                label.textContent = 'Giọng Nam';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nam tiếng Việt!", false);
+            } else {
+                label.textContent = 'Giọng Nữ';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nữ tiếng Việt!", false);
+            }
+        }
+
+        function repeatSpeech() {
+            SoundSystem.speak(SoundSystem.lastText, false);
+        }
+
+        function selectCrayon(hex, name) {
+            State.selectedColor = hex;
+            SoundSystem.playTone(580, 0.14);
+            document.querySelectorAll('.crayon-btn').forEach(btn => {
+                btn.classList.toggle('crayon-active', btn.dataset.color === hex);
+            });
+            SoundSystem.speak(`Đã chọn bút sáp ${name}! Hãy chạm theo thứ tự từ số 1 đến số 5 để tô con đường cho bạn Thỏ nhé!`);
+        }
+
+        function resetWorkbook() {
+            State.currentStep = 0;
+            State.segmentColors = {};
+            renderForestScene();
+            updateUI();
+            SoundSystem.playTone(520, 0.16);
+            SoundSystem.speak("Trang sách đã sẵn sàng! Hãy tô theo nét chấm mờ con đường từ số 1 đến số 5 và đếm xem bạn thỏ hái được bao nhiêu chiếc nấm nhé!");
+        }
+
+        function tellFullStory() {
+            SoundSystem.playStepNote(5);
+            SoundSystem.speak("Câu chuyện bạn Thỏ đi hái nấm: Buổi sáng đẹp trời, bạn Thỏ hồng quàng khăn vàng xách giỏ vào rừng. Ở điểm số 1, Thỏ hái được 1 chiếc nấm. Đi tới điểm số 2, Thỏ hái thêm được 1 chiếc nấm nữa là 2 chiếc. Tới điểm số 3, Thỏ có 3 chiếc nấm. Qua gốc cây ở điểm số 4, Thỏ có 4 chiếc nấm. Và dưới gốc cây lớn ở điểm số 5, Thỏ hái được tất cả 5 chiếc nấm thơm ngon mang về nhà!");
+        }
+
+        /* =========================================================================
+           4. VẼ MINH HỌA BẠN THỎ HỒNG KHĂN VÀNG & GIỎ NẤM QUA 5 CHẶNG (SÁT TRANG 18)
+           ========================================================================= */
+        // Hàm vẽ nhân vật bạn Thỏ hồng quàng khăn vàng cầm chiếc giỏ mây đựng số nấm tương ứng
+        function createPinkBunnySVG(x, y, scale, flipX, basketMushroomsCount, holdingMushroom) {
+            const dir = flipX ? -1 : 1;
+            // Vẽ các mũ nấm nâu trong giỏ theo đúng số lượng 1..5
+            let basketMushroomsHtml = '';
+            const capOffsets = [
+                { dx: -6, dy: -5 },
+                { dx: 6, dy: -5 },
+                { dx: 0, dy: -8 },
+                { dx: -9, dy: -2 },
+                { dx: 9, dy: -2 }
+            ];
+            for (let i = 0; i < basketMushroomsCount; i++) {
+                const off = capOffsets[i];
+                basketMushroomsHtml += `
+                    <g transform="translate(${off.dx}, ${off.dy})">
+                        <rect x="-2" y="0" width="4" height="5" fill="#FEF3C7"/>
+                        <ellipse cx="0" cy="0" rx="6.5" ry="4" fill="#78350F" stroke="#451A03" stroke-width="1"/>
+                    </g>
+                `;
+            }
+
+            return `
+                <g transform="translate(${x}, ${y}) scale(${scale * dir}, ${scale})">
+                    <!-- Hai tai thỏ màu hồng -->
+                    <ellipse cx="-8" cy="-58" rx="6" ry="20" transform="rotate(-12 -8 -58)" fill="#F472B6" stroke="#831843" stroke-width="2"/>
+                    <ellipse cx="-8" cy="-58" rx="3" ry="14" transform="rotate(-12 -8 -58)" fill="#FBCFE8"/>
+                    <ellipse cx="8" cy="-58" rx="6" ry="20" transform="rotate(14 8 -58)" fill="#F472B6" stroke="#831843" stroke-width="2"/>
+                    <ellipse cx="8" cy="-58" rx="3" ry="14" transform="rotate(14 8 -58)" fill="#FBCFE8"/>
+
+                    <!-- Đầu bạn Thỏ hồng -->
+                    <ellipse cx="0" cy="-28" rx="22" ry="19" fill="#F472B6" stroke="#831843" stroke-width="2"/>
+                    <ellipse cx="0" cy="-22" rx="13" ry="9" fill="#FCE7F3"/>
+                    <circle cx="-7" cy="-31" r="2.6" fill="#1E293B"/>
+                    <circle cx="7" cy="-31" r="2.6" fill="#1E293B"/>
+                    <circle cx="0" cy="-25" r="2.8" fill="#BE123C"/>
+                    <path d="M-5 -19 Q0 -13 5 -19 Z" fill="#E11D48"/>
+
+                    <!-- Thân & chân bạn Thỏ hồng -->
+                    <ellipse cx="0" cy="10" rx="17" ry="22" fill="#F472B6" stroke="#831843" stroke-width="2"/>
+                    <ellipse cx="0" cy="12" rx="10" ry="15" fill="#FBCFE8"/>
+                    <ellipse cx="-8" cy="34" rx="7" ry="4.5" fill="#F472B6" stroke="#831843" stroke-width="1.8"/>
+                    <ellipse cx="8" cy="34" rx="7" ry="4.5" fill="#F472B6" stroke="#831843" stroke-width="1.8"/>
+
+                    <!-- Khăn quàng cổ màu vàng sọc cam -->
+                    <rect x="-15" y="-11" width="30" height="8" rx="4" fill="#FACC15" stroke="#92400E" stroke-width="1.8"/>
+                    <path d="M10 -5 L22 4 L15 10 L6 -2 Z" fill="#FACC15" stroke="#92400E" stroke-width="1.8"/>
+
+                    <!-- Tay trái xách giỏ nấm -->
+                    <path d="M-14 2 L-24 14" stroke="#F472B6" stroke-width="7" stroke-linecap="round"/>
+                    <g transform="translate(-26, 22)">
+                        <path d="M-12 -4 C-12 -18, 12 -18, 12 -4" fill="none" stroke="#92400E" stroke-width="2.2"/>
+                        ${basketMushroomsHtml}
+                        <path d="M-15 -4 L15 -4 L11 12 C10 15, -10 15, -11 12 Z" fill="#D97706" stroke="#78350F" stroke-width="1.8"/>
+                        <path d="M-13 3 L13 3 M-12 8 L12 8" stroke="#92400E" stroke-width="1.2" stroke-dasharray="3,2"/>
+                    </g>
+
+                    <!-- Tay phải cầm 1 chiếc nấm vừa hái -->
+                    <path d="M14 2 L24 -4" stroke="#F472B6" stroke-width="7" stroke-linecap="round"/>
+                    ${holdingMushroom ? `
+                        <g transform="translate(27, -10) rotate(18)">
+                            <rect x="-3" y="0" width="6" height="10" rx="2" fill="#FEF3C7" stroke="#78350F" stroke-width="1.5"/>
+                            <ellipse cx="0" cy="0" rx="11" ry="6.5" fill="#78350F" stroke="#451A03" stroke-width="1.6"/>
+                        </g>
+                    ` : ''}
+                </g>
+            `;
+        }
+
+        function renderForestScene() {
+            const holder = document.getElementById('forest-svg-holder');
+
+            // 1. Vẽ các đoạn đường nối: nét chấm mờ chưa tô & nét bút sáp màu đã tô
+            let pathsHtml = '';
+            PATH_SEGMENTS.forEach(seg => {
+                const isTraced = State.currentStep >= seg.to;
+                const traceColor = State.segmentColors[seg.to] || State.selectedColor;
+
+                // Nét chấm mờ nền (giống trong sách)
+                pathsHtml += `
+                    <path d="${seg.d}" fill="none" stroke="#D97706" stroke-width="3.5" stroke-dasharray="6,7" stroke-linecap="round" opacity="0.55"
+                          class="cursor-pointer" onclick="handleStepClick(${seg.to})"/>
+                `;
+
+                // Nét tô màu đậm khi trẻ đã tô qua chặng này
+                if (isTraced) {
+                    pathsHtml += `
+                        <path d="${seg.d}" fill="none" stroke="${traceColor}" stroke-width="7" stroke-linecap="round" class="traced-path"/>
+                    `;
+                }
+            });
+
+            // 2. Vẽ 5 điểm mốc số thứ tự 1, 2, 3, 4, 5
+            let markersHtml = '';
+            STORY_STAGES.forEach(st => {
+                const isDone = State.currentStep >= st.step;
+                const isNext = (State.currentStep + 1) === st.step;
+                const dotFill = isDone ? (State.segmentColors[st.step] || '#EA580C') : '#EA580C';
+
+                markersHtml += `
+                    <g onclick="handleStepClick(${st.step})" class="cursor-pointer ${isNext ? 'next-point-pulse' : ''}">
+                        <!-- Vùng chạm rộng 44px cho trẻ dễ thao tác trên màn hình cảm ứng -->
+                        <circle cx="${st.dotX}" cy="${st.dotY}" r="26" fill="transparent"/>
+                        <!-- Vòng sáng gợi ý nếu đây là số thứ tự tiếp theo -->
+                        ${isNext ? `<circle cx="${st.dotX}" cy="${st.dotY}" r="16" fill="#FACC15" opacity="0.45"/>` : ''}
+                        <!-- Điểm chấm tròn màu cam trên đường đi -->
+                        <circle cx="${st.dotX}" cy="${st.dotY}" r="7.5" fill="${dotFill}" stroke="#FFFFFF" stroke-width="2"/>
+                        <!-- Chữ số thứ tự 1..5 to rõ màu cam viền nâu -->
+                        <text x="${st.numX}" y="${st.numY}" text-anchor="middle" dominant-baseline="central"
+                              font-size="38" font-weight="900"
+                              fill="${isDone ? '#16A34A' : '#EA580C'}" stroke="#7C2D12" stroke-width="2" paint-order="stroke">
+                            ${st.step}
+                        </text>
+                        ${isDone ? `
+                            <circle cx="${st.numX + 20}" cy="${st.numY - 14}" r="9" fill="#22C55E" stroke="#FFFFFF" stroke-width="1.5"/>
+                            <text x="${st.numX + 20}" y="${st.numY - 13}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="900" fill="#FFFFFF">✓</text>
+                        ` : ''}
+                    </g>
+                `;
+            });
+
+            holder.innerHTML = `
+                <svg viewBox="0 0 640 570" class="w-full h-auto overflow-visible">
+                    <!-- =========================================================
+                         CẢNH 1 (TRÊN TRÁI - SỐ 1): Bụi cây xanh & Thỏ hái nấm số 1
+                         ========================================================= -->
+                    <g onclick="handleStepClick(1)" class="cursor-pointer">
+                        <ellipse cx="170" cy="112" rx="95" ry="26" fill="#D6B899" opacity="0.6"/>
+                        <!-- 3 cây xanh phía sau -->
+                        <g fill="#84CC16" opacity="0.8">
+                            <rect x="96" y="48" width="6" height="36" fill="#78350F"/>
+                            <ellipse cx="99" cy="40" rx="16" ry="24"/>
+                            <rect x="150" y="34" width="6" height="40" fill="#78350F"/>
+                            <ellipse cx="153" cy="28" rx="18" ry="26"/>
+                            <rect x="206" y="42" width="6" height="38" fill="#78350F"/>
+                            <ellipse cx="209" cy="34" rx="17" ry="25"/>
+                        </g>
+                        <!-- Bụi cây vàng cam & xanh lá -->
+                        <ellipse cx="165" cy="96" rx="85" ry="22" fill="#CA8A04" opacity="0.75"/>
+                        <ellipse cx="132" cy="112" rx="34" ry="16" fill="#65A30D"/>
+                        ${createPinkBunnySVG(192, 86, 0.72, false, 1, false)}
+                    </g>
+
+                    <!-- =========================================================
+                         CẢNH 2 (TRÊN PHẢI - SỐ 2): Bãi cỏ & Thỏ hái nấm số 2
+                         ========================================================= -->
+                    <g onclick="handleStepClick(2)" class="cursor-pointer">
+                        <ellipse cx="505" cy="176" rx="82" ry="24" fill="#84CC16" opacity="0.65"/>
+                        <rect x="502" y="102" width="6" height="44" fill="#78350F"/>
+                        <circle cx="505" cy="92" r="26" fill="#7DD3FC" opacity="0.6"/>
+                        <ellipse cx="524" cy="186" rx="32" ry="14" fill="#4D7C0F" opacity="0.85"/>
+                        ${createPinkBunnySVG(485, 148, 0.76, true, 2, true)}
+                    </g>
+
+                    <!-- =========================================================
+                         CẢNH 3 (GIỮA - SỐ 3): Cây lá vàng & Thỏ hái nấm số 3
+                         ========================================================= -->
+                    <g onclick="handleStepClick(3)" class="cursor-pointer">
+                        <ellipse cx="255" cy="286" rx="86" ry="22" fill="#A3E635" opacity="0.75"/>
+                        <rect x="216" y="218" width="7" height="48" fill="#78350F"/>
+                        <ellipse cx="219" cy="202" rx="22" ry="30" fill="#EAB308" opacity="0.85"/>
+                        <ellipse cx="186" cy="238" rx="14" ry="20" fill="#FACC15" opacity="0.8"/>
+                        ${createPinkBunnySVG(268, 250, 0.84, false, 3, true)}
+                    </g>
+
+                    <!-- =========================================================
+                         CẢNH 4 (DƯỚI TRÁI - SỐ 4): Gốc cây cụt, lá phong đỏ & Thỏ số 4
+                         ========================================================= -->
+                    <g onclick="handleStepClick(4)" class="cursor-pointer">
+                        <ellipse cx="145" cy="436" rx="84" ry="26" fill="#A3E635" opacity="0.8"/>
+                        <!-- Gốc cây gỗ bên trái -->
+                        <path d="M68 416 L76 364 L104 364 L112 416 Z" fill="#A17A54" stroke="#78350F" stroke-width="2"/>
+                        <ellipse cx="90" cy="364" rx="14" ry="4" fill="#D6B899" stroke="#78350F" stroke-width="1.5"/>
+                        <!-- Lá phong đỏ cam rụng trên cỏ -->
+                        <circle cx="110" cy="438" r="6" fill="#EA580C"/>
+                        <circle cx="136" cy="448" r="6.5" fill="#DC2626"/>
+                        <circle cx="164" cy="436" r="5.5" fill="#F59E0B"/>
+                        ${createPinkBunnySVG(156, 386, 0.92, true, 4, true)}
+                    </g>
+
+                    <!-- =========================================================
+                         CẢNH 5 (DƯỚI PHẢI - SỐ 5): Cây đại thụ xanh & Giỏ 5 chiếc nấm
+                         ========================================================= -->
+                    <g onclick="handleStepClick(5)" class="cursor-pointer">
+                        <ellipse cx="485" cy="526" rx="128" ry="28" fill="#D6B899" opacity="0.7"/>
+                        <!-- Thân cây đại thụ & tán lá xanh rộng -->
+                        <path d="M506 516 L512 365 L534 365 L542 516 Z" fill="#92400E" stroke="#451A03" stroke-width="2"/>
+                        <path d="M515 390 L472 340 M530 385 L575 335" stroke="#92400E" stroke-width="10" stroke-linecap="round"/>
+                        <circle cx="524" cy="308" r="66" fill="#84CC16" opacity="0.9"/>
+                        <circle cx="476" cy="336" r="46" fill="#65A30D" opacity="0.88"/>
+                        <circle cx="572" cy="336" r="46" fill="#A3E635" opacity="0.88"/>
+                        <!-- Bụi cỏ lau hai bên -->
+                        <path d="M398 518 L390 472 M405 518 L406 466 M412 518 L420 474" stroke="#4D7C0F" stroke-width="3" stroke-linecap="round"/>
+                        <path d="M578 518 L572 472 M585 518 L588 466 M592 518 L600 474" stroke="#4D7C0F" stroke-width="3" stroke-linecap="round"/>
+                        <!-- Bạn Thỏ hồng đứng thẳng vui vẻ với giỏ 5 chiếc nấm -->
+                        ${createPinkBunnySVG(468, 468, 1.15, false, 5, true)}
+                    </g>
+
+                    <!-- CON ĐƯỜNG NÉT CHẤM MỜ & ĐƯỜNG TÔ MÀU TỪ 1 ĐẾN 5 -->
+                    ${pathsHtml}
+
+                    <!-- 5 ĐIỂM MỐC SỐ THỨ TỰ 1, 2, 3, 4, 5 -->
+                    ${markersHtml}
+                </svg>
+            `;
+        }
+
+        /* =========================================================================
+           5. XỬ LÝ TƯƠNG TÁC: TÔ THEO THỨ TỰ TỪ SỐ 1 ĐẾN SỐ 5 & ĐẾM SỐ NẤM
+           ========================================================================= */
+        function handleStepClick(clickedStep) {
+            const expectedNext = State.currentStep + 1;
+
+            // Nếu chạm lại chặng đã đi qua -> nhắc lại câu chuyện & số nấm ở chặng đó
+            if (clickedStep <= State.currentStep) {
+                const info = STORY_STAGES[clickedStep - 1];
+                SoundSystem.playStepNote(clickedStep);
+                SoundSystem.speak(info.storyText);
+                return;
+            }
+
+            // Nếu chạm đúng số thứ tự tiếp theo (1 -> 2 -> 3 -> 4 -> 5)
+            if (clickedStep === expectedNext) {
+                State.currentStep = clickedStep;
+                State.segmentColors[clickedStep] = State.selectedColor;
+
+                const info = STORY_STAGES[clickedStep - 1];
+                SoundSystem.playStepNote(clickedStep);
+                renderForestScene();
+                updateUI();
+
+                if (clickedStep === 5) {
+                    SoundSystem.playWin();
+                    fireConfetti(95);
+                    SoundSystem.speak(`${info.storyText} Hoan hô! Con đường số thứ tự từ 1 đến 5 đã được tô màu hoàn chỉnh và bạn Thỏ hái được tất cả 5 chiếc nấm!`);
+                } else {
+                    SoundSystem.speak(`${info.storyText} Hãy tô tiếp đến số ${clickedStep + 1} nhé!`);
+                }
+            } else {
+                // Chạm nhảy cóc sai thứ tự -> Lắc nhẹ và hướng dẫn tìm đúng số tiếp theo
+                SoundSystem.playTone(260, 0.25);
+                const box = document.getElementById('forest-scene-box');
+                box.classList.remove('shake-error');
+                void box.offsetWidth;
+                box.classList.add('shake-error');
+
+                if (State.currentStep === 0) {
+                    SoundSystem.speak(`Hãy bắt đầu tô con đường từ số 1 trước nhé!`);
+                } else {
+                    SoundSystem.speak(`Chưa đúng thứ tự rồi! Sau số ${State.currentStep} là số ${expectedNext}. Hãy tô tiếp đến số ${expectedNext} nhé!`);
+                }
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('progress-text').textContent = `${State.currentStep} / 5`;
+
+            const badge = document.getElementById('mushroom-count-badge');
+            if (State.currentStep === 0) {
+                badge.textContent = "🍄 Số nấm trong giỏ: 0 chiếc nấm";
+                badge.className = "px-3 py-1 rounded-full bg-rose-100 text-rose-900 border border-rose-300";
+            } else if (State.currentStep < 5) {
+                badge.textContent = `🍄 Số nấm trong giỏ: ${State.currentStep} chiếc nấm`;
+                badge.className = "px-3 py-1 rounded-full bg-amber-100 text-amber-950 border border-amber-300";
+            } else {
+                badge.textContent = "🍄 Tổng cộng: 5 chiếc nấm ✓";
+                badge.className = "px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300";
+            }
+        }
+
+        /* =========================================================================
+           6. HIỆU ỨNG PHÁO GIẤY CHÚC MỪNG
+           ========================================================================= */
+        let particles = [];
+        let animId = null;
+
+        function setupConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function fireConfetti(count = 85) {
+            const canvas = document.getElementById('confetti-canvas');
+            const colors = ['#F43F5E', '#FACC15', '#22C55E', '#3B82F6', '#F97316', '#A855F7'];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: canvas.width * (0.2 + Math.random() * 0.6),
+                    y: canvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 13 - 3,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+            if (!animId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rot += p.vRot;
+                p.alpha -= 0.013;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateConfetti);
+            } else {
+                animId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
