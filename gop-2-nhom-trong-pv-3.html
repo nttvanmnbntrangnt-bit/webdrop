@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gộp Hai Nhóm Trong Phạm Vi 3</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ tròn trịa dễ đọc cho trẻ mầm non -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            font-family: 'Nunito', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            /* Nền mặt bàn xanh lá tươi sáng giống nền bàn đặt trang sách */
+            background: radial-gradient(circle at 50% 25%, #86EFAC 0%, #4ADE80 45%, #22C55E 100%);
+        }
+
+        /* Hiệu ứng trang giấy vở toán học */
+        .workbook-page {
+            background: #FFFDF9;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22), -8px 0 0 #E2E8F0, -14px 0 0 #CBD5E1;
+        }
+
+        /* Nút 3D thân thiện với trẻ nhỏ */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+        }
+
+        /* Hiệu ứng tương tác cho túi bóng, túi bi */
+        .bag-card {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+        }
+        .bag-card:hover {
+            transform: scale(1.05);
+        }
+        .bag-card:active {
+            transform: scale(0.95);
+        }
+        .selected-ring {
+            transform: scale(1.08) !important;
+            box-shadow: 0 0 0 6px #38BDF8, 0 10px 22px rgba(56, 189, 248, 0.45) !important;
+        }
+
+        /* Hiệu ứng lắc nhẹ khi chọn chưa đúng */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            75% { transform: translateX(7px); }
+        }
+        .shake-error {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        /* Hiệu ứng bật nảy khi tô màu ô vuông */
+        @keyframes cellPop {
+            0% { transform: scale(0.85); }
+            55% { transform: scale(1.14); }
+            100% { transform: scale(1); }
+        }
+        .cell-colored-pop {
+            animation: cellPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Cọ màu đang chọn */
+        .crayon-active {
+            transform: translateY(-6px) scale(1.12);
+            box-shadow: 0 8px 16px rgba(0, 0, 0, 0.22);
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-between min-h-screen py-2 px-2 sm:px-4">
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- THANH CÔNG CỤ TRÊN CÙNG -->
+    <header class="relative z-20 w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+            <button onclick="resetWorkbook()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-amber-200 cursor-pointer">
+                <span class="text-xl">🔄</span>
+                <span>Làm lại trang sách</span>
+            </button>
+
+            <button onclick="toggleShuffle()" id="btn-shuffle" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-sky-200 cursor-pointer">
+                <span class="text-xl">🔁</span>
+                <span id="shuffle-label">Đổi vị trí túi</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Tiến độ hoàn thành 6 bước trên trang sách -->
+            <div class="bg-white/95 px-4 py-2 min-h-[52px] rounded-2xl shadow-md border-2 border-rose-300 flex items-center gap-2" title="Tiến độ hoàn thành">
+                <span class="text-2xl">🌟</span>
+                <span id="progress-text" class="text-lg sm:text-xl font-black text-rose-600">0 / 6</span>
+            </div>
+
+            <!-- Nút Đổi Giọng Đọc Nam / Nữ Tiếng Việt -->
+            <button id="btn-voice-gender" onclick="toggleVoiceGender()" class="btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold rounded-2xl px-3.5 py-2.5 min-h-[52px] flex items-center gap-1.5 text-sm sm:text-base border-2 border-indigo-200 cursor-pointer" title="Đổi giọng đọc tiếng Việt Nam hoặc Nữ">
+                <span class="text-xl">🗣️</span>
+                <span id="voice-gender-label">Giọng Nữ</span>
+            </button>
+
+            <!-- Bật / Tắt Âm thanh -->
+            <button id="btn-sound" onclick="toggleSound()" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-2xl w-[52px] h-[52px] flex items-center justify-center text-2xl border-2 border-emerald-200 cursor-pointer" aria-label="Bật tắt âm thanh">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- KHUNG LỜI HƯỚNG DẪN ĐỒNG BỘ GIỌNG NÓI TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ") -->
+    <div class="relative z-20 w-full max-w-4xl mb-3">
+        <div onclick="repeatSpeech()" class="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 shadow-md border-3 border-rose-400 flex items-center justify-center gap-3 cursor-pointer hover:bg-rose-50 transition" title="Chạm để nghe lại lời hướng dẫn">
+            <span class="text-2xl sm:text-3xl flex-shrink-0">📖</span>
+            <p id="instruction-banner" class="text-base sm:text-lg md:text-xl font-black text-slate-800 text-center leading-snug">
+                Hãy đếm số quả bóng và số viên bi trong mỗi túi, nối mỗi túi với ô vuông có chữ số phù hợp, rồi tô màu đỏ và màu vàng theo yêu cầu nhé!
+            </p>
+            <span class="text-xl text-rose-500 flex-shrink-0">🔈</span>
+        </div>
+    </div>
+
+    <!-- TRANG SÁCH: GỘP HAI NHÓM TRONG PHẠM VI 3 -->
+    <main id="workbook-container" class="workbook-page relative z-10 w-full max-w-4xl rounded-r-3xl rounded-l-xl p-4 sm:p-7 border-2 border-stone-200 flex flex-col items-center">
+
+        <!-- Lớp SVG Vẽ Đường Nối Giữa Các Túi Và Ô Vuông Chữ Số -->
+        <svg id="lines-layer" class="absolute inset-0 w-full h-full pointer-events-none z-20"></svg>
+
+        <!-- TIÊU ĐỀ TRANG SÁCH: DẢI RUY BĂNG HỒNG -->
+        <div class="w-full bg-gradient-to-r from-rose-300 via-rose-500 to-rose-300 py-2 px-4 rounded-xl shadow-sm flex items-center justify-between mb-4">
+            <span class="text-white/80 font-black tracking-widest text-sm sm:text-base">❮❮❮</span>
+            <h1 class="text-lg sm:text-3xl font-black text-white tracking-wider drop-shadow text-center">
+                GỘP HAI NHÓM TRONG PHẠM VI 3
+            </h1>
+            <span class="text-white/80 font-black tracking-widest text-sm sm:text-base">❯❯❯</span>
+        </div>
+
+        <!-- THANH CHỌN CÔNG CỤ: NỐI SỐ / TÔ MÀU ĐỎ (GỘP BÓNG) / TÔ MÀU VÀNG (GỘP BI) -->
+        <div class="w-full bg-amber-50/90 border-2 border-amber-200 rounded-2xl px-3 py-2.5 mb-4 flex flex-wrap items-center justify-center gap-2 sm:gap-4">
+            <button onclick="setTool('connect')" id="tool-connect" class="crayon-active btn-3d bg-sky-500 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-xl border-2 border-white flex items-center gap-1.5 cursor-pointer">
+                <span>✏️</span>
+                <span>1. Nối túi với ô số</span>
+            </button>
+
+            <button onclick="setTool('red')" id="tool-red" class="btn-3d bg-red-500 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-xl border-2 border-white flex items-center gap-1.5 cursor-pointer">
+                <span>🖍️</span>
+                <span>2. Tô màu ĐỎ (Cả 2 túi bóng)</span>
+            </button>
+
+            <button onclick="setTool('yellow')" id="tool-yellow" class="btn-3d bg-yellow-400 text-amber-950 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-xl border-2 border-white flex items-center gap-1.5 cursor-pointer">
+                <span>🖍️</span>
+                <span>3. Tô màu VÀNG (Cả 2 túi bi)</span>
+            </button>
+        </div>
+
+        <!-- =================================================================
+             HÀNG TRÊN: HAI TÚI LƯỚI ĐỰNG QUẢ BÓNG (1 BÓNG XANH & 1 BÓNG CAM)
+             ================================================================= -->
+        <section id="top-bags-row" class="w-full max-w-2xl grid grid-cols-2 gap-6 sm:gap-12 justify-items-center mb-5">
+            <!-- Render động bằng JavaScript -->
+        </section>
+
+        <!-- =================================================================
+             HÀNG GIỮA: DÃY 5 Ô VUÔNG CHỮ SỐ TỪ 1 ĐẾN 5 (VIỀN CAM, SỐ XANH DƯƠNG)
+             ================================================================= -->
+        <section class="w-full flex flex-col items-center my-2">
+            <div class="inline-grid grid-cols-5 border-4 border-orange-400 rounded-xl overflow-hidden shadow-md bg-white">
+                <button id="cell-1" onclick="handleNumberCellClick(1)" class="w-14 h-16 sm:w-24 sm:h-24 border-r-3 border-orange-400 flex flex-col items-center justify-center relative cursor-pointer hover:bg-sky-50 transition">
+                    <span id="cell-num-1" class="text-4xl sm:text-6xl font-black text-sky-500">1</span>
+                    <div id="cell-marks-1" class="absolute bottom-1 flex gap-1"></div>
+                </button>
+                <button id="cell-2" onclick="handleNumberCellClick(2)" class="w-14 h-16 sm:w-24 sm:h-24 border-r-3 border-orange-400 flex flex-col items-center justify-center relative cursor-pointer hover:bg-sky-50 transition">
+                    <span id="cell-num-2" class="text-4xl sm:text-6xl font-black text-sky-500">2</span>
+                    <div id="cell-marks-2" class="absolute bottom-1 flex gap-1"></div>
+                </button>
+                <button id="cell-3" onclick="handleNumberCellClick(3)" class="w-14 h-16 sm:w-24 sm:h-24 border-r-3 border-orange-400 flex flex-col items-center justify-center relative cursor-pointer hover:bg-sky-50 transition">
+                    <span id="cell-num-3" class="text-4xl sm:text-6xl font-black text-sky-500">3</span>
+                    <div id="cell-marks-3" class="absolute bottom-1 flex gap-1"></div>
+                </button>
+                <button id="cell-4" onclick="handleNumberCellClick(4)" class="w-14 h-16 sm:w-24 sm:h-24 border-r-3 border-orange-400 flex flex-col items-center justify-center relative cursor-pointer hover:bg-sky-50 transition">
+                    <span id="cell-num-4" class="text-4xl sm:text-6xl font-black text-sky-500">4</span>
+                    <div id="cell-marks-4" class="absolute bottom-1 flex gap-1"></div>
+                </button>
+                <button id="cell-5" onclick="handleNumberCellClick(5)" class="w-14 h-16 sm:w-24 sm:h-24 flex flex-col items-center justify-center relative cursor-pointer hover:bg-sky-50 transition">
+                    <span id="cell-num-5" class="text-4xl sm:text-6xl font-black text-sky-500">5</span>
+                    <div id="cell-marks-5" class="absolute bottom-1 flex gap-1"></div>
+                </button>
+            </div>
+            <!-- Chú thích màu đã tô trên ô vuông -->
+            <div class="flex flex-wrap justify-center gap-3 mt-2 text-xs sm:text-sm font-extrabold">
+                <span id="badge-red-status" class="px-3 py-0.5 rounded-full bg-slate-100 text-slate-600">Tô đỏ cả 2 túi bóng: Chưa xong</span>
+                <span id="badge-yellow-status" class="px-3 py-0.5 rounded-full bg-slate-100 text-slate-600">Tô vàng cả 2 túi bi: Chưa xong</span>
+            </div>
+        </section>
+
+        <!-- =================================================================
+             HÀNG DƯỚI: HAI TÚI NI-LÔNG ĐỰNG VIÊN BI (1 VIÊN BI & 2 VIÊN BI)
+             ================================================================= -->
+        <section id="bottom-bags-row" class="w-full max-w-2xl grid grid-cols-2 gap-6 sm:gap-12 justify-items-center mt-5 mb-4">
+            <!-- Render động bằng JavaScript -->
+        </section>
+
+        <!-- KHUNG GỢI Ý HƯỚNG DẪN TRẺ Ở CUỐI TRANG SÁCH (Y HỆT TRONG ẢNH) -->
+        <footer class="w-full mt-2 pt-3 border-t border-stone-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-2 text-xs sm:text-sm">
+            <div>
+                <h2 class="text-rose-600 font-black text-sm sm:text-base mb-1">Gợi ý hướng dẫn trẻ:</h2>
+                <ul class="space-y-1 text-slate-700 font-bold">
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Đếm xem trong mỗi túi có bao nhiêu quả bóng, bao nhiêu viên bi.</li>
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Nối mỗi túi bóng, túi bi với ô vuông có chữ số phù hợp.</li>
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Cả hai túi bóng có bao nhiêu quả bóng? Tô màu đỏ ô vuông có chữ số tương ứng.</li>
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Cả hai túi bi có bao nhiêu viên bi? Tô màu vàng ô vuông có chữ số tương ứng.</li>
+                </ul>
+            </div>
+            <span class="font-black text-slate-500 self-end">8</span>
+        </footer>
+    </main>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (CÓ DỰ PHÒNG ONLINE)
+           ========================================================================= */
+        const SoundSystem = {
+            enabled: true,
+            audioCtx: null,
+            voices: [],
+            voice: null,
+            gender: 'male', // Mặc định ưu tiên giọng Nam tiếng Việt theo yêu cầu
+            unlocked: false,
+            currentAudio: null,
+            lastText: "Hãy đếm số quả bóng và số viên bi trong mỗi túi, nối mỗi túi với ô vuông có chữ số phù hợp, rồi tô màu đỏ và màu vàng theo yêu cầu nhé!",
+
+            init() {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx && !this.audioCtx) {
+                    this.audioCtx = new AudioCtx();
+                }
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+
+                // Cập nhật nhãn nút giọng đọc ban đầu
+                const label = document.getElementById('voice-gender-label');
+                if (label) label.textContent = this.gender === 'male' ? 'Giọng Nam' : 'Giọng Nữ';
+
+                const unlockHandler = () => {
+                    if (!this.unlocked) {
+                        this.unlocked = true;
+                        this.resume();
+                        if ('speechSynthesis' in window && window.speechSynthesis.getVoices().length > 0) {
+                            const allVoices = window.speechSynthesis.getVoices();
+                            this.voices = allVoices.filter(v =>
+                                v.lang.toLowerCase().startsWith('vi') ||
+                                v.name.toLowerCase().includes('vietnam') ||
+                                v.name.toLowerCase().includes('tiếng việt')
+                            );
+                            this.selectBestVoice();
+                        }
+                    }
+                    document.removeEventListener('pointerdown', unlockHandler);
+                    document.removeEventListener('touchstart', unlockHandler);
+                };
+                document.addEventListener('pointerdown', unlockHandler, { once: true });
+                document.addEventListener('touchstart', unlockHandler, { once: true });
+            },
+
+            selectBestVoice() {
+                if (!this.voices || this.voices.length === 0) {
+                    this.voice = null;
+                    return;
+                }
+                if (this.gender === 'male') {
+                    this.voice = this.voices.find(v => /nam|minh|an|male/i.test(v.name)) || this.voices[0];
+                } else {
+                    this.voice = this.voices.find(v => /hoaimy|linh|mai|nu|female|google/i.test(v.name)) || this.voices[0];
+                }
+            },
+
+            resume() {
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            // Chia nhỏ câu dài để phát âm tiếng Việt mượt mà và không bị ngắt
+            splitTextChunks(text) {
+                const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+                const chunks = [];
+                parts.forEach(p => {
+                    const clean = p.trim();
+                    if (!clean) return;
+                    if (clean.length <= 140) {
+                        chunks.push(clean);
+                    } else {
+                        clean.split(',').forEach(sub => {
+                            if (sub.trim()) chunks.push(sub.trim());
+                        });
+                    }
+                });
+                return chunks;
+            },
+
+            // Phát giọng tiếng Việt chuẩn qua Audio stream khi máy không có giọng vi-VN cục bộ
+            playVietnameseOnlineTTS(text) {
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+                const chunks = this.splitTextChunks(text);
+                let idx = 0;
+
+                const playNext = () => {
+                    if (!this.enabled || idx >= chunks.length) return;
+                    const q = encodeURIComponent(chunks[idx]);
+                    const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${q}`;
+                    const audio = new Audio(url);
+                    // Tinh chỉnh tốc độ/cao độ nhẹ để phân biệt Giọng Nam và Giọng Nữ
+                    audio.playbackRate = this.gender === 'male' ? 0.96 : 1.02;
+                    this.currentAudio = audio;
+                    idx++;
+                    audio.onended = playNext;
+                    audio.onerror = () => {
+                        // Dự phòng cuối cùng nếu mất mạng
+                        this.fallbackLocalSpeech(text);
+                    };
+                    audio.play().catch(() => {
+                        this.fallbackLocalSpeech(text);
+                    });
+                };
+                playNext();
+            },
+
+            fallbackLocalSpeech(text) {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'vi-VN';
+                if (this.voice) u.voice = this.voice;
+                u.rate = 0.92;
+                u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                window._currentUtterance = u;
+                window.speechSynthesis.speak(u);
+            },
+
+            speak(text, updateBanner = true) {
+                this.lastText = text;
+                if (updateBanner) {
+                    const banner = document.getElementById('instruction-banner');
+                    if (banner) banner.textContent = text;
+                }
+                if (!this.enabled) return;
+
+                try {
+                    if ('speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    }
+
+                    // Nếu thiết bị đã cài sẵn giọng tiếng Việt thật (vi-VN) thì dùng trực tiếp
+                    if (this.voice) {
+                        if (this.currentAudio) {
+                            this.currentAudio.pause();
+                            this.currentAudio = null;
+                        }
+                        if (window.speechSynthesis.paused) {
+                            window.speechSynthesis.resume();
+                        }
+                        const u = new SpeechSynthesisUtterance(text);
+                        u.lang = 'vi-VN';
+                        u.voice = this.voice;
+                        u.rate = 0.92;
+                        u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                        u.volume = 1.0;
+                        window._currentUtterance = u;
+                        window.speechSynthesis.speak(u);
+                    } else {
+                        // Nếu máy tính/trình duyệt không có giọng vi-VN (nên hay đọc nhầm sang tiếng Anh),
+                        // tự động dùng giọng tiếng Việt chuẩn trực tuyến để không bao giờ bị đọc tiếng Anh!
+                        this.playVietnameseOnlineTTS(text);
+                    }
+                } catch (e) {
+                    this.playVietnameseOnlineTTS(text);
+                }
+            },
+
+            playTone(freq, duration = 0.22, type = 'sine') {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.28, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + duration);
+            },
+
+            playSuccess() {
+                [523.25, 659.25, 783.99].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.3, 'triangle'), i * 95);
+                });
+            },
+
+            playWin() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.38, 'sine'), i * 110);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. DỮ LIỆU MINH HỌA CÁC TÚI BÓNG VÀ TÚI BI Y HỆT TRONG TRANG SÁCH
+           ========================================================================= */
+        const TOP_BAGS_BASE = [
+            {
+                id: 'bag-blue-ball',
+                row: 'top',
+                count: 1,
+                label: 'Túi lưới có một quả bóng xanh',
+                svg: `
+                    <svg viewBox="0 0 180 215" class="w-40 h-48 sm:w-44 sm:h-52 drop-shadow-md pointer-events-none">
+                        <!-- Quai xách túi lưới -->
+                        <path d="M90 14 C78 14, 66 56, 48 115" fill="none" stroke="#451A03" stroke-width="5" stroke-linecap="round"/>
+                        <path d="M90 14 C102 14, 114 56, 132 115" fill="none" stroke="#451A03" stroke-width="5" stroke-linecap="round"/>
+                        <path d="M90 14 L64 102" fill="none" stroke="#451A03" stroke-width="2.5"/>
+                        <path d="M90 14 L116 102" fill="none" stroke="#451A03" stroke-width="2.5"/>
+                        <path d="M90 14 L90 96" fill="none" stroke="#451A03" stroke-width="2.5"/>
+
+                        <!-- Quả bóng màu xanh dương -->
+                        <circle cx="90" cy="148" r="52" fill="#0284C7" stroke="#0C4A6E" stroke-width="2.5"/>
+                        <ellipse cx="74" cy="130" rx="14" ry="22" transform="rotate(-25 74 130)" fill="#38BDF8" opacity="0.5"/>
+
+                        <!-- Mắt lưới đan chéo ôm lấy quả bóng -->
+                        <g stroke="#1E293B" stroke-width="2" fill="none" opacity="0.85">
+                            <path d="M46 122 Q90 165 134 122"/>
+                            <path d="M39 144 Q90 190 141 144"/>
+                            <path d="M48 172 Q90 205 132 172"/>
+                            <path d="M62 104 Q48 152 68 194"/>
+                            <path d="M90 96 Q75 150 92 200"/>
+                            <path d="M118 104 Q132 152 112 194"/>
+                            <path d="M62 104 Q102 145 112 194"/>
+                            <path d="M118 104 Q78 145 68 194"/>
+                        </g>
+                    </svg>
+                `
+            },
+            {
+                id: 'bag-orange-ball',
+                row: 'top',
+                count: 1,
+                label: 'Túi lưới có một quả bóng cam',
+                svg: `
+                    <svg viewBox="0 0 180 215" class="w-40 h-48 sm:w-44 sm:h-52 drop-shadow-md pointer-events-none">
+                        <!-- Quai xách túi lưới -->
+                        <path d="M90 14 C78 14, 66 56, 48 115" fill="none" stroke="#451A03" stroke-width="5" stroke-linecap="round"/>
+                        <path d="M90 14 C102 14, 114 56, 132 115" fill="none" stroke="#451A03" stroke-width="5" stroke-linecap="round"/>
+                        <path d="M90 14 L64 102" fill="none" stroke="#451A03" stroke-width="2.5"/>
+                        <path d="M90 14 L116 102" fill="none" stroke="#451A03" stroke-width="2.5"/>
+                        <path d="M90 14 L90 96" fill="none" stroke="#451A03" stroke-width="2.5"/>
+
+                        <!-- Quả bóng màu cam -->
+                        <circle cx="90" cy="148" r="52" fill="#EA580C" stroke="#7C2D12" stroke-width="2.5"/>
+                        <ellipse cx="74" cy="130" rx="14" ry="22" transform="rotate(-25 74 130)" fill="#FB923C" opacity="0.5"/>
+
+                        <!-- Mắt lưới đan chéo ôm lấy quả bóng -->
+                        <g stroke="#1E293B" stroke-width="2" fill="none" opacity="0.85">
+                            <path d="M46 122 Q90 165 134 122"/>
+                            <path d="M39 144 Q90 190 141 144"/>
+                            <path d="M48 172 Q90 205 132 172"/>
+                            <path d="M62 104 Q48 152 68 194"/>
+                            <path d="M90 96 Q75 150 92 200"/>
+                            <path d="M118 104 Q132 152 112 194"/>
+                            <path d="M62 104 Q102 145 112 194"/>
+                            <path d="M118 104 Q78 145 68 194"/>
+                        </g>
+                    </svg>
+                `
+            }
+        ];
+
+        const BOTTOM_BAGS_BASE = [
+            {
+                id: 'bag-one-marble',
+                row: 'bottom',
+                count: 1,
+                label: 'Túi có một viên bi',
+                svg: `
+                    <svg viewBox="0 0 180 175" class="w-40 h-40 sm:w-44 sm:h-44 drop-shadow-md pointer-events-none">
+                        <!-- Túi ni-lông trong suốt buộc túm đầu -->
+                        <path d="M82 18 L98 18 L93 34 L118 82 C126 105, 118 142, 90 142 C62 142, 54 105, 62 82 L87 34 Z"
+                              fill="#CCFBF1" fill-opacity="0.55" stroke="#0F766E" stroke-width="2.2" stroke-linejoin="round"/>
+                        <!-- Nếp gấp cổ túi -->
+                        <path d="M84 34 L96 34" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round"/>
+                        <path d="M88 34 L76 76" stroke="#5EEAD4" stroke-width="1.5"/>
+                        <path d="M92 34 L104 76" stroke="#5EEAD4" stroke-width="1.5"/>
+
+                        <!-- 1 Viên bi ve ở giữa -->
+                        <g transform="translate(90, 108)">
+                            <circle cx="0" cy="0" r="24" fill="#E2E8F0" stroke="#475569" stroke-width="2.2"/>
+                            <path d="M-10 -15 Q5 0 -8 16" fill="none" stroke="#EF4444" stroke-width="5" stroke-linecap="round"/>
+                            <path d="M2 -17 Q15 0 0 17" fill="none" stroke="#3B82F6" stroke-width="5" stroke-linecap="round"/>
+                            <path d="M-4 -16 Q10 0 -3 16" fill="none" stroke="#FACC15" stroke-width="4" stroke-linecap="round"/>
+                            <circle cx="-8" cy="-9" r="4.5" fill="#FFFFFF" opacity="0.85"/>
+                        </g>
+                    </svg>
+                `
+            },
+            {
+                id: 'bag-two-marbles',
+                row: 'bottom',
+                count: 2,
+                label: 'Túi có hai viên bi',
+                svg: `
+                    <svg viewBox="0 0 180 175" class="w-40 h-40 sm:w-44 sm:h-44 drop-shadow-md pointer-events-none">
+                        <!-- Túi ni-lông rộng đựng 2 viên bi -->
+                        <path d="M82 18 L98 18 L93 34 L140 86 C150 110, 140 142, 90 142 C40 142, 30 110, 40 86 L87 34 Z"
+                              fill="#CCFBF1" fill-opacity="0.55" stroke="#0F766E" stroke-width="2.2" stroke-linejoin="round"/>
+                        <path d="M84 34 L96 34" stroke="#0F766E" stroke-width="2.5" stroke-linecap="round"/>
+                        <path d="M88 34 L64 78" stroke="#5EEAD4" stroke-width="1.5"/>
+                        <path d="M92 34 L116 78" stroke="#5EEAD4" stroke-width="1.5"/>
+
+                        <!-- Viên bi 1 (Bên trái - vân xanh lá & vàng) -->
+                        <g transform="translate(65, 110)">
+                            <circle cx="0" cy="0" r="23" fill="#E2E8F0" stroke="#475569" stroke-width="2.2"/>
+                            <path d="M-9 -14 Q5 0 -7 15" fill="none" stroke="#22C55E" stroke-width="5" stroke-linecap="round"/>
+                            <path d="M2 -16 Q14 0 0 16" fill="none" stroke="#FACC15" stroke-width="5" stroke-linecap="round"/>
+                            <circle cx="-7" cy="-8" r="4" fill="#FFFFFF" opacity="0.85"/>
+                        </g>
+
+                        <!-- Viên bi 2 (Bên phải - vân xanh dương & vàng) -->
+                        <g transform="translate(115, 110)">
+                            <circle cx="0" cy="0" r="23" fill="#E2E8F0" stroke="#475569" stroke-width="2.2"/>
+                            <path d="M-9 -14 Q5 0 -7 15" fill="none" stroke="#2563EB" stroke-width="5" stroke-linecap="round"/>
+                            <path d="M2 -16 Q14 0 0 16" fill="none" stroke="#FACC15" stroke-width="5" stroke-linecap="round"/>
+                            <circle cx="-7" cy="-8" r="4" fill="#FFFFFF" opacity="0.85"/>
+                        </g>
+                    </svg>
+                `
+            }
+        ];
+
+        /* =========================================================================
+           3. TRẠNG THÁI TRÒ CHƠI (GAME STATE)
+           ========================================================================= */
+        const State = {
+            currentTool: 'connect',      // 'connect' (nối số), 'red' (tô màu đỏ), 'yellow' (tô màu vàng)
+            selectedBagId: null,         // Túi đang được chọn để nối
+            connectedBags: new Set(),    // 4 túi đã nối đúng với ô chữ số
+            redCellColored: false,       // Cả hai túi bóng có 1 + 1 = 2 quả bóng -> tô màu đỏ ô số 2
+            yellowCellColored: false,    // Cả hai túi bi có 1 + 2 = 3 viên bi -> tô màu vàng ô số 3
+            swapped: false,
+            topBags: [...TOP_BAGS_BASE],
+            bottomBags: [...BOTTOM_BAGS_BASE]
+        };
+
+        window.onload = function () {
+            SoundSystem.init();
+            setupConfetti();
+            renderBags();
+            window.addEventListener('resize', redrawAllLines);
+        };
+
+        function toggleSound() {
+            SoundSystem.enabled = !SoundSystem.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (SoundSystem.enabled) {
+                btn.textContent = '🔊';
+                btn.classList.replace('bg-slate-400', 'bg-emerald-600');
+                SoundSystem.speak("Âm thanh tiếng Việt đã được bật!", false);
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.replace('bg-emerald-600', 'bg-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            }
+        }
+
+        function toggleVoiceGender() {
+            SoundSystem.gender = SoundSystem.gender === 'female' ? 'male' : 'female';
+            SoundSystem.selectBestVoice();
+            const label = document.getElementById('voice-gender-label');
+            if (SoundSystem.gender === 'male') {
+                label.textContent = 'Giọng Nam';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nam tiếng Việt!", false);
+            } else {
+                label.textContent = 'Giọng Nữ';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nữ tiếng Việt!", false);
+            }
+        }
+
+        function repeatSpeech() {
+            SoundSystem.speak(SoundSystem.lastText, false);
+        }
+
+        function setTool(toolName) {
+            State.currentTool = toolName;
+            State.selectedBagId = null;
+            renderBags();
+            SoundSystem.playTone(580, 0.14);
+
+            ['connect', 'red', 'yellow'].forEach(t => {
+                const btn = document.getElementById(`tool-${t}`);
+                if (btn) btn.classList.toggle('crayon-active', t === toolName);
+            });
+
+            if (toolName === 'connect') {
+                SoundSystem.speak("Đang chọn bút nối! Hãy chạm vào một túi bóng hoặc túi bi rồi chạm vào ô vuông có chữ số phù hợp nhé!");
+            } else if (toolName === 'red') {
+                SoundSystem.speak("Đang chọn bút màu đỏ! Cả hai túi bóng có tất cả bao nhiêu quả bóng? Hãy chạm tô màu đỏ vào ô vuông có chữ số tương ứng nhé!");
+            } else if (toolName === 'yellow') {
+                SoundSystem.speak("Đang chọn bút màu vàng! Cả hai túi bi có tất cả bao nhiêu viên bi? Hãy chạm tô màu vàng vào ô vuông có chữ số tương ứng nhé!");
+            }
+        }
+
+        function toggleShuffle() {
+            State.swapped = !State.swapped;
+            SoundSystem.playTone(500, 0.16);
+            if (State.swapped) {
+                State.topBags = [...TOP_BAGS_BASE].reverse();
+                State.bottomBags = [...BOTTOM_BAGS_BASE].reverse();
+                document.getElementById('shuffle-label').textContent = "Về vị trí như sách";
+                SoundSystem.speak("Đã đổi vị trí các túi! Hãy đếm thật kỹ từng túi trước khi nối nhé!");
+            } else {
+                State.topBags = [...TOP_BAGS_BASE];
+                State.bottomBags = [...BOTTOM_BAGS_BASE];
+                document.getElementById('shuffle-label').textContent = "Đổi vị trí túi";
+                SoundSystem.speak("Đã sắp xếp các túi đúng như trong trang sách!");
+            }
+            resetWorkbook(false);
+        }
+
+        function resetWorkbook(announce = true) {
+            State.selectedBagId = null;
+            State.connectedBags.clear();
+            State.redCellColored = false;
+            State.yellowCellColored = false;
+
+            // Xóa màu nền của tất cả 5 ô vuông
+            for (let n = 1; n <= 5; n++) {
+                const cell = document.getElementById(`cell-${n}`);
+                const numSpan = document.getElementById(`cell-num-${n}`);
+                const marks = document.getElementById(`cell-marks-${n}`);
+                if (cell) cell.style.backgroundColor = '#FFFFFF';
+                if (numSpan) numSpan.className = 'text-4xl sm:text-6xl font-black text-sky-500';
+                if (marks) marks.innerHTML = '';
+            }
+
+            setTool('connect');
+            renderBags();
+            redrawAllLines();
+            updateProgressUI();
+
+            if (announce) {
+                SoundSystem.speak("Trang sách đã sẵn sàng! Hãy đếm số quả bóng và viên bi trong mỗi túi, nối mỗi túi với ô vuông phù hợp, rồi tô màu đỏ và màu vàng nhé!");
+            }
+        }
+
+        /* =========================================================================
+           4. HIỂN THỊ CÁC TÚI BÓNG (HÀNG TRÊN) VÀ TÚI BI (HÀNG DƯỚI)
+           ========================================================================= */
+        function renderBags() {
+            const topRow = document.getElementById('top-bags-row');
+            const bottomRow = document.getElementById('bottom-bags-row');
+            topRow.innerHTML = '';
+            bottomRow.innerHTML = '';
+
+            State.topBags.forEach(bag => {
+                topRow.appendChild(createBagElement(bag));
+            });
+
+            State.bottomBags.forEach(bag => {
+                bottomRow.appendChild(createBagElement(bag));
+            });
+        }
+
+        function createBagElement(bag) {
+            const isConnected = State.connectedBags.has(bag.id);
+            const isSelected = State.selectedBagId === bag.id;
+
+            const btn = document.createElement('button');
+            btn.id = `bag-${bag.id}`;
+            btn.className = `bag-card relative rounded-3xl p-2 sm:p-3 bg-stone-50/80 hover:bg-sky-50/80 border-3 ${isConnected ? 'border-emerald-500' : 'border-transparent'} ${isSelected ? 'selected-ring' : ''} flex flex-col items-center justify-center cursor-pointer`;
+            btn.onclick = () => handleBagClick(bag);
+
+            const statusBadge = isConnected
+                ? `<span class="mt-1 bg-emerald-500 text-white text-xs sm:text-sm font-black px-3 py-0.5 rounded-full shadow">Số ${bag.count} ✓</span>`
+                : `<span class="mt-1 text-xs sm:text-sm font-extrabold text-slate-600">Chạm để đếm</span>`;
+
+            btn.innerHTML = `
+                ${bag.svg}
+                ${statusBadge}
+            `;
+            return btn;
+        }
+
+        /* =========================================================================
+           5. XỬ LÝ TƯƠNG TÁC: ĐẾM TÚI, NỐI VỚI Ô SỐ VÀ TÔ MÀU ĐỎ / VÀNG
+           ========================================================================= */
+        function handleBagClick(bag) {
+            SoundSystem.playTone(bag.count === 1 ? 523.25 : 659.25, 0.22);
+
+            // Nếu đang ở chế độ tô màu thì chuyển về chế độ nối khi chạm vào túi
+            if (State.currentTool !== 'connect') {
+                setTool('connect');
+            }
+
+            if (State.connectedBags.has(bag.id)) {
+                SoundSystem.speak(`${bag.label}! Túi này đã được nối chính xác với ô số ${bag.count} rồi!`);
+                return;
+            }
+
+            State.selectedBagId = bag.id;
+            renderBags();
+            SoundSystem.speak(`${bag.label}! Hãy chạm vào ô vuông có chữ số ${bag.count} ở giữa trang để nối nhé!`);
+        }
+
+        function handleNumberCellClick(num) {
+            // TRƯỜNG HỢP 1: ĐANG TÔ MÀU ĐỎ (Cả hai túi bóng có bao nhiêu quả bóng? 1 + 1 = 2)
+            if (State.currentTool === 'red') {
+                if (num === 2) {
+                    State.redCellColored = true;
+                    const cell = document.getElementById('cell-2');
+                    const numSpan = document.getElementById('cell-num-2');
+                    cell.style.backgroundColor = '#EF4444';
+                    numSpan.className = 'text-4xl sm:text-6xl font-black text-white';
+                    cell.classList.remove('cell-colored-pop');
+                    void cell.offsetWidth;
+                    cell.classList.add('cell-colored-pop');
+
+                    SoundSystem.playSuccess();
+                    updateProgressUI();
+
+                    if (!checkAllCompleted()) {
+                        SoundSystem.speak("Chính xác! Một quả bóng xanh gộp với một quả bóng cam được hai quả bóng! Ô số 2 đã được tô màu đỏ thật đẹp!");
+                        // Gợi ý chuyển sang tô màu vàng nếu chưa làm
+                        if (!State.yellowCellColored) {
+                            setTimeout(() => setTool('yellow'), 2200);
+                        }
+                    }
+                } else {
+                    SoundSystem.playTone(260, 0.25);
+                    const cell = document.getElementById(`cell-${num}`);
+                    cell.classList.remove('shake-error');
+                    void cell.offsetWidth;
+                    cell.classList.add('shake-error');
+                    SoundSystem.speak(`Chưa đúng rồi! Hãy đếm gộp cả hai túi bóng: Một quả bóng xanh và một quả bóng cam là mấy quả bóng?`);
+                }
+                return;
+            }
+
+            // TRƯỜNG HỢP 2: ĐANG TÔ MÀU VÀNG (Cả hai túi bi có bao nhiêu viên bi? 1 + 2 = 3)
+            if (State.currentTool === 'yellow') {
+                if (num === 3) {
+                    State.yellowCellColored = true;
+                    const cell = document.getElementById('cell-3');
+                    const numSpan = document.getElementById('cell-num-3');
+                    cell.style.backgroundColor = '#FACC15';
+                    numSpan.className = 'text-4xl sm:text-6xl font-black text-amber-950';
+                    cell.classList.remove('cell-colored-pop');
+                    void cell.offsetWidth;
+                    cell.classList.add('cell-colored-pop');
+
+                    SoundSystem.playSuccess();
+                    updateProgressUI();
+
+                    if (!checkAllCompleted()) {
+                        SoundSystem.speak("Tuyệt vời! Một viên bi gộp với hai viên bi được ba viên bi! Ô số 3 đã được tô màu vàng rồi!");
+                    }
+                } else {
+                    SoundSystem.playTone(260, 0.25);
+                    const cell = document.getElementById(`cell-${num}`);
+                    cell.classList.remove('shake-error');
+                    void cell.offsetWidth;
+                    cell.classList.add('shake-error');
+                    SoundSystem.speak(`Chưa đúng rồi! Hãy đếm gộp cả hai túi bi: Một viên bi và hai viên bi là tất cả mấy viên bi?`);
+                }
+                return;
+            }
+
+            // TRƯỜNG HỢP 3: ĐANG NỐI TÚI BÓNG / TÚI BI VỚI Ô VUÔNG CHỮ SỐ
+            if (State.selectedBagId === null) {
+                SoundSystem.playTone(440, 0.16);
+                SoundSystem.speak(`Đây là ô vuông số ${num}. Hãy chạm chọn một túi bóng hoặc túi bi trước rồi nối vào ô số nhé!`);
+                return;
+            }
+
+            const allBags = [...State.topBags, ...State.bottomBags];
+            const bag = allBags.find(b => b.id === State.selectedBagId);
+            if (!bag) return;
+
+            if (bag.count === num) {
+                // NỐI ĐÚNG!
+                State.connectedBags.add(bag.id);
+                State.selectedBagId = null;
+                SoundSystem.playSuccess();
+                renderBags();
+                redrawAllLines();
+                updateProgressUI();
+
+                if (State.connectedBags.size === 4 && !State.redCellColored) {
+                    SoundSystem.speak(`Chính xác! Cả 4 túi đều đã được nối đúng! Bây giờ hãy chọn bút màu đỏ để tô ô vuông chỉ số lượng cả hai túi bóng nhé!`);
+                    setTimeout(() => setTool('red'), 2200);
+                } else if (!checkAllCompleted()) {
+                    SoundSystem.speak(`Đúng rồi! ${bag.label} nối với ô số ${num}! Hãy nối tiếp các túi còn lại nhé!`);
+                }
+            } else {
+                // NỐI CHƯA ĐÚNG
+                SoundSystem.playTone(260, 0.25);
+                const cell = document.getElementById(`cell-${num}`);
+                cell.classList.remove('shake-error');
+                void cell.offsetWidth;
+                cell.classList.add('shake-error');
+                SoundSystem.speak(`${bag.label} có số lượng là ${bag.count}, chưa khớp với ô số ${num}. Hãy chọn lại ô số ${bag.count} nhé!`);
+            }
+        }
+
+        /* =========================================================================
+           6. VẼ ĐƯỜNG NỐI TRỰC QUAN GIỮA CÁC TÚI VÀ Ô VUÔNG SỐ
+           ========================================================================= */
+        function redrawAllLines() {
+            const svgLayer = document.getElementById('lines-layer');
+            const container = document.getElementById('workbook-container');
+            if (!svgLayer || !container) return;
+
+            svgLayer.innerHTML = '';
+            const containerRect = container.getBoundingClientRect();
+            const allBags = [...State.topBags, ...State.bottomBags];
+
+            State.connectedBags.forEach(bagId => {
+                const bag = allBags.find(b => b.id === bagId);
+                if (!bag) return;
+
+                const bagEl = document.getElementById(`bag-${bag.id}`);
+                const cellEl = document.getElementById(`cell-${bag.count}`);
+                if (!bagEl || !cellEl) return;
+
+                const bagRect = bagEl.getBoundingClientRect();
+                const cellRect = cellEl.getBoundingClientRect();
+
+                const x1 = (bagRect.left + bagRect.width / 2) - containerRect.left;
+                const y1 = bag.row === 'top'
+                    ? (bagRect.bottom - 18) - containerRect.top
+                    : (bagRect.top + 12) - containerRect.top;
+
+                const x2 = (cellRect.left + cellRect.width / 2) - containerRect.left;
+                const y2 = bag.row === 'top'
+                    ? (cellRect.top + 6) - containerRect.top
+                    : (cellRect.bottom - 6) - containerRect.top;
+
+                const midY = (y1 + y2) / 2;
+                const pathD = `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`;
+
+                const strokeColor = bag.row === 'top' ? '#0284C7' : '#0D9488';
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', pathD);
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke', strokeColor);
+                path.setAttribute('stroke-width', '4');
+                path.setAttribute('stroke-linecap', 'round');
+                svgLayer.appendChild(path);
+
+                [ [x1, y1], [x2, y2] ].forEach(([cx, cy]) => {
+                    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    dot.setAttribute('cx', cx);
+                    dot.setAttribute('cy', cy);
+                    dot.setAttribute('r', '5');
+                    dot.setAttribute('fill', strokeColor);
+                    svgLayer.appendChild(dot);
+                });
+            });
+        }
+
+        function updateProgressUI() {
+            // 4 đường nối túi + 1 tô màu đỏ ô số 2 + 1 tô màu vàng ô số 3 = 6 bước
+            const done = State.connectedBags.size
+                       + (State.redCellColored ? 1 : 0)
+                       + (State.yellowCellColored ? 1 : 0);
+
+            document.getElementById('progress-text').textContent = `${done} / 6`;
+
+            const redBadge = document.getElementById('badge-red-status');
+            if (State.redCellColored) {
+                redBadge.textContent = "Tô đỏ cả 2 túi bóng (Số 2): Đã xong ✓";
+                redBadge.className = "px-3 py-0.5 rounded-full bg-red-100 text-red-800 border border-red-300";
+            } else {
+                redBadge.textContent = "Tô đỏ cả 2 túi bóng: Chưa xong";
+                redBadge.className = "px-3 py-0.5 rounded-full bg-slate-100 text-slate-600";
+            }
+
+            const yellowBadge = document.getElementById('badge-yellow-status');
+            if (State.yellowCellColored) {
+                yellowBadge.textContent = "Tô vàng cả 2 túi bi (Số 3): Đã xong ✓";
+                yellowBadge.className = "px-3 py-0.5 rounded-full bg-yellow-100 text-amber-900 border border-yellow-400";
+            } else {
+                yellowBadge.textContent = "Tô vàng cả 2 túi bi: Chưa xong";
+                yellowBadge.className = "px-3 py-0.5 rounded-full bg-slate-100 text-slate-600";
+            }
+        }
+
+        function checkAllCompleted() {
+            const allDone = (State.connectedBags.size === 4) && State.redCellColored && State.yellowCellColored;
+            if (allDone) {
+                SoundSystem.playWin();
+                fireConfetti(95);
+                SoundSystem.speak("Hoan hô! Trang sách Gộp hai nhóm trong phạm vi 3 đã hoàn thành xuất sắc! Một gộp một bằng hai, và một gộp hai bằng ba thật chính xác!");
+            }
+            return allDone;
+        }
+
+        /* =========================================================================
+           7. HIỆU ỨNG PHÁO GIẤY CHÚC MỪNG
+           ========================================================================= */
+        let particles = [];
+        let animId = null;
+
+        function setupConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function fireConfetti(count = 85) {
+            const canvas = document.getElementById('confetti-canvas');
+            const colors = ['#F43F5E', '#FACC15', '#22C55E', '#3B82F6', '#F97316', '#A855F7'];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: canvas.width * (0.2 + Math.random() * 0.6),
+                    y: canvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 13 - 3,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+            if (!animId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rot += p.vRot;
+                p.alpha -= 0.013;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateConfetti);
+            } else {
+                animId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
