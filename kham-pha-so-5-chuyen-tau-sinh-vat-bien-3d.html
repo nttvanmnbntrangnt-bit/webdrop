@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khám Phá Số 5 - Chuyến Tàu & Sinh Vật Biển (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fef9c3 0%, #dcfce7 45%, #bae6fd 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.14),
+                        0 4px 10px -2px rgba(15, 23, 42, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.9);
+        }
+
+        /* Hiệu ứng nảy 3D khi chạm */
+        .pop-3d {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.2));
+        }
+        .pop-3d:hover {
+            transform: translateY(-4px) scale(1.08);
+            filter: drop-shadow(0 13px 11px rgba(0, 0, 0, 0.26));
+        }
+        .pop-3d:active {
+            transform: translateY(2px) scale(0.95);
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(15, 23, 42, 0.22), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.22);
+        }
+
+        /* Khung nhóm sinh vật biển 3D */
+        .sea-card-3d {
+            transition: all 0.35s ease;
+            background: linear-gradient(145deg, #ffffff, #f0f9ff);
+            box-shadow: 0 10px 22px -5px rgba(2, 132, 199, 0.14),
+                        inset 0 2px 5px rgba(255, 255, 255, 0.95);
+        }
+        .sea-card-3d.colored-done {
+            border-color: #10b981 !important;
+            background: linear-gradient(145deg, #fefce8, #d1fae5);
+            box-shadow: 0 0 24px rgba(16, 185, 129, 0.42);
+        }
+
+        /* Thẻ chữ số 5 trung tâm 3D */
+        .center-five-card {
+            background: linear-gradient(145deg, #ffffff, #fefce8);
+            box-shadow: 0 14px 28px rgba(234, 179, 8, 0.25),
+                        inset 0 3px 6px rgba(255, 255, 255, 1),
+                        inset 0 -4px 8px rgba(254, 240, 138, 0.6);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .wrong-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-5xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-amber-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-yellow-400 via-amber-500 to-orange-600 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-yellow-200">
+                5
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-amber-950 tracking-tight">KHÁM PHÁ SỐ 5 - CHUYẾN TÀU & SINH VẬT BIỂN</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Đếm toa tàu, tô màu chữ số 5 và tô màu nhóm có số lượng là 5</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetGame()" title="Chơi lại từ đầu" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-5xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Thanh 3 nhiệm vụ bám sát 3 gạch đầu dòng trên hình ảnh -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div id="step-badge-1" class="card-3d flex items-center gap-3 rounded-2xl p-3 border-2 border-amber-400 transition-all">
+                <span class="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white font-extrabold flex items-center justify-center shrink-0 shadow">1</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-800">Đếm số toa tàu trong bức tranh</span>
+            </div>
+            <div id="step-badge-2" class="card-3d flex items-center gap-3 rounded-2xl p-3 border-2 border-slate-200 transition-all opacity-80">
+                <span class="w-8 h-8 rounded-full bg-slate-300 text-slate-700 font-extrabold flex items-center justify-center shrink-0">2</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-700">Tô màu chữ số 5</span>
+            </div>
+            <div id="step-badge-3" class="card-3d flex items-center gap-3 rounded-2xl p-3 border-2 border-slate-200 transition-all opacity-80">
+                <span class="w-8 h-8 rounded-full bg-slate-300 text-slate-700 font-extrabold flex items-center justify-center shrink-0">3</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-700">Tô màu nhóm con vật có số lượng là 5</span>
+            </div>
+        </div>
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-amber-50 via-yellow-50 to-sky-50 border-2 border-amber-300 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🚂⭐🐠🦀</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-amber-950">
+                Chào mừng bạn! Hãy chạm vào từng toa tàu từ 1 đến 5 để đếm số toa tàu trong bức tranh nhé!
+            </p>
+        </div>
+
+        <!-- PHẦN 1: BIỂU TƯỢNG CHỮ SỐ 5 VÀ ĐẾM 5 TOA TÀU CHỞ CÁC BẠN THÚ 3D -->
+        <section class="card-3d rounded-3xl p-4 sm:p-5 border-2 border-lime-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm sm:text-base font-extrabold text-lime-950 flex items-center gap-2">
+                    <span>🚂 Nhiệm vụ 1:</span>
+                    <span>Đếm số toa tàu trong bức tranh</span>
+                </h2>
+                <span class="bg-lime-100 text-lime-950 border border-lime-400 px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold">
+                    Đã đếm: <span id="train-count-display" class="text-base text-rose-600">0</span> / 5 toa tàu
+                </span>
+            </div>
+
+            <!-- Khung cảnh đồi cỏ xanh 3D & Đoàn tàu 5 toa -->
+            <div class="relative rounded-3xl bg-gradient-to-b from-amber-50 via-lime-100 to-emerald-200 border-2 border-lime-300 p-4 sm:p-5 overflow-hidden shadow-inner">
+                <div class="relative z-10 flex flex-wrap items-center justify-center lg:justify-between gap-3 pt-1">
+                    <!-- Chữ số 5 mẫu màu vàng nổi khối 3D -->
+                    <div class="flex items-center gap-2.5 bg-white/90 backdrop-blur-sm px-3.5 py-2 rounded-3xl border-2 border-amber-300 shadow shrink-0">
+                        <svg class="w-14 h-18 sm:w-16 sm:h-20 drop-shadow-md" viewBox="0 0 80 100">
+                            <defs>
+                                <linearGradient id="sampleFive3D" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#fef08a"/>
+                                    <stop offset="50%" stop-color="#facc15"/>
+                                    <stop offset="100%" stop-color="#ca8a04"/>
+                                </linearGradient>
+                            </defs>
+                            <text x="40" y="82" text-anchor="middle" font-size="88" font-weight="800"
+                                  fill="url(#sampleFive3D)" stroke="#854d0e" stroke-width="3">5</text>
+                        </svg>
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full">Số lượng</span>
+                            <div class="text-base sm:text-lg font-extrabold text-amber-950 mt-0.5">Chữ số 5</div>
+                        </div>
+                    </div>
+
+                    <!-- Đoàn tàu: Đầu tàu bác Gấu + 5 toa tàu tương tác -->
+                    <div class="flex items-end gap-1.5 sm:gap-2 overflow-x-auto py-1">
+                        <!-- Đầu tàu 3D -->
+                        <div class="shrink-0 flex flex-col items-center">
+                            <svg class="w-16 h-16 sm:w-18 sm:h-18 drop-shadow-md" viewBox="0 0 95 85">
+                                <defs>
+                                    <linearGradient id="locoRed3D" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#f87171"/>
+                                        <stop offset="60%" stop-color="#dc2626"/>
+                                        <stop offset="100%" stop-color="#991b1b"/>
+                                    </linearGradient>
+                                    <linearGradient id="locoYellow3D" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#fef08a"/>
+                                        <stop offset="60%" stop-color="#facc15"/>
+                                        <stop offset="100%" stop-color="#ca8a04"/>
+                                    </linearGradient>
+                                </defs>
+                                <rect x="48" y="16" width="34" height="44" rx="5" fill="url(#locoYellow3D)" stroke="#a16207" stroke-width="2.2"/>
+                                <rect x="54" y="23" width="22" height="17" rx="3" fill="#fef9c3"/>
+                                <circle cx="65" cy="32" r="6.5" fill="#92400e"/>
+                                <rect x="14" y="32" width="36" height="28" rx="7" fill="url(#locoRed3D)" stroke="#7f1d1d" stroke-width="2.2"/>
+                                <rect x="22" y="15" width="11" height="17" rx="2" fill="#334155"/>
+                                <path d="M 12 60 L 4 68 L 86 68 L 86 60 Z" fill="#2563eb"/>
+                                <circle cx="24" cy="70" r="8.5" fill="#1e293b" stroke="#facc15" stroke-width="2.5"/>
+                                <circle cx="44" cy="70" r="8.5" fill="#1e293b" stroke="#facc15" stroke-width="2.5"/>
+                                <circle cx="69" cy="70" r="9.5" fill="#1e293b" stroke="#facc15" stroke-width="2.5"/>
+                            </svg>
+                            <span class="text-[10px] font-extrabold bg-rose-600 text-white px-2 py-0.5 rounded-full shadow">Đầu tàu</span>
+                        </div>
+
+                        <!-- 5 Toa tàu tương tác -->
+                        <div id="train-cars-container" class="flex items-end gap-1.5 sm:gap-2">
+                            <!-- Render 5 toa tàu 3D bằng JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Đường ray cỏ xanh 3D -->
+                <div class="w-full h-3 rounded-full bg-gradient-to-r from-lime-500 via-emerald-500 to-green-600 mt-2 shadow"></div>
+            </div>
+        </section>
+
+        <!-- PHẦN 2 & 3: TÔ MÀU CHỮ SỐ 5 VÀ TÔ MÀU NHÓM CON VẬT CÓ SỐ LƯỢNG LÀ 5 -->
+        <section class="card-3d rounded-3xl p-4 sm:p-5 border-2 border-sky-300 relative">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 class="text-sm sm:text-base font-extrabold text-sky-950 flex items-center gap-2">
+                    <span>🎨🦐⭐🐠🦀 Nhiệm vụ 2 & 3:</span>
+                    <span>Chọn màu để tô chữ số 5 và tô màu các nhóm con vật có số lượng là 5</span>
+                </h2>
+                <span class="bg-sky-100 text-sky-950 border border-sky-300 px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold">
+                    Đã tô nhóm số 5: <span id="colored-groups-count" class="text-base text-rose-600">0</span> / 2 nhóm
+                </span>
+            </div>
+
+            <!-- Thanh chọn bảng màu 3D chung để tô chữ số 5 và tô màu các con vật -->
+            <div class="flex flex-wrap items-center justify-center gap-2.5 mb-4 bg-amber-50 px-4 py-2.5 rounded-2xl border-2 border-amber-300 shadow-inner">
+                <span class="text-xs sm:text-sm font-extrabold text-amber-950 mr-1">🖌️ Chọn màu tô:</span>
+                <button onclick="selectColor('#facc15', this)" class="color-btn w-7 h-7 rounded-full bg-gradient-to-br from-yellow-300 to-amber-500 ring-2 ring-slate-900 scale-110 transition-transform cursor-pointer shadow" title="Vàng rực rỡ"></button>
+                <button onclick="selectColor('#f43f5e', this)" class="color-btn w-7 h-7 rounded-full bg-gradient-to-br from-rose-400 to-red-600 transition-transform cursor-pointer shadow" title="Đỏ san hô"></button>
+                <button onclick="selectColor('#fb923c', this)" class="color-btn w-7 h-7 rounded-full bg-gradient-to-br from-orange-300 to-orange-600 transition-transform cursor-pointer shadow" title="Cam tươi"></button>
+                <button onclick="selectColor('#38bdf8', this)" class="color-btn w-7 h-7 rounded-full bg-gradient-to-br from-sky-300 to-blue-600 transition-transform cursor-pointer shadow" title="Xanh đại dương"></button>
+                <button onclick="selectColor('#10b981', this)" class="color-btn w-7 h-7 rounded-full bg-gradient-to-br from-emerald-300 to-emerald-600 transition-transform cursor-pointer shadow" title="Xanh ngọc"></button>
+                <button onclick="selectColor('#a855f7', this)" class="color-btn w-7 h-7 rounded-full bg-gradient-to-br from-purple-300 to-purple-600 transition-transform cursor-pointer shadow" title="Tím mộng mơ"></button>
+            </div>
+
+            <!-- Lưới 4 nhóm sinh vật biển nét vẽ trắng đen xung quanh Chữ số 5 rỗng nét ở giữa -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-center">
+
+                <!-- Cột trái: Nhóm Con Tôm (2) & Nhóm Con Cá (5) -->
+                <div class="flex flex-col gap-4">
+                    <!-- Nhóm 1: 2 Con tôm (Chưa tô màu - nét vẽ trắng đen) -->
+                    <div id="group-shrimps" class="sea-card-3d border-3 border-slate-300 rounded-3xl p-4 relative">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-extrabold bg-slate-100 text-slate-800 px-3 py-1 rounded-full border border-slate-300">Nhóm Tôm</span>
+                            <span id="badge-shrimps" class="text-xs font-extrabold bg-white px-2.5 py-1 rounded-full text-slate-700 shadow-xs">Chạm để đếm (0/2)</span>
+                        </div>
+                        <div id="items-shrimps" class="flex items-center justify-center gap-5 py-2 min-h-[115px]"></div>
+                        <button onclick="handleColorGroup('shrimps')" class="btn-3d mt-2 w-full bg-slate-100 hover:bg-amber-100 text-slate-800 border border-slate-300 font-extrabold text-xs py-2 rounded-xl cursor-pointer">
+                            🎨 Tô màu nhóm tôm
+                        </button>
+                    </div>
+
+                    <!-- Nhóm 2: 5 Con cá (ĐÁP ÁN ĐÚNG - SỐ LƯỢNG LÀ 5) -->
+                    <div id="group-fish" class="sea-card-3d border-3 border-slate-300 rounded-3xl p-4 relative">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-extrabold bg-sky-100 text-sky-900 px-3 py-1 rounded-full border border-sky-300">Nhóm Cá</span>
+                            <span id="badge-fish" class="text-xs font-extrabold bg-white px-2.5 py-1 rounded-full text-slate-700 shadow-xs">Chạm để đếm (0/5)</span>
+                        </div>
+                        <div id="items-fish" class="grid grid-cols-3 gap-1.5 justify-items-center items-center py-2 min-h-[115px]"></div>
+                        <button id="btn-color-fish" onclick="handleColorGroup('fish')" class="btn-3d mt-2 w-full bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 text-white font-extrabold text-xs py-2 rounded-xl cursor-pointer">
+                            🎨 Tô màu nhóm cá
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Cột giữa: Chữ số 5 rỗng nét lớn ở trung tâm -->
+                <div class="flex flex-col items-center justify-center my-2">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-amber-800 mb-2">Nhiệm vụ 2: Tô màu số 5</span>
+                    <div id="center-five-box" onclick="colorNumberFive()"
+                         class="pop-3d center-five-card w-44 h-52 sm:w-48 sm:h-56 rounded-3xl border-4 border-amber-400 flex flex-col items-center justify-center p-3 relative">
+                        <svg class="w-32 h-40 sm:w-36 sm:h-44" viewBox="0 0 110 140">
+                            <path id="number-five-path"
+                                  d="M 32 22 L 82 22 L 82 38 L 48 38 L 45 58 C 51 54, 60 52, 68 54 C 82 58, 90 72, 88 89 C 86 108, 70 120, 50 120 C 33 120, 22 109, 20 94 L 38 91 C 40 99, 45 104, 52 104 C 62 104, 69 97, 70 87 C 71 76, 64 68, 54 68 C 47 68, 42 71, 39 76 L 24 72 Z"
+                                  fill="#ffffff" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"
+                                  style="transition: fill 0.35s ease;"/>
+                        </svg>
+                        <span id="five-color-badge" class="text-[11px] font-extrabold text-amber-900 bg-amber-100 px-3 py-0.5 rounded-full border border-amber-300">
+                            Chạm vào số 5 để tô màu
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Cột phải: Nhóm Sao Biển (5) & Nhóm Con Cua (3) -->
+                <div class="flex flex-col gap-4">
+                    <!-- Nhóm 3: 5 Con sao biển (ĐÁP ÁN ĐÚNG - SỐ LƯỢNG LÀ 5) -->
+                    <div id="group-starfish" class="sea-card-3d border-3 border-slate-300 rounded-3xl p-4 relative">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-extrabold bg-amber-100 text-amber-900 px-3 py-1 rounded-full border border-amber-300">Nhóm Sao Biển</span>
+                            <span id="badge-starfish" class="text-xs font-extrabold bg-white px-2.5 py-1 rounded-full text-slate-700 shadow-xs">Chạm để đếm (0/5)</span>
+                        </div>
+                        <div id="items-starfish" class="grid grid-cols-3 gap-1.5 justify-items-center items-center py-2 min-h-[115px]"></div>
+                        <button id="btn-color-starfish" onclick="handleColorGroup('starfish')" class="btn-3d mt-2 w-full bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-white font-extrabold text-xs py-2 rounded-xl cursor-pointer">
+                            🎨 Tô màu nhóm sao biển
+                        </button>
+                    </div>
+
+                    <!-- Nhóm 4: 3 Con cua (Chưa tô màu - nét vẽ trắng đen) -->
+                    <div id="group-crabs" class="sea-card-3d border-3 border-slate-300 rounded-3xl p-4 relative">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-extrabold bg-slate-100 text-slate-800 px-3 py-1 rounded-full border border-slate-300">Nhóm Cua</span>
+                            <span id="badge-crabs" class="text-xs font-extrabold bg-white px-2.5 py-1 rounded-full text-slate-700 shadow-xs">Chạm để đếm (0/3)</span>
+                        </div>
+                        <div id="items-crabs" class="grid grid-cols-3 gap-1.5 justify-items-center items-center py-2 min-h-[115px]"></div>
+                        <button onclick="handleColorGroup('crabs')" class="btn-3d mt-2 w-full bg-slate-100 hover:bg-amber-100 text-slate-800 border border-slate-300 font-extrabold text-xs py-2 rounded-xl cursor-pointer">
+                            🎨 Tô màu nhóm cua
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng hoàn thành -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🚂⭐🐠🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-600 mb-2">XUẤT SẮC QUÁ!</h2>
+            <p class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã đếm chính xác 5 toa tàu, tô màu chữ số 5 thật đẹp và tô màu đúng hai nhóm sinh vật biển có số lượng là 5 (5 con sao biển và 5 con cá)!
+            </p>
+            <button onclick="resetGame()" class="btn-3d w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Chơi lại từ đầu
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {
+                        // Chuyển sang giọng trực tuyến nếu lỗi
+                    }
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            init() {
+                if (!this.synth && typeof Tone !== 'undefined') {
+                    this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    this.synth.volume.value = -8;
+                }
+            },
+            playNote(step = 0) {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const scale = ['C5', 'D5', 'E5', 'G5', 'A5'];
+                this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+            },
+            playSuccess() {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                this.synth.triggerAttackRelease('C5', '8n', now);
+                this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+            },
+            playError() {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                this.synth.triggerAttackRelease('E3', '8n', now);
+                this.synth.triggerAttackRelease('C3', '4n', now + 0.15);
+            }
+        };
+
+        // =========================================================================
+        // 3. TRẠNG THÁI TRÒ CHƠI
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm'];
+
+        const TRAIN_CARS = [
+            { num: 1, animal: 'voi con', emoji: '🐘' },
+            { num: 2, animal: 'gà con', emoji: '🐤🐤' },
+            { num: 3, animal: 'lợn hồng', emoji: '🐷🐷🐷' },
+            { num: 4, animal: 'ếch xanh', emoji: '🐸🐸🐸🐸' },
+            { num: 5, animal: 'sư tử', emoji: '🦁🦁🦁🦁🦁' }
+        ];
+
+        let state = {
+            countedTrains: [false, false, false, false, false],
+            selectedColor: '#facc15',
+            fiveColored: false,
+            groups: {
+                shrimps: { name: 'con tôm', count: 2, counted: 0, colored: false, fillColor: '#ffffff' },
+                starfish: { name: 'con sao biển', count: 5, counted: 0, colored: false, fillColor: '#ffffff' },
+                fish: { name: 'con cá', count: 5, counted: 0, colored: false, fillColor: '#ffffff' },
+                crabs: { name: 'con cua', count: 3, counted: 0, colored: false, fillColor: '#ffffff' }
+            },
+            currentInstruction: 'Chào mừng bạn! Hãy chạm vào từng toa tàu từ 1 đến 5 để đếm số toa tàu trong bức tranh nhé!'
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D & NÉT VẼ TÔ MÀU SINH VẬT BIỂN (TÔM, SAO BIỂN, CÁ, CUA)
+        // =========================================================================
+        function renderTrainCars() {
+            const container = document.getElementById('train-cars-container');
+            container.innerHTML = TRAIN_CARS.map((car, idx) => {
+                const isCounted = state.countedTrains[idx];
+                const bgStyle = isCounted
+                    ? 'background: linear-gradient(145deg, #fde047, #f59e0b); border-color: #ffffff; transform: scale(1.06);'
+                    : 'background: linear-gradient(145deg, #7dd3fc, #2563eb); border-color: #bae6fd;';
+
+                return `
+                    <div onclick="handleTrainClick(${idx})" class="pop-3d flex flex-col items-center shrink-0">
+                        <div class="text-xs sm:text-sm -mb-1 drop-shadow">${car.emoji}</div>
+                        <div style="${bgStyle}" class="w-14 h-11 sm:w-16 sm:h-12 rounded-2xl border-2 flex items-center justify-center shadow-lg relative">
+                            <span class="text-white font-extrabold text-lg sm:text-xl drop-shadow">${car.num}</span>
+                            ${isCounted ? '<span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-emerald-500 text-white text-[10px] font-extrabold flex items-center justify-center border border-white shadow">✓</span>' : ''}
+                        </div>
+                        <div class="flex gap-3 -mt-1">
+                            <span class="w-3.5 h-3.5 rounded-full bg-slate-800 border-2 border-yellow-300 shadow"></span>
+                            <span class="w-3.5 h-3.5 rounded-full bg-slate-800 border-2 border-yellow-300 shadow"></span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('train-count-display').textContent = state.countedTrains.filter(Boolean).length;
+        }
+
+        function getSeaCreatureSVG(type, index, isCounted, isColored, fillColor) {
+            const badge = isCounted
+                ? `<span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white text-[11px] font-extrabold flex items-center justify-center shadow border border-white">${index + 1}</span>`
+                : '';
+
+            // Khi chưa tô màu: nền trắng nét đen như trang sách; khi tô màu: nổi khối 3D rực rỡ
+            const bodyFill = isColored ? fillColor : '#ffffff';
+            const strokeColor = '#1e293b';
+
+            let svg = '';
+            if (type === 'shrimps') {
+                // Con tôm nét vẽ trắng đen
+                svg = `
+                    <svg class="w-20 h-16 sm:w-24 sm:h-20" viewBox="0 0 100 80">
+                        <!-- Râu tôm dài cong -->
+                        <path d="M 32 34 Q 10 15 24 6 M 34 38 Q 14 25 28 14" fill="none" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round"/>
+                        <!-- Chân tôm -->
+                        <path d="M 42 52 L 38 66 M 49 52 L 46 66 M 56 50 L 55 64 M 63 46 L 64 60" stroke="${strokeColor}" stroke-width="2" stroke-linecap="round"/>
+                        <!-- Đuôi tôm -->
+                        <polygon points="75,45 92,42 86,55 90,66 73,54" fill="${bodyFill}" stroke="${strokeColor}" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- Thân tôm cong các đốt -->
+                        <path d="M 28 42 Q 48 22 76 46 Q 62 56 36 50 Z" fill="${bodyFill}" stroke="${strokeColor}" stroke-width="2.2" stroke-linejoin="round"/>
+                        <path d="M 46 32 Q 48 42 46 51 M 57 34 Q 58 43 56 52 M 66 39 Q 66 46 65 53" fill="none" stroke="${strokeColor}" stroke-width="1.8"/>
+                        <circle cx="34" cy="41" r="2.2" fill="${strokeColor}"/>
+                    </svg>
+                `;
+            } else if (type === 'starfish') {
+                // Con sao biển 5 cánh (có thể tô màu 3D bóng đẹp)
+                svg = `
+                    <svg class="w-14 h-14 sm:w-16 sm:h-16" viewBox="0 0 80 80">
+                        <polygon points="40,6 49,28 73,30 55,46 60,70 40,57 20,70 25,46 7,30 31,28"
+                                 fill="${bodyFill}" stroke="${strokeColor}" stroke-width="2.4" stroke-linejoin="round"/>
+                        <!-- Các chấm gai nhỏ trên sao biển -->
+                        <circle cx="40" cy="40" r="2.2" fill="${strokeColor}"/>
+                        <circle cx="40" cy="24" r="1.8" fill="${strokeColor}"/>
+                        <circle cx="54" cy="34" r="1.8" fill="${strokeColor}"/>
+                        <circle cx="49" cy="52" r="1.8" fill="${strokeColor}"/>
+                        <circle cx="31" cy="52" r="1.8" fill="${strokeColor}"/>
+                        <circle cx="26" cy="34" r="1.8" fill="${strokeColor}"/>
+                    </svg>
+                `;
+            } else if (type === 'fish') {
+                // Con cá tròn đáng yêu (có thể tô màu 3D bóng đẹp)
+                svg = `
+                    <svg class="w-15 h-14 sm:w-16 sm:h-16" viewBox="0 0 85 75">
+                        <!-- Đuôi cá -->
+                        <polygon points="62,38 78,22 74,38 78,54" fill="${bodyFill}" stroke="${strokeColor}" stroke-width="2.2" stroke-linejoin="round"/>
+                        <!-- Vây trên & dưới -->
+                        <path d="M 32 18 Q 42 8 50 20 Z" fill="${bodyFill}" stroke="${strokeColor}" stroke-width="2"/>
+                        <path d="M 35 56 Q 44 65 50 54 Z" fill="${bodyFill}" stroke="${strokeColor}" stroke-width="2"/>
+                        <!-- Thân cá tròn -->
+                        <ellipse cx="40" cy="38" rx="24" ry="19" fill="${bodyFill}" stroke="${strokeColor}" stroke-width="2.3"/>
+                        <!-- Đường mang cá & mắt -->
+                        <path d="M 30 22 Q 36 38 30 54" fill="none" stroke="${strokeColor}" stroke-width="2"/>
+                        <circle cx="22" cy="34" r="3" fill="${strokeColor}"/>
+                        <path d="M 16 42 Q 20 45 24 42" fill="none" stroke="${strokeColor}" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                `;
+            } else if (type === 'crabs') {
+                // Con cua 2 càng 8 chân nét vẽ trắng đen
+                svg = `
+                    <svg class="w-16 h-14 sm:w-18 sm:h-16" viewBox="0 0 90 75">
+                        <!-- 2 càng cua giơ lên -->
+                        <path d="M 28 32 Q 16 20 22 10 Q 28 16 26 22 Q 32 16 32 10 Q 38 20 32 32" fill="${bodyFill}" stroke="${strokeColor}" stroke-width="2" stroke-linejoin="round"/>
+                        <path d="M 62 32 Q 52 20 58 10 Q 64 16 62 22 Q 68 16 68 10 Q 74 20 62 32" fill="${bodyFill}" stroke="${strokeColor}" stroke-width="2" stroke-linejoin="round"/>
+                        <!-- 6 chân cua hai bên -->
+                        <path d="M 22 42 L 8 36 M 20 48 L 6 48 M 22 54 L 10 60" stroke="${strokeColor}" stroke-width="2.2" stroke-linecap="round"/>
+                        <path d="M 68 42 L 82 36 M 70 48 L 84 48 M 68 54 L 80 60" stroke="${strokeColor}" stroke-width="2.2" stroke-linecap="round"/>
+                        <!-- Mai cua tròn -->
+                        <ellipse cx="45" cy="46" rx="24" ry="16" fill="${bodyFill}" stroke="${strokeColor}" stroke-width="2.3"/>
+                        <!-- 2 mắt cua -->
+                        <circle cx="39" cy="29" r="3.5" fill="#ffffff" stroke="${strokeColor}" stroke-width="1.8"/>
+                        <circle cx="39" cy="29" r="1.5" fill="${strokeColor}"/>
+                        <circle cx="51" cy="29" r="3.5" fill="#ffffff" stroke="${strokeColor}" stroke-width="1.8"/>
+                        <circle cx="51" cy="29" r="1.5" fill="${strokeColor}"/>
+                    </svg>
+                `;
+            }
+
+            return `
+                <div onclick="handleCreatureClick(event, '${type}')" class="pop-3d relative flex items-center justify-center p-0.5 rounded-2xl ${isCounted ? 'bg-amber-50/90 ring-2 ring-amber-400' : ''}">
+                    ${svg}
+                    ${badge}
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        // 5. RENDER GIAO DIỆN & CẬP NHẬT TRẠNG THÁI
+        // =========================================================================
+        function renderGroups() {
+            Object.keys(state.groups).forEach(key => {
+                const group = state.groups[key];
+                const container = document.getElementById(`items-${key}`);
+                let html = '';
+                for (let i = 0; i < group.count; i++) {
+                    html += getSeaCreatureSVG(key, i, i < group.counted, group.colored, group.fillColor);
+                }
+                container.innerHTML = html;
+
+                const badge = document.getElementById(`badge-${key}`);
+                badge.textContent = group.counted === group.count
+                    ? `Có ${group.count} con`
+                    : `Chạm để đếm (${group.counted}/${group.count})`;
+
+                const card = document.getElementById(`group-${key}`);
+                card.classList.toggle('colored-done', group.colored);
+            });
+
+            const coloredGroupsTotal = Object.values(state.groups).filter(g => g.colored).length;
+            document.getElementById('colored-groups-count').textContent = coloredGroupsTotal;
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function updateStepBadges(activeStep) {
+            for (let i = 1; i <= 3; i++) {
+                const badge = document.getElementById(`step-badge-${i}`);
+                if (i <= activeStep) {
+                    badge.classList.remove('opacity-80', 'border-slate-200');
+                    badge.classList.add('border-amber-400');
+                }
+            }
+        }
+
+        function launchConfetti() {
+            const icons = ['🚂', '⭐', '🐠', '5️⃣', '🎉', '✨'];
+            for (let i = 0; i < 28; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. LOGIC NHIỆM VỤ 1: ĐẾM SỐ TOA TÀU TRONG BỨC TRANH
+        // =========================================================================
+        function handleTrainClick(idx) {
+            if (!state.countedTrains[idx]) {
+                state.countedTrains[idx] = true;
+                const count = state.countedTrains.filter(Boolean).length;
+                SoundFX.playNote(count - 1);
+                renderTrainCars();
+
+                if (count === 5) {
+                    SoundFX.playSuccess();
+                    updateStepBadges(2);
+                    setFeedback('Hoan hô! Có tất cả 5 toa tàu trong bức tranh. Bây giờ hãy chọn màu và chạm vào chữ số 5 lớn ở giữa để tô màu nhé!');
+                } else {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[count]}. Toa số ${idx + 1} chở ${TRAIN_CARS[idx].animal}.`);
+                }
+            } else {
+                SoundFX.playNote(idx);
+                VietnameseTTS.speak(`Toa số ${idx + 1} chở ${TRAIN_CARS[idx].animal}.`);
+            }
+        }
+
+        // =========================================================================
+        // 7. LOGIC NHIỆM VỤ 2 & 3: TÔ MÀU CHỮ SỐ 5 & TÔ MÀU NHÓM CON VẬT CÓ SỐ LƯỢNG LÀ 5
+        // =========================================================================
+        function selectColor(hex, btn) {
+            state.selectedColor = hex;
+            document.querySelectorAll('.color-btn').forEach(el => {
+                el.classList.remove('ring-2', 'ring-slate-900', 'scale-110');
+            });
+            btn.classList.add('ring-2', 'ring-slate-900', 'scale-110');
+            SoundFX.playNote(2);
+
+            if (state.fiveColored) {
+                document.getElementById('number-five-path').setAttribute('fill', state.selectedColor);
+            }
+        }
+
+        function colorNumberFive() {
+            state.fiveColored = true;
+            document.getElementById('number-five-path').setAttribute('fill', state.selectedColor);
+            document.getElementById('five-color-badge').textContent = 'Đã tô màu số 5 ✓';
+            SoundFX.playSuccess();
+            updateStepBadges(3);
+            checkAllCompleted('Chữ số 5 đã được tô màu thật đẹp! Tiếp theo hãy đếm từng nhóm sinh vật biển và bấm Tô màu cho nhóm có số lượng là 5 nhé!');
+        }
+
+        function handleCreatureClick(event, groupKey) {
+            event.stopPropagation();
+            const group = state.groups[groupKey];
+
+            if (group.counted < group.count) {
+                group.counted++;
+                SoundFX.playNote(group.counted - 1);
+                renderGroups();
+
+                if (group.counted === group.count) {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[group.counted]} ${group.name}. Nhóm này có tất cả ${group.count} ${group.name}.`);
+                } else {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[group.counted]} ${group.name}`);
+                }
+            } else {
+                SoundFX.playNote(group.count - 1);
+                VietnameseTTS.speak(`Nhóm này có ${group.count} ${group.name}.`);
+            }
+        }
+
+        function handleColorGroup(groupKey) {
+            const group = state.groups[groupKey];
+            group.counted = group.count;
+
+            if (group.count === 5) {
+                group.colored = true;
+                group.fillColor = state.selectedColor;
+                SoundFX.playSuccess();
+                renderGroups();
+
+                const coloredGroupsTotal = Object.values(state.groups).filter(g => g.colored).length;
+                if (coloredGroupsTotal === 2) {
+                    checkAllCompleted('Tuyệt vời! Bạn đã tô màu cả hai nhóm có số lượng là 5 là nhóm 5 con sao biển và nhóm 5 con cá!');
+                } else {
+                    setFeedback(`Chính xác! Nhóm ${group.name} có số lượng là 5 nên được tô màu rực rỡ! Còn 1 nhóm nữa có số lượng là 5, hãy tìm và tô màu tiếp nhé!`);
+                }
+            } else {
+                // Nhóm tôm (2) hoặc nhóm cua (3) -> không phải số lượng 5
+                SoundFX.playError();
+                renderGroups();
+                const card = document.getElementById(`group-${groupKey}`);
+                card.classList.add('wrong-shake');
+                setTimeout(() => card.classList.remove('wrong-shake'), 500);
+                setFeedback(`Chưa đúng rồi! Nhóm ${group.name} chỉ có ${group.count} ${group.name} thôi, không phải 5. Hãy tìm và tô màu nhóm có số lượng là 5 nhé!`);
+            }
+        }
+
+        function checkAllCompleted(prefixMsg) {
+            const trainsDone = state.countedTrains.filter(Boolean).length === 5;
+            const coloredGroupsTotal = Object.values(state.groups).filter(g => g.colored).length;
+
+            if (trainsDone && state.fiveColored && coloredGroupsTotal === 2) {
+                launchConfetti();
+                setFeedback('Hoan hô! Bạn đã hoàn thành xuất sắc tất cả các yêu cầu của bài học Khám phá số 5!');
+                setTimeout(() => {
+                    document.getElementById('victory-modal').classList.remove('hidden');
+                    document.getElementById('victory-modal').classList.add('flex');
+                }, 650);
+            } else {
+                setFeedback(prefixMsg);
+            }
+        }
+
+        function resetGame() {
+            state.countedTrains = [false, false, false, false, false];
+            state.fiveColored = false;
+            Object.keys(state.groups).forEach(k => {
+                state.groups[k].counted = 0;
+                state.groups[k].colored = false;
+                state.groups[k].fillColor = '#ffffff';
+            });
+
+            document.getElementById('number-five-path').setAttribute('fill', '#ffffff');
+            document.getElementById('five-color-badge').textContent = 'Chạm vào số 5 để tô màu';
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderTrainCars();
+            renderGroups();
+            setFeedback('Trò chơi đã sẵn sàng! Hãy chạm vào từng toa tàu từ 1 đến 5 để đếm số toa tàu trong bức tranh nhé!');
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderTrainCars();
+            renderGroups();
+        });
+    </script>
+</body>
+</html>
