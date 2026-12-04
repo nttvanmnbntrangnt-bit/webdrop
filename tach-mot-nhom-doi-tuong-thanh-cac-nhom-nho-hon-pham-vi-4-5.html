@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tách Nhóm Đối Tượng (Phạm Vi 4, 5) - Phiên Bản 3D</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 15%, #fef9c3 0%, #dcfce7 45%, #bae6fd 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Phong cách thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 24px -6px rgba(15, 23, 42, 0.14),
+                        0 4px 8px -2px rgba(15, 23, 42, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.9);
+            border: 2px solid rgba(255, 255, 255, 0.8);
+        }
+
+        /* Khung cảnh rừng 3D có chiều sâu */
+        .forest-stage-3d {
+            background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 38%, #bef264 62%, #65a30d 100%);
+            box-shadow: inset 0 6px 20px rgba(255, 255, 255, 0.7),
+                        inset 0 -14px 28px rgba(54, 83, 20, 0.35),
+                        0 16px 32px rgba(15, 23, 42, 0.15);
+        }
+
+        /* Hiệu ứng nảy 3D khi chạm */
+        .pop-3d {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.22));
+        }
+        .pop-3d:hover {
+            transform: translateY(-5px) scale(1.08);
+            filter: drop-shadow(0 14px 12px rgba(0, 0, 0, 0.28));
+        }
+        .pop-3d:active {
+            transform: translateY(2px) scale(0.95);
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22), 0 8px 15px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.22);
+        }
+
+        /* Quả sồi 3D đung đưa trên dây */
+        @keyframes acornSwing {
+            0%, 100% { transform: rotate(-2.5deg); }
+            50% { transform: rotate(2.5deg); }
+        }
+        .acorn-3d-swing {
+            transform-origin: top center;
+            animation: acornSwing 3.4s ease-in-out infinite;
+        }
+        .acorn-selected {
+            filter: drop-shadow(0 0 16px rgba(245, 158, 11, 0.9)) !important;
+            transform: scale(1.12);
+        }
+
+        /* Khung khoanh nhóm 3D */
+        .group-ring-3d {
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            border: 3.5px dashed rgba(255, 255, 255, 0.55);
+            background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.18));
+            box-shadow: inset 0 2px 6px rgba(255, 255, 255, 0.6), 0 6px 14px rgba(0, 0, 0, 0.08);
+        }
+        .group-ring-3d.circled-active {
+            border-style: solid;
+            border-color: #ef4444;
+            background: radial-gradient(circle at 30% 30%, rgba(254, 226, 226, 0.72), rgba(254, 202, 202, 0.45));
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.35), inset 0 2px 8px rgba(255, 255, 255, 0.8);
+        }
+        .group-ring-3d.ready-to-connect {
+            border-color: #f59e0b;
+            transform: scale(1.03);
+            box-shadow: 0 0 25px rgba(245, 158, 11, 0.65);
+        }
+        .group-ring-3d.connected-done {
+            border-color: #10b981;
+            background: radial-gradient(circle at 30% 30%, rgba(209, 250, 229, 0.78), rgba(167, 243, 208, 0.5));
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .wrong-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-5xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-amber-700 flex items-center justify-center text-white font-extrabold text-xl shadow-lg border-2 border-amber-200">
+                4-5
+            </div>
+            <div>
+                <h1 class="text-base sm:text-xl font-extrabold text-amber-950 uppercase tracking-tight">
+                    Tách một nhóm đối tượng thành các nhóm nhỏ hơn (phạm vi 4, 5)
+                </h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Khám phá khu rừng 3D cùng các bạn Sóc & Sâu xanh</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetGame()" title="Chơi lại từ đầu" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-5xl my-4 flex-1 flex flex-col gap-4 z-10 relative" id="game-board">
+
+        <!-- Thanh 2 nhiệm vụ bám sát yêu cầu trên tranh -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div id="badge-task-1" class="card-3d rounded-2xl p-3 flex items-center gap-3 border-2 border-amber-400">
+                <span class="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white font-extrabold flex items-center justify-center shrink-0 shadow">1</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-800">
+                    Đếm số con sóc, khoanh thành hai nhóm theo ý thích rồi nối mỗi nhóm sóc với quả sồi có chữ số thích hợp
+                </span>
+            </div>
+            <div id="badge-task-2" class="card-3d rounded-2xl p-3 flex items-center gap-3 border-2 border-emerald-400">
+                <span class="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-400 to-teal-600 text-white font-extrabold flex items-center justify-center shrink-0 shadow">2</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-800">
+                    Đếm số con sâu, khoanh thành hai nhóm theo ý thích rồi nối mỗi nhóm sâu với quả sồi có chữ số thích hợp
+                </span>
+            </div>
+        </div>
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border-2 border-amber-300 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🐿️🌰🐛</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-amber-950">
+                Chào mừng bạn! Hãy chạm vào từng bạn sóc trên cành và từng bạn sâu dưới cỏ để đếm số lượng, sau đó chọn cách tách thành hai nhóm theo ý thích nhé!
+            </p>
+        </div>
+
+        <!-- KHUNG CẢNH KHU RỪNG 3D TƯƠNG TÁC -->
+        <section class="forest-stage-3d rounded-3xl p-4 sm:p-6 border-2 border-lime-300 relative overflow-hidden">
+            <!-- SVG vẽ đường nối động từ các nhóm sóc & sâu tới quả sồi số 1..5 -->
+            <svg id="connections-svg" class="hidden md:block absolute inset-0 w-full h-full pointer-events-none z-30"></svg>
+
+            <!-- TẦNG 1: CÀNH CÂY 3D & 4 BẠN SÓC -->
+            <div class="relative z-10 mb-2">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="flex items-center gap-2 bg-white/85 backdrop-blur-sm px-3.5 py-1.5 rounded-full shadow border border-amber-200">
+                        <span class="text-sm font-extrabold text-amber-950">🐿️ Đàn sóc trên cành:</span>
+                        <span class="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded-full">
+                            Đã đếm: <span id="squirrel-count-text">0</span> / 4 con sóc
+                        </span>
+                    </div>
+
+                    <!-- Bộ chọn cách tách 4 con sóc theo ý thích -->
+                    <div class="flex flex-wrap items-center gap-1.5 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-2xl shadow border border-amber-300">
+                        <span class="text-xs font-extrabold text-amber-950 mr-1">⭕ Khoanh 4 sóc thành:</span>
+                        <button onclick="setSquirrelSplit([2, 2])" id="btn-sq-2-2" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold text-xs px-2.5 py-1 rounded-xl cursor-pointer">
+                            2 và 2
+                        </button>
+                        <button onclick="setSquirrelSplit([1, 3])" id="btn-sq-1-3" class="btn-3d bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 font-extrabold text-xs px-2.5 py-1 rounded-xl cursor-pointer">
+                            1 và 3
+                        </button>
+                        <button onclick="setSquirrelSplit([3, 1])" id="btn-sq-3-1" class="btn-3d bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 font-extrabold text-xs px-2.5 py-1 rounded-xl cursor-pointer">
+                            3 và 1
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Hai nhóm sóc được tách trên cành cây 3D -->
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end relative pt-2">
+                    <!-- Thân cây 3D lớn bên trái -->
+                    <div class="hidden md:flex md:col-span-2 items-end justify-center">
+                        <svg class="w-28 h-40 drop-shadow-lg" viewBox="0 0 120 170">
+                            <defs>
+                                <linearGradient id="treeTrunk3D" x1="0%" y1="0%" x2="100%" y2="0%">
+                                    <stop offset="0%" stop-color="#92400e"/>
+                                    <stop offset="45%" stop-color="#d97706"/>
+                                    <stop offset="100%" stop-color="#78350f"/>
+                                </linearGradient>
+                            </defs>
+                            <path d="M 35 0 L 75 0 L 82 140 Q 95 160 112 168 L 8 168 Q 25 160 32 140 Z" fill="url(#treeTrunk3D)"/>
+                            <ellipse cx="52" cy="70" rx="8" ry="14" fill="#78350f" stroke="#f59e0b" stroke-width="2"/>
+                            <ellipse cx="60" cy="115" rx="6" ry="10" fill="#78350f"/>
+                        </svg>
+                    </div>
+
+                    <!-- Nhóm sóc trái -->
+                    <div id="zone-sq-left" onclick="handleGroupZoneClick('sq-left')"
+                         class="md:col-span-5 group-ring-3d rounded-3xl p-3 flex flex-col items-center justify-between min-h-[135px] cursor-pointer">
+                        <div class="w-full flex justify-between items-center mb-1">
+                            <span class="text-[11px] font-extrabold bg-amber-500 text-white px-2.5 py-0.5 rounded-full shadow-sm">Nhóm sóc 1</span>
+                            <span id="label-sq-left" class="text-xs font-extrabold text-amber-950 bg-white/80 px-2 py-0.5 rounded-full">2 con sóc</span>
+                        </div>
+                        <div id="items-sq-left" class="flex items-center justify-center gap-3 sm:gap-5 my-auto"></div>
+                    </div>
+
+                    <!-- Nhóm sóc phải -->
+                    <div id="zone-sq-right" onclick="handleGroupZoneClick('sq-right')"
+                         class="md:col-span-5 group-ring-3d rounded-3xl p-3 flex flex-col items-center justify-between min-h-[135px] cursor-pointer">
+                        <div class="w-full flex justify-between items-center mb-1">
+                            <span class="text-[11px] font-extrabold bg-orange-500 text-white px-2.5 py-0.5 rounded-full shadow-sm">Nhóm sóc 2</span>
+                            <span id="label-sq-right" class="text-xs font-extrabold text-amber-950 bg-white/80 px-2 py-0.5 rounded-full">2 con sóc</span>
+                        </div>
+                        <div id="items-sq-right" class="flex items-center justify-center gap-3 sm:gap-5 my-auto"></div>
+                    </div>
+                </div>
+
+                <!-- Cành cây ngang 3D đỡ các bạn sóc & treo 5 quả sồi -->
+                <div class="w-full h-5 rounded-full bg-gradient-to-b from-amber-300 via-amber-500 to-amber-800 shadow-lg border border-amber-200 mt-1"></div>
+            </div>
+
+            <!-- TẦNG 2: 5 QUẢ SỒI 3D ĐÁNH SỐ TỪ 1 ĐẾN 5 TREO LƠ LỬNG -->
+            <div class="relative z-20 mb-4">
+                <div class="grid grid-cols-5 gap-2 sm:gap-4 max-w-3xl mx-auto px-2">
+                    <div id="acorn-1" onclick="handleAcornClick(1)" class="pop-3d acorn-3d-swing flex flex-col items-center"></div>
+                    <div id="acorn-2" onclick="handleAcornClick(2)" class="pop-3d acorn-3d-swing flex flex-col items-center" style="animation-delay: 0.4s;"></div>
+                    <div id="acorn-3" onclick="handleAcornClick(3)" class="pop-3d acorn-3d-swing flex flex-col items-center" style="animation-delay: 0.8s;"></div>
+                    <div id="acorn-4" onclick="handleAcornClick(4)" class="pop-3d acorn-3d-swing flex flex-col items-center" style="animation-delay: 1.2s;"></div>
+                    <div id="acorn-5" onclick="handleAcornClick(5)" class="pop-3d acorn-3d-swing flex flex-col items-center" style="animation-delay: 1.6s;"></div>
+                </div>
+            </div>
+
+            <!-- TẦNG 3: BÃI CỎ 3D & 5 BẠN SÂU XANH VÀNG -->
+            <div class="relative z-10 pt-2 border-t border-lime-400/50">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div class="flex items-center gap-2 bg-white/85 backdrop-blur-sm px-3.5 py-1.5 rounded-full shadow border border-emerald-200">
+                        <span class="text-sm font-extrabold text-emerald-950">🐛 Đàn sâu trên bãi cỏ:</span>
+                        <span class="text-xs font-bold text-rose-600 bg-rose-50 px-2.5 py-0.5 rounded-full">
+                            Đã đếm: <span id="worm-count-text">0</span> / 5 con sâu
+                        </span>
+                    </div>
+
+                    <!-- Bộ chọn cách tách 5 con sâu theo ý thích -->
+                    <div class="flex flex-wrap items-center gap-1.5 bg-white/90 backdrop-blur-sm px-3 py-1.5 rounded-2xl shadow border border-emerald-300">
+                        <span class="text-xs font-extrabold text-emerald-950 mr-1">⭕ Khoanh 5 sâu thành:</span>
+                        <button onclick="setWormSplit([3, 2])" id="btn-wm-3-2" class="btn-3d bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-extrabold text-xs px-2.5 py-1 rounded-xl cursor-pointer">
+                            3 và 2
+                        </button>
+                        <button onclick="setWormSplit([2, 3])" id="btn-wm-2-3" class="btn-3d bg-white hover:bg-emerald-100 text-emerald-950 border border-emerald-300 font-extrabold text-xs px-2.5 py-1 rounded-xl cursor-pointer">
+                            2 và 3
+                        </button>
+                        <button onclick="setWormSplit([1, 4])" id="btn-wm-1-4" class="btn-3d bg-white hover:bg-emerald-100 text-emerald-950 border border-emerald-300 font-extrabold text-xs px-2.5 py-1 rounded-xl cursor-pointer">
+                            1 và 4
+                        </button>
+                        <button onclick="setWormSplit([4, 1])" id="btn-wm-4-1" class="btn-3d bg-white hover:bg-emerald-100 text-emerald-950 border border-emerald-300 font-extrabold text-xs px-2.5 py-1 rounded-xl cursor-pointer">
+                            4 và 1
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Hai nhóm sâu được tách trên bãi cỏ 3D -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                    <!-- Nhóm sâu trái -->
+                    <div id="zone-wm-left" onclick="handleGroupZoneClick('wm-left')"
+                         class="group-ring-3d rounded-3xl p-3 flex flex-col items-center justify-between min-h-[130px] cursor-pointer">
+                        <div class="w-full flex justify-between items-center mb-1">
+                            <span class="text-[11px] font-extrabold bg-teal-600 text-white px-2.5 py-0.5 rounded-full shadow-sm">Nhóm sâu 1</span>
+                            <span id="label-wm-left" class="text-xs font-extrabold text-emerald-950 bg-white/80 px-2 py-0.5 rounded-full">3 con sâu</span>
+                        </div>
+                        <div id="items-wm-left" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 my-auto"></div>
+                    </div>
+
+                    <!-- Nhóm sâu phải -->
+                    <div id="zone-wm-right" onclick="handleGroupZoneClick('wm-right')"
+                         class="group-ring-3d rounded-3xl p-3 flex flex-col items-center justify-between min-h-[130px] cursor-pointer">
+                        <div class="w-full flex justify-between items-center mb-1">
+                            <span class="text-[11px] font-extrabold bg-emerald-600 text-white px-2.5 py-0.5 rounded-full shadow-sm">Nhóm sâu 2</span>
+                            <span id="label-wm-right" class="text-xs font-extrabold text-emerald-950 bg-white/80 px-2 py-0.5 rounded-full">2 con sâu</span>
+                        </div>
+                        <div id="items-wm-right" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 my-auto"></div>
+                    </div>
+                </div>
+
+                <!-- Vũng nước xanh 3D & Cây hoa đào trang trí dưới bãi cỏ -->
+                <div class="mt-3 flex items-center justify-between px-4 pointer-events-none">
+                    <div class="w-36 h-6 rounded-full bg-gradient-to-r from-sky-300 via-cyan-200 to-sky-400 border-2 border-white/80 shadow-inner"></div>
+                    <div class="flex items-center gap-2 text-lg">
+                        <span>🌸</span><span>🌿</span><span>🍄</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng hoàn thành -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🐿️🌰🐛🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-600 mb-2">TUYỆT VỜI QUÁ!</h2>
+            <p class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã đếm chính xác 4 con sóc, 5 con sâu, khoanh tách thành các nhóm nhỏ theo ý thích và nối đúng với các quả sồi mang chữ số thích hợp!
+            </p>
+            <button onclick="resetGame()" class="btn-3d w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Chơi lại từ đầu
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {
+                        // Chuyển sang giọng trực tuyến nếu lỗi
+                    }
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            init() {
+                if (!this.synth && typeof Tone !== 'undefined') {
+                    this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    this.synth.volume.value = -8;
+                }
+            },
+            playNote(step = 0) {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const scale = ['C5', 'D5', 'E5', 'G5', 'A5'];
+                this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+            },
+            playSuccess() {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                this.synth.triggerAttackRelease('C5', '8n', now);
+                this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+            },
+            playError() {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                this.synth.triggerAttackRelease('E3', '8n', now);
+                this.synth.triggerAttackRelease('C3', '4n', now + 0.15);
+            }
+        };
+
+        // =========================================================================
+        // 3. TRẠNG THÁI TRÒ CHƠI
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm'];
+
+        let state = {
+            countedSquirrels: [false, false, false, false],
+            countedWorms: [false, false, false, false, false],
+
+            sqSplit: [2, 2],       // Tách 4 con sóc theo ý thích: [2,2], [1,3], hoặc [3,1]
+            wmSplit: [3, 2],       // Tách 5 con sâu theo ý thích: [3,2], [2,3], [1,4], hoặc [4,1]
+
+            sqCircled: false,
+            wmCircled: false,
+
+            selectedZoneKey: null,
+            matchedZones: {
+                'sq-left': false,
+                'sq-right': false,
+                'wm-left': false,
+                'wm-right': false
+            },
+
+            currentInstruction: 'Chào mừng bạn! Hãy chạm vào từng bạn sóc trên cành và từng bạn sâu dưới cỏ để đếm số lượng, sau đó chọn cách tách thành hai nhóm theo ý thích nhé!'
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY (SÓC CON 3D, QUẢ SỒI 3D, SÂU XANH VÀNG 3D)
+        // =========================================================================
+        function getSquirrel3DSVG(globalIndex) {
+            const isCounted = state.countedSquirrels[globalIndex];
+            const countOrder = state.countedSquirrels.slice(0, globalIndex + 1).filter(Boolean).length;
+            const badge = isCounted
+                ? `<span class="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white text-xs font-extrabold flex items-center justify-center shadow-md border border-white">${countOrder}</span>`
+                : '';
+
+            return `
+                <div onclick="handleSquirrelClick(event, ${globalIndex})" class="pop-3d relative p-1 rounded-2xl ${isCounted ? 'bg-white/80 ring-2 ring-amber-400' : ''}">
+                    <svg class="w-16 h-16 sm:w-20 sm:h-20" viewBox="0 0 90 90">
+                        <defs>
+                            <radialGradient id="sqFur3D_${globalIndex}" cx="35%" cy="30%" r="70%">
+                                <stop offset="0%" stop-color="#fb923c"/>
+                                <stop offset="60%" stop-color="#c2410c"/>
+                                <stop offset="100%" stop-color="#7c2d12"/>
+                            </radialGradient>
+                            <radialGradient id="sqBelly3D_${globalIndex}" cx="40%" cy="35%" r="65%">
+                                <stop offset="0%" stop-color="#ffffff"/>
+                                <stop offset="100%" stop-color="#fed7aa"/>
+                            </radialGradient>
+                        </defs>
+                        <!-- Đuôi sóc xù 3D -->
+                        <path d="M 52 68 Q 82 65 80 35 Q 78 15 58 22 Q 46 28 54 44 Q 62 54 50 64 Z"
+                              fill="url(#sqFur3D_${globalIndex})" stroke="#7c2d12" stroke-width="2"/>
+                        <path d="M 65 25 Q 76 32 70 50" fill="none" stroke="#fdba74" stroke-width="2.5" stroke-linecap="round"/>
+                        <!-- Tai sóc -->
+                        <ellipse cx="27" cy="20" rx="5" ry="9" transform="rotate(-15 27 20)" fill="url(#sqFur3D_${globalIndex})"/>
+                        <ellipse cx="42" cy="19" rx="5" ry="9" transform="rotate(10 42 19)" fill="url(#sqFur3D_${globalIndex})"/>
+                        <!-- Thân sóc 3D -->
+                        <ellipse cx="38" cy="58" rx="16" ry="18" fill="url(#sqFur3D_${globalIndex})"/>
+                        <ellipse cx="34" cy="60" rx="10" ry="13" fill="url(#sqBelly3D_${globalIndex})"/>
+                        <!-- Đầu sóc 3D -->
+                        <circle cx="35" cy="36" r="16" fill="url(#sqFur3D_${globalIndex})"/>
+                        <ellipse cx="32" cy="39" rx="12" ry="10" fill="url(#sqBelly3D_${globalIndex})"/>
+                        <!-- Mắt long lanh -->
+                        <circle cx="28" cy="34" r="2.6" fill="#1e293b"/>
+                        <circle cx="27.2" cy="33.2" r="0.9" fill="#ffffff"/>
+                        <circle cx="38" cy="34" r="2.6" fill="#1e293b"/>
+                        <circle cx="37.2" cy="33.2" r="0.9" fill="#ffffff"/>
+                        <!-- Mũi hồng & má đào -->
+                        <ellipse cx="32" cy="39" rx="2.5" ry="1.8" fill="#f43f5e"/>
+                        <circle cx="24" cy="40" r="2.5" fill="#fda4af" opacity="0.75"/>
+                        <circle cx="41" cy="40" r="2.5" fill="#fda4af" opacity="0.75"/>
+                        <!-- Bàn chân -->
+                        <ellipse cx="30" cy="76" rx="7" ry="4" fill="#ea580c"/>
+                        <ellipse cx="44" cy="76" rx="7" ry="4" fill="#ea580c"/>
+                    </svg>
+                    ${badge}
+                </div>
+            `;
+        }
+
+        function getAcorn3DSVG(num) {
+            const isSelected = state.selectedZoneKey !== null;
+            const heights = [42, 22, 52, 28, 46]; // Độ dài dây treo so le giống tranh gốc
+            const lineH = heights[num - 1];
+
+            return `
+                <!-- Sợi dây treo quả sồi -->
+                <div style="height: ${lineH}px;" class="w-1 bg-gradient-to-b from-amber-900 to-amber-700 rounded-full"></div>
+                <!-- Quả sồi 3D bóng đẹp -->
+                <div class="relative ${isSelected ? 'ring-4 ring-amber-400 rounded-full bg-amber-200/40 p-1' : ''}">
+                    <svg class="w-14 h-16 sm:w-16 sm:h-20" viewBox="0 0 80 95">
+                        <defs>
+                            <radialGradient id="acornBody3D_${num}" cx="35%" cy="30%" r="70%">
+                                <stop offset="0%" stop-color="#fde047"/>
+                                <stop offset="55%" stop-color="#f59e0b"/>
+                                <stop offset="100%" stop-color="#b45309"/>
+                            </radialGradient>
+                            <linearGradient id="acornCap3D_${num}" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#b45309"/>
+                                <stop offset="50%" stop-color="#78350f"/>
+                                <stop offset="100%" stop-color="#451a03"/>
+                            </linearGradient>
+                        </defs>
+                        <!-- Thân quả sồi 3D -->
+                        <path d="M 16 36 C 14 66, 28 84, 40 89 C 52 84, 66 66, 64 36 Z"
+                              fill="url(#acornBody3D_${num})" stroke="#92400e" stroke-width="2"/>
+                        <!-- Điểm sáng 3D trên thân quả -->
+                        <ellipse cx="27" cy="52" rx="4" ry="10" transform="rotate(-12 27 52)" fill="#ffffff" opacity="0.45"/>
+                        <!-- Mũ quả sồi 3D -->
+                        <path d="M 11 36 Q 12 18 40 18 Q 68 18 69 36 Q 40 42 11 36 Z"
+                              fill="url(#acornCap3D_${num})" stroke="#451a03" stroke-width="2"/>
+                        <rect x="37" y="9" width="6" height="10" rx="3" fill="#78350f"/>
+                        <!-- Chữ số 1..5 in đậm -->
+                        <text x="40" y="67" text-anchor="middle" font-size="26" font-weight="800" fill="#1e293b">${num}</text>
+                    </svg>
+                </div>
+            `;
+        }
+
+        function getWorm3DSVG(globalIndex) {
+            const isCounted = state.countedWorms[globalIndex];
+            const countOrder = state.countedWorms.slice(0, globalIndex + 1).filter(Boolean).length;
+            const badge = isCounted
+                ? `<span class="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white text-xs font-extrabold flex items-center justify-center shadow-md border border-white">${countOrder}</span>`
+                : '';
+
+            return `
+                <div onclick="handleWormClick(event, ${globalIndex})" class="pop-3d relative p-1 rounded-2xl ${isCounted ? 'bg-white/80 ring-2 ring-emerald-500' : ''}">
+                    <svg class="w-16 h-14 sm:w-20 sm:h-16" viewBox="0 0 95 75">
+                        <defs>
+                            <radialGradient id="wormBlue3D_${globalIndex}" cx="35%" cy="30%" r="70%">
+                                <stop offset="0%" stop-color="#7dd3fc"/>
+                                <stop offset="60%" stop-color="#0284c7"/>
+                                <stop offset="100%" stop-color="#0369a1"/>
+                            </radialGradient>
+                            <radialGradient id="wormYellow3D_${globalIndex}" cx="35%" cy="30%" r="70%">
+                                <stop offset="0%" stop-color="#fef08a"/>
+                                <stop offset="65%" stop-color="#eab308"/>
+                                <stop offset="100%" stop-color="#a16207"/>
+                            </radialGradient>
+                        </defs>
+                        <!-- Các đốt thân sâu 3D xen kẽ xanh - vàng -->
+                        <circle cx="74" cy="52" r="10" fill="url(#wormBlue3D_${globalIndex})"/>
+                        <circle cx="62" cy="54" r="11" fill="url(#wormYellow3D_${globalIndex})"/>
+                        <circle cx="49" cy="52" r="12" fill="url(#wormBlue3D_${globalIndex})"/>
+                        <circle cx="37" cy="46" r="12" fill="url(#wormYellow3D_${globalIndex})"/>
+                        <!-- Đầu sâu tròn 3D -->
+                        <circle cx="28" cy="31" r="15" fill="url(#wormBlue3D_${globalIndex})"/>
+                        <!-- Râu ăng-ten đỏ -->
+                        <line x1="23" y1="17" x2="18" y2="7" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round"/>
+                        <circle cx="18" cy="7" r="2.8" fill="#ef4444"/>
+                        <line x1="33" y1="17" x2="38" y2="7" stroke="#dc2626" stroke-width="2.5" stroke-linecap="round"/>
+                        <circle cx="38" cy="7" r="2.8" fill="#ef4444"/>
+                        <!-- Mắt to tròn -->
+                        <circle cx="23" cy="29" r="3.5" fill="#ffffff"/>
+                        <circle cx="22.5" cy="29" r="1.8" fill="#1e293b"/>
+                        <circle cx="33" cy="29" r="3.5" fill="#ffffff"/>
+                        <circle cx="32.5" cy="29" r="1.8" fill="#1e293b"/>
+                        <!-- Miệng cười -->
+                        <path d="M 24 36 Q 28 40 32 36" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    ${badge}
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        // 5. RENDER GIAO DIỆN & CẬP NHẬT TRẠNG THÁI
+        // =========================================================================
+        function renderAll() {
+            // 1. Render 2 nhóm sóc theo tỷ lệ state.sqSplit
+            const [sqL, sqR] = state.sqSplit;
+            let sqLeftHtml = '';
+            for (let i = 0; i < sqL; i++) sqLeftHtml += getSquirrel3DSVG(i);
+            let sqRightHtml = '';
+            for (let i = sqL; i < 4; i++) sqRightHtml += getSquirrel3DSVG(i);
+
+            document.getElementById('items-sq-left').innerHTML = sqLeftHtml;
+            document.getElementById('items-sq-right').innerHTML = sqRightHtml;
+            document.getElementById('label-sq-left').textContent = `${sqL} con sóc`;
+            document.getElementById('label-sq-right').textContent = `${sqR} con sóc`;
+
+            // 2. Render 5 quả sồi số 1..5
+            for (let n = 1; n <= 5; n++) {
+                document.getElementById(`acorn-${n}`).innerHTML = getAcorn3DSVG(n);
+            }
+
+            // 3. Render 2 nhóm sâu theo tỷ lệ state.wmSplit
+            const [wmL, wmR] = state.wmSplit;
+            let wmLeftHtml = '';
+            for (let i = 0; i < wmL; i++) wmLeftHtml += getWorm3DSVG(i);
+            let wmRightHtml = '';
+            for (let i = wmL; i < 5; i++) wmRightHtml += getWorm3DSVG(i);
+
+            document.getElementById('items-wm-left').innerHTML = wmLeftHtml;
+            document.getElementById('items-wm-right').innerHTML = wmRightHtml;
+            document.getElementById('label-wm-left').textContent = `${wmL} con sâu`;
+            document.getElementById('label-wm-right').textContent = `${wmR} con sâu`;
+
+            // Cập nhật số đã đếm
+            document.getElementById('squirrel-count-text').textContent = state.countedSquirrels.filter(Boolean).length;
+            document.getElementById('worm-count-text').textContent = state.countedWorms.filter(Boolean).length;
+
+            // Cập nhật giao diện khoanh & chọn nối của 4 vùng nhóm
+            ['sq-left', 'sq-right', 'wm-left', 'wm-right'].forEach(zKey => {
+                const el = document.getElementById(`zone-${zKey}`);
+                const isCircled = zKey.startsWith('sq') ? state.sqCircled : state.wmCircled;
+                el.classList.toggle('circled-active', isCircled);
+                el.classList.toggle('ready-to-connect', state.selectedZoneKey === zKey);
+                el.classList.toggle('connected-done', state.matchedZones[zKey]);
+            });
+
+            drawConnections();
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function launchConfetti() {
+            const icons = ['🐿️', '🌰', '🐛', '⭐', '🎉', '✨'];
+            for (let i = 0; i < 28; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ TƯƠNG TÁC: ĐẾM, KHOANH NHÓM THEO Ý THÍCH & NỐI QUẢ SỒI
+        // =========================================================================
+        function handleSquirrelClick(event, idx) {
+            event.stopPropagation();
+            if (!state.countedSquirrels[idx]) {
+                state.countedSquirrels[idx] = true;
+                const count = state.countedSquirrels.filter(Boolean).length;
+                SoundFX.playNote(count - 1);
+                renderAll();
+
+                if (count === 4) {
+                    setFeedback('Tất cả có 4 con sóc! Hãy chọn cách khoanh 4 con sóc thành hai nhóm theo ý thích (2 và 2, 1 và 3, hoặc 3 và 1) rồi nối mỗi nhóm với quả sồi mang chữ số thích hợp nhé!');
+                } else {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[count]} con sóc`);
+                }
+            } else {
+                SoundFX.playNote(idx);
+            }
+        }
+
+        function handleWormClick(event, idx) {
+            event.stopPropagation();
+            if (!state.countedWorms[idx]) {
+                state.countedWorms[idx] = true;
+                const count = state.countedWorms.filter(Boolean).length;
+                SoundFX.playNote(count - 1);
+                renderAll();
+
+                if (count === 5) {
+                    setFeedback('Tất cả có 5 con sâu! Hãy chọn cách khoanh 5 con sâu thành hai nhóm theo ý thích (3 và 2, 2 và 3, 1 và 4, hoặc 4 và 1) rồi nối mỗi nhóm với quả sồi có chữ số thích hợp nhé!');
+                } else {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[count]} con sâu`);
+                }
+            } else {
+                SoundFX.playNote(idx);
+            }
+        }
+
+        // Chọn cách khoanh nhóm sóc theo ý thích
+        function setSquirrelSplit(pair) {
+            state.countedSquirrels = [true, true, true, true];
+            state.sqSplit = pair;
+            state.sqCircled = true;
+            state.matchedZones['sq-left'] = false;
+            state.matchedZones['sq-right'] = false;
+            if (state.selectedZoneKey && state.selectedZoneKey.startsWith('sq')) {
+                state.selectedZoneKey = null;
+            }
+
+            // Highlight nút đang chọn
+            ['2-2', '1-3', '3-1'].forEach(key => {
+                const btn = document.getElementById(`btn-sq-${key}`);
+                const isThis = `${pair[0]}-${pair[1]}` === key;
+                btn.classList.toggle('bg-amber-400', isThis);
+                btn.classList.toggle('bg-white', !isThis);
+            });
+
+            SoundFX.playSuccess();
+            renderAll();
+            setFeedback(`Bạn đã khoanh 4 con sóc thành nhóm ${pair[0]} và nhóm ${pair[1]}! Hãy chạm vào từng nhóm sóc rồi chạm vào quả sồi có chữ số thích hợp để nối nhé!`);
+        }
+
+        // Chọn cách khoanh nhóm sâu theo ý thích
+        function setWormSplit(pair) {
+            state.countedWorms = [true, true, true, true, true];
+            state.wmSplit = pair;
+            state.wmCircled = true;
+            state.matchedZones['wm-left'] = false;
+            state.matchedZones['wm-right'] = false;
+            if (state.selectedZoneKey && state.selectedZoneKey.startsWith('wm')) {
+                state.selectedZoneKey = null;
+            }
+
+            ['3-2', '2-3', '1-4', '4-1'].forEach(key => {
+                const btn = document.getElementById(`btn-wm-${key}`);
+                const isThis = `${pair[0]}-${pair[1]}` === key;
+                btn.classList.toggle('bg-emerald-400', isThis);
+                btn.classList.toggle('bg-white', !isThis);
+            });
+
+            SoundFX.playSuccess();
+            renderAll();
+            setFeedback(`Bạn đã khoanh 5 con sâu thành nhóm ${pair[0]} và nhóm ${pair[1]}! Hãy chạm vào từng nhóm sâu rồi chạm vào quả sồi có chữ số thích hợp để nối nhé!`);
+        }
+
+        function getZoneTargetCount(zKey) {
+            if (zKey === 'sq-left') return state.sqSplit[0];
+            if (zKey === 'sq-right') return state.sqSplit[1];
+            if (zKey === 'wm-left') return state.wmSplit[0];
+            if (zKey === 'wm-right') return state.wmSplit[1];
+            return 0;
+        }
+
+        function getZoneLabelName(zKey) {
+            const count = getZoneTargetCount(zKey);
+            return zKey.startsWith('sq') ? `nhóm ${count} con sóc` : `nhóm ${count} con sâu`;
+        }
+
+        function handleGroupZoneClick(zKey) {
+            // Tự động bật khoanh nhóm nếu người chơi chạm trực tiếp vào vùng nhóm
+            if (zKey.startsWith('sq') && !state.sqCircled) {
+                state.countedSquirrels = [true, true, true, true];
+                state.sqCircled = true;
+            } else if (zKey.startsWith('wm') && !state.wmCircled) {
+                state.countedWorms = [true, true, true, true, true];
+                state.wmCircled = true;
+            }
+
+            if (state.matchedZones[zKey]) {
+                setFeedback(`Bạn đã nối chính xác ${getZoneLabelName(zKey)} với quả sồi số ${getZoneTargetCount(zKey)} rồi!`);
+                return;
+            }
+
+            state.selectedZoneKey = zKey;
+            SoundFX.playNote(2);
+            renderAll();
+            setFeedback(`Bạn đang chọn ${getZoneLabelName(zKey)}. Hãy chạm vào quả sồi có chữ số ${getZoneTargetCount(zKey)} ở giữa để nối nhé!`);
+        }
+
+        function handleAcornClick(num) {
+            const acornEl = document.getElementById(`acorn-${num}`);
+
+            if (!state.selectedZoneKey) {
+                SoundFX.playNote(num - 1);
+                setFeedback(`Đây là quả sồi số ${num}. Hãy chạm chọn một nhóm sóc hoặc nhóm sâu đã khoanh trước, sau đó chạm vào quả sồi có chữ số thích hợp để nối nhé!`);
+                return;
+            }
+
+            const zKey = state.selectedZoneKey;
+            const expectedNum = getZoneTargetCount(zKey);
+            const labelName = getZoneLabelName(zKey);
+
+            if (num === expectedNum) {
+                state.matchedZones[zKey] = true;
+                state.selectedZoneKey = null;
+                SoundFX.playSuccess();
+                renderAll();
+
+                const allMatched = Object.values(state.matchedZones).every(Boolean);
+                if (allMatched) {
+                    launchConfetti();
+                    setFeedback('Hoan hô! Bạn đã đếm chính xác, khoanh nhóm thông minh và nối đúng tất cả các nhóm sóc, nhóm sâu với các quả sồi thích hợp!');
+                    setTimeout(() => {
+                        document.getElementById('victory-modal').classList.remove('hidden');
+                        document.getElementById('victory-modal').classList.add('flex');
+                    }, 700);
+                } else {
+                    setFeedback(`Chính xác! ${labelName.charAt(0).toUpperCase() + labelName.slice(1)} nối với quả sồi số ${num}. Hãy tiếp tục nối các nhóm còn lại nhé!`);
+                }
+            } else {
+                SoundFX.playError();
+                acornEl.classList.add('wrong-shake');
+                setTimeout(() => acornEl.classList.remove('wrong-shake'), 500);
+                setFeedback(`Chưa đúng rồi! ${labelName.charAt(0).toUpperCase() + labelName.slice(1)} có số lượng là ${expectedNum}, không phải ${num}. Hãy chạm vào quả sồi số ${expectedNum} nhé!`);
+            }
+        }
+
+        function drawConnections() {
+            const svg = document.getElementById('connections-svg');
+            const stage = svg?.parentElement;
+            if (!svg || !stage) return;
+
+            const stageRect = stage.getBoundingClientRect();
+            let paths = '';
+
+            ['sq-left', 'sq-right', 'wm-left', 'wm-right'].forEach(zKey => {
+                if (state.matchedZones[zKey]) {
+                    const targetNum = getZoneTargetCount(zKey);
+                    const zoneEl = document.getElementById(`zone-${zKey}`);
+                    const acornEl = document.getElementById(`acorn-${targetNum}`);
+                    if (!zoneEl || !acornEl) return;
+
+                    const zRect = zoneEl.getBoundingClientRect();
+                    const aRect = acornEl.getBoundingClientRect();
+
+                    const isTop = zKey.startsWith('sq');
+                    const startX = zRect.left - stageRect.left + zRect.width / 2;
+                    const startY = zRect.top - stageRect.top + (isTop ? zRect.height : 0);
+
+                    const endX = aRect.left - stageRect.left + aRect.width / 2;
+                    const endY = aRect.top - stageRect.top + aRect.height / 2 + 12;
+
+                    const midY = (startY + endY) / 2;
+                    const color = isTop ? '#ea580c' : '#0d9488';
+
+                    paths += `
+                        <path d="M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}"
+                              fill="none" stroke="${color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 6"/>
+                        <circle cx="${startX}" cy="${startY}" r="6" fill="#ef4444" stroke="white" stroke-width="2"/>
+                        <circle cx="${endX}" cy="${endY}" r="6" fill="#facc15" stroke="#78350f" stroke-width="2"/>
+                    `;
+                }
+            });
+
+            svg.innerHTML = paths;
+        }
+
+        function resetGame() {
+            state.countedSquirrels = [false, false, false, false];
+            state.countedWorms = [false, false, false, false, false];
+            state.sqSplit = [2, 2];
+            state.wmSplit = [3, 2];
+            state.sqCircled = false;
+            state.wmCircled = false;
+            state.selectedZoneKey = null;
+            state.matchedZones = {
+                'sq-left': false,
+                'sq-right': false,
+                'wm-left': false,
+                'wm-right': false
+            };
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderAll();
+            setFeedback('Trò chơi đã sẵn sàng! Hãy chạm vào từng bạn sóc trên cành và từng bạn sâu dưới cỏ để đếm số lượng, sau đó khoanh tách thành hai nhóm theo ý thích nhé!');
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderAll();
+        });
+
+        window.addEventListener('resize', drawConnections);
+    </script>
+</body>
+</html>
