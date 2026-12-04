@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gộp Và Tách - Khinh Khí Cầu & Thuyền Buồm (Phiên Bản 3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #e0f2fe 0%, #f0f9ff 48%, #bae6fd 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.14),
+                        0 4px 10px -2px rgba(15, 23, 42, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.9);
+        }
+
+        /* Hiệu ứng nảy 3D khi chạm */
+        .pop-3d {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.2));
+        }
+        .pop-3d:hover {
+            transform: translateY(-4px) scale(1.08);
+            filter: drop-shadow(0 13px 11px rgba(0, 0, 0, 0.26));
+        }
+        .pop-3d:active {
+            transform: translateY(2px) scale(0.95);
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(15, 23, 42, 0.22), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.22);
+        }
+
+        /* Khinh khí cầu bay bồng bềnh */
+        @keyframes balloonFloat {
+            0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+            50% { transform: translateY(-6px) rotate(1.5deg); }
+        }
+        .balloon-3d {
+            animation: balloonFloat 3.4s ease-in-out infinite;
+        }
+
+        /* Thuyền buồm nhấp nhô trên sóng */
+        @keyframes boatRock {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-4px) rotate(2deg); }
+        }
+        .boat-3d {
+            animation: boatRock 3s ease-in-out infinite;
+        }
+
+        /* Khung nhóm bầu trời & biển 3D */
+        .zone-3d {
+            transition: all 0.3s ease;
+            border: 3px dashed transparent;
+        }
+        .zone-3d.selected-zone {
+            border-color: #f59e0b !important;
+            border-style: solid;
+            box-shadow: 0 0 24px rgba(245, 158, 11, 0.65);
+            transform: scale(1.02);
+        }
+        .zone-3d.matched-zone {
+            border-color: #10b981 !important;
+            border-style: solid;
+            box-shadow: 0 0 20px rgba(16, 185, 129, 0.45);
+        }
+
+        /* Ô số 1-5 ở giữa */
+        .num-cell-3d {
+            transition: all 0.25s ease;
+        }
+        .num-cell-3d.fill-red {
+            background: radial-gradient(circle at 30% 30%, #fca5a5 0%, #ef4444 65%, #b91c1c 100%) !important;
+            color: #ffffff !important;
+        }
+        .num-cell-3d.fill-yellow {
+            background: radial-gradient(circle at 30% 30%, #fef08a 0%, #facc15 65%, #ca8a04 100%) !important;
+            color: #78350f !important;
+        }
+        .num-cell-3d.fill-blue {
+            background: radial-gradient(circle at 30% 30%, #7dd3fc 0%, #0284c7 65%, #0369a1 100%) !important;
+            color: #ffffff !important;
+        }
+
+        /* Đường ngăn cách thuyền to & thuyền nhỏ */
+        .divider-line-3d {
+            transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .wrong-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-5xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-rose-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 via-pink-600 to-amber-500 flex items-center justify-center text-white font-extrabold text-xl shadow-lg border-2 border-rose-200">
+                1+4
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-rose-900 tracking-tight">GỘP VÀ TÁCH - KHINH KHÍ CẦU & THUYỀN BUỒM</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Khám phá bầu trời khinh khí cầu & đại dương thuyền buồm 3D</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetGame()" title="Chơi lại từ đầu" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-5xl my-4 flex-1 flex flex-col gap-3.5 z-10 relative" id="game-board">
+
+        <!-- 4 Nhiệm vụ bám sát 4 gạch đầu dòng trên hình ảnh -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div id="badge-1" class="card-3d rounded-2xl p-2.5 flex items-center gap-2.5 border-2 border-rose-400">
+                <span class="w-7 h-7 rounded-full bg-rose-500 text-white font-extrabold flex items-center justify-center shrink-0 text-xs shadow">1</span>
+                <span class="text-xs font-bold text-slate-800">
+                    Tô <strong class="text-rose-600">màu đỏ</strong> ô số tương ứng số khinh khí cầu đỏ (1), tô <strong class="text-amber-600">màu vàng</strong> ô số tương ứng số khinh khí cầu vàng (4).
+                </span>
+            </div>
+            <div id="badge-2" class="card-3d rounded-2xl p-2.5 flex items-center gap-2.5 border-2 border-amber-400">
+                <span class="w-7 h-7 rounded-full bg-amber-500 text-white font-extrabold flex items-center justify-center shrink-0 text-xs shadow">2</span>
+                <span class="text-xs font-bold text-slate-800">
+                    Đếm tất cả khinh khí cầu (5) và <strong>nối</strong> với ô vuông có chữ số tương ứng (5).
+                </span>
+            </div>
+            <div id="badge-3" class="card-3d rounded-2xl p-2.5 flex items-center gap-2.5 border-2 border-sky-400">
+                <span class="w-7 h-7 rounded-full bg-sky-500 text-white font-extrabold flex items-center justify-center shrink-0 text-xs shadow">3</span>
+                <span class="text-xs font-bold text-slate-800">
+                    Đếm trên biển có bao nhiêu chiếc thuyền (5) và tô <strong class="text-sky-600">màu xanh</strong> ô vuông có chữ số tương ứng (5).
+                </span>
+            </div>
+            <div id="badge-4" class="card-3d rounded-2xl p-2.5 flex items-center gap-2.5 border-2 border-emerald-400">
+                <span class="w-7 h-7 rounded-full bg-emerald-500 text-white font-extrabold flex items-center justify-center shrink-0 text-xs shadow">4</span>
+                <span class="text-xs font-bold text-slate-800">
+                    <strong>Vẽ đường ngăn cách</strong> nhóm thuyền to (2) và nhóm thuyền nhỏ (3). <strong>Nối</strong> mỗi nhóm thuyền với ô số phù hợp.
+                </span>
+            </div>
+        </div>
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-amber-50 via-yellow-50 to-sky-50 border-2 border-amber-300 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🎈⛵🔢</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-rose-950">
+                Chào mừng bạn! Hãy chạm vào từng khinh khí cầu và từng chiếc thuyền để đếm, sau đó chọn bút màu hoặc nối các nhóm với dãy ô số 1 đến 5 nhé!
+            </p>
+        </div>
+
+        <!-- SVG vẽ các đường nối động từ nhóm khinh khí cầu & 2 nhóm thuyền tới dãy ô số 1..5 -->
+        <svg id="connections-svg" class="hidden md:block absolute inset-0 w-full h-full pointer-events-none z-30"></svg>
+
+        <!-- TẦNG 1: BẦU TRỜI KHINH KHÍ CẦU 3D (1 KHINH KHÍ CẦU ĐỎ + 4 KHINH KHÍ CẦU VÀNG = 5) -->
+        <section class="bg-gradient-to-b from-sky-200 via-cyan-100 to-white border-2 border-sky-300 rounded-3xl p-4 shadow-md relative overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2 bg-white/90 px-3.5 py-1 rounded-full border border-sky-300 shadow-xs">
+                    <span class="text-sm font-extrabold text-sky-950">🎈 Bầu trời khinh khí cầu:</span>
+                    <span class="text-xs font-extrabold text-rose-600">
+                        Đã đếm: <span id="balloon-count-text">0</span> / 5 chiếc (1 đỏ, 4 vàng)
+                    </span>
+                </div>
+
+                <button id="btn-select-balloons" onclick="selectZoneForMatch('all-balloons')"
+                        class="btn-3d bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-xl cursor-pointer">
+                    🔗 Chọn tất cả 5 khinh khí cầu để nối
+                </button>
+            </div>
+
+            <!-- Đám mây lớn chứa 5 khinh khí cầu 3D -->
+            <div id="zone-all-balloons" onclick="selectZoneForMatch('all-balloons')"
+                 class="zone-3d rounded-3xl bg-gradient-to-r from-teal-100/80 via-sky-100/90 to-teal-100/80 border-2 border-white p-3 sm:p-4 cursor-pointer relative">
+                <div id="balloons-container" class="flex flex-wrap items-center justify-around gap-3 sm:gap-5 py-1">
+                    <!-- Render 1 khinh khí cầu đỏ + 4 khinh khí cầu vàng 3D bằng JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- TẦNG 2: THANH CHỌN CÔNG CỤ TÔ MÀU & DÃY Ô VUÔNG CHỮ SỐ 1 ĐẾN 5 -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-rose-300 flex flex-col items-center gap-3 z-20">
+            <!-- Thanh chọn chế độ thao tác trên dãy ô số 1..5 -->
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <span class="text-xs font-extrabold text-slate-700 mr-1">🖌️ Chọn thao tác trên ô số:</span>
+
+                <button id="mode-red" onclick="setActiveMode('red')"
+                        class="mode-btn btn-3d flex items-center gap-1.5 bg-gradient-to-r from-rose-500 to-red-600 text-white font-extrabold text-xs px-3 py-1.5 rounded-xl ring-4 ring-rose-300 cursor-pointer">
+                    <span class="w-4 h-4 rounded-full bg-rose-200 border border-white"></span>
+                    <span>Tô đỏ (Khinh khí cầu đỏ)</span>
+                </button>
+
+                <button id="mode-yellow" onclick="setActiveMode('yellow')"
+                        class="mode-btn btn-3d flex items-center gap-1.5 bg-gradient-to-r from-yellow-400 to-amber-500 text-amber-950 font-extrabold text-xs px-3 py-1.5 rounded-xl cursor-pointer">
+                    <span class="w-4 h-4 rounded-full bg-yellow-100 border border-amber-800"></span>
+                    <span>Tô vàng (Khinh khí cầu vàng)</span>
+                </button>
+
+                <button id="mode-blue" onclick="setActiveMode('blue')"
+                        class="mode-btn btn-3d flex items-center gap-1.5 bg-gradient-to-r from-sky-500 to-blue-600 text-white font-extrabold text-xs px-3 py-1.5 rounded-xl cursor-pointer">
+                    <span class="w-4 h-4 rounded-full bg-sky-200 border border-white"></span>
+                    <span>Tô xanh (Tổng số thuyền)</span>
+                </button>
+
+                <button id="mode-connect" onclick="setActiveMode('connect')"
+                        class="mode-btn btn-3d flex items-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-extrabold text-xs px-3 py-1.5 rounded-xl cursor-pointer">
+                    <span>🔗</span>
+                    <span>Nối nhóm với ô số</span>
+                </button>
+            </div>
+
+            <!-- Dãy 5 ô vuông chữ số 1, 2, 3, 4, 5 -->
+            <div class="grid grid-cols-5 border-3 border-rose-500 rounded-2xl overflow-hidden shadow-lg bg-white">
+                <button id="num-cell-1" onclick="handleNumberCellClick(1)"
+                        class="num-cell-3d pop-3d w-15 h-15 sm:w-20 sm:h-20 border-r-2 border-rose-400 flex flex-col items-center justify-center text-3xl sm:text-4xl font-extrabold text-sky-600 bg-white cursor-pointer relative">
+                    <span>1</span>
+                    <span id="cell-tag-1" class="text-[9px] font-extrabold uppercase tracking-tighter"></span>
+                </button>
+                <button id="num-cell-2" onclick="handleNumberCellClick(2)"
+                        class="num-cell-3d pop-3d w-15 h-15 sm:w-20 sm:h-20 border-r-2 border-rose-400 flex flex-col items-center justify-center text-3xl sm:text-4xl font-extrabold text-sky-600 bg-white cursor-pointer relative">
+                    <span>2</span>
+                    <span id="cell-tag-2" class="text-[9px] font-extrabold uppercase tracking-tighter"></span>
+                </button>
+                <button id="num-cell-3" onclick="handleNumberCellClick(3)"
+                        class="num-cell-3d pop-3d w-15 h-15 sm:w-20 sm:h-20 border-r-2 border-rose-400 flex flex-col items-center justify-center text-3xl sm:text-4xl font-extrabold text-sky-600 bg-white cursor-pointer relative">
+                    <span>3</span>
+                    <span id="cell-tag-3" class="text-[9px] font-extrabold uppercase tracking-tighter"></span>
+                </button>
+                <button id="num-cell-4" onclick="handleNumberCellClick(4)"
+                        class="num-cell-3d pop-3d w-15 h-15 sm:w-20 sm:h-20 border-r-2 border-rose-400 flex flex-col items-center justify-center text-3xl sm:text-4xl font-extrabold text-sky-600 bg-white cursor-pointer relative">
+                    <span>4</span>
+                    <span id="cell-tag-4" class="text-[9px] font-extrabold uppercase tracking-tighter"></span>
+                </button>
+                <button id="num-cell-5" onclick="handleNumberCellClick(5)"
+                        class="num-cell-3d pop-3d w-15 h-15 sm:w-20 sm:h-20 flex flex-col items-center justify-center text-3xl sm:text-4xl font-extrabold text-sky-600 bg-white cursor-pointer relative">
+                    <span>5</span>
+                    <span id="cell-tag-5" class="text-[9px] font-extrabold uppercase tracking-tighter"></span>
+                </button>
+            </div>
+        </section>
+
+        <!-- TẦNG 3: MẶT BIỂN XANH 3D VỚI 3 THUYỀN NHỎ & 2 THUYỀN TO (TỔNG 5 THUYỀN) -->
+        <section class="bg-gradient-to-b from-sky-200 via-sky-300 to-blue-400 border-2 border-sky-400 rounded-3xl p-4 shadow-md relative overflow-hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2 bg-white/90 px-3.5 py-1 rounded-full border border-sky-300 shadow-xs">
+                    <span class="text-sm font-extrabold text-sky-950">⛵ Mặt biển thuyền buồm:</span>
+                    <span class="text-xs font-extrabold text-blue-700">
+                        Đã đếm: <span id="boat-count-text">0</span> / 5 chiếc thuyền
+                    </span>
+                </div>
+
+                <!-- Nút vẽ đường ngăn cách nhóm thuyền to và nhóm thuyền nhỏ -->
+                <button id="btn-draw-divider" onclick="drawBoatDivider()"
+                        class="btn-3d bg-gradient-to-r from-rose-500 to-orange-500 hover:from-rose-400 hover:to-orange-400 text-white font-extrabold text-xs px-3.5 py-1.5 rounded-xl cursor-pointer">
+                    ✏️ Vẽ đường ngăn cách thuyền nhỏ & thuyền to
+                </button>
+            </div>
+
+            <!-- Vùng biển chia 2 nhóm thuyền ngăn cách bởi đường kẻ đứt/liền -->
+            <div class="relative grid grid-cols-1 md:grid-cols-11 gap-3 items-center">
+                <!-- Nhóm thuyền nhỏ bên trái: 3 chiếc thuyền buồm nhỏ 3D -->
+                <div id="zone-small-boats" onclick="selectZoneForMatch('small-boats')"
+                     class="md:col-span-5 zone-3d bg-sky-100/55 rounded-3xl p-3 flex flex-col items-center justify-between min-h-[155px] cursor-pointer">
+                    <div class="w-full flex justify-between items-center mb-1">
+                        <span class="text-xs font-extrabold bg-sky-600 text-white px-2.5 py-0.5 rounded-full shadow-xs">Nhóm thuyền nhỏ</span>
+                        <span class="text-xs font-extrabold text-sky-950 bg-white/85 px-2.5 py-0.5 rounded-full">3 chiếc thuyền</span>
+                    </div>
+                    <div id="small-boats-container" class="flex items-center justify-around gap-2 w-full my-auto py-1"></div>
+                </div>
+
+                <!-- Đường ngăn cách ở giữa nhóm thuyền nhỏ (3) và nhóm thuyền to (2) -->
+                <div class="md:col-span-1 flex flex-col items-center justify-center py-1">
+                    <div id="boat-divider-visual" onclick="drawBoatDivider()"
+                         class="divider-line-3d w-40 h-2 md:w-2.5 md:h-36 rounded-full border-2 border-dashed border-white/80 bg-white/30 flex items-center justify-center cursor-pointer"
+                         title="Chạm để vẽ đường ngăn cách">
+                    </div>
+                    <span id="divider-label" class="text-[10px] font-extrabold text-white drop-shadow mt-1 text-center">Chưa ngăn cách</span>
+                </div>
+
+                <!-- Nhóm thuyền to bên phải: 2 chiếc thuyền buồm to 3D -->
+                <div id="zone-big-boats" onclick="selectZoneForMatch('big-boats')"
+                     class="md:col-span-5 zone-3d bg-sky-100/55 rounded-3xl p-3 flex flex-col items-center justify-between min-h-[155px] cursor-pointer">
+                    <div class="w-full flex justify-between items-center mb-1">
+                        <span class="text-xs font-extrabold bg-amber-600 text-white px-2.5 py-0.5 rounded-full shadow-xs">Nhóm thuyền to</span>
+                        <span class="text-xs font-extrabold text-amber-950 bg-white/85 px-2.5 py-0.5 rounded-full">2 chiếc thuyền</span>
+                    </div>
+                    <div id="big-boats-container" class="flex items-center justify-around gap-4 w-full my-auto py-1"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng hoàn thành -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🎈⛵🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-rose-600 mb-2">XUẤT SẮC QUÁ!</h2>
+            <p class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã hoàn thành trọn vẹn tất cả các yêu cầu của bài học Gộp và Tách: tô đúng màu đỏ ô số 1, màu vàng ô số 4, màu xanh ô số 5, vẽ đường ngăn cách thuyền to – thuyền nhỏ và nối chính xác với các ô chữ số phù hợp!
+            </p>
+            <button onclick="resetGame()" class="btn-3d w-full bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Chơi lại từ đầu
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {
+                        // Chuyển sang giọng trực tuyến nếu lỗi
+                    }
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            init() {
+                if (!this.synth && typeof Tone !== 'undefined') {
+                    this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    this.synth.volume.value = -8;
+                }
+            },
+            playNote(step = 0) {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const scale = ['C5', 'D5', 'E5', 'G5', 'A5'];
+                this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+            },
+            playSuccess() {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                this.synth.triggerAttackRelease('C5', '8n', now);
+                this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+            },
+            playError() {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                this.synth.triggerAttackRelease('E3', '8n', now);
+                this.synth.triggerAttackRelease('C3', '4n', now + 0.15);
+            }
+        };
+
+        // =========================================================================
+        // 3. TRẠNG THÁI & DỮ LIỆU TRÒ CHƠI
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm'];
+
+        // 5 khinh khí cầu: 1 màu đỏ to, 4 màu vàng (kích cỡ sinh động như tranh)
+        const BALLOONS_CONFIG = [
+            { id: 0, color: 'red', sizeClass: 'w-20 h-24 sm:w-24 sm:h-28', label: 'khinh khí cầu đỏ' },
+            { id: 1, color: 'yellow', sizeClass: 'w-14 h-18 sm:w-16 sm:h-20', label: 'khinh khí cầu vàng' },
+            { id: 2, color: 'yellow', sizeClass: 'w-20 h-24 sm:w-24 sm:h-28', label: 'khinh khí cầu vàng' },
+            { id: 3, color: 'yellow', sizeClass: 'w-14 h-18 sm:w-16 sm:h-20', label: 'khinh khí cầu vàng' },
+            { id: 4, color: 'yellow', sizeClass: 'w-16 h-20 sm:w-20 sm:h-24', label: 'khinh khí cầu vàng' }
+        ];
+
+        let state = {
+            activeMode: 'red', // 'red' | 'yellow' | 'blue' | 'connect'
+            countedBalloons: [false, false, false, false, false],
+            countedBoats: [false, false, false, false, false], // 0,1,2: thuyền nhỏ | 3,4: thuyền to
+
+            // Yêu cầu 1 & 3: Tô màu các ô số
+            cell1RedDone: false,
+            cell4YellowDone: false,
+            cell5BlueDone: false,
+
+            // Yêu cầu 4: Vẽ đường ngăn cách thuyền nhỏ (3) và thuyền to (2)
+            boatDividerDrawn: false,
+
+            // Yêu cầu 2 & 4: Nối nhóm với ô số tương ứng
+            selectedZoneKey: null,
+            matchedZones: {
+                'all-balloons': false, // Nối với số 5
+                'small-boats': false,  // Nối với số 3
+                'big-boats': false     // Nối với số 2
+            },
+
+            currentInstruction: 'Chào mừng bạn! Hãy chạm vào từng khinh khí cầu và từng chiếc thuyền để đếm, sau đó chọn bút màu hoặc nối các nhóm với dãy ô số 1 đến 5 nhé!'
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY (KHINH KHÍ CẦU ĐỎ/VÀNG & THUYỀN BUỒM TO/NHỎ)
+        // =========================================================================
+        function getBalloon3DSVG(cfg, idx) {
+            const isCounted = state.countedBalloons[idx];
+            const countOrder = state.countedBalloons.slice(0, idx + 1).filter(Boolean).length;
+            const badge = isCounted
+                ? `<span class="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white text-xs font-extrabold flex items-center justify-center shadow-md border border-white">${countOrder}</span>`
+                : '';
+
+            const isRed = cfg.color === 'red';
+            const gradId = `balloonGrad3D_${idx}`;
+            const stops = isRed
+                ? `<stop offset="0%" stop-color="#fca5a5"/><stop offset="55%" stop-color="#dc2626"/><stop offset="100%" stop-color="#7f1d1d"/>`
+                : `<stop offset="0%" stop-color="#fef9c3"/><stop offset="55%" stop-color="#facc15"/><stop offset="100%" stop-color="#b45309"/>`;
+            const strokeColor = isRed ? '#7f1d1d' : '#a16207';
+
+            return `
+                <div onclick="handleBalloonClick(event, ${idx})" class="pop-3d balloon-3d relative p-1 rounded-2xl ${isCounted ? 'bg-white/80 ring-2 ring-amber-400' : ''}" style="animation-delay: ${idx * 0.35}s;">
+                    <svg class="${cfg.sizeClass}" viewBox="0 0 90 115">
+                        <defs>
+                            <radialGradient id="${gradId}" cx="35%" cy="30%" r="70%">
+                                ${stops}
+                            </radialGradient>
+                        </defs>
+                        <!-- Quả cầu khí 3D -->
+                        <path d="M 45 8 C 16 8, 12 48, 34 80 L 56 80 C 78 48, 74 8, 45 8 Z"
+                              fill="url(#${gradId})" stroke="${strokeColor}" stroke-width="2.2"/>
+                        <!-- Các múi khinh khí cầu -->
+                        <path d="M 45 8 C 28 24, 28 56, 39 80 M 45 8 C 62 24, 62 56, 51 80"
+                              fill="none" stroke="${strokeColor}" stroke-width="1.6" opacity="0.65"/>
+                        <!-- Dây treo giỏ -->
+                        <line x1="36" y1="80" x2="38" y2="91" stroke="#78350f" stroke-width="2"/>
+                        <line x1="54" y1="80" x2="52" y2="91" stroke="#78350f" stroke-width="2"/>
+                        <!-- Giỏ mây 3D -->
+                        <rect x="35" y="91" width="20" height="14" rx="3" fill="#92400e" stroke="#451a03" stroke-width="2"/>
+                    </svg>
+                    ${badge}
+                </div>
+            `;
+        }
+
+        function getSailboat3DSVG(globalIdx, isBig) {
+            const isCounted = state.countedBoats[globalIdx];
+            const countOrder = state.countedBoats.slice(0, globalIdx + 1).filter(Boolean).length;
+            const badge = isCounted
+                ? `<span class="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white text-xs font-extrabold flex items-center justify-center shadow-md border border-white">${countOrder}</span>`
+                : '';
+
+            const sizeClass = isBig ? 'w-24 h-24 sm:w-28 sm:h-28' : 'w-15 h-16 sm:w-18 sm:h-18';
+
+            return `
+                <div onclick="handleBoatClick(event, ${globalIdx})" class="pop-3d boat-3d relative p-1 rounded-2xl ${isCounted ? 'bg-white/85 ring-2 ring-sky-500' : ''}" style="animation-delay: ${globalIdx * 0.3}s;">
+                    <svg class="${sizeClass}" viewBox="0 0 100 100">
+                        <defs>
+                            <linearGradient id="hullGrad3D_${globalIdx}" x1="0%" y1="0%" x2="0%" y2="100%">
+                                <stop offset="0%" stop-color="#fde047"/>
+                                <stop offset="60%" stop-color="#f59e0b"/>
+                                <stop offset="100%" stop-color="#b45309"/>
+                            </linearGradient>
+                            <linearGradient id="sailRed3D_${globalIdx}" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#fca5a5"/>
+                                <stop offset="55%" stop-color="#ef4444"/>
+                                <stop offset="100%" stop-color="#991b1b"/>
+                            </linearGradient>
+                        </defs>
+                        <!-- Cột buồm & cờ đuôi nheo -->
+                        <line x1="50" y1="12" x2="50" y2="72" stroke="#78350f" stroke-width="3.5" stroke-linecap="round"/>
+                        <polygon points="50,12 66,16 50,20" fill="#f97316"/>
+                        <!-- Cánh buồm sau màu vàng -->
+                        <path d="M 48 20 L 22 65 L 48 65 Z" fill="#fef08a" stroke="#ca8a04" stroke-width="1.8" stroke-linejoin="round"/>
+                        <!-- Cánh buồm chính kẻ sọc đỏ trắng 3D -->
+                        <path d="M 52 18 Q 78 44 82 67 L 52 67 Z" fill="url(#sailRed3D_${globalIdx})" stroke="#7f1d1d" stroke-width="1.8" stroke-linejoin="round"/>
+                        <path d="M 52 34 L 66 34 M 52 46 L 74 46 M 52 58 L 79 58" stroke="#ffffff" stroke-width="2.5"/>
+                        <!-- Thân thuyền vàng cam 3D -->
+                        <path d="M 14 70 L 86 70 L 76 86 Q 50 90 24 86 Z"
+                              fill="url(#hullGrad3D_${globalIdx})" stroke="#78350f" stroke-width="2.2" stroke-linejoin="round"/>
+                        <line x1="18" y1="76" x2="82" y2="76" stroke="#dc2626" stroke-width="2.5"/>
+                        <!-- Sóng nước trắng dưới mạn thuyền -->
+                        <path d="M 12 89 Q 50 94 88 89" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+                    </svg>
+                    ${badge}
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        // 5. RENDER GIAO DIỆN & CẬP NHẬT TRẠNG THÁI
+        // =========================================================================
+        function renderAll() {
+            // 1. Render 5 khinh khí cầu 3D
+            document.getElementById('balloons-container').innerHTML =
+                BALLOONS_CONFIG.map((cfg, idx) => getBalloon3DSVG(cfg, idx)).join('');
+
+            // 2. Render 3 thuyền nhỏ (0, 1, 2) & 2 thuyền to (3, 4)
+            document.getElementById('small-boats-container').innerHTML =
+                [0, 1, 2].map(idx => getSailboat3DSVG(idx, false)).join('');
+            document.getElementById('big-boats-container').innerHTML =
+                [3, 4].map(idx => getSailboat3DSVG(idx, true)).join('');
+
+            // Cập nhật số đã đếm
+            document.getElementById('balloon-count-text').textContent = state.countedBalloons.filter(Boolean).length;
+            document.getElementById('boat-count-text').textContent = state.countedBoats.filter(Boolean).length;
+
+            // Cập nhật màu sắc dãy ô số 1..5
+            const cell1 = document.getElementById('num-cell-1');
+            cell1.classList.toggle('fill-red', state.cell1RedDone);
+            document.getElementById('cell-tag-1').textContent = state.cell1RedDone ? '1 đỏ ✓' : '';
+
+            const cell4 = document.getElementById('num-cell-4');
+            cell4.classList.toggle('fill-yellow', state.cell4YellowDone);
+            document.getElementById('cell-tag-4').textContent = state.cell4YellowDone ? '4 vàng ✓' : '';
+
+            const cell5 = document.getElementById('num-cell-5');
+            cell5.classList.toggle('fill-blue', state.cell5BlueDone);
+            document.getElementById('cell-tag-5').textContent = state.cell5BlueDone ? '5 thuyền ✓' : '';
+
+            // Cập nhật đường ngăn cách nhóm thuyền to & thuyền nhỏ
+            const dividerEl = document.getElementById('boat-divider-visual');
+            const dividerLabel = document.getElementById('divider-label');
+            if (state.boatDividerDrawn) {
+                dividerEl.classList.remove('border-dashed', 'border-white/80', 'bg-white/30');
+                dividerEl.classList.add('border-solid', 'border-white', 'bg-rose-500', 'shadow-lg');
+                dividerLabel.textContent = 'Đã ngăn cách ✓';
+            } else {
+                dividerEl.classList.add('border-dashed', 'border-white/80', 'bg-white/30');
+                dividerEl.classList.remove('border-solid', 'border-white', 'bg-rose-500', 'shadow-lg');
+                dividerLabel.textContent = 'Chưa ngăn cách';
+            }
+
+            // Cập nhật trạng thái chọn & nối của 3 vùng nhóm
+            ['all-balloons', 'small-boats', 'big-boats'].forEach(zKey => {
+                const el = document.getElementById(`zone-${zKey}`);
+                el.classList.toggle('selected-zone', state.selectedZoneKey === zKey);
+                el.classList.toggle('matched-zone', state.matchedZones[zKey]);
+            });
+
+            drawConnections();
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function launchConfetti() {
+            const icons = ['🎈', '⛵', '⭐', '🎉', '5️⃣', '✨'];
+            for (let i = 0; i < 28; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ TƯƠNG TÁC ĐẾM KHINH KHÍ CẦU, THUYỀN & VẼ ĐƯỜNG NGĂN CÁCH
+        // =========================================================================
+        function handleBalloonClick(event, idx) {
+            event.stopPropagation();
+            if (!state.countedBalloons[idx]) {
+                state.countedBalloons[idx] = true;
+                const count = state.countedBalloons.filter(Boolean).length;
+                SoundFX.playNote(count - 1);
+                renderAll();
+
+                if (count === 5) {
+                    setFeedback('Tất cả có 5 khinh khí cầu, gồm 1 khinh khí cầu màu đỏ và 4 khinh khí cầu màu vàng! Hãy tô màu đỏ ô số 1, tô màu vàng ô số 4 và nối nhóm 5 khinh khí cầu với ô số 5 nhé!');
+                } else {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[count]}. Đây là ${BALLOONS_CONFIG[idx].label}.`);
+                }
+            } else {
+                SoundFX.playNote(idx);
+            }
+        }
+
+        function handleBoatClick(event, idx) {
+            event.stopPropagation();
+            if (!state.countedBoats[idx]) {
+                state.countedBoats[idx] = true;
+                const count = state.countedBoats.filter(Boolean).length;
+                SoundFX.playNote(count - 1);
+                renderAll();
+
+                const boatType = idx < 3 ? 'chiếc thuyền nhỏ' : 'chiếc thuyền to';
+                if (count === 5) {
+                    setFeedback('Trên biển có tất cả 5 chiếc thuyền, gồm 3 chiếc thuyền nhỏ và 2 chiếc thuyền to! Hãy tô màu xanh ô số 5 và vẽ đường ngăn cách hai nhóm thuyền nhé!');
+                } else {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[count]}. Đây là ${boatType}.`);
+                }
+            } else {
+                SoundFX.playNote(idx);
+            }
+        }
+
+        function drawBoatDivider() {
+            state.countedBoats = [true, true, true, true, true];
+            state.boatDividerDrawn = true;
+            SoundFX.playSuccess();
+            renderAll();
+            setFeedback('Đã vẽ đường ngăn cách nhóm 3 chiếc thuyền nhỏ và nhóm 2 chiếc thuyền to! Bây giờ hãy chọn chế độ Nối nhóm với ô số để nối từng nhóm thuyền với ô số 3 và ô số 2 nhé!');
+            checkAllCompleted();
+        }
+
+        // =========================================================================
+        // 7. XỬ LÝ CHỌN CHẾ ĐỘ TÔ MÀU / NỐI NHÓM VỚI DÃY Ô SỐ 1 ĐẾN 5
+        // =========================================================================
+        function setActiveMode(mode) {
+            state.activeMode = mode;
+            ['red', 'yellow', 'blue', 'connect'].forEach(m => {
+                const btn = document.getElementById(`mode-${m}`);
+                btn.classList.toggle('ring-4', m === mode);
+                btn.classList.toggle('ring-amber-300', m === mode);
+            });
+            SoundFX.playNote(2);
+
+            const modeMsgs = {
+                red: 'Đang chọn bút tô màu đỏ: hãy chạm vào ô vuông có chữ số tương ứng với số khinh khí cầu màu đỏ.',
+                yellow: 'Đang chọn bút tô màu vàng: hãy chạm vào ô vuông có chữ số tương ứng với số khinh khí cầu màu vàng.',
+                blue: 'Đang chọn bút tô màu xanh: hãy chạm vào ô vuông có chữ số tương ứng với tổng số chiếc thuyền trên biển.',
+                connect: 'Đang chọn chế độ nối: hãy chạm chọn nhóm khinh khí cầu hoặc nhóm thuyền, sau đó chạm vào ô vuông có chữ số phù hợp!'
+            };
+            setFeedback(modeMsgs[mode]);
+        }
+
+        function selectZoneForMatch(zoneKey) {
+            // Tự động bật chế độ nối khi người chơi chạm chọn vùng nhóm
+            if (state.activeMode !== 'connect') {
+                setActiveMode('connect');
+            }
+
+            if (zoneKey === 'all-balloons') {
+                state.countedBalloons = [true, true, true, true, true];
+            } else {
+                state.countedBoats = [true, true, true, true, true];
+                if (!state.boatDividerDrawn) {
+                    state.boatDividerDrawn = true;
+                }
+            }
+
+            if (state.matchedZones[zoneKey]) {
+                const numMap = { 'all-balloons': 5, 'small-boats': 3, 'big-boats': 2 };
+                setFeedback(`Nhóm này đã được nối chính xác với ô số ${numMap[zoneKey]} rồi!`);
+                renderAll();
+                return;
+            }
+
+            state.selectedZoneKey = zoneKey;
+            SoundFX.playNote(3);
+            renderAll();
+
+            const zoneNames = {
+                'all-balloons': 'tất cả 5 khinh khí cầu. Hãy chạm vào ô vuông chữ số 5 để nối!',
+                'small-boats': 'nhóm 3 chiếc thuyền nhỏ. Hãy chạm vào ô vuông chữ số 3 để nối!',
+                'big-boats': 'nhóm 2 chiếc thuyền to. Hãy chạm vào ô vuông chữ số 2 để nối!'
+            };
+            setFeedback(`Bạn đang chọn ${zoneNames[zoneKey]}`);
+        }
+
+        function handleNumberCellClick(num) {
+            const cell = document.getElementById(`num-cell-${num}`);
+
+            // 1. Nếu đang chọn một nhóm để nối
+            if (state.selectedZoneKey) {
+                const expectedMap = {
+                    'all-balloons': 5,
+                    'small-boats': 3,
+                    'big-boats': 2
+                };
+                const labelMap = {
+                    'all-balloons': 'tất cả 5 khinh khí cầu',
+                    'small-boats': 'nhóm 3 chiếc thuyền nhỏ',
+                    'big-boats': 'nhóm 2 chiếc thuyền to'
+                };
+
+                const expected = expectedMap[state.selectedZoneKey];
+                if (num === expected) {
+                    state.matchedZones[state.selectedZoneKey] = true;
+                    state.selectedZoneKey = null;
+                    SoundFX.playSuccess();
+                    renderAll();
+                    setFeedback(`Chính xác! Nối ${labelMap[Object.keys(expectedMap).find(k => expectedMap[k] === num)]} với ô vuông chữ số ${num}!`);
+                    checkAllCompleted();
+                } else {
+                    SoundFX.playError();
+                    cell.classList.add('wrong-shake');
+                    setTimeout(() => cell.classList.remove('wrong-shake'), 500);
+                    setFeedback(`Chưa đúng rồi! Nhóm bạn đang chọn có số lượng là ${expected}, không phải ${num}. Hãy chạm vào ô số ${expected} nhé!`);
+                }
+                return;
+            }
+
+            // 2. Nếu đang dùng bút tô màu đỏ (số khinh khí cầu đỏ = 1)
+            if (state.activeMode === 'red') {
+                if (num === 1) {
+                    state.cell1RedDone = true;
+                    SoundFX.playSuccess();
+                    renderAll();
+                    setFeedback('Đúng rồi! Có 1 khinh khí cầu màu đỏ nên ô vuông chữ số 1 được tô màu đỏ!');
+                    checkAllCompleted();
+                } else {
+                    SoundFX.playError();
+                    cell.classList.add('wrong-shake');
+                    setTimeout(() => cell.classList.remove('wrong-shake'), 500);
+                    setFeedback(`Chưa đúng rồi! Trên bầu trời chỉ có 1 khinh khí cầu màu đỏ thôi, không phải ${num}. Hãy tô màu đỏ ô số 1 nhé!`);
+                }
+                return;
+            }
+
+            // 3. Nếu đang dùng bút tô màu vàng (số khinh khí cầu vàng = 4)
+            if (state.activeMode === 'yellow') {
+                if (num === 4) {
+                    state.cell4YellowDone = true;
+                    SoundFX.playSuccess();
+                    renderAll();
+                    setFeedback('Tuyệt vời! Có 4 khinh khí cầu màu vàng nên ô vuông chữ số 4 được tô màu vàng!');
+                    checkAllCompleted();
+                } else {
+                    SoundFX.playError();
+                    cell.classList.add('wrong-shake');
+                    setTimeout(() => cell.classList.remove('wrong-shake'), 500);
+                    setFeedback(`Chưa đúng rồi! Trên bầu trời có 4 khinh khí cầu màu vàng, không phải ${num}. Hãy tô màu vàng ô số 4 nhé!`);
+                }
+                return;
+            }
+
+            // 4. Nếu đang dùng bút tô màu xanh (tổng số thuyền trên biển = 5)
+            if (state.activeMode === 'blue') {
+                if (num === 5) {
+                    state.cell5BlueDone = true;
+                    SoundFX.playSuccess();
+                    renderAll();
+                    setFeedback('Hoan hô! Trên biển có tất cả 5 chiếc thuyền nên ô vuông chữ số 5 được tô màu xanh!');
+                    checkAllCompleted();
+                } else {
+                    SoundFX.playError();
+                    cell.classList.add('wrong-shake');
+                    setTimeout(() => cell.classList.remove('wrong-shake'), 500);
+                    setFeedback(`Chưa đúng rồi! Trên biển có tất cả 5 chiếc thuyền, không phải ${num}. Hãy tô màu xanh ô số 5 nhé!`);
+                }
+                return;
+            }
+
+            // 5. Nếu đang ở chế độ nối mà chưa chọn nhóm nào
+            SoundFX.playNote(1);
+            setFeedback('Hãy chạm chọn nhóm 5 khinh khí cầu, nhóm 3 thuyền nhỏ hoặc nhóm 2 thuyền to trước, sau đó chạm vào ô chữ số phù hợp để nối nhé!');
+        }
+
+        function checkAllCompleted() {
+            const allMatched = Object.values(state.matchedZones).every(Boolean);
+            if (
+                state.cell1RedDone &&
+                state.cell4YellowDone &&
+                state.cell5BlueDone &&
+                state.boatDividerDrawn &&
+                allMatched
+            ) {
+                launchConfetti();
+                setFeedback('Xuất sắc quá! Bạn đã hoàn thành tất cả các thử thách của bài học Gộp và Tách!');
+                setTimeout(() => {
+                    document.getElementById('victory-modal').classList.remove('hidden');
+                    document.getElementById('victory-modal').classList.add('flex');
+                }, 700);
+            }
+        }
+
+        function drawConnections() {
+            const svg = document.getElementById('connections-svg');
+            const board = document.getElementById('game-board');
+            if (!svg || !board) return;
+
+            const boardRect = board.getBoundingClientRect();
+            const map = {
+                'all-balloons': { target: 5, isTop: true, color: '#f59e0b' },
+                'small-boats': { target: 3, isTop: false, color: '#0284c7' },
+                'big-boats': { target: 2, isTop: false, color: '#d97706' }
+            };
+
+            let paths = '';
+            Object.keys(map).forEach(zKey => {
+                if (state.matchedZones[zKey]) {
+                    const info = map[zKey];
+                    const zoneEl = document.getElementById(`zone-${zKey}`);
+                    const cellEl = document.getElementById(`num-cell-${info.target}`);
+                    if (!zoneEl || !cellEl) return;
+
+                    const zRect = zoneEl.getBoundingClientRect();
+                    const cRect = cellEl.getBoundingClientRect();
+
+                    const startX = zRect.left - boardRect.left + zRect.width / 2;
+                    const startY = zRect.top - boardRect.top + (info.isTop ? zRect.height : 0);
+
+                    const endX = cRect.left - boardRect.left + cRect.width / 2;
+                    const endY = cRect.top - boardRect.top + (info.isTop ? 0 : cRect.height);
+
+                    const midY = (startY + endY) / 2;
+                    paths += `
+                        <path d="M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}"
+                              fill="none" stroke="${info.color}" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 6"/>
+                        <circle cx="${startX}" cy="${startY}" r="6" fill="#ef4444" stroke="white" stroke-width="2"/>
+                        <circle cx="${endX}" cy="${endY}" r="6" fill="#10b981" stroke="white" stroke-width="2"/>
+                    `;
+                }
+            });
+
+            svg.innerHTML = paths;
+        }
+
+        function resetGame() {
+            state.countedBalloons = [false, false, false, false, false];
+            state.countedBoats = [false, false, false, false, false];
+            state.cell1RedDone = false;
+            state.cell4YellowDone = false;
+            state.cell5BlueDone = false;
+            state.boatDividerDrawn = false;
+            state.selectedZoneKey = null;
+            state.matchedZones = {
+                'all-balloons': false,
+                'small-boats': false,
+                'big-boats': false
+            };
+
+            setActiveMode('red');
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderAll();
+            setFeedback('Trò chơi đã sẵn sàng! Hãy chạm vào từng khinh khí cầu và từng chiếc thuyền để đếm, sau đó chọn bút màu hoặc nối các nhóm với dãy ô số 1 đến 5 nhé!');
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderAll();
+        });
+
+        window.addEventListener('resize', drawConnections);
+    </script>
+</body>
+</html>
