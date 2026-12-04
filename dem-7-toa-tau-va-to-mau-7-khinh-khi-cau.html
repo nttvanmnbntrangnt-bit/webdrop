@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Đếm 7 Toa Tàu Và Tô Màu 7 Khinh Khí Cầu</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ tròn trịa dễ đọc cho trẻ mầm non -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            font-family: 'Nunito', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            /* Nền mặt bàn xanh lá tươi sáng giống nền bàn đặt cuốn sách */
+            background: radial-gradient(circle at 50% 25%, #86EFAC 0%, #4ADE80 45%, #22C55E 100%);
+        }
+
+        /* Hiệu ứng trang giấy vở toán học */
+        .workbook-page {
+            background: #FFFDF9;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22), -8px 0 0 #E2E8F0, -14px 0 0 #CBD5E1;
+        }
+
+        /* Nút 3D thân thiện với trẻ nhỏ */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+        }
+
+        /* Hiệu ứng khói tàu bay nhẹ */
+        @keyframes smokePuff {
+            0% { transform: translate(0, 0) scale(0.7); opacity: 0.85; }
+            100% { transform: translate(-18px, -22px) scale(1.35); opacity: 0; }
+        }
+        .smoke-1 { animation: smokePuff 2.4s ease-out infinite; }
+        .smoke-2 { animation: smokePuff 2.4s ease-out infinite 1.2s; }
+
+        /* Hiệu ứng bồng bềnh nhẹ cho khinh khí cầu */
+        @keyframes balloonFloat {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+        }
+        .balloon-card {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .balloon-card:hover {
+            transform: scale(1.06) translateY(-3px);
+        }
+        .balloon-card:active {
+            transform: scale(0.95);
+        }
+
+        /* Hiệu ứng bật nảy khi tô màu khinh khí cầu */
+        @keyframes popBalloon {
+            0% { transform: scale(0.85); }
+            55% { transform: scale(1.12); }
+            100% { transform: scale(1); }
+        }
+        .balloon-colored-pop {
+            animation: popBalloon 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Bút sáp màu đang chọn */
+        .crayon-btn {
+            transition: transform 0.18s ease;
+        }
+        .crayon-active {
+            transform: translateY(-7px) scale(1.15);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.22);
+        }
+
+        /* Hiệu ứng lắc nhẹ khi đã tô đủ 7 chiếc */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            75% { transform: translateX(7px); }
+        }
+        .shake-hint {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-between min-h-screen py-2 px-2 sm:px-4">
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- THANH CÔNG CỤ TRÊN CÙNG -->
+    <header class="relative z-20 w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+            <button onclick="resetWorkbook()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-amber-200 cursor-pointer">
+                <span class="text-xl">🔄</span>
+                <span>Làm lại trang sách</span>
+            </button>
+
+            <button onclick="toggleShuffleBalloons()" id="btn-shuffle" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-sky-200 cursor-pointer">
+                <span class="text-xl">🎈</span>
+                <span id="shuffle-label">Đổi vị trí khinh khí cầu</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Tiến độ hoàn thành 2 hoạt động chính trên trang sách -->
+            <div class="bg-white/95 px-4 py-2 min-h-[52px] rounded-2xl shadow-md border-2 border-amber-400 flex items-center gap-2" title="Tiến độ hoàn thành">
+                <span class="text-2xl">⭐</span>
+                <span id="progress-text" class="text-lg sm:text-xl font-black text-amber-700">0 / 2</span>
+            </div>
+
+            <!-- Nút Đổi Giọng Đọc Nam / Nữ Tiếng Việt -->
+            <button id="btn-voice-gender" onclick="toggleVoiceGender()" class="btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold rounded-2xl px-3.5 py-2.5 min-h-[52px] flex items-center gap-1.5 text-sm sm:text-base border-2 border-indigo-200 cursor-pointer" title="Đổi giọng đọc tiếng Việt Nam hoặc Nữ">
+                <span class="text-xl">🗣️</span>
+                <span id="voice-gender-label">Giọng Nam</span>
+            </button>
+
+            <!-- Bật / Tắt Âm thanh -->
+            <button id="btn-sound" onclick="toggleSound()" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-2xl w-[52px] h-[52px] flex items-center justify-center text-2xl border-2 border-emerald-200 cursor-pointer" aria-label="Bật tắt âm thanh">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- KHUNG LỜI HƯỚNG DẪN ĐỒNG BỘ GIỌNG NÓI TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ") -->
+    <div class="relative z-20 w-full max-w-4xl mb-3">
+        <div onclick="repeatSpeech()" class="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 shadow-md border-3 border-amber-500 flex items-center justify-center gap-3 cursor-pointer hover:bg-amber-50 transition" title="Chạm để nghe lại lời hướng dẫn">
+            <span class="text-2xl sm:text-3xl flex-shrink-0">📖</span>
+            <p id="instruction-banner" class="text-base sm:text-lg md:text-xl font-black text-slate-800 text-center leading-snug">
+                Hãy chạm vào từng toa tàu để đếm số toa tàu trong bức tranh, rồi đếm và tô màu đúng 7 khinh khí cầu nhé!
+            </p>
+            <span class="text-xl text-amber-600 flex-shrink-0">🔈</span>
+        </div>
+    </div>
+
+    <!-- TRANG SÁCH: ĐẾM 7 TOA TÀU VÀ TÔ MÀU 7 KHINH KHÍ CẦU (TRANG 10) -->
+    <main class="workbook-page relative z-10 w-full max-w-4xl rounded-r-3xl rounded-l-xl p-4 sm:p-7 border-2 border-stone-200 flex flex-col items-center">
+
+        <!-- DẢI VIỀN CAM KẺ Ô VUÔNG ĐẦU TRANG SÁCH NHƯ TRONG ẢNH -->
+        <div class="w-full h-6 rounded-t-xl mb-3 relative overflow-hidden bg-gradient-to-r from-orange-600 via-amber-600 to-orange-600 border-b-2 border-amber-300">
+            <div class="absolute inset-0 opacity-30" style="background-image: linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px); background-size: 24px 12px;"></div>
+        </div>
+
+        <!-- =================================================================
+             PHẦN 1: ĐOÀN TÀU 7 TOA CHỞ CÁC BẠN THÚ TRƯỚC THÀNH PHỐ (ĐẾM SỐ TOA TÀU)
+             ================================================================= -->
+        <section class="w-full flex flex-col items-center mb-3">
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <span class="text-xs sm:text-sm font-black text-sky-900 bg-sky-100 px-3 py-1 rounded-full border border-sky-300">
+                    🚂 Hoạt động 1: Chạm vào từng toa tàu (1 đến 7) hoặc bấm đếm tự động
+                </span>
+                <div class="flex items-center gap-2">
+                    <button onclick="autoCountTrainCars()" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-xs sm:text-sm px-3.5 py-1.5 rounded-full border-2 border-sky-200 cursor-pointer">
+                        🔢 Đếm tự động 7 toa tàu
+                    </button>
+                    <span id="status-train" class="text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                        Đã đếm: 0/7 toa
+                    </span>
+                </div>
+            </div>
+
+            <!-- Tranh minh họa đoàn tàu 7 toa chạy trước các tòa nhà thành phố -->
+            <div id="train-scene-holder" class="w-full max-w-3xl bg-gradient-to-b from-amber-50/50 to-lime-50/40 rounded-3xl p-2 border-2 border-amber-100"></div>
+        </section>
+
+        <!-- ĐƯỜNG KẺ NÉT ĐỨT NGĂN CÁCH HAI PHẦN TRANG SÁCH -->
+        <div class="w-full border-t-2 border-dashed border-orange-300 my-2"></div>
+
+        <!-- =================================================================
+             PHẦN 2: ĐẾM VÀ TÔ MÀU 7 KHINH KHÍ CẦU (CÓ 8 CHIẾC TRÊN BẦU TRỜI)
+             ================================================================= -->
+        <section class="w-full flex flex-col items-center mt-1 mb-3">
+            <!-- Thanh chọn bút sáp màu & bộ đếm số khinh khí cầu đã tô -->
+            <div class="w-full bg-amber-50/90 border-2 border-amber-200 rounded-2xl px-3 py-2 mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs sm:text-sm font-extrabold text-amber-900">🖍️ Chọn màu sáp để tô đúng 7 khinh khí cầu:</span>
+                    <div id="crayon-palette" class="flex items-center gap-2">
+                        <button onclick="selectCrayon('#EF4444', 'màu đỏ')" data-color="#EF4444" class="crayon-btn crayon-active w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-red-500 border-3 border-white shadow cursor-pointer" title="Màu đỏ"></button>
+                        <button onclick="selectCrayon('#FACC15', 'màu vàng')" data-color="#FACC15" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-yellow-400 border-3 border-white shadow cursor-pointer" title="Màu vàng"></button>
+                        <button onclick="selectCrayon('#38BDF8', 'màu xanh dương')" data-color="#38BDF8" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-sky-400 border-3 border-white shadow cursor-pointer" title="Màu xanh dương"></button>
+                        <button onclick="selectCrayon('#EC4899', 'màu hồng')" data-color="#EC4899" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-pink-500 border-3 border-white shadow cursor-pointer" title="Màu hồng"></button>
+                        <button onclick="selectCrayon('#4ADE80', 'màu xanh lá')" data-color="#4ADE80" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-green-400 border-3 border-white shadow cursor-pointer" title="Màu xanh lá"></button>
+                        <button onclick="selectCrayon('#C084FC', 'màu tím')" data-color="#C084FC" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-purple-400 border-3 border-white shadow cursor-pointer" title="Màu tím"></button>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2 text-xs sm:text-sm font-extrabold">
+                    <span id="status-balloons" class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-300">
+                        Đã tô màu: 0 / 7 khinh khí cầu
+                    </span>
+                </div>
+            </div>
+
+            <!-- Lưới 8 chiếc khinh khí cầu rỗng nét chở các bạn thú đáng yêu (chạm tô đúng 7 chiếc) -->
+            <div id="balloons-grid" class="w-full max-w-3xl grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-5 justify-items-center py-1">
+                <!-- 8 khinh khí cầu sẽ được render tại đây -->
+            </div>
+        </section>
+
+        <!-- KHUNG GỢI Ý HƯỚNG DẪN TRẺ Ở CUỐI TRANG SÁCH (Y HỆT TRONG ẢNH) -->
+        <footer class="w-full mt-2 pt-3 border-t border-stone-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-2 text-xs sm:text-sm">
+            <div class="flex flex-col sm:flex-row gap-2 sm:gap-5 items-start sm:items-center">
+                <span class="bg-stone-300 text-slate-700 font-black px-2.5 py-1 rounded-md">10</span>
+                <h2 class="text-orange-700 font-black text-sm sm:text-base whitespace-nowrap">Gợi ý<br class="hidden sm:inline"> hướng dẫn trẻ</h2>
+                <ul class="space-y-1 text-slate-700 font-bold list-disc pl-5">
+                    <li>Đếm số toa tàu trong bức tranh.</li>
+                    <li>Đếm và tô màu 7 khinh khí cầu.</li>
+                </ul>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (CÓ DỰ PHÒNG ONLINE)
+           ========================================================================= */
+        const SoundSystem = {
+            enabled: true,
+            audioCtx: null,
+            voices: [],
+            voice: null,
+            gender: 'male',
+            unlocked: false,
+            currentAudio: null,
+            lastText: "Hãy chạm vào từng toa tàu để đếm số toa tàu trong bức tranh, rồi đếm và tô màu đúng 7 khinh khí cầu nhé!",
+
+            init() {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx && !this.audioCtx) {
+                    this.audioCtx = new AudioCtx();
+                }
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+
+                const label = document.getElementById('voice-gender-label');
+                if (label) label.textContent = this.gender === 'male' ? 'Giọng Nam' : 'Giọng Nữ';
+
+                const unlockHandler = () => {
+                    if (!this.unlocked) {
+                        this.unlocked = true;
+                        this.resume();
+                        if ('speechSynthesis' in window && window.speechSynthesis.getVoices().length > 0) {
+                            const allVoices = window.speechSynthesis.getVoices();
+                            this.voices = allVoices.filter(v =>
+                                v.lang.toLowerCase().startsWith('vi') ||
+                                v.name.toLowerCase().includes('vietnam') ||
+                                v.name.toLowerCase().includes('tiếng việt')
+                            );
+                            this.selectBestVoice();
+                        }
+                    }
+                    document.removeEventListener('pointerdown', unlockHandler);
+                    document.removeEventListener('touchstart', unlockHandler);
+                };
+                document.addEventListener('pointerdown', unlockHandler, { once: true });
+                document.addEventListener('touchstart', unlockHandler, { once: true });
+            },
+
+            selectBestVoice() {
+                if (!this.voices || this.voices.length === 0) {
+                    this.voice = null;
+                    return;
+                }
+                if (this.gender === 'male') {
+                    this.voice = this.voices.find(v => /nam|minh|an|male/i.test(v.name)) || this.voices[0];
+                } else {
+                    this.voice = this.voices.find(v => /hoaimy|linh|mai|nu|female|google/i.test(v.name)) || this.voices[0];
+                }
+            },
+
+            resume() {
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            splitTextChunks(text) {
+                const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+                const chunks = [];
+                parts.forEach(p => {
+                    const clean = p.trim();
+                    if (!clean) return;
+                    if (clean.length <= 140) {
+                        chunks.push(clean);
+                    } else {
+                        clean.split(/[,;]/).forEach(sub => {
+                            if (sub.trim()) chunks.push(sub.trim());
+                        });
+                    }
+                });
+                return chunks;
+            },
+
+            // Tự động phát âm thanh giọng đọc tiếng Việt Nam chuẩn từ dịch vụ giọng nói trực tuyến nếu thiết bị chưa cài sẵn gói vi-VN cục bộ
+            playVietnameseOnlineTTS(text) {
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+                const chunks = this.splitTextChunks(text);
+                let idx = 0;
+
+                const playNext = () => {
+                    if (!this.enabled || idx >= chunks.length) return;
+                    const q = encodeURIComponent(chunks[idx]);
+                    const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${q}`;
+                    const audio = new Audio(url);
+                    audio.playbackRate = this.gender === 'male' ? 0.96 : 1.02;
+                    this.currentAudio = audio;
+                    idx++;
+                    audio.onended = playNext;
+                    audio.onerror = () => {
+                        this.fallbackLocalSpeech(text);
+                    };
+                    audio.play().catch(() => {
+                        this.fallbackLocalSpeech(text);
+                    });
+                };
+                playNext();
+            },
+
+            fallbackLocalSpeech(text) {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'vi-VN';
+                if (this.voice) u.voice = this.voice;
+                u.rate = 0.92;
+                u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                window._currentUtterance = u;
+                window.speechSynthesis.speak(u);
+            },
+
+            speak(text, updateBanner = true) {
+                this.lastText = text;
+                if (updateBanner) {
+                    const banner = document.getElementById('instruction-banner');
+                    if (banner) banner.textContent = text;
+                }
+                if (!this.enabled) return;
+
+                try {
+                    if ('speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    }
+
+                    // Kiểm tra đúng giọng tiếng Việt (vi-VN) cục bộ trên thiết bị
+                    if (this.voice) {
+                        if (this.currentAudio) {
+                            this.currentAudio.pause();
+                            this.currentAudio = null;
+                        }
+                        if (window.speechSynthesis.paused) {
+                            window.speechSynthesis.resume();
+                        }
+                        const u = new SpeechSynthesisUtterance(text);
+                        u.lang = 'vi-VN';
+                        u.voice = this.voice;
+                        u.rate = 0.92;
+                        u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                        u.volume = 1.0;
+                        window._currentUtterance = u;
+                        window.speechSynthesis.speak(u);
+                    } else {
+                        // Thiết bị chưa cài sẵn gói giọng đọc tiếng Việt cục bộ -> Tự động phát giọng tiếng Việt Nam chuẩn trực tuyến
+                        this.playVietnameseOnlineTTS(text);
+                    }
+                } catch (e) {
+                    this.playVietnameseOnlineTTS(text);
+                }
+            },
+
+            playTone(freq, duration = 0.2, type = 'sine') {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.28, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + duration);
+            },
+
+            playCountNote(step) {
+                const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50];
+                this.playTone(scale[(step - 1) % scale.length], 0.24, 'triangle');
+            },
+
+            playSuccess() {
+                [523.25, 659.25, 783.99].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.3, 'triangle'), i * 95);
+                });
+            },
+
+            playWin() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.38, 'sine'), i * 110);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. DỮ LIỆU ĐOÀN TÀU 7 TOA & 8 KHINH KHÍ CẦU (MÔ PHỎNG SÁT TRANG 10)
+           ========================================================================= */
+        const NUMBER_WORDS = ["", "Một", "Hai", "Ba", "Bốn", "Năm", "Sáu", "Bảy", "Tám"];
+
+        const TRAIN_CARS_7 = [
+            { num: 1, animal: "1 bạn voi con", emoji: "🐘" },
+            { num: 2, animal: "2 bạn gà con", emoji: "🐥" },
+            { num: 3, animal: "3 bạn thỏ hồng", emoji: "🐰" },
+            { num: 4, animal: "4 bạn ếch xanh", emoji: "🐸" },
+            { num: 5, animal: "5 bạn sư tử con", emoji: "🦁" },
+            { num: 6, animal: "6 bạn mèo trắng", emoji: "🐱" },
+            { num: 7, animal: "7 bạn hà mã", emoji: "🦛" }
+        ];
+
+        // 8 chiếc khinh khí cầu y hệt trong trang 10 của sách (họa tiết & bạn thú trong giỏ giống hệt ảnh)
+        const BALLOONS_BASE = [
+            { id: 'b-1', animalName: 'bạn Voi con', emoji: '🐘', pattern: 'flower', basketColor: '#84CC16' },
+            { id: 'b-2', animalName: 'bạn Ngựa vằn', emoji: '🦓', pattern: 'stripes', basketColor: '#65A30D' },
+            { id: 'b-3', animalName: 'bạn Sư tử', emoji: '🦁', pattern: 'net', basketColor: '#38BDF8' },
+            { id: 'b-4', animalName: 'bạn Mèo xanh', emoji: '🐱', pattern: 'vertical-scallop', basketColor: '#FACC15' },
+            { id: 'b-5', animalName: 'bạn Hổ con', emoji: '🐯', pattern: 'vertical', basketColor: '#0284C7' },
+            { id: 'b-6', animalName: 'bạn Gấu trắng', emoji: '🐻‍❄️', pattern: 'crown', basketColor: '#FACC15' },
+            { id: 'b-7', animalName: 'bạn Chó vàng', emoji: '🐶', pattern: 'dots', basketColor: '#EA580C' },
+            { id: 'b-8', animalName: 'bạn Thỏ hồng', emoji: '🐰', pattern: 'curve-vertical', basketColor: '#84CC16' }
+        ];
+
+        /* =========================================================================
+           3. TRẠNG THÁI TRÒ CHƠI (GAME STATE)
+           ========================================================================= */
+        const State = {
+            selectedColor: '#EF4444',
+            countedTrainCars: new Set(),      // Các toa tàu (1..7) đã đếm
+            coloredBalloons: new Map(),       // Map<balloonId, hexColor> tối đa 7 khinh khí cầu
+            balloonOrderList: [],             // Danh sách thứ tự 1..7 các khinh khí cầu đã tô
+            autoCounting: false,
+            autoTimer: null,
+            shuffledBalloons: false,
+            balloons: [...BALLOONS_BASE]
+        };
+
+        window.onload = function () {
+            SoundSystem.init();
+            setupConfetti();
+            renderTrainScene();
+            renderBalloonsGrid();
+            updateUI();
+        };
+
+        function toggleSound() {
+            SoundSystem.enabled = !SoundSystem.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (SoundSystem.enabled) {
+                btn.textContent = '🔊';
+                btn.classList.replace('bg-slate-400', 'bg-emerald-600');
+                SoundSystem.speak("Âm thanh tiếng Việt đã được bật!", false);
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.replace('bg-emerald-600', 'bg-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                if (SoundSystem.currentAudio) SoundSystem.currentAudio.pause();
+            }
+        }
+
+        function toggleVoiceGender() {
+            SoundSystem.gender = SoundSystem.gender === 'female' ? 'male' : 'female';
+            SoundSystem.selectBestVoice();
+            const label = document.getElementById('voice-gender-label');
+            if (SoundSystem.gender === 'male') {
+                label.textContent = 'Giọng Nam';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nam tiếng Việt!", false);
+            } else {
+                label.textContent = 'Giọng Nữ';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nữ tiếng Việt!", false);
+            }
+        }
+
+        function repeatSpeech() {
+            SoundSystem.speak(SoundSystem.lastText, false);
+        }
+
+        function selectCrayon(hex, name) {
+            State.selectedColor = hex;
+            SoundSystem.playTone(580, 0.14);
+            document.querySelectorAll('.crayon-btn').forEach(btn => {
+                btn.classList.toggle('crayon-active', btn.dataset.color === hex);
+            });
+            SoundSystem.speak(`Đã chọn bút sáp ${name}! Hãy chạm vào từng khinh khí cầu để đếm và tô màu cho đủ 7 chiếc nhé!`);
+        }
+
+        function toggleShuffleBalloons() {
+            State.shuffledBalloons = !State.shuffledBalloons;
+            SoundSystem.playTone(500, 0.16);
+            if (State.shuffledBalloons) {
+                State.balloons = [...BALLOONS_BASE].sort(() => Math.random() - 0.5);
+                document.getElementById('shuffle-label').textContent = "Về vị trí như sách";
+                SoundSystem.speak("Đã đổi vị trí các khinh khí cầu! Hãy đếm và tô màu lại đúng 7 khinh khí cầu nhé!");
+            } else {
+                State.balloons = [...BALLOONS_BASE];
+                document.getElementById('shuffle-label').textContent = "Đổi vị trí khinh khí cầu";
+                SoundSystem.speak("Đã sắp xếp các khinh khí cầu đúng như trong trang sách!");
+            }
+            State.coloredBalloons.clear();
+            State.balloonOrderList = [];
+            renderBalloonsGrid();
+            updateUI();
+        }
+
+        function resetWorkbook() {
+            if (State.autoTimer) clearTimeout(State.autoTimer);
+            State.autoCounting = false;
+            State.countedTrainCars.clear();
+            State.coloredBalloons.clear();
+            State.balloonOrderList = [];
+
+            renderTrainScene();
+            renderBalloonsGrid();
+            updateUI();
+            SoundSystem.playTone(520, 0.16);
+            SoundSystem.speak("Trang sách đã sẵn sàng! Hãy chạm vào từng toa tàu để đếm số toa tàu trong bức tranh, rồi đếm và tô màu đúng 7 khinh khí cầu nhé!");
+        }
+
+        /* =========================================================================
+           4. VẼ TRANH ĐOÀN TÀU 7 TOA CHẠY TRƯỚC THÀNH PHỐ (MÔ PHỎNG SÁT TRANG 10)
+           ========================================================================= */
+        function renderTrainScene() {
+            const holder = document.getElementById('train-scene-holder');
+
+            // 7 toa tàu xếp ngang thẳng hàng trên thảm cỏ xanh giống hệt hình trong sách
+            const startX = 148;
+            const gapX = 64;
+
+            let carsSvg = '';
+            TRAIN_CARS_7.forEach((car, idx) => {
+                const cx = startX + idx * gapX;
+                const cy = 132;
+                const isCounted = State.countedTrainCars.has(car.num);
+                const carFill = isCounted ? '#38BDF8' : '#60A5FA';
+                const strokeCol = isCounted ? '#E11D48' : '#1E3A8A';
+
+                carsSvg += `
+                    <g transform="translate(${cx}, ${cy})" onclick="handleTrainCarClick(${car.num})" class="cursor-pointer">
+                        <!-- Khớp nối -->
+                        <line x1="-34" y1="6" x2="-27" y2="6" stroke="#334155" stroke-width="3"/>
+                        <!-- Bạn thú ngồi trong toa -->
+                        <text x="0" y="-13" text-anchor="middle" font-size="19">${car.emoji}</text>
+                        <!-- Thân toa tàu xanh dương -->
+                        <rect x="-27" y="-8" width="54" height="24" rx="4" fill="${carFill}" stroke="${strokeCol}" stroke-width="${isCounted ? '2.8' : '2'}"/>
+                        <!-- Bánh xe vàng -->
+                        <circle cx="-15" cy="18" r="6" fill="#FACC15" stroke="#854D0E" stroke-width="1.6"/>
+                        <circle cx="15" cy="18" r="6" fill="#FACC15" stroke="#854D0E" stroke-width="1.6"/>
+                        <!-- Chữ số 1..7 -->
+                        <text x="0" y="5" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="900" fill="${isCounted ? '#BE123C' : '#FFFFFF'}">
+                            ${car.num}
+                        </text>
+                        ${isCounted ? `<circle cx="22" cy="-13" r="6.5" fill="#22C55E" stroke="#FFFFFF" stroke-width="1.5"/>` : ''}
+                    </g>
+                `;
+            });
+
+            holder.innerHTML = `
+                <svg viewBox="0 0 620 175" class="w-full h-auto overflow-visible">
+                    <!-- CÁC TÒA NHÀ CAO TẦNG PHÍA SAU ĐỒI NHƯ TRONG TRANH -->
+                    <g opacity="0.75">
+                        <!-- Tòa nhà cam nâu -->
+                        <rect x="200" y="24" width="38" height="72" rx="3" fill="#FDBA74" stroke="#C2410C" stroke-width="1.5"/>
+                        <rect x="208" y="34" width="6" height="8" fill="#FFFBEB"/><rect x="222" y="34" width="6" height="8" fill="#FFFBEB"/>
+                        <rect x="208" y="50" width="6" height="8" fill="#FFFBEB"/><rect x="222" y="50" width="6" height="8" fill="#FFFBEB"/>
+                        <!-- Tòa nhà xanh nhạt -->
+                        <rect x="242" y="44" width="32" height="52" rx="3" fill="#BAE6FD" stroke="#0369A1" stroke-width="1.5"/>
+                        <rect x="278" y="18" width="34" height="78" rx="3" fill="#CBD5E1" stroke="#475569" stroke-width="1.5"/>
+                        <rect x="316" y="36" width="30" height="60" rx="3" fill="#FDE68A" stroke="#B45309" stroke-width="1.5"/>
+                    </g>
+
+                    <!-- Hàng cây xanh bên phải sườn đồi -->
+                    <g fill="#4D7C0F" opacity="0.85">
+                        <polygon points="440,56 428,96 452,96"/>
+                        <polygon points="468,48 455,96 481,96"/>
+                        <polygon points="496,60 484,96 508,96"/>
+                    </g>
+
+                    <!-- Thảm cỏ xanh & đường ray -->
+                    <path d="M18 110 Q220 75 595 104 L595 162 Q300 170 18 160 Z" fill="#84CC16"/>
+                    <line x1="25" y1="154" x2="585" y2="154" stroke="#78350F" stroke-width="4" stroke-dasharray="6,4"/>
+
+                    <!-- ĐẦU TÀU HỎA ĐỎ VÀNG -->
+                    <g transform="translate(86, 130)" onclick="autoCountTrainCars()" class="cursor-pointer">
+                        <circle cx="-16" cy="-34" r="7" fill="#E2E8F0" class="smoke-1"/>
+                        <circle cx="-8" cy="-42" r="9" fill="#CBD5E1" class="smoke-2"/>
+                        <rect x="-22" y="-26" width="8" height="16" fill="#EF4444" stroke="#7F1D1D" stroke-width="1.8"/>
+                        <rect x="-30" y="-12" width="32" height="24" rx="5" fill="#DC2626" stroke="#7F1D1D" stroke-width="2"/>
+                        <rect x="2" y="-22" width="24" height="34" rx="3" fill="#FACC15" stroke="#854D0E" stroke-width="2"/>
+                        <rect x="6" y="-17" width="14" height="12" rx="2" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.5"/>
+                        <circle cx="-20" cy="17" r="6" fill="#FACC15" stroke="#7F1D1D" stroke-width="2"/>
+                        <circle cx="-4" cy="17" r="6" fill="#FACC15" stroke="#7F1D1D" stroke-width="2"/>
+                        <circle cx="14" cy="17" r="7.5" fill="#EF4444" stroke="#7F1D1D" stroke-width="2"/>
+                    </g>
+
+                    <!-- 7 TOA TÀU -->
+                    ${carsSvg}
+                </svg>
+            `;
+        }
+
+        function handleTrainCarClick(carNum) {
+            const info = TRAIN_CARS_7[carNum - 1];
+            State.countedTrainCars.add(carNum);
+            SoundSystem.playCountNote(carNum);
+            renderTrainScene();
+            updateUI();
+
+            if (State.countedTrainCars.size === 7) {
+                SoundSystem.playSuccess();
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak(`Toa số ${carNum} chở ${info.animal}! Tuyệt vời! Đã đếm đủ tất cả 7 toa tàu trong bức tranh rồi!`);
+                }
+            } else {
+                SoundSystem.speak(`Toa số ${carNum} chở ${info.animal}!`);
+            }
+        }
+
+        function autoCountTrainCars() {
+            if (State.autoCounting) return;
+            State.autoCounting = true;
+            State.countedTrainCars.clear();
+            renderTrainScene();
+            SoundSystem.speak("Cùng đếm số toa tàu từ 1 đến 7 nhé!");
+
+            let step = 1;
+            const runStep = () => {
+                if (!State.autoCounting || step > 7) {
+                    State.autoCounting = false;
+                    if (step > 7) {
+                        SoundSystem.playSuccess();
+                        updateUI();
+                        if (!checkAllCompleted()) {
+                            SoundSystem.speak("Đoàn tàu có tất cả 7 toa tàu! Bây giờ hãy đếm và tô màu đúng 7 khinh khí cầu ở phía dưới nhé!");
+                        }
+                    }
+                    return;
+                }
+                State.countedTrainCars.add(step);
+                SoundSystem.playCountNote(step);
+                renderTrainScene();
+                updateUI();
+                SoundSystem.speak(NUMBER_WORDS[step], false);
+                step++;
+                State.autoTimer = setTimeout(runStep, 850);
+            };
+
+            State.autoTimer = setTimeout(runStep, 1250);
+        }
+
+        /* =========================================================================
+           5. VẼ 8 KHINH KHÍ CẦU RỖNG NÉT & TÔ MÀU ĐÚNG 7 KHINH KHÍ CẦU
+           ========================================================================= */
+        function createBalloonSVG(item, fillHex, orderNum) {
+            const bodyFill = fillHex || '#FFFFFF';
+            const lineStroke = '#1E293B';
+
+            // Họa tiết riêng trên từng quả khinh khí cầu giống hệt trang 10 trong sách
+            let patternHtml = '';
+            if (item.pattern === 'flower') {
+                patternHtml = `
+                    <path d="M52 24 C34 45, 34 75, 50 96 M88 24 C106 45, 106 75, 90 96" fill="none" stroke="${lineStroke}" stroke-width="1.6" stroke-dasharray="4,3"/>
+                    <g transform="translate(70, 56)" fill="#FFFFFF" stroke="${lineStroke}" stroke-width="1.8">
+                        <circle cx="0" cy="-12" r="6"/><circle cx="11" cy="-4" r="6"/><circle cx="7" cy="10" r="6"/>
+                        <circle cx="-7" cy="10" r="6"/><circle cx="-11" cy="-4" r="6"/><circle cx="0" cy="0" r="5" fill="#FACC15"/>
+                    </g>
+                `;
+            } else if (item.pattern === 'stripes') {
+                patternHtml = `
+                    <path d="M32 45 Q70 50 108 45 M30 66 Q70 71 110 66 M38 86 Q70 90 102 86" fill="none" stroke="${lineStroke}" stroke-width="2"/>
+                `;
+            } else if (item.pattern === 'net') {
+                patternHtml = `
+                    <path d="M70 16 L70 98 M52 20 C36 45, 38 75, 54 98 M88 20 C104 45, 102 75, 86 98" fill="none" stroke="${lineStroke}" stroke-width="1.8"/>
+                    <path d="M32 44 Q51 54 70 44 Q89 54 108 44 M34 68 Q52 78 70 68 Q88 78 106 68" fill="none" stroke="${lineStroke}" stroke-width="1.8"/>
+                `;
+            } else if (item.pattern === 'vertical-scallop') {
+                patternHtml = `
+                    <path d="M70 16 L70 94 M50 20 C36 45, 38 72, 52 94 M90 20 C104 45, 102 72, 88 94" fill="none" stroke="${lineStroke}" stroke-width="1.8"/>
+                    <path d="M38 92 Q48 102 58 92 Q70 102 82 92 Q92 102 102 92" fill="none" stroke="${lineStroke}" stroke-width="2"/>
+                `;
+            } else if (item.pattern === 'vertical') {
+                patternHtml = `
+                    <path d="M70 16 L70 94 M50 20 C36 45, 38 72, 52 94 M90 20 C104 45, 102 72, 88 94" fill="none" stroke="${lineStroke}" stroke-width="1.8"/>
+                    <path d="M38 92 Q48 102 58 92 Q70 102 82 92 Q92 102 102 92" fill="none" stroke="${lineStroke}" stroke-width="2"/>
+                `;
+            } else if (item.pattern === 'crown') {
+                patternHtml = `
+                    <path d="M70 16 L70 50 M52 20 L44 50 M88 20 L96 50" fill="none" stroke="${lineStroke}" stroke-width="1.8"/>
+                    <path d="M30 50 Q40 60 50 50 Q60 60 70 50 Q80 60 90 50 Q100 60 110 50" fill="none" stroke="${lineStroke}" stroke-width="2"/>
+                `;
+            } else if (item.pattern === 'dots') {
+                patternHtml = `
+                    <circle cx="52" cy="36" r="5" fill="#FFFFFF" stroke="${lineStroke}" stroke-width="1.8"/>
+                    <circle cx="88" cy="38" r="5" fill="#FFFFFF" stroke="${lineStroke}" stroke-width="1.8"/>
+                    <circle cx="70" cy="56" r="5.5" fill="#FFFFFF" stroke="${lineStroke}" stroke-width="1.8"/>
+                    <circle cx="46" cy="70" r="5" fill="#FFFFFF" stroke="${lineStroke}" stroke-width="1.8"/>
+                    <circle cx="92" cy="72" r="5" fill="#FFFFFF" stroke="${lineStroke}" stroke-width="1.8"/>
+                `;
+            } else {
+                patternHtml = `
+                    <path d="M70 16 L70 98 M50 20 C34 45, 36 75, 52 98 M90 20 C106 45, 104 75, 88 98" fill="none" stroke="${lineStroke}" stroke-width="1.8"/>
+                `;
+            }
+
+            return `
+                <svg viewBox="0 0 140 175" class="w-32 h-40 sm:w-36 sm:h-44 drop-shadow-md pointer-events-none overflow-visible">
+                    <!-- Quả bóng khinh khí cầu -->
+                    <path d="M70 16 C36 16, 22 44, 32 72 C38 86, 46 94, 50 98 L90 98 C94 94, 102 86, 108 72 C118 44, 104 16, 70 16 Z"
+                          fill="${bodyFill}" stroke="${lineStroke}" stroke-width="2.4" stroke-linejoin="round"/>
+                    ${patternHtml}
+
+                    <!-- Dây treo giỏ khinh khí cầu -->
+                    <line x1="54" y1="98" x2="56" y2="124" stroke="#475569" stroke-width="2"/>
+                    <line x1="86" y1="98" x2="84" y2="124" stroke="#475569" stroke-width="2"/>
+
+                    <!-- Bạn thú ngồi trong giỏ -->
+                    <text x="70" y="124" text-anchor="middle" font-size="24">${item.emoji}</text>
+
+                    <!-- Chiếc giỏ mây nhiều màu sắc ở dưới -->
+                    <path d="M48 128 L92 128 L88 152 C87 156, 53 156, 52 152 Z"
+                          fill="${item.basketColor}" stroke="${lineStroke}" stroke-width="2.2" stroke-linejoin="round"/>
+                    <rect x="46" y="124" width="48" height="6" rx="3" fill="#FEF08A" stroke="${lineStroke}" stroke-width="1.8"/>
+
+                    <!-- Huy hiệu số đếm 1..7 khi đã tô màu -->
+                    ${orderNum ? `
+                        <g transform="translate(106, 26)">
+                            <circle cx="0" cy="0" r="15" fill="#16A34A" stroke="#FFFFFF" stroke-width="2.5"/>
+                            <text x="0" y="1" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="900" fill="#FFFFFF">
+                                ${orderNum}
+                            </text>
+                        </g>
+                    ` : ''}
+                </svg>
+            `;
+        }
+
+        function renderBalloonsGrid() {
+            const grid = document.getElementById('balloons-grid');
+            grid.innerHTML = '';
+
+            State.balloons.forEach(item => {
+                const isColored = State.coloredBalloons.has(item.id);
+                const fillHex = State.coloredBalloons.get(item.id);
+                const orderNum = isColored ? (State.balloonOrderList.indexOf(item.id) + 1) : null;
+
+                const btn = document.createElement('button');
+                btn.id = `card-${item.id}`;
+                btn.className = `balloon-card relative rounded-3xl p-2 bg-sky-50/50 hover:bg-sky-100/70 border-2 ${isColored ? 'border-emerald-400 balloon-colored-pop' : 'border-transparent'} flex flex-col items-center justify-center cursor-pointer`;
+                btn.onclick = () => handleBalloonClick(item);
+
+                btn.innerHTML = `
+                    ${createBalloonSVG(item, fillHex, orderNum)}
+                    <span class="text-xs font-extrabold ${isColored ? 'text-emerald-800' : 'text-slate-600'}">
+                        ${isColored ? `Khinh khí cầu số ${orderNum}` : `Chạm để tô màu`}
+                    </span>
+                `;
+                grid.appendChild(btn);
+            });
+        }
+
+        function handleBalloonClick(item) {
+            // Nếu khinh khí cầu này đã được tô màu rồi -> cập nhật sang màu mới đang chọn và nhắc lại số thứ tự
+            if (State.coloredBalloons.has(item.id)) {
+                State.coloredBalloons.set(item.id, State.selectedColor);
+                const orderNum = State.balloonOrderList.indexOf(item.id) + 1;
+                SoundSystem.playCountNote(orderNum);
+                renderBalloonsGrid();
+                SoundSystem.speak(`Khinh khí cầu thứ ${NUMBER_WORDS[orderNum].toLowerCase()} chở ${item.animalName} đã được đổi màu mới!`);
+                return;
+            }
+
+            // Nếu đã tô đủ đúng 7 khinh khí cầu rồi -> không tô chiếc thứ 8 để giữ đúng số lượng 7!
+            if (State.coloredBalloons.size >= 7) {
+                SoundSystem.playTone(320, 0.24);
+                const cardEl = document.getElementById(`card-${item.id}`);
+                if (cardEl) {
+                    cardEl.classList.remove('shake-hint');
+                    void cardEl.offsetWidth;
+                    cardEl.classList.add('shake-hint');
+                }
+                SoundSystem.speak("Đã tô màu đủ đúng 7 khinh khí cầu rồi! Chiếc còn lại để trắng để giữ đúng số lượng là 7 nhé!");
+                return;
+            }
+
+            // Tô màu khinh khí cầu mới và đếm tăng lên 1..7
+            State.coloredBalloons.set(item.id, State.selectedColor);
+            State.balloonOrderList.push(item.id);
+            const currentCount = State.coloredBalloons.size;
+
+            SoundSystem.playCountNote(currentCount);
+            renderBalloonsGrid();
+            updateUI();
+
+            if (currentCount === 7) {
+                SoundSystem.playSuccess();
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak(`Bảy! Đã tô màu đủ tất cả 7 khinh khí cầu rồi! Bây giờ hãy đếm đủ 7 toa tàu ở bức tranh phía trên nữa nhé!`);
+                }
+            } else {
+                SoundSystem.speak(`${NUMBER_WORDS[currentCount]}! Đã tô màu ${currentCount} khinh khí cầu!`);
+            }
+        }
+
+        /* =========================================================================
+           6. CẬP NHẬT TIẾN ĐỘ & CHÚC MỪNG HOÀN THÀNH TRANG SÁCH
+           ========================================================================= */
+        function updateUI() {
+            const trainDone = State.countedTrainCars.size === 7;
+            const balloonsDone = State.coloredBalloons.size === 7;
+
+            const doneSteps = (trainDone ? 1 : 0) + (balloonsDone ? 1 : 0);
+            document.getElementById('progress-text').textContent = `${doneSteps} / 2`;
+
+            const trainBadge = document.getElementById('status-train');
+            trainBadge.textContent = trainDone ? "Đã đếm: 7/7 toa ✓" : `Đã đếm: ${State.countedTrainCars.size}/7 toa`;
+            trainBadge.className = trainDone
+                ? "text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                : "text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+
+            const balloonsBadge = document.getElementById('status-balloons');
+            balloonsBadge.textContent = balloonsDone
+                ? "Đã tô màu: 7 / 7 khinh khí cầu ✓"
+                : `Đã tô màu: ${State.coloredBalloons.size} / 7 khinh khí cầu`;
+            balloonsBadge.className = balloonsDone
+                ? "px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                : "px-3 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-300";
+        }
+
+        function checkAllCompleted() {
+            const allDone = (State.countedTrainCars.size === 7) && (State.coloredBalloons.size === 7);
+            if (allDone) {
+                SoundSystem.playWin();
+                fireConfetti(95);
+                SoundSystem.speak("Hoan hô! Trang sách số 10 đã hoàn thành xuất sắc! Cả 7 toa tàu đều đã được đếm đúng và 7 khinh khí cầu cũng được tô màu thật rực rỡ!");
+            }
+            return allDone;
+        }
+
+        /* =========================================================================
+           7. HIỆU ỨNG PHÁO GIẤY CHÚC MỪNG
+           ========================================================================= */
+        let particles = [];
+        let animId = null;
+
+        function setupConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function fireConfetti(count = 85) {
+            const canvas = document.getElementById('confetti-canvas');
+            const colors = ['#F43F5E', '#FACC15', '#22C55E', '#3B82F6', '#F97316', '#A855F7'];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: canvas.width * (0.2 + Math.random() * 0.6),
+                    y: canvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 13 - 3,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+            if (!animId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rot += p.vRot;
+                p.alpha -= 0.013;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateConfetti);
+            } else {
+                animId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
