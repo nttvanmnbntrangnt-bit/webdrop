@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khám Phá Số 3 - Chuyến Tàu & Gia Đình Các Con Vật (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fef9c3 0%, #e0f2fe 48%, #dcfce7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.14),
+                        0 4px 10px -2px rgba(15, 23, 42, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.9);
+        }
+
+        /* Hiệu ứng nảy 3D khi chạm */
+        .pop-3d {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.2));
+        }
+        .pop-3d:hover {
+            transform: translateY(-4px) scale(1.08);
+            filter: drop-shadow(0 13px 11px rgba(0, 0, 0, 0.26));
+        }
+        .pop-3d:active {
+            transform: translateY(2px) scale(0.95);
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(15, 23, 42, 0.22), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.22);
+        }
+
+        /* Khung nhóm gia đình con vật 3D */
+        .family-card-3d {
+            transition: all 0.3s ease;
+            background: linear-gradient(145deg, #ffffff, #f0fdf4);
+            box-shadow: 0 10px 22px -5px rgba(22, 101, 52, 0.14),
+                        inset 0 2px 5px rgba(255, 255, 255, 0.95);
+        }
+        .family-card-3d.selected-group {
+            border-color: #f59e0b !important;
+            box-shadow: 0 0 26px rgba(245, 158, 11, 0.65), inset 0 2px 5px rgba(255, 255, 255, 0.9);
+            transform: translateY(-4px) scale(1.02);
+        }
+        .family-card-3d.connected-group {
+            border-color: #10b981 !important;
+            background: linear-gradient(145deg, #ecfdf5, #d1fae5);
+            box-shadow: 0 0 22px rgba(16, 185, 129, 0.4);
+        }
+
+        /* Thẻ chữ số 3 trung tâm 3D */
+        .center-three-card {
+            background: linear-gradient(145deg, #ffffff, #fefce8);
+            box-shadow: 0 14px 28px rgba(234, 179, 8, 0.25),
+                        inset 0 3px 6px rgba(255, 255, 255, 1),
+                        inset 0 -4px 8px rgba(254, 240, 138, 0.6);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .wrong-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-5xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-amber-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-yellow-400 via-amber-500 to-orange-600 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-yellow-200">
+                3
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-amber-950 tracking-tight">KHÁM PHÁ SỐ 3 - CHUYẾN TÀU & GIA ĐÌNH THÚ</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Học đếm đến 3 và tô màu chữ số 3 với hình ảnh 3D sinh động</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetGame()" title="Chơi lại từ đầu" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-5xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Thanh 3 nhiệm vụ bám sát trang sách -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <div id="step-badge-1" class="card-3d flex items-center gap-3 rounded-2xl p-3 border-2 border-amber-400 transition-all">
+                <span class="w-8 h-8 rounded-full bg-gradient-to-br from-amber-400 to-orange-500 text-white font-extrabold flex items-center justify-center shrink-0 shadow">1</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-800">Đếm số toa tàu trong bức tranh</span>
+            </div>
+            <div id="step-badge-2" class="card-3d flex items-center gap-3 rounded-2xl p-3 border-2 border-slate-200 transition-all opacity-80">
+                <span class="w-8 h-8 rounded-full bg-slate-300 text-slate-700 font-extrabold flex items-center justify-center shrink-0">2</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-700">Tô màu chữ số 3</span>
+            </div>
+            <div id="step-badge-3" class="card-3d flex items-center gap-3 rounded-2xl p-3 border-2 border-slate-200 transition-all opacity-80">
+                <span class="w-8 h-8 rounded-full bg-slate-300 text-slate-700 font-extrabold flex items-center justify-center shrink-0">3</span>
+                <span class="text-xs sm:text-sm font-bold text-slate-700">Nối nhóm gia đình có số lượng là 3 với chữ số 3</span>
+            </div>
+        </div>
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-amber-50 via-yellow-50 to-sky-50 border-2 border-amber-300 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🚂🐰🐶🐔</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-amber-950">
+                Chào mừng bạn! Hãy chạm vào từng toa tàu từ 1 đến 3 để đếm số toa tàu trong bức tranh nhé!
+            </p>
+        </div>
+
+        <!-- PHẦN 1: BIỂU TƯỢNG CHỮ SỐ 3 VÀ ĐẾM SỐ TOA TÀU TRONG BỨC TRANH THÀNH PHỐ 3D -->
+        <section class="card-3d rounded-3xl p-4 sm:p-5 border-2 border-sky-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm sm:text-base font-extrabold text-sky-950 flex items-center gap-2">
+                    <span>🚂 Nhiệm vụ 1:</span>
+                    <span>Đếm số toa tàu trong bức tranh</span>
+                </h2>
+                <span class="bg-sky-100 text-sky-950 border border-sky-300 px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold">
+                    Đã đếm: <span id="train-count-display" class="text-base text-rose-600">0</span> / 3 toa tàu
+                </span>
+            </div>
+
+            <!-- Khung cảnh thành phố 3D & Đoàn tàu 3 toa -->
+            <div class="relative rounded-3xl bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-200 border-2 border-sky-300 p-4 sm:p-5 overflow-hidden shadow-inner">
+                <!-- Các tòa nhà thành phố 3D phía sau -->
+                <div class="flex items-end justify-around gap-3 mb-2 opacity-85 pointer-events-none">
+                    <div class="w-16 h-14 rounded-t-xl bg-gradient-to-b from-rose-300 to-rose-400 border-2 border-rose-500 shadow"></div>
+                    <div class="w-20 h-24 rounded-t-xl bg-gradient-to-b from-amber-200 to-amber-400 border-2 border-amber-500 shadow"></div>
+                    <div class="w-24 h-16 rounded-t-xl bg-gradient-to-b from-purple-300 to-purple-400 border-2 border-purple-500 shadow"></div>
+                    <div class="w-24 h-22 rounded-t-xl bg-gradient-to-b from-sky-300 to-blue-400 border-2 border-blue-500 shadow"></div>
+                </div>
+
+                <div class="relative z-10 flex flex-wrap items-center justify-center sm:justify-between gap-4 pt-1">
+                    <!-- Chữ số 3 mẫu màu vàng nổi khối 3D -->
+                    <div class="flex items-center gap-3 bg-white/85 backdrop-blur-sm px-4 py-2.5 rounded-3xl border-2 border-amber-300 shadow">
+                        <svg class="w-16 h-20 drop-shadow-md" viewBox="0 0 80 100">
+                            <defs>
+                                <linearGradient id="sampleThree3D" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#fef08a"/>
+                                    <stop offset="50%" stop-color="#facc15"/>
+                                    <stop offset="100%" stop-color="#ca8a04"/>
+                                </linearGradient>
+                            </defs>
+                            <text x="40" y="82" text-anchor="middle" font-size="88" font-weight="800"
+                                  fill="url(#sampleThree3D)" stroke="#854d0e" stroke-width="3">3</text>
+                        </svg>
+                        <div>
+                            <span class="text-[11px] font-extrabold uppercase tracking-wider text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-full">Số lượng</span>
+                            <div class="text-lg font-extrabold text-amber-950 mt-0.5">Chữ số 3</div>
+                        </div>
+                    </div>
+
+                    <!-- Đoàn tàu: Đầu tàu bác Gấu + 3 toa tàu tương tác -->
+                    <div class="flex items-end gap-2 sm:gap-3 overflow-x-auto py-1">
+                        <!-- Đầu tàu 3D -->
+                        <div class="shrink-0 flex flex-col items-center">
+                            <svg class="w-20 h-20 drop-shadow-md" viewBox="0 0 95 85">
+                                <defs>
+                                    <linearGradient id="locoRed3D" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#f87171"/>
+                                        <stop offset="60%" stop-color="#dc2626"/>
+                                        <stop offset="100%" stop-color="#991b1b"/>
+                                    </linearGradient>
+                                    <linearGradient id="locoYellow3D" x1="0%" y1="0%" x2="0%" y2="100%">
+                                        <stop offset="0%" stop-color="#fef08a"/>
+                                        <stop offset="60%" stop-color="#facc15"/>
+                                        <stop offset="100%" stop-color="#ca8a04"/>
+                                    </linearGradient>
+                                </defs>
+                                <rect x="48" y="16" width="34" height="44" rx="5" fill="url(#locoYellow3D)" stroke="#a16207" stroke-width="2.2"/>
+                                <rect x="54" y="23" width="22" height="17" rx="3" fill="#fef9c3"/>
+                                <circle cx="65" cy="32" r="6.5" fill="#92400e"/>
+                                <rect x="14" y="32" width="36" height="28" rx="7" fill="url(#locoRed3D)" stroke="#7f1d1d" stroke-width="2.2"/>
+                                <rect x="22" y="15" width="11" height="17" rx="2" fill="#334155"/>
+                                <path d="M 12 60 L 4 68 L 86 68 L 86 60 Z" fill="#2563eb"/>
+                                <circle cx="24" cy="70" r="8.5" fill="#1e293b" stroke="#facc15" stroke-width="2.5"/>
+                                <circle cx="44" cy="70" r="8.5" fill="#1e293b" stroke="#facc15" stroke-width="2.5"/>
+                                <circle cx="69" cy="70" r="9.5" fill="#1e293b" stroke="#facc15" stroke-width="2.5"/>
+                            </svg>
+                            <span class="text-[11px] font-extrabold bg-rose-600 text-white px-2.5 py-0.5 rounded-full shadow">Đầu tàu</span>
+                        </div>
+
+                        <!-- 3 Toa tàu tương tác -->
+                        <div id="train-cars-container" class="flex items-end gap-2 sm:gap-3">
+                            <!-- Render 3 toa tàu 3D bằng JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Đường ray xanh bên dưới -->
+                <div class="w-full h-3 rounded-full bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 mt-2 shadow"></div>
+            </div>
+        </section>
+
+        <!-- PHẦN 2 & 3: TÔ MÀU CHỮ SỐ 3 VÀ NỐI NHÓM GIA ĐÌNH CÓ SỐ LƯỢNG LÀ 3 VỚI CHỮ SỐ 3 -->
+        <section class="card-3d rounded-3xl p-4 sm:p-5 border-2 border-emerald-300 relative">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <h2 class="text-sm sm:text-base font-extrabold text-emerald-950 flex items-center gap-2">
+                    <span>🎨🐰🐶🐔 Nhiệm vụ 2 & 3:</span>
+                    <span>Tô màu chữ số 3, đếm từng gia đình con vật và nối nhóm có 3 con vật với chữ số 3</span>
+                </h2>
+                <span class="bg-emerald-100 text-emerald-950 border border-emerald-300 px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold">
+                    Đã nối đúng: <span id="connected-count" class="text-base text-rose-600">0</span> / 2 gia đình
+                </span>
+            </div>
+
+            <!-- Lưới 3 nhóm gia đình con vật xung quanh Chữ số 3 rỗng nét ở giữa -->
+            <div id="matching-area" class="relative grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6 items-center">
+                <!-- SVG vẽ đường nối động -->
+                <svg id="connection-lines-svg" class="hidden md:block absolute inset-0 w-full h-full pointer-events-none z-20"></svg>
+
+                <!-- Cột trái: Gia đình Thỏ (3 bạn thỏ) & Gia đình Chó (3 bạn chó) -->
+                <div class="flex flex-col gap-4 z-10">
+                    <!-- Nhóm 1: Gia đình 3 bạn thỏ (Đáp án đúng) -->
+                    <div id="group-rabbits" onclick="handleGroupClick('rabbits')" class="family-card-3d border-3 border-sky-300 rounded-3xl p-4 cursor-pointer relative">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-extrabold bg-sky-100 text-sky-900 px-3 py-1 rounded-full border border-sky-300">Gia đình Thỏ</span>
+                            <span id="badge-rabbits" class="text-xs font-extrabold bg-white/90 px-2.5 py-1 rounded-full text-slate-700 shadow-sm">Đã đếm: 0</span>
+                        </div>
+                        <div id="items-rabbits" class="flex items-end justify-center gap-3 py-2 min-h-[115px]"></div>
+                    </div>
+
+                    <!-- Nhóm 2: Gia đình 3 bạn chó (Đáp án đúng) -->
+                    <div id="group-dogs" onclick="handleGroupClick('dogs')" class="family-card-3d border-3 border-amber-300 rounded-3xl p-4 cursor-pointer relative">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-extrabold bg-amber-100 text-amber-900 px-3 py-1 rounded-full border border-amber-300">Gia đình Chó</span>
+                            <span id="badge-dogs" class="text-xs font-extrabold bg-white/90 px-2.5 py-1 rounded-full text-slate-700 shadow-sm">Đã đếm: 0</span>
+                        </div>
+                        <div id="items-dogs" class="flex items-end justify-center gap-3 py-2 min-h-[115px]"></div>
+                    </div>
+                </div>
+
+                <!-- Cột giữa: Chữ số 3 rỗng nét 3D để tô màu & nối -->
+                <div class="flex flex-col items-center justify-center z-10 my-2">
+                    <!-- Bảng chọn màu tô chữ số 3 -->
+                    <div class="flex items-center gap-2 mb-2.5 bg-amber-50 px-3.5 py-1.5 rounded-full border border-amber-300 shadow-inner">
+                        <span class="text-[11px] font-extrabold text-amber-950">Màu số 3:</span>
+                        <button onclick="selectColor('#facc15', this)" class="color-btn w-6 h-6 rounded-full bg-yellow-400 ring-2 ring-slate-900 scale-110 transition-transform cursor-pointer shadow" title="Vàng tươi"></button>
+                        <button onclick="selectColor('#f43f5e', this)" class="color-btn w-6 h-6 rounded-full bg-rose-500 transition-transform cursor-pointer shadow" title="Đỏ hồng"></button>
+                        <button onclick="selectColor('#10b981', this)" class="color-btn w-6 h-6 rounded-full bg-emerald-500 transition-transform cursor-pointer shadow" title="Xanh lá"></button>
+                        <button onclick="selectColor('#3b82f6', this)" class="color-btn w-6 h-6 rounded-full bg-blue-500 transition-transform cursor-pointer shadow" title="Xanh trời"></button>
+                        <button onclick="selectColor('#a855f7', this)" class="color-btn w-6 h-6 rounded-full bg-purple-500 transition-transform cursor-pointer shadow" title="Tím tươi"></button>
+                    </div>
+
+                    <!-- Thẻ chữ số 3 lớn ở trung tâm -->
+                    <div id="center-three-box" onclick="handleCenterThreeClick()"
+                         class="pop-3d center-three-card w-44 h-48 sm:w-48 sm:h-52 rounded-3xl border-4 border-amber-400 flex flex-col items-center justify-center p-3 relative">
+                        <svg class="w-32 h-36 sm:w-36 sm:h-40" viewBox="0 0 110 135">
+                            <path id="number-three-path"
+                                  d="M 28 32 C 28 16, 82 16, 82 40 C 82 54, 68 62, 58 64 C 72 67, 86 76, 86 94 C 86 118, 26 118, 26 98 L 43 95 C 44 104, 68 104, 68 92 C 68 80, 56 73, 45 73 L 45 58 C 56 58, 65 52, 65 42 C 65 31, 45 31, 44 40 Z"
+                                  fill="#ffffff" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"
+                                  style="transition: fill 0.35s ease;"/>
+                        </svg>
+                        <span id="three-color-badge" class="text-[11px] font-extrabold text-amber-900 bg-amber-100 px-3 py-0.5 rounded-full border border-amber-300">
+                            Chạm để tô màu & nối
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Cột phải: Gia đình Gà (1 gà mẹ + 4 gà con = 5 con gà) -->
+                <div class="flex flex-col justify-center z-10">
+                    <div id="group-chickens" onclick="handleGroupClick('chickens')" class="family-card-3d border-3 border-orange-300 rounded-3xl p-4 cursor-pointer relative">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs font-extrabold bg-orange-100 text-orange-900 px-3 py-1 rounded-full border border-orange-300">Gia đình Gà</span>
+                            <span id="badge-chickens" class="text-xs font-extrabold bg-white/90 px-2.5 py-1 rounded-full text-slate-700 shadow-sm">Đã đếm: 0</span>
+                        </div>
+                        <div id="items-chickens" class="flex flex-wrap items-end justify-center gap-2 py-3 min-h-[150px]"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng hoàn thành -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🚂🐰🐶🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-600 mb-2">XUẤT SẮC QUÁ!</h2>
+            <p class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã đếm chính xác 3 toa tàu, tô màu chữ số 3 thật đẹp và nối đúng nhóm gia đình 3 bạn thỏ, gia đình 3 bạn chó với chữ số 3!
+            </p>
+            <button onclick="resetGame()" class="btn-3d w-full bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Chơi lại từ đầu
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {
+                        // Chuyển sang giọng trực tuyến nếu lỗi
+                    }
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            init() {
+                if (!this.synth && typeof Tone !== 'undefined') {
+                    this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                    this.synth.volume.value = -8;
+                }
+            },
+            playNote(step = 0) {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const scale = ['C5', 'E5', 'G5', 'A5', 'C6'];
+                this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+            },
+            playSuccess() {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                this.synth.triggerAttackRelease('C5', '8n', now);
+                this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+            },
+            playError() {
+                this.init();
+                if (!this.synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                this.synth.triggerAttackRelease('E3', '8n', now);
+                this.synth.triggerAttackRelease('C3', '4n', now + 0.15);
+            }
+        };
+
+        // =========================================================================
+        // 3. TRẠNG THÁI TRÒ CHƠI
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm'];
+
+        const TRAIN_CARS = [
+            { num: 1, animal: 'voi con', emoji: '🐘' },
+            { num: 2, animal: 'gà con', emoji: '🐤🐤' },
+            { num: 3, animal: 'lợn hồng', emoji: '🐷🐷🐷' }
+        ];
+
+        let state = {
+            countedTrains: [false, false, false],
+            selectedColor: '#facc15',
+            threeColored: false,
+            groups: {
+                rabbits: { name: 'gia đình Thỏ', count: 3, counted: 0, connected: false },
+                dogs: { name: 'gia đình Chó', count: 3, counted: 0, connected: false },
+                chickens: { name: 'gia đình Gà', count: 5, counted: 0, connected: false }
+            },
+            selectedGroupKey: null,
+            currentInstruction: 'Chào mừng bạn! Hãy chạm vào từng toa tàu từ 1 đến 3 để đếm số toa tàu trong bức tranh nhé!'
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY (GIA ĐÌNH THỎ, GIA ĐÌNH CHÓ, GIA ĐÌNH GÀ)
+        // =========================================================================
+        function renderTrainCars() {
+            const container = document.getElementById('train-cars-container');
+            container.innerHTML = TRAIN_CARS.map((car, idx) => {
+                const isCounted = state.countedTrains[idx];
+                const bgStyle = isCounted
+                    ? 'background: linear-gradient(145deg, #fde047, #f59e0b); border-color: #ffffff; transform: scale(1.06);'
+                    : 'background: linear-gradient(145deg, #7dd3fc, #2563eb); border-color: #bae6fd;';
+
+                return `
+                    <div onclick="handleTrainClick(${idx})" class="pop-3d flex flex-col items-center shrink-0">
+                        <div class="text-base sm:text-lg -mb-1.5 drop-shadow">${car.emoji}</div>
+                        <div style="${bgStyle}" class="w-16 h-12 sm:w-20 sm:h-14 rounded-2xl border-2 flex items-center justify-center shadow-lg relative">
+                            <span class="text-white font-extrabold text-xl sm:text-2xl drop-shadow">${car.num}</span>
+                            ${isCounted ? '<span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white text-xs font-extrabold flex items-center justify-center border border-white shadow">✓</span>' : ''}
+                        </div>
+                        <div class="flex gap-4 -mt-1">
+                            <span class="w-4 h-4 rounded-full bg-slate-800 border-2 border-yellow-300 shadow"></span>
+                            <span class="w-4 h-4 rounded-full bg-slate-800 border-2 border-yellow-300 shadow"></span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('train-count-display').textContent = state.countedTrains.filter(Boolean).length;
+        }
+
+        function getFamilyMember3DSVG(type, index, isCounted) {
+            const badge = isCounted
+                ? `<span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white text-[11px] font-extrabold flex items-center justify-center shadow border border-white">${index + 1}</span>`
+                : '';
+
+            let svg = '';
+            if (type === 'rabbits') {
+                // 3 bạn thỏ xanh nhạt 3D (thỏ cầm cà rốt, thỏ con, thỏ mẹ mặc áo đỏ)
+                const isBig = index === 2;
+                const sizeClass = isBig ? 'w-16 h-20 sm:w-20 sm:h-24' : 'w-13 h-16 sm:w-15 sm:h-18';
+                svg = `
+                    <svg class="${sizeClass}" viewBox="0 0 80 95">
+                        <defs>
+                            <radialGradient id="rbBlue3D_${index}" cx="35%" cy="30%" r="70%">
+                                <stop offset="0%" stop-color="#e0f2fe"/>
+                                <stop offset="60%" stop-color="#7dd3fc"/>
+                                <stop offset="100%" stop-color="#0284c7"/>
+                            </radialGradient>
+                        </defs>
+                        <ellipse cx="30" cy="20" rx="6" ry="17" transform="rotate(-14 30 20)" fill="url(#rbBlue3D_${index})" stroke="#0369a1" stroke-width="2"/>
+                        <ellipse cx="50" cy="20" rx="6" ry="17" transform="rotate(14 50 20)" fill="url(#rbBlue3D_${index})" stroke="#0369a1" stroke-width="2"/>
+                        <ellipse cx="40" cy="66" rx="18" ry="19" fill="url(#rbBlue3D_${index})" stroke="#0369a1" stroke-width="2"/>
+                        ${isBig ? '<rect x="24" y="54" width="32" height="18" rx="8" fill="#ef4444"/>' : ''}
+                        <circle cx="40" cy="40" r="17" fill="url(#rbBlue3D_${index})" stroke="#0369a1" stroke-width="2"/>
+                        <circle cx="34" cy="38" r="2.4" fill="#1e293b"/>
+                        <circle cx="46" cy="38" r="2.4" fill="#1e293b"/>
+                        <circle cx="40" cy="43" r="2.5" fill="#fb7185"/>
+                        ${index === 0 ? '<polygon points="48,55 66,48 56,66" fill="#f97316" stroke="#c2410c" stroke-width="1.5"/>' : ''}
+                    </svg>
+                `;
+            } else if (type === 'dogs') {
+                // 3 bạn chó vàng nâu 3D (2 chó con & 1 chó mẹ đội mũ ngủ xanh)
+                const isBig = index === 2;
+                const sizeClass = isBig ? 'w-18 h-20 sm:w-20 sm:h-24' : 'w-14 h-16 sm:w-16 sm:h-18';
+                svg = `
+                    <svg class="${sizeClass}" viewBox="0 0 85 95">
+                        <defs>
+                            <radialGradient id="dgGold3D_${index}" cx="35%" cy="30%" r="70%">
+                                <stop offset="0%" stop-color="#fef08a"/>
+                                <stop offset="60%" stop-color="#f59e0b"/>
+                                <stop offset="100%" stop-color="#b45309"/>
+                            </radialGradient>
+                        </defs>
+                        <ellipse cx="22" cy="42" rx="7" ry="14" transform="rotate(16 22 42)" fill="#92400e"/>
+                        <ellipse cx="62" cy="42" rx="7" ry="14" transform="rotate(-16 62 42)" fill="#92400e"/>
+                        <rect x="26" y="54" width="32" height="28" rx="12" fill="url(#dgGold3D_${index})" stroke="#92400e" stroke-width="2"/>
+                        <circle cx="42" cy="38" r="18" fill="url(#dgGold3D_${index})" stroke="#92400e" stroke-width="2"/>
+                        ${isBig ? '<path d="M 25 28 Q 42 8 62 28 L 72 36 L 62 40 Z" fill="#38bdf8" stroke="#0284c7" stroke-width="2"/>' : ''}
+                        <circle cx="35" cy="37" r="2.4" fill="#1e293b"/>
+                        <circle cx="49" cy="37" r="2.4" fill="#1e293b"/>
+                        <ellipse cx="42" cy="43" rx="4" ry="2.8" fill="#1e293b"/>
+                    </svg>
+                `;
+            } else if (type === 'chickens') {
+                // Gia đình Gà: index 0 là Gà mẹ nâu to, index 1..4 là 4 Gà con vàng
+                if (index === 0) {
+                    svg = `
+                        <svg class="w-20 h-22 sm:w-24 sm:h-26" viewBox="0 0 100 100">
+                            <defs>
+                                <radialGradient id="henBrown3D" cx="35%" cy="30%" r="70%">
+                                    <stop offset="0%" stop-color="#fdba74"/>
+                                    <stop offset="60%" stop-color="#c2410c"/>
+                                    <stop offset="100%" stop-color="#7c2d12"/>
+                                </radialGradient>
+                            </defs>
+                            <!-- Đuôi gà mẹ nhiều màu -->
+                            <path d="M 68 55 Q 92 35 88 60 Q 95 65 75 72 Z" fill="#16a34a"/>
+                            <path d="M 66 52 Q 86 28 82 52 Z" fill="#ef4444"/>
+                            <!-- Thân gà mẹ 3D -->
+                            <ellipse cx="48" cy="62" rx="26" ry="21" fill="url(#henBrown3D)" stroke="#7c2d12" stroke-width="2"/>
+                            <!-- Cổ và đầu -->
+                            <circle cx="28" cy="36" r="14" fill="url(#henBrown3D)" stroke="#7c2d12" stroke-width="2"/>
+                            <!-- Mào đỏ -->
+                            <path d="M 20 23 Q 25 12 31 20 Q 36 12 39 23 Z" fill="#ef4444"/>
+                            <circle cx="24" cy="34" r="2.3" fill="#1e293b"/>
+                            <polygon points="15,35 6,38 15,41" fill="#facc15"/>
+                            <!-- Chân gà -->
+                            <path d="M 42 82 V 93 M 54 82 V 93" stroke="#ea580c" stroke-width="3" stroke-linecap="round"/>
+                        </svg>
+                    `;
+                } else {
+                    svg = `
+                        <svg class="w-12 h-13 sm:w-14 sm:h-15" viewBox="0 0 70 75">
+                            <defs>
+                                <radialGradient id="chick3D_${index}" cx="35%" cy="30%" r="70%">
+                                    <stop offset="0%" stop-color="#fef9c3"/>
+                                    <stop offset="60%" stop-color="#facc15"/>
+                                    <stop offset="100%" stop-color="#ca8a04"/>
+                                </radialGradient>
+                            </defs>
+                            <circle cx="35" cy="46" r="15" fill="url(#chick3D_${index})" stroke="#a16207" stroke-width="1.8"/>
+                            <circle cx="35" cy="26" r="12" fill="url(#chick3D_${index})" stroke="#a16207" stroke-width="1.8"/>
+                            <circle cx="31" cy="24" r="2" fill="#1e293b"/>
+                            <circle cx="39" cy="24" r="2" fill="#1e293b"/>
+                            <polygon points="32,28 38,28 35,33" fill="#f97316"/>
+                            <path d="M 30 60 V 68 M 40 60 V 68" stroke="#ea580c" stroke-width="2.5" stroke-linecap="round"/>
+                        </svg>
+                    `;
+                }
+            }
+
+            return `
+                <div onclick="handleAnimalClick(event, '${type}')" class="pop-3d relative flex items-center justify-center p-0.5 rounded-2xl ${isCounted ? 'bg-white/85 ring-2 ring-amber-400' : ''}">
+                    ${svg}
+                    ${badge}
+                </div>
+            `;
+        }
+
+        // =========================================================================
+        // 5. RENDER GIAO DIỆN & CẬP NHẬT TRẠNG THÁI
+        // =========================================================================
+        function renderGroups() {
+            Object.keys(state.groups).forEach(key => {
+                const group = state.groups[key];
+                const container = document.getElementById(`items-${key}`);
+                let html = '';
+                for (let i = 0; i < group.count; i++) {
+                    html += getFamilyMember3DSVG(key, i, i < group.counted);
+                }
+                container.innerHTML = html;
+
+                const badge = document.getElementById(`badge-${key}`);
+                badge.textContent = group.counted === group.count
+                    ? `Có ${group.count} con`
+                    : `Đã đếm: ${group.counted}/${group.count}`;
+
+                const card = document.getElementById(`group-${key}`);
+                card.classList.toggle('selected-group', state.selectedGroupKey === key);
+                card.classList.toggle('connected-group', group.connected);
+            });
+
+            const connectedTotal = Object.values(state.groups).filter(g => g.connected).length;
+            document.getElementById('connected-count').textContent = connectedTotal;
+            drawConnectionLines();
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function updateStepBadges(activeStep) {
+            for (let i = 1; i <= 3; i++) {
+                const badge = document.getElementById(`step-badge-${i}`);
+                if (i <= activeStep) {
+                    badge.classList.remove('opacity-80', 'border-slate-200');
+                    badge.classList.add('border-amber-400');
+                }
+            }
+        }
+
+        function launchConfetti() {
+            const icons = ['🚂', '🐰', '🐶', '⭐', '🎉', '3️⃣'];
+            for (let i = 0; i < 28; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. LOGIC NHIỆM VỤ 1: ĐẾM SỐ TOA TÀU TRONG BỨC TRANH
+        // =========================================================================
+        function handleTrainClick(idx) {
+            if (!state.countedTrains[idx]) {
+                state.countedTrains[idx] = true;
+                const count = state.countedTrains.filter(Boolean).length;
+                SoundFX.playNote(count - 1);
+                renderTrainCars();
+
+                if (count === 3) {
+                    SoundFX.playSuccess();
+                    updateStepBadges(2);
+                    setFeedback('Hoan hô! Có tất cả 3 toa tàu trong bức tranh. Bây giờ hãy chọn màu và chạm vào chữ số 3 lớn ở giữa để tô màu nhé!');
+                } else {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[count]}. Toa số ${indexToWord(idx + 1)} chở ${TRAIN_CARS[idx].animal}.`);
+                }
+            } else {
+                SoundFX.playNote(idx);
+                VietnameseTTS.speak(`Toa số ${idx + 1} chở ${TRAIN_CARS[idx].animal}.`);
+            }
+        }
+
+        function indexToWord(n) {
+            return n === 1 ? 'một' : n === 2 ? 'hai' : 'ba';
+        }
+
+        // =========================================================================
+        // 7. LOGIC NHIỆM VỤ 2 & 3: TÔ MÀU CHỮ SỐ 3 & NỐI GIA ĐÌNH CÓ SỐ LƯỢNG LÀ 3
+        // =========================================================================
+        function selectColor(hex, btn) {
+            state.selectedColor = hex;
+            document.querySelectorAll('.color-btn').forEach(el => {
+                el.classList.remove('ring-2', 'ring-slate-900', 'scale-110');
+            });
+            btn.classList.add('ring-2', 'ring-slate-900', 'scale-110');
+            SoundFX.playNote(2);
+
+            if (state.threeColored) {
+                document.getElementById('number-three-path').setAttribute('fill', state.selectedColor);
+            }
+        }
+
+        function handleAnimalClick(event, groupKey) {
+            event.stopPropagation();
+            const group = state.groups[groupKey];
+
+            if (group.counted < group.count) {
+                group.counted++;
+                SoundFX.playNote(group.counted - 1);
+                renderGroups();
+
+                if (group.counted === group.count) {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[group.counted]}. ${group.name.charAt(0).toUpperCase() + group.name.slice(1)} có tất cả ${group.count} thành viên.`);
+                } else {
+                    VietnameseTTS.speak(NUMBER_WORDS[group.counted]);
+                }
+            } else {
+                handleGroupClick(groupKey);
+            }
+        }
+
+        function handleGroupClick(groupKey) {
+            const group = state.groups[groupKey];
+            if (group.connected) {
+                setFeedback(`${group.name.charAt(0).toUpperCase() + group.name.slice(1)} đã được nối chính xác với chữ số 3 rồi!`);
+                return;
+            }
+
+            if (group.counted < group.count) {
+                group.counted++;
+                SoundFX.playNote(group.counted - 1);
+                renderGroups();
+                if (group.counted === group.count) {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[group.counted]}. ${group.name.charAt(0).toUpperCase() + group.name.slice(1)} có ${group.count} thành viên. Nếu có số lượng là 3, hãy chạm vào chữ số 3 ở giữa để nối nhé!`);
+                } else {
+                    VietnameseTTS.speak(NUMBER_WORDS[group.counted]);
+                }
+                return;
+            }
+
+            state.selectedGroupKey = groupKey;
+            SoundFX.playNote(2);
+            renderGroups();
+            setFeedback(`Bạn đang chọn ${group.name} có ${group.count} thành viên. Hãy chạm vào chữ số 3 ở giữa để nối nhé!`);
+        }
+
+        function handleCenterThreeClick() {
+            // Nếu chưa tô màu chữ số 3 -> tô màu chữ số 3 trước
+            if (!state.threeColored) {
+                state.threeColored = true;
+                document.getElementById('number-three-path').setAttribute('fill', state.selectedColor);
+                document.getElementById('three-color-badge').textContent = 'Đã tô số 3 ✓ Chạm để nối';
+                SoundFX.playSuccess();
+                updateStepBadges(3);
+
+                if (!state.selectedGroupKey) {
+                    setFeedback('Chữ số 3 đã được tô màu thật đẹp! Bây giờ hãy chạm chọn nhóm gia đình các con vật có số lượng là 3 rồi nối với chữ số 3 nhé!');
+                    return;
+                }
+            }
+
+            if (!state.selectedGroupKey) {
+                SoundFX.playNote(1);
+                setFeedback('Hãy chạm chọn nhóm gia đình con vật có số lượng là 3 trước, sau đó chạm vào chữ số 3 này để nối nhé!');
+                return;
+            }
+
+            const key = state.selectedGroupKey;
+            const group = state.groups[key];
+
+            if (group.count === 3) {
+                group.connected = true;
+                state.selectedGroupKey = null;
+                SoundFX.playSuccess();
+                renderGroups();
+
+                const connectedTotal = Object.values(state.groups).filter(g => g.connected).length;
+                if (connectedTotal === 2) {
+                    const trainsDone = state.countedTrains.filter(Boolean).length === 3;
+                    if (trainsDone) {
+                        launchConfetti();
+                        setFeedback('Tuyệt vời! Bạn đã hoàn thành xuất sắc tất cả các yêu cầu của bài học Khám phá số 3!');
+                        setTimeout(() => {
+                            document.getElementById('victory-modal').classList.remove('hidden');
+                            document.getElementById('victory-modal').classList.add('flex');
+                        }, 650);
+                    } else {
+                        setFeedback('Bạn đã nối đúng cả 2 gia đình có 3 thành viên! Đừng quên chạm đếm đủ 3 toa tàu ở phía trên nhé.');
+                    }
+                } else {
+                    setFeedback(`Chính xác! ${group.name.charAt(0).toUpperCase() + group.name.slice(1)} có 3 thành viên nên nối với chữ số 3. Còn 1 gia đình nữa có 3 thành viên, hãy tìm tiếp nhé!`);
+                }
+            } else {
+                // Gia đình gà có 5 thành viên -> báo chưa đúng
+                SoundFX.playError();
+                const card = document.getElementById(`group-${key}`);
+                card.classList.add('wrong-shake');
+                setTimeout(() => card.classList.remove('wrong-shake'), 550);
+                state.selectedGroupKey = null;
+                renderGroups();
+                setFeedback(`Chưa đúng rồi! ${group.name.charAt(0).toUpperCase() + group.name.slice(1)} có tới ${group.count} thành viên (1 gà mẹ và 4 gà con), không phải 3. Hãy chọn gia đình có 3 thành viên nhé!`);
+            }
+        }
+
+        function drawConnectionLines() {
+            const svg = document.getElementById('connection-lines-svg');
+            const area = document.getElementById('matching-area');
+            const centerBox = document.getElementById('center-three-box');
+            if (!svg || !area || !centerBox) return;
+
+            const areaRect = area.getBoundingClientRect();
+            const centerRect = centerBox.getBoundingClientRect();
+            const targetX = centerRect.left - areaRect.left + centerRect.width / 2;
+            const targetY = centerRect.top - areaRect.top + centerRect.height / 2;
+
+            let paths = '';
+            Object.keys(state.groups).forEach(key => {
+                if (state.groups[key].connected) {
+                    const groupEl = document.getElementById(`group-${key}`);
+                    const gRect = groupEl.getBoundingClientRect();
+                    const isLeft = key === 'rabbits' || key === 'dogs';
+                    const startX = gRect.left - areaRect.left + (isLeft ? gRect.width : 0);
+                    const startY = gRect.top - areaRect.top + gRect.height / 2;
+                    const midX = (startX + targetX) / 2;
+
+                    paths += `
+                        <path d="M ${startX} ${startY} C ${midX} ${startY}, ${midX} ${targetY}, ${targetX} ${targetY}"
+                              fill="none" stroke="#10b981" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 6"/>
+                        <circle cx="${startX}" cy="${startY}" r="6" fill="#f59e0b" stroke="white" stroke-width="2"/>
+                        <circle cx="${targetX}" cy="${targetY}" r="6" fill="#ef4444" stroke="white" stroke-width="2"/>
+                    `;
+                }
+            });
+            svg.innerHTML = paths;
+        }
+
+        function resetGame() {
+            state.countedTrains = [false, false, false];
+            state.threeColored = false;
+            state.selectedGroupKey = null;
+            Object.keys(state.groups).forEach(k => {
+                state.groups[k].counted = 0;
+                state.groups[k].connected = false;
+            });
+
+            document.getElementById('number-three-path').setAttribute('fill', '#ffffff');
+            document.getElementById('three-color-badge').textContent = 'Chạm để tô màu & nối';
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderTrainCars();
+            renderGroups();
+            setFeedback('Trò chơi đã sẵn sàng! Hãy chạm vào từng toa tàu từ 1 đến 3 để đếm số toa tàu trong bức tranh nhé!');
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderTrainCars();
+            renderGroups();
+        });
+
+        window.addEventListener('resize', drawConnectionLines);
+    </script>
+</body>
+</html>
