@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Đếm Toa Tàu Và Cây Cầu 9 Khúc Gỗ</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ tròn trịa dễ đọc cho trẻ mầm non -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            font-family: 'Nunito', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            /* Nền mặt bàn xanh lá tươi sáng giống nền bàn đặt cuốn sách */
+            background: radial-gradient(circle at 50% 25%, #86EFAC 0%, #4ADE80 45%, #22C55E 100%);
+        }
+
+        /* Hiệu ứng trang giấy vở toán học */
+        .workbook-page {
+            background: #FFFDF9;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22), -8px 0 0 #E2E8F0, -14px 0 0 #CBD5E1;
+        }
+
+        /* Nút 3D thân thiện với trẻ nhỏ */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+        }
+
+        /* Hiệu ứng khói tàu bay nhẹ */
+        @keyframes smokePuff {
+            0% { transform: translate(0, 0) scale(0.7); opacity: 0.85; }
+            100% { transform: translate(-18px, -22px) scale(1.35); opacity: 0; }
+        }
+        .smoke-1 { animation: smokePuff 2.4s ease-out infinite; }
+        .smoke-2 { animation: smokePuff 2.4s ease-out infinite 1.2s; }
+
+        /* Hiệu ứng nước suối chảy nhẹ */
+        @keyframes waterRipple {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(6px); }
+        }
+        .water-wave {
+            animation: waterRipple 3s ease-in-out infinite;
+        }
+
+        /* Hiệu ứng bật nảy khi tô màu cây cầu */
+        @keyframes logPop {
+            0% { transform: scaleY(0.85); }
+            55% { transform: scaleY(1.08); }
+            100% { transform: scaleY(1); }
+        }
+        .bridge-colored-pop {
+            transform-origin: center;
+            animation: logPop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Bút sáp màu đang chọn */
+        .crayon-btn {
+            transition: transform 0.18s ease;
+        }
+        .crayon-active {
+            transform: translateY(-7px) scale(1.15);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.22);
+        }
+
+        /* Hiệu ứng lắc nhẹ khi chọn sai cây cầu */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            75% { transform: translateX(7px); }
+        }
+        .shake-error {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-between min-h-screen py-2 px-2 sm:px-4">
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- THANH CÔNG CỤ TRÊN CÙNG -->
+    <header class="relative z-20 w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+            <button onclick="resetWorkbook()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-amber-200 cursor-pointer">
+                <span class="text-xl">🔄</span>
+                <span>Làm lại trang sách</span>
+            </button>
+
+            <button onclick="toggleShuffleBridges()" id="btn-shuffle" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-sky-200 cursor-pointer">
+                <span class="text-xl">🪵</span>
+                <span id="shuffle-label">Đổi vị trí cầu</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Tiến độ hoàn thành 3 hoạt động chính trên trang sách -->
+            <div class="bg-white/95 px-4 py-2 min-h-[52px] rounded-2xl shadow-md border-2 border-amber-400 flex items-center gap-2" title="Tiến độ hoàn thành">
+                <span class="text-2xl">⭐</span>
+                <span id="progress-text" class="text-lg sm:text-xl font-black text-amber-700">0 / 3</span>
+            </div>
+
+            <!-- Nút Đổi Giọng Đọc Nam / Nữ Tiếng Việt -->
+            <button id="btn-voice-gender" onclick="toggleVoiceGender()" class="btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold rounded-2xl px-3.5 py-2.5 min-h-[52px] flex items-center gap-1.5 text-sm sm:text-base border-2 border-indigo-200 cursor-pointer" title="Đổi giọng đọc tiếng Việt Nam hoặc Nữ">
+                <span class="text-xl">🗣️</span>
+                <span id="voice-gender-label">Giọng Nam</span>
+            </button>
+
+            <!-- Bật / Tắt Âm thanh -->
+            <button id="btn-sound" onclick="toggleSound()" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-2xl w-[52px] h-[52px] flex items-center justify-center text-2xl border-2 border-emerald-200 cursor-pointer" aria-label="Bật tắt âm thanh">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- KHUNG LỜI HƯỚNG DẪN ĐỒNG BỘ GIỌNG NÓI TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ") -->
+    <div class="relative z-20 w-full max-w-4xl mb-3">
+        <div onclick="repeatSpeech()" class="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 shadow-md border-3 border-amber-500 flex items-center justify-center gap-3 cursor-pointer hover:bg-amber-50 transition" title="Chạm để nghe lại lời hướng dẫn">
+            <span class="text-2xl sm:text-3xl flex-shrink-0">📖</span>
+            <p id="instruction-banner" class="text-base sm:text-lg md:text-xl font-black text-slate-800 text-center leading-snug">
+                Hãy chạm vào từng toa tàu để đếm số toa tàu trong bức tranh, đếm số khúc gỗ trên mỗi cây cầu, rồi tô màu cây cầu có 9 khúc gỗ nhé!
+            </p>
+            <span class="text-xl text-amber-600 flex-shrink-0">🔈</span>
+        </div>
+    </div>
+
+    <!-- TRANG SÁCH: ĐẾM TOA TÀU VÀ CÂY CẦU 9 KHÚC GỖ (TRANG 12) -->
+    <main class="workbook-page relative z-10 w-full max-w-4xl rounded-r-3xl rounded-l-xl p-4 sm:p-7 border-2 border-stone-200 flex flex-col items-center">
+
+        <!-- DẢI VIỀN CAM KẺ Ô VUÔNG ĐẦU TRANG SÁCH NHƯ TRONG ẢNH -->
+        <div class="w-full h-6 rounded-t-xl mb-3 relative overflow-hidden bg-gradient-to-r from-orange-600 via-amber-600 to-orange-600 border-b-2 border-amber-300">
+            <div class="absolute inset-0 opacity-30" style="background-image: linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px); background-size: 24px 12px;"></div>
+        </div>
+
+        <!-- =================================================================
+             PHẦN 1: ĐOÀN TÀU 9 TOA CHỞ CÁC BẠN THÚ LEO ĐỒI XANH (ĐẾM SỐ TOA TÀU)
+             ================================================================= -->
+        <section class="w-full flex flex-col items-center mb-3">
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <span class="text-xs sm:text-sm font-black text-sky-900 bg-sky-100 px-3 py-1 rounded-full border border-sky-300">
+                    🚂 Hoạt động 1: Chạm vào từng toa tàu (1 đến 9) hoặc bấm đếm tự động
+                </span>
+                <div class="flex items-center gap-2">
+                    <button onclick="autoCountTrainCars()" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-xs sm:text-sm px-3.5 py-1.5 rounded-full border-2 border-sky-200 cursor-pointer">
+                        🔢 Đếm tự động 9 toa tàu
+                    </button>
+                    <span id="status-train" class="text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                        Đã đếm: 0/9 toa
+                    </span>
+                </div>
+            </div>
+
+            <!-- Tranh minh họa đoàn tàu 9 toa leo đồi -->
+            <div id="train-scene-holder" class="w-full max-w-3xl bg-gradient-to-b from-sky-50/70 to-amber-50/40 rounded-3xl p-2 border-2 border-sky-100"></div>
+        </section>
+
+        <!-- ĐƯỜNG KẺ NÉT ĐỨT NGĂN CÁCH HAI PHẦN TRANG SÁCH -->
+        <div class="w-full border-t-2 border-dashed border-orange-300 my-2"></div>
+
+        <!-- =================================================================
+             PHẦN 2: BA CÂY CẦU KHÚC GỖ QUA SUỐI (8, 7, 9 KHÚC GỖ) & TÔ MÀU CẦU 9 KHÚC
+             ================================================================= -->
+        <section class="w-full flex flex-col items-center mt-1 mb-3">
+            <!-- Thanh chọn màu bút sáp & trạng thái hoàn thành -->
+            <div class="w-full bg-amber-50/90 border-2 border-amber-200 rounded-2xl px-3 py-2 mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs sm:text-sm font-extrabold text-amber-900">🖍️ Chọn màu sáp để tô cây cầu 9 khúc gỗ:</span>
+                    <div id="crayon-palette" class="flex items-center gap-2">
+                        <button onclick="selectCrayon('#F59E0B', 'màu vàng cam')" data-color="#F59E0B" class="crayon-btn crayon-active w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-amber-500 border-3 border-white shadow cursor-pointer" title="Màu vàng cam"></button>
+                        <button onclick="selectCrayon('#D97706', 'màu nâu gỗ')" data-color="#D97706" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-amber-700 border-3 border-white shadow cursor-pointer" title="Màu nâu gỗ"></button>
+                        <button onclick="selectCrayon('#EF4444', 'màu đỏ')" data-color="#EF4444" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-red-500 border-3 border-white shadow cursor-pointer" title="Màu đỏ"></button>
+                        <button onclick="selectCrayon('#EC4899', 'màu hồng')" data-color="#EC4899" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-pink-500 border-3 border-white shadow cursor-pointer" title="Màu hồng"></button>
+                        <button onclick="selectCrayon('#22C55E', 'màu xanh lá')" data-color="#22C55E" class="crayon-btn w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-green-500 border-3 border-white shadow cursor-pointer" title="Màu xanh lá"></button>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 text-xs font-extrabold">
+                    <span id="status-bridges-count" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Đếm cầu: 0/3</span>
+                    <span id="status-bridge-color" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Tô cầu 9 khúc: Chưa xong</span>
+                </div>
+            </div>
+
+            <!-- Tranh minh họa dòng suối, 3 cây cầu gỗ và các bạn thú hai bên bờ -->
+            <div id="river-scene-holder" class="w-full max-w-3xl"></div>
+        </section>
+
+        <!-- KHUNG GỢI Ý HƯỚNG DẪN TRẺ Ở CUỐI TRANG SÁCH (Y HỆT TRONG ẢNH) -->
+        <footer class="w-full mt-1 pt-3 border-t border-stone-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-2 text-xs sm:text-sm">
+            <div class="flex flex-col sm:flex-row gap-2 sm:gap-5 items-start sm:items-center">
+                <span class="bg-stone-300 text-slate-700 font-black px-2.5 py-1 rounded-md">12</span>
+                <h2 class="text-orange-700 font-black text-sm sm:text-base whitespace-nowrap">Gợi ý<br class="hidden sm:inline"> hướng dẫn trẻ</h2>
+                <ul class="space-y-1 text-slate-700 font-bold list-disc pl-5">
+                    <li>Đếm số toa tàu trong bức tranh.</li>
+                    <li>Đếm số khúc gỗ trên mỗi cây cầu.</li>
+                    <li>Tô màu các cây cầu có 9 khúc gỗ.</li>
+                </ul>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (CÓ DỰ PHÒNG ONLINE)
+           ========================================================================= */
+        const SoundSystem = {
+            enabled: true,
+            audioCtx: null,
+            voices: [],
+            voice: null,
+            gender: 'male',
+            unlocked: false,
+            currentAudio: null,
+            lastText: "Hãy chạm vào từng toa tàu để đếm số toa tàu trong bức tranh, đếm số khúc gỗ trên mỗi cây cầu, rồi tô màu cây cầu có 9 khúc gỗ nhé!",
+
+            init() {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx && !this.audioCtx) {
+                    this.audioCtx = new AudioCtx();
+                }
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+
+                const label = document.getElementById('voice-gender-label');
+                if (label) label.textContent = this.gender === 'male' ? 'Giọng Nam' : 'Giọng Nữ';
+
+                const unlockHandler = () => {
+                    if (!this.unlocked) {
+                        this.unlocked = true;
+                        this.resume();
+                        if ('speechSynthesis' in window && window.speechSynthesis.getVoices().length > 0) {
+                            const allVoices = window.speechSynthesis.getVoices();
+                            this.voices = allVoices.filter(v =>
+                                v.lang.toLowerCase().startsWith('vi') ||
+                                v.name.toLowerCase().includes('vietnam') ||
+                                v.name.toLowerCase().includes('tiếng việt')
+                            );
+                            this.selectBestVoice();
+                        }
+                    }
+                    document.removeEventListener('pointerdown', unlockHandler);
+                    document.removeEventListener('touchstart', unlockHandler);
+                };
+                document.addEventListener('pointerdown', unlockHandler, { once: true });
+                document.addEventListener('touchstart', unlockHandler, { once: true });
+            },
+
+            selectBestVoice() {
+                if (!this.voices || this.voices.length === 0) {
+                    this.voice = null;
+                    return;
+                }
+                if (this.gender === 'male') {
+                    this.voice = this.voices.find(v => /nam|minh|an|male/i.test(v.name)) || this.voices[0];
+                } else {
+                    this.voice = this.voices.find(v => /hoaimy|linh|mai|nu|female|google/i.test(v.name)) || this.voices[0];
+                }
+            },
+
+            resume() {
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            splitTextChunks(text) {
+                const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+                const chunks = [];
+                parts.forEach(p => {
+                    const clean = p.trim();
+                    if (!clean) return;
+                    if (clean.length <= 140) {
+                        chunks.push(clean);
+                    } else {
+                        clean.split(/[,;]/).forEach(sub => {
+                            if (sub.trim()) chunks.push(sub.trim());
+                        });
+                    }
+                });
+                return chunks;
+            },
+
+            // Tự động phát âm thanh giọng đọc tiếng Việt Nam chuẩn từ dịch vụ giọng nói trực tuyến nếu thiết bị chưa cài gói vi-VN cục bộ
+            playVietnameseOnlineTTS(text) {
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+                const chunks = this.splitTextChunks(text);
+                let idx = 0;
+
+                const playNext = () => {
+                    if (!this.enabled || idx >= chunks.length) return;
+                    const q = encodeURIComponent(chunks[idx]);
+                    const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${q}`;
+                    const audio = new Audio(url);
+                    audio.playbackRate = this.gender === 'male' ? 0.96 : 1.02;
+                    this.currentAudio = audio;
+                    idx++;
+                    audio.onended = playNext;
+                    audio.onerror = () => {
+                        this.fallbackLocalSpeech(text);
+                    };
+                    audio.play().catch(() => {
+                        this.fallbackLocalSpeech(text);
+                    });
+                };
+                playNext();
+            },
+
+            fallbackLocalSpeech(text) {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'vi-VN';
+                if (this.voice) u.voice = this.voice;
+                u.rate = 0.92;
+                u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                window._currentUtterance = u;
+                window.speechSynthesis.speak(u);
+            },
+
+            speak(text, updateBanner = true) {
+                this.lastText = text;
+                if (updateBanner) {
+                    const banner = document.getElementById('instruction-banner');
+                    if (banner) banner.textContent = text;
+                }
+                if (!this.enabled) return;
+
+                try {
+                    if ('speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    }
+
+                    // Kiểm tra đúng giọng tiếng Việt (vi-VN) cục bộ trên thiết bị
+                    if (this.voice) {
+                        if (this.currentAudio) {
+                            this.currentAudio.pause();
+                            this.currentAudio = null;
+                        }
+                        if (window.speechSynthesis.paused) {
+                            window.speechSynthesis.resume();
+                        }
+                        const u = new SpeechSynthesisUtterance(text);
+                        u.lang = 'vi-VN';
+                        u.voice = this.voice;
+                        u.rate = 0.92;
+                        u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                        u.volume = 1.0;
+                        window._currentUtterance = u;
+                        window.speechSynthesis.speak(u);
+                    } else {
+                        // Thiết bị chưa cài sẵn gói giọng đọc tiếng Việt cục bộ -> Tự động phát giọng tiếng Việt Nam chuẩn trực tuyến
+                        this.playVietnameseOnlineTTS(text);
+                    }
+                } catch (e) {
+                    this.playVietnameseOnlineTTS(text);
+                }
+            },
+
+            playTone(freq, duration = 0.2, type = 'sine') {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.28, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + duration);
+            },
+
+            playCountNote(step) {
+                const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50, 1174.66];
+                this.playTone(scale[(step - 1) % scale.length], 0.25, 'triangle');
+            },
+
+            playSuccess() {
+                [523.25, 659.25, 783.99].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.3, 'triangle'), i * 95);
+                });
+            },
+
+            playWin() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.38, 'sine'), i * 110);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. DỮ LIỆU ĐOÀN TÀU 9 TOA & 3 CÂY CẦU KHÚC GỖ (8, 7, 9 KHÚC GỖ)
+           ========================================================================= */
+        const NUMBER_WORDS = ["", "Một", "Hai", "Ba", "Bốn", "Năm", "Sáu", "Bảy", "Tám", "Chín"];
+
+        const TRAIN_CARS_INFO = [
+            { num: 1, animal: "1 bạn voi con", emoji: "🐘" },
+            { num: 2, animal: "2 bạn gà con", emoji: "🐥" },
+            { num: 3, animal: "3 bạn thỏ hồng", emoji: "🐰" },
+            { num: 4, animal: "4 bạn ếch xanh", emoji: "🐸" },
+            { num: 5, animal: "5 bạn sư tử con", emoji: "🦁" },
+            { num: 6, animal: "6 bạn cừu trắng", emoji: "🐑" },
+            { num: 7, animal: "7 bạn hà mã", emoji: "🦛" },
+            { num: 8, animal: "8 bạn hươu cao cổ", emoji: "🦒" },
+            { num: 9, animal: "9 bạn lợn hồng", emoji: "🐷" }
+        ];
+
+        // 3 Cây cầu bắc qua suối giống hệt trong hình ảnh (Trên: 8 khúc, Giữa: 7 khúc, Dưới: 9 khúc)
+        const BRIDGES_BASE = [
+            {
+                id: 'bridge-8',
+                logCount: 8,
+                isTargetNine: false,
+                leftCharacter: 'pig-family',
+                rightCharacter: 'pig-hat',
+                desc: 'Cây cầu phía trên có 8 khúc gỗ'
+            },
+            {
+                id: 'bridge-7',
+                logCount: 7,
+                isTargetNine: false,
+                leftCharacter: 'cow-running',
+                rightCharacter: 'cow-crying',
+                desc: 'Cây cầu ở giữa có 7 khúc gỗ'
+            },
+            {
+                id: 'bridge-9',
+                logCount: 9,
+                isTargetNine: true,
+                leftCharacter: 'bunny-blue',
+                rightCharacter: 'bunny-red',
+                desc: 'Cây cầu phía dưới có 9 khúc gỗ'
+            }
+        ];
+
+        /* =========================================================================
+           3. TRẠNG THÁI TRÒ CHƠI (GAME STATE)
+           ========================================================================= */
+        const State = {
+            selectedColor: '#F59E0B',
+            countedTrainCars: new Set(),  // Các toa tàu (1..9) đã được đếm
+            countedBridges: new Set(),    // Các cây cầu đã được chạm đếm khúc gỗ
+            bridge9Colored: false,        // Cây cầu 9 khúc gỗ đã được tô màu
+            bridge9ColorHex: null,
+            autoCounting: false,
+            autoTimer: null,
+            shuffledBridges: false,
+            bridgesOrder: [...BRIDGES_BASE]
+        };
+
+        window.onload = function () {
+            SoundSystem.init();
+            setupConfetti();
+            renderTrainScene();
+            renderRiverScene();
+            updateUI();
+        };
+
+        function toggleSound() {
+            SoundSystem.enabled = !SoundSystem.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (SoundSystem.enabled) {
+                btn.textContent = '🔊';
+                btn.classList.replace('bg-slate-400', 'bg-emerald-600');
+                SoundSystem.speak("Âm thanh tiếng Việt đã được bật!", false);
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.replace('bg-emerald-600', 'bg-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                if (SoundSystem.currentAudio) SoundSystem.currentAudio.pause();
+            }
+        }
+
+        function toggleVoiceGender() {
+            SoundSystem.gender = SoundSystem.gender === 'female' ? 'male' : 'female';
+            SoundSystem.selectBestVoice();
+            const label = document.getElementById('voice-gender-label');
+            if (SoundSystem.gender === 'male') {
+                label.textContent = 'Giọng Nam';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nam tiếng Việt!", false);
+            } else {
+                label.textContent = 'Giọng Nữ';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nữ tiếng Việt!", false);
+            }
+        }
+
+        function repeatSpeech() {
+            SoundSystem.speak(SoundSystem.lastText, false);
+        }
+
+        function selectCrayon(hex, name) {
+            State.selectedColor = hex;
+            SoundSystem.playTone(580, 0.14);
+            document.querySelectorAll('.crayon-btn').forEach(btn => {
+                btn.classList.toggle('crayon-active', btn.dataset.color === hex);
+            });
+            SoundSystem.speak(`Đã chọn bút sáp ${name}! Hãy đếm kỹ từng cây cầu rồi chạm tô màu cây cầu có 9 khúc gỗ nhé!`);
+        }
+
+        function toggleShuffleBridges() {
+            State.shuffledBridges = !State.shuffledBridges;
+            SoundSystem.playTone(500, 0.16);
+            if (State.shuffledBridges) {
+                State.bridgesOrder = [...BRIDGES_BASE].sort(() => Math.random() - 0.5);
+                document.getElementById('shuffle-label').textContent = "Về vị trí như sách";
+                SoundSystem.speak("Đã đổi vị trí ba cây cầu! Hãy đếm lại số khúc gỗ trên mỗi cây cầu để tìm cây cầu có 9 khúc gỗ nhé!");
+            } else {
+                State.bridgesOrder = [...BRIDGES_BASE];
+                document.getElementById('shuffle-label').textContent = "Đổi vị trí cầu";
+                SoundSystem.speak("Đã sắp xếp ba cây cầu đúng như trong trang sách!");
+            }
+            State.bridge9Colored = false;
+            State.bridge9ColorHex = null;
+            State.countedBridges.clear();
+            renderRiverScene();
+            updateUI();
+        }
+
+        function resetWorkbook() {
+            if (State.autoTimer) clearTimeout(State.autoTimer);
+            State.autoCounting = false;
+            State.countedTrainCars.clear();
+            State.countedBridges.clear();
+            State.bridge9Colored = false;
+            State.bridge9ColorHex = null;
+
+            renderTrainScene();
+            renderRiverScene();
+            updateUI();
+            SoundSystem.playTone(520, 0.16);
+            SoundSystem.speak("Trang sách đã sẵn sàng! Hãy đếm số toa tàu trong bức tranh, đếm số khúc gỗ trên mỗi cây cầu, rồi tô màu cây cầu có 9 khúc gỗ nhé!");
+        }
+
+        /* =========================================================================
+           4. VẼ TRANH ĐOÀN TÀU 9 TOA LEO ĐỒI XANH (MÔ PHỎNG SÁT TRANG 12)
+           ========================================================================= */
+        function renderTrainScene() {
+            const holder = document.getElementById('train-scene-holder');
+
+            // Tọa độ từng toa tàu leo dốc từ trái lên phải theo đường cong ngọn đồi
+            const carPositions = [
+                { x: 142, y: 142, rot: -4 },
+                { x: 196, y: 136, rot: -10 },
+                { x: 248, y: 123, rot: -18 },
+                { x: 298, y: 103, rot: -23 },
+                { x: 346, y: 80,  rot: -23 },
+                { x: 396, y: 60,  rot: -16 },
+                { x: 448, y: 48,  rot: -8 },
+                { x: 502, y: 44,  rot: 0 },
+                { x: 556, y: 47,  rot: 6 }
+            ];
+
+            let carsSvg = '';
+            TRAIN_CARS_INFO.forEach((car, idx) => {
+                const pos = carPositions[idx];
+                const isCounted = State.countedTrainCars.has(car.num);
+                const carFill = isCounted ? '#38BDF8' : '#7DD3FC';
+                const strokeCol = isCounted ? '#E11D48' : '#0369A1';
+
+                carsSvg += `
+                    <g transform="translate(${pos.x}, ${pos.y}) rotate(${pos.rot})" onclick="handleTrainCarClick(${car.num})" class="cursor-pointer">
+                        <!-- Khớp nối giữa các toa -->
+                        <line x1="-28" y1="6" x2="-22" y2="6" stroke="#334155" stroke-width="3"/>
+                        <!-- Nhân vật thú ngồi trong toa tàu -->
+                        <text x="0" y="-12" text-anchor="middle" font-size="18">${car.emoji}</text>
+                        <!-- Thân toa tàu xanh dương -->
+                        <rect x="-23" y="-8" width="46" height="22" rx="4" fill="${carFill}" stroke="${strokeCol}" stroke-width="${isCounted ? '2.8' : '2'}"/>
+                        <!-- Bánh xe vàng -->
+                        <circle cx="-13" cy="16" r="5" fill="#FACC15" stroke="#854D0E" stroke-width="1.5"/>
+                        <circle cx="13" cy="16" r="5" fill="#FACC15" stroke="#854D0E" stroke-width="1.5"/>
+                        <!-- Chữ số thứ tự toa tàu 1..9 -->
+                        <text x="0" y="5" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="900" fill="${isCounted ? '#BE123C' : '#0F172A'}">
+                            ${car.num}
+                        </text>
+                        ${isCounted ? `<circle cx="18" cy="-12" r="6" fill="#22C55E" stroke="#FFFFFF" stroke-width="1.5"/>` : ''}
+                    </g>
+                `;
+            });
+
+            holder.innerHTML = `
+                <svg viewBox="0 0 640 190" class="w-full h-auto overflow-visible">
+                    <!-- Ngọn núi mờ phía xa -->
+                    <path d="M130 145 Q175 35 220 90 Q255 60 295 140 Z" fill="#CBD5E1" opacity="0.45"/>
+                    <!-- Ngọn đồi xanh & ruộng bậc thang vàng cam bên dưới -->
+                    <path d="M10 155 Q190 155 310 100 Q440 42 620 68 Q610 155 460 175 Q240 185 10 165 Z" fill="#84CC16"/>
+                    <path d="M210 165 Q360 115 585 95 Q565 152 440 172 Q295 182 210 165 Z" fill="#EAB308" opacity="0.7"/>
+                    <path d="M260 172 Q390 132 565 118 Q545 158 435 174 Z" fill="#F97316" opacity="0.55"/>
+
+                    <!-- Đường ray tàu uốn lượn theo sườn đồi -->
+                    <path d="M25 158 L145 158 Q255 145 360 92 Q455 52 605 64" fill="none" stroke="#78350F" stroke-width="4" stroke-dasharray="4,4"/>
+
+                    <!-- ĐẦU TÀU HỎA ĐỎ VÀNG -->
+                    <g transform="translate(88, 140)" onclick="autoCountTrainCars()" class="cursor-pointer">
+                        <!-- Khói tàu -->
+                        <circle cx="-16" cy="-34" r="7" fill="#E2E8F0" class="smoke-1"/>
+                        <circle cx="-8" cy="-42" r="9" fill="#CBD5E1" class="smoke-2"/>
+                        <!-- Ống khói & đầu máy đỏ -->
+                        <rect x="-22" y="-26" width="8" height="16" fill="#EF4444" stroke="#7F1D1D" stroke-width="1.8"/>
+                        <rect x="-30" y="-12" width="32" height="24" rx="5" fill="#DC2626" stroke="#7F1D1D" stroke-width="2"/>
+                        <!-- Khoang lái màu vàng -->
+                        <rect x="2" y="-22" width="24" height="34" rx="3" fill="#FACC15" stroke="#854D0E" stroke-width="2"/>
+                        <rect x="6" y="-17" width="14" height="12" rx="2" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.5"/>
+                        <!-- Bánh xe đầu tàu -->
+                        <circle cx="-20" cy="15" r="6" fill="#FACC15" stroke="#7F1D1D" stroke-width="2"/>
+                        <circle cx="-4" cy="15" r="6" fill="#FACC15" stroke="#7F1D1D" stroke-width="2"/>
+                        <circle cx="14" cy="15" r="7" fill="#EF4444" stroke="#7F1D1D" stroke-width="2"/>
+                    </g>
+
+                    <!-- 9 TOA TÀU CHỞ CÁC BẠN THÚ -->
+                    ${carsSvg}
+                </svg>
+            `;
+        }
+
+        function handleTrainCarClick(carNum) {
+            const info = TRAIN_CARS_INFO[carNum - 1];
+            State.countedTrainCars.add(carNum);
+            SoundSystem.playCountNote(carNum);
+            renderTrainScene();
+            updateUI();
+
+            if (State.countedTrainCars.size === 9) {
+                SoundSystem.playSuccess();
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak(`Toa số ${carNum} chở ${info.animal}! Tuyệt vời! Đã đếm đủ tất cả 9 toa tàu trong bức tranh rồi!`);
+                }
+            } else {
+                SoundSystem.speak(`Toa số ${carNum} chở ${info.animal}!`);
+            }
+        }
+
+        function autoCountTrainCars() {
+            if (State.autoCounting) return;
+            State.autoCounting = true;
+            State.countedTrainCars.clear();
+            renderTrainScene();
+            SoundSystem.speak("Cùng đếm số toa tàu từ 1 đến 9 nhé!");
+
+            let step = 1;
+            const runStep = () => {
+                if (!State.autoCounting || step > 9) {
+                    State.autoCounting = false;
+                    if (step > 9) {
+                        SoundSystem.playSuccess();
+                        updateUI();
+                        if (!checkAllCompleted()) {
+                            SoundSystem.speak("Đoàn tàu có tất cả 9 toa tàu! Bây giờ hãy đếm số khúc gỗ trên mỗi cây cầu phía dưới nhé!");
+                        }
+                    }
+                    return;
+                }
+                State.countedTrainCars.add(step);
+                SoundSystem.playCountNote(step);
+                renderTrainScene();
+                updateUI();
+                SoundSystem.speak(NUMBER_WORDS[step], false);
+                step++;
+                State.autoTimer = setTimeout(runStep, 850);
+            };
+
+            State.autoTimer = setTimeout(runStep, 1300);
+        }
+
+        /* =========================================================================
+           5. VẼ TRANH DÒNG SUỐI, 3 CÂY CẦU KHÚC GỖ & CÁC BẠN THÚ HAI BÊN BỜ
+           ========================================================================= */
+        function renderRiverScene() {
+            const holder = document.getElementById('river-scene-holder');
+
+            // Tọa độ Y của 3 cây cầu trên dòng suối
+            const rowYPositions = [22, 145, 268];
+
+            let bridgesSvg = '';
+            State.bridgesOrder.forEach((bridge, rowIdx) => {
+                const y = rowYPositions[rowIdx];
+                const isColored = bridge.isTargetNine && State.bridge9Colored;
+                const logFill = isColored ? State.bridge9ColorHex : '#F8FAFC';
+                const logStroke = isColored ? '#78350F' : '#1E293B';
+
+                // Tính chiều rộng từng khúc gỗ để 3 cây cầu bắc vừa vặn ngang qua lòng suối (x từ 165 đến 475)
+                const bridgeStartX = 166;
+                const bridgeTotalW = 308;
+                const logW = bridgeTotalW / bridge.logCount;
+
+                let logsHtml = '';
+                for (let i = 0; i < bridge.logCount; i++) {
+                    const lx = bridgeStartX + i * logW;
+                    const cx = lx + logW / 2;
+                    logsHtml += `
+                        <g>
+                            <!-- Thân khúc gỗ thẳng đứng -->
+                            <rect x="${lx.toFixed(1)}" y="${y}" width="${(logW - 1).toFixed(1)}" height="78" rx="4"
+                                  fill="${logFill}" stroke="${logStroke}" stroke-width="2"/>
+                            <!-- Vết khía vân gỗ nhẹ trên thân -->
+                            <line x1="${(lx + logW * 0.35).toFixed(1)}" y1="${y + 12}" x2="${(lx + logW * 0.35).toFixed(1)}" y2="${y + 34}" stroke="#94A3B8" stroke-width="1.3" stroke-linecap="round"/>
+                            <line x1="${(lx + logW * 0.65).toFixed(1)}" y1="${y + 42}" x2="${(lx + logW * 0.65).toFixed(1)}" y2="${y + 64}" stroke="#94A3B8" stroke-width="1.3" stroke-linecap="round"/>
+                            <!-- Đầu cắt tròn khúc gỗ với vòng đồng tâm ở phía dưới -->
+                            <ellipse cx="${cx.toFixed(1)}" cy="${y + 82}" rx="${(logW * 0.46).toFixed(1)}" ry="11"
+                                     fill="${isColored ? '#FDE68A' : '#FFFFFF'}" stroke="${logStroke}" stroke-width="2"/>
+                            <ellipse cx="${cx.toFixed(1)}" cy="${y + 82}" rx="${(logW * 0.28).toFixed(1)}" ry="6.5"
+                                     fill="none" stroke="#64748B" stroke-width="1.3"/>
+                            <circle cx="${cx.toFixed(1)}" cy="${y + 82}" r="2" fill="#475569"/>
+                        </g>
+                    `;
+                }
+
+                const isCounted = State.countedBridges.has(bridge.id);
+
+                bridgesSvg += `
+                    <g id="svg-${bridge.id}" onclick="handleBridgeClick('${bridge.id}')" class="cursor-pointer ${isColored ? 'bridge-colored-pop' : ''}">
+                        <!-- Vùng bấm mở rộng -->
+                        <rect x="160" y="${y - 4}" width="320" height="102" fill="transparent"/>
+                        ${logsHtml}
+                        <!-- Nhãn hiển thị số khúc gỗ sau khi đã đếm -->
+                        ${isCounted ? `
+                            <g transform="translate(320, ${y + 38})">
+                                <rect x="-54" y="-15" width="108" height="30" rx="15" fill="${isColored ? '#16A34A' : '#0284C7'}" stroke="#FFFFFF" stroke-width="2.5"/>
+                                <text x="0" y="1" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="900" fill="#FFFFFF">
+                                    ${bridge.logCount} khúc gỗ ${isColored ? '✓' : ''}
+                                </text>
+                            </g>
+                        ` : ''}
+                    </g>
+                `;
+            });
+
+            holder.innerHTML = `
+                <svg viewBox="0 0 640 375" class="w-full h-auto rounded-3xl overflow-hidden shadow-inner border-2 border-emerald-200">
+                    <!-- Hai bờ cỏ xanh mướt bên trái và bên phải -->
+                    <rect x="0" y="0" width="185" height="375" fill="#A3E635"/>
+                    <rect x="455" y="0" width="185" height="375" fill="#A3E635"/>
+                    <!-- Đường mòn đất vàng nhạt dẫn ra 3 cây cầu -->
+                    <rect x="35" y="45" width="140" height="45" rx="20" fill="#FEF08A" opacity="0.7"/>
+                    <rect x="35" y="168" width="140" height="45" rx="20" fill="#FEF08A" opacity="0.7"/>
+                    <rect x="35" y="290" width="140" height="45" rx="20" fill="#FEF08A" opacity="0.7"/>
+                    <rect x="465" y="45" width="140" height="45" rx="20" fill="#FEF08A" opacity="0.7"/>
+                    <rect x="465" y="168" width="140" height="45" rx="20" fill="#FEF08A" opacity="0.7"/>
+                    <rect x="465" y="290" width="140" height="45" rx="20" fill="#FEF08A" opacity="0.7"/>
+
+                    <!-- Dòng suối xanh mát chảy ở giữa -->
+                    <path d="M175 0 Q168 185 178 375 L465 375 Q455 185 462 0 Z" fill="#7DD3FC"/>
+                    <!-- Gợn sóng nước suối -->
+                    <g stroke="#E0F2FE" stroke-width="3" stroke-linecap="round" fill="none" class="water-wave">
+                        <path d="M230 120 Q260 114 290 120"/>
+                        <path d="M350 126 Q385 120 415 126"/>
+                        <path d="M245 245 Q280 239 315 245"/>
+                        <path d="M345 252 Q380 246 410 252"/>
+                    </g>
+
+                    <!-- NHÂN VẬT BÊN BỜ TRÁI (LỢN MẸ & LỢN CON, BÒ SỮA CHẠY, THỎ XANH) -->
+                    <!-- 1. Lợn mẹ áo kẻ & lợn con (Trên trái) -->
+                    <g transform="translate(88, 62)">
+                        <circle cx="0" cy="-14" r="17" fill="#FBCFE8" stroke="#9D174D" stroke-width="2"/>
+                        <ellipse cx="-12" cy="-28" rx="5" ry="9" transform="rotate(-25 -12 -28)" fill="#F9A8D4" stroke="#9D174D" stroke-width="1.8"/>
+                        <ellipse cx="12" cy="-28" rx="5" ry="9" transform="rotate(25 12 -28)" fill="#F9A8D4" stroke="#9D174D" stroke-width="1.8"/>
+                        <ellipse cx="0" cy="-11" rx="7" ry="5" fill="#F472B6"/>
+                        <circle cx="-6" cy="-17" r="2" fill="#1E293B"/><circle cx="6" cy="-17" r="2" fill="#1E293B"/>
+                        <rect x="-13" y="3" width="26" height="22" rx="6" fill="#FACC15" stroke="#0284C7" stroke-width="2"/>
+                        <line x1="-12" y1="11" x2="12" y2="11" stroke="#0284C7" stroke-width="2.5"/>
+                        <line x1="-12" y1="18" x2="12" y2="18" stroke="#0284C7" stroke-width="2.5"/>
+                        <!-- Lợn con nhỏ bên cạnh -->
+                        <circle cx="-24" cy="14" r="10" fill="#FBCFE8" stroke="#9D174D" stroke-width="1.8"/>
+                        <rect x="-31" y="23" width="14" height="12" rx="4" fill="#F472B6"/>
+                    </g>
+
+                    <!-- 2. Bạn Bò sữa áo kẻ hồng (Giữa trái) -->
+                    <g transform="translate(88, 185)">
+                        <circle cx="0" cy="-14" r="17" fill="#FFFFFF" stroke="#475569" stroke-width="2"/>
+                        <ellipse cx="0" cy="-8" rx="11" ry="7" fill="#FDA4AF"/>
+                        <path d="M-8 -30 L-12 -38 M8 -30 L12 -38" stroke="#FACC15" stroke-width="3.5" stroke-linecap="round"/>
+                        <circle cx="-6" cy="-18" r="2" fill="#1E293B"/><circle cx="6" cy="-18" r="2" fill="#1E293B"/>
+                        <rect x="-13" y="3" width="26" height="22" rx="6" fill="#F472B6" stroke="#9D174D" stroke-width="2"/>
+                        <line x1="-12" y1="11" x2="12" y2="11" stroke="#FFFFFF" stroke-width="2.5"/>
+                        <line x1="-12" y1="18" x2="12" y2="18" stroke="#FFFFFF" stroke-width="2.5"/>
+                    </g>
+
+                    <!-- 3. Bạn Thỏ xanh mặc váy đỏ cầm hoa vàng (Dưới trái) -->
+                    <g transform="translate(88, 308)">
+                        <ellipse cx="-6" cy="-34" rx="4.5" ry="14" fill="#BAE6FD" stroke="#0284C7" stroke-width="1.8"/>
+                        <ellipse cx="6" cy="-34" rx="4.5" ry="14" fill="#BAE6FD" stroke="#0284C7" stroke-width="1.8"/>
+                        <circle cx="0" cy="-12" r="15" fill="#BAE6FD" stroke="#0284C7" stroke-width="2"/>
+                        <circle cx="-5" cy="-14" r="2" fill="#1E293B"/><circle cx="5" cy="-14" r="2" fill="#1E293B"/>
+                        <path d="M-12 3 L12 3 L16 26 L-16 26 Z" fill="#E11D48" stroke="#881337" stroke-width="2"/>
+                        <circle cx="20" cy="12" r="6" fill="#FACC15"/>
+                    </g>
+
+                    <!-- NHÂN VẬT BÊN BỜ PHẢI (LỢN ĐỘI MŨ VÀNG, BÒ ÁO VÀNG, THỎ TRẮNG VÁY ĐỎ) -->
+                    <!-- 1. Lợn đội mũ vàng áo xanh (Trên phải) -->
+                    <g transform="translate(552, 62)">
+                        <circle cx="0" cy="-12" r="18" fill="#FBCFE8" stroke="#9D174D" stroke-width="2"/>
+                        <path d="M-16 -22 Q0 -38 16 -22 Z" fill="#FACC15" stroke="#A16207" stroke-width="2"/>
+                        <ellipse cx="0" cy="-9" rx="8" ry="5.5" fill="#F472B6"/>
+                        <circle cx="-6" cy="-15" r="2" fill="#1E293B"/><circle cx="6" cy="-15" r="2" fill="#1E293B"/>
+                        <rect x="-15" y="6" width="30" height="24" rx="8" fill="#7DD3FC" stroke="#0369A1" stroke-width="2"/>
+                    </g>
+
+                    <!-- 2. Bò sữa áo vàng (Giữa phải) -->
+                    <g transform="translate(552, 185)">
+                        <circle cx="0" cy="-12" r="19" fill="#FFFFFF" stroke="#475569" stroke-width="2"/>
+                        <path d="M-16 -24 Q0 -36 16 -24 Z" fill="#BAE6FD" stroke="#0284C7" stroke-width="1.8"/>
+                        <ellipse cx="0" cy="-6" rx="12" ry="7.5" fill="#FDA4AF"/>
+                        <rect x="-15" y="7" width="30" height="24" rx="7" fill="#FACC15" stroke="#A16207" stroke-width="2"/>
+                    </g>
+
+                    <!-- 3. Thỏ trắng đội khăn & mặc váy đỏ chấm bi (Dưới phải - sang cầu 9 khúc gỗ) -->
+                    <g transform="translate(552, 308)">
+                        <ellipse cx="8" cy="-32" rx="14" ry="5" transform="rotate(-18 8 -32)" fill="#FFFFFF" stroke="#475569" stroke-width="1.8"/>
+                        <circle cx="0" cy="-12" r="16" fill="#FFFFFF" stroke="#475569" stroke-width="2"/>
+                        <path d="M-15 -14 Q0 -28 15 -14 L12 -4 L-12 -4 Z" fill="#DC2626"/>
+                        <circle cx="-6" cy="-12" r="2" fill="#1E293B"/><circle cx="4" cy="-12" r="2" fill="#1E293B"/>
+                        <path d="M-13 4 L13 4 L19 30 L-19 30 Z" fill="#DC2626" stroke="#7F1D1D" stroke-width="2"/>
+                        <circle cx="-5" cy="14" r="2" fill="#FFFFFF"/><circle cx="6" cy="18" r="2" fill="#FFFFFF"/><circle cx="-4" cy="24" r="2" fill="#FFFFFF"/>
+                    </g>
+
+                    <!-- BA CÂY CẦU KHÚC GỖ BẮC QUA SUỐI -->
+                    ${bridgesSvg}
+                </svg>
+            `;
+        }
+
+        /* =========================================================================
+           6. XỬ LÝ TƯƠNG TÁC: ĐẾM KHÚC GỖ MỖI CÂY CẦU & TÔ MÀU CẦU 9 KHÚC GỖ
+           ========================================================================= */
+        function handleBridgeClick(bridgeId) {
+            const bridge = State.bridgesOrder.find(b => b.id === bridgeId);
+            if (!bridge) return;
+
+            // Đánh dấu cây cầu này đã được chạm để đếm số khúc gỗ
+            const wasCountedBefore = State.countedBridges.has(bridge.id);
+            State.countedBridges.add(bridge.id);
+
+            if (bridge.isTargetNine) {
+                // Cây cầu có đúng 9 khúc gỗ -> Tô màu bằng màu bút sáp đang chọn!
+                State.bridge9Colored = true;
+                State.bridge9ColorHex = State.selectedColor;
+                SoundSystem.playSuccess();
+                renderRiverScene();
+                updateUI();
+
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak(`Chính xác! Cây cầu này có một, hai, ba, bốn, năm, sáu, bảy, tám, chín khúc gỗ! Cây cầu 9 khúc gỗ đã được tô màu thật đẹp!`);
+                }
+            } else {
+                // Cây cầu có 8 khúc gỗ hoặc 7 khúc gỗ -> Đếm rõ số khúc gỗ và nhắc tìm cầu 9 khúc gỗ
+                SoundSystem.playTone(320, 0.24);
+                renderRiverScene();
+                updateUI();
+
+                const svgEl = document.getElementById(`svg-${bridge.id}`);
+                if (svgEl) {
+                    svgEl.classList.remove('shake-error');
+                    void svgEl.offsetWidth;
+                    svgEl.classList.add('shake-error');
+                }
+
+                if (bridge.logCount === 8) {
+                    SoundSystem.speak("Cây cầu này có 8 khúc gỗ, chưa đủ 9 khúc gỗ! Hãy đếm và tô màu cây cầu có 9 khúc gỗ nhé!");
+                } else {
+                    SoundSystem.speak("Cây cầu này chỉ có 7 khúc gỗ, chưa đủ 9 khúc gỗ! Hãy tìm cây cầu có 9 khúc gỗ để tô màu nhé!");
+                }
+            }
+        }
+
+        /* =========================================================================
+           7. CẬP NHẬT TIẾN ĐỘ & CHÚC MỪNG HOÀN THÀNH TRANG SÁCH
+           ========================================================================= */
+        function updateUI() {
+            const trainDone = State.countedTrainCars.size === 9;
+            const bridgesCountDone = State.countedBridges.size === 3;
+            const colorDone = State.bridge9Colored;
+
+            const stepsCompleted = (trainDone ? 1 : 0) + (bridgesCountDone ? 1 : 0) + (colorDone ? 1 : 0);
+            document.getElementById('progress-text').textContent = `${stepsCompleted} / 3`;
+
+            const trainBadge = document.getElementById('status-train');
+            trainBadge.textContent = trainDone ? "Đã đếm: 9/9 toa ✓" : `Đã đếm: ${State.countedTrainCars.size}/9 toa`;
+            trainBadge.className = trainDone
+                ? "text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                : "text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+
+            const bridgeCountBadge = document.getElementById('status-bridges-count');
+            bridgeCountBadge.textContent = bridgesCountDone ? "Đếm cầu: 3/3 ✓" : `Đếm cầu: ${State.countedBridges.size}/3`;
+            bridgeCountBadge.className = bridgesCountDone
+                ? "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                : "px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+
+            const colorBadge = document.getElementById('status-bridge-color');
+            colorBadge.textContent = colorDone ? "Tô cầu 9 khúc: Đã xong ✓" : "Tô cầu 9 khúc: Chưa xong";
+            colorBadge.className = colorDone
+                ? "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                : "px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+        }
+
+        function checkAllCompleted() {
+            const allDone = (State.countedTrainCars.size === 9) && (State.countedBridges.size === 3) && State.bridge9Colored;
+            if (allDone) {
+                SoundSystem.playWin();
+                fireConfetti(95);
+                SoundSystem.speak("Hoan hô! Trang sách số 12 đã hoàn thành xuất sắc! Cả 9 toa tàu đều đã được đếm đúng và cây cầu có 9 khúc gỗ cũng được tô màu thật rực rỡ!");
+            }
+            return allDone;
+        }
+
+        /* =========================================================================
+           8. HIỆU ỨNG PHÁO GIẤY CHÚC MỪNG
+           ========================================================================= */
+        let particles = [];
+        let animId = null;
+
+        function setupConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function fireConfetti(count = 85) {
+            const canvas = document.getElementById('confetti-canvas');
+            const colors = ['#F43F5E', '#FACC15', '#22C55E', '#3B82F6', '#F97316', '#A855F7'];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: canvas.width * (0.2 + Math.random() * 0.6),
+                    y: canvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 13 - 3,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+            if (!animId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rot += p.vRot;
+                p.alpha -= 0.013;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateConfetti);
+            } else {
+                animId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
