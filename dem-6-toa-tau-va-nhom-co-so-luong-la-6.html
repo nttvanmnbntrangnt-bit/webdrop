@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Đếm Trên Đối Tượng Trong Phạm Vi Từ 6 - 10 (Trang 9)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ tròn trịa dễ đọc cho trẻ mầm non -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            font-family: 'Nunito', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            /* Nền mặt bàn xanh lá tươi sáng giống nền bàn đặt cuốn sách */
+            background: radial-gradient(circle at 50% 25%, #86EFAC 0%, #4ADE80 45%, #22C55E 100%);
+        }
+
+        /* Hiệu ứng trang giấy vở toán học */
+        .workbook-page {
+            background: #FFFDF9;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22), -8px 0 0 #E2E8F0, -14px 0 0 #CBD5E1;
+        }
+
+        /* Nút 3D thân thiện với trẻ nhỏ */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+        }
+
+        /* Hiệu ứng khói tàu bay nhẹ */
+        @keyframes smokePuff {
+            0% { transform: translate(0, 0) scale(0.7); opacity: 0.85; }
+            100% { transform: translate(-18px, -22px) scale(1.35); opacity: 0; }
+        }
+        .smoke-1 { animation: smokePuff 2.4s ease-out infinite; }
+        .smoke-2 { animation: smokePuff 2.4s ease-out infinite 1.2s; }
+
+        /* Hiệu ứng nét khoanh tròn tay xuất hiện mượt mà */
+        @keyframes drawCircle {
+            0% { stroke-dashoffset: 800; opacity: 0.2; }
+            100% { stroke-dashoffset: 0; opacity: 1; }
+        }
+        .circle-hand-drawn {
+            stroke-dasharray: 800;
+            stroke-dashoffset: 0;
+            animation: drawCircle 0.65s ease-out forwards;
+        }
+
+        /* Thẻ nhóm đồ vật */
+        .group-card {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+        }
+        .group-card:hover {
+            transform: scale(1.03);
+        }
+        .group-card:active {
+            transform: scale(0.96);
+        }
+        .selected-ring {
+            box-shadow: 0 0 0 5px #FACC15, 0 10px 24px rgba(250, 204, 21, 0.55) !important;
+        }
+
+        /* Hiệu ứng lắc nhẹ khi chọn chưa đúng */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            75% { transform: translateX(7px); }
+        }
+        .shake-error {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-between min-h-screen py-2 px-2 sm:px-4">
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- THANH CÔNG CỤ TRÊN CÙNG -->
+    <header class="relative z-20 w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+            <button onclick="resetWorkbook()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-amber-200 cursor-pointer">
+                <span class="text-xl">🔄</span>
+                <span>Làm lại trang sách</span>
+            </button>
+
+            <button onclick="toggleShuffleGroups()" id="btn-shuffle" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-sky-200 cursor-pointer">
+                <span class="text-xl">🍊</span>
+                <span id="shuffle-label">Đổi vị trí các nhóm</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Tiến độ hoàn thành 4 bước trên trang sách -->
+            <div class="bg-white/95 px-4 py-2 min-h-[52px] rounded-2xl shadow-md border-2 border-amber-400 flex items-center gap-2" title="Tiến độ hoàn thành">
+                <span class="text-2xl">⭐</span>
+                <span id="progress-text" class="text-lg sm:text-xl font-black text-amber-700">0 / 4</span>
+            </div>
+
+            <!-- Nút Đổi Giọng Đọc Nam / Nữ Tiếng Việt -->
+            <button id="btn-voice-gender" onclick="toggleVoiceGender()" class="btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold rounded-2xl px-3.5 py-2.5 min-h-[52px] flex items-center gap-1.5 text-sm sm:text-base border-2 border-indigo-200 cursor-pointer" title="Đổi giọng đọc tiếng Việt Nam hoặc Nữ">
+                <span class="text-xl">🗣️</span>
+                <span id="voice-gender-label">Giọng Nam</span>
+            </button>
+
+            <!-- Bật / Tắt Âm thanh -->
+            <button id="btn-sound" onclick="toggleSound()" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-2xl w-[52px] h-[52px] flex items-center justify-center text-2xl border-2 border-emerald-200 cursor-pointer" aria-label="Bật tắt âm thanh">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- KHUNG LỜI HƯỚNG DẪN ĐỒNG BỘ GIỌNG NÓI TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ") -->
+    <div class="relative z-20 w-full max-w-4xl mb-3">
+        <div onclick="repeatSpeech()" class="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 shadow-md border-3 border-amber-500 flex items-center justify-center gap-3 cursor-pointer hover:bg-amber-50 transition" title="Chạm để nghe lại lời hướng dẫn">
+            <span class="text-2xl sm:text-3xl flex-shrink-0">📖</span>
+            <p id="instruction-banner" class="text-base sm:text-lg md:text-xl font-black text-slate-800 text-center leading-snug">
+                Hãy đếm số toa tàu trong bức tranh, khoanh vào nhóm quả, li kem, cốc nước cam có số lượng là 6, rồi nối nhóm quả có số lượng là 6 với nhóm li kem, cốc nước cam có số lượng là 6 nhé!
+            </p>
+            <span class="text-xl text-amber-600 flex-shrink-0">🔈</span>
+        </div>
+    </div>
+
+    <!-- TRANG SÁCH: ĐẾM TRÊN ĐỐI TƯỢNG TRONG PHẠM VI TỪ 6 - 10 (TRANG 9) -->
+    <main id="workbook-container" class="workbook-page relative z-10 w-full max-w-4xl rounded-r-3xl rounded-l-xl p-4 sm:p-7 border-2 border-stone-200 flex flex-col items-center">
+
+        <!-- Lớp SVG Vẽ Đường Nối Giữa Hai Nhóm Có Số Lượng Là 6 -->
+        <svg id="lines-layer" class="absolute inset-0 w-full h-full pointer-events-none z-20"></svg>
+
+        <!-- DẢI VIỀN CAM KẺ Ô VUÔNG & KHUNG MÂY TIÊU ĐỀ NHƯ TRONG ẢNH -->
+        <div class="w-full mb-3 relative">
+            <div class="w-full h-10 sm:h-12 rounded-t-xl bg-gradient-to-r from-orange-600 via-amber-600 to-orange-600 relative overflow-hidden">
+                <div class="absolute inset-0 opacity-30" style="background-image: linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px); background-size: 24px 12px;"></div>
+            </div>
+            <!-- Khung tiêu đề mây trắng chữ nâu đỏ -->
+            <div class="mx-auto -mt-6 sm:-mt-7 relative z-10 max-w-lg bg-[#FFFDF9] border-4 border-amber-300 rounded-[32px] px-5 py-2 shadow-sm text-center">
+                <h1 class="text-base sm:text-xl md:text-2xl font-black text-red-900 leading-tight">
+                    Đếm trên đối tượng<br>trong phạm vi từ 6 – 10<br>và đếm theo khả năng
+                </h1>
+            </div>
+        </div>
+
+        <!-- =================================================================
+             PHẦN 1: ĐOÀN TÀU 6 TOA CHỞ CÁC BẠN THÚ LEO ĐỒI XANH (ĐẾM SỐ TOA TÀU)
+             ================================================================= -->
+        <section class="w-full flex flex-col items-center mb-3">
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <span class="text-xs sm:text-sm font-black text-sky-900 bg-sky-100 px-3 py-1 rounded-full border border-sky-300">
+                    🚂 Hoạt động 1: Chạm vào từng toa tàu (1 đến 6) hoặc bấm đếm tự động
+                </span>
+                <div class="flex items-center gap-2">
+                    <button onclick="autoCountTrainCars()" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-xs sm:text-sm px-3.5 py-1.5 rounded-full border-2 border-sky-200 cursor-pointer">
+                        🔢 Đếm tự động 6 toa tàu
+                    </button>
+                    <span id="status-train" class="text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                        Đã đếm: 0/6 toa
+                    </span>
+                </div>
+            </div>
+
+            <!-- Tranh minh họa đoàn tàu 6 toa leo đồi xanh -->
+            <div id="train-scene-holder" class="w-full max-w-3xl bg-gradient-to-b from-pink-50/40 to-lime-50/40 rounded-3xl p-2 border-2 border-amber-100"></div>
+        </section>
+
+        <!-- ĐƯỜNG KẺ NÉT ĐỨT NGĂN CÁCH HAI PHẦN TRANG SÁCH -->
+        <div class="w-full border-t-2 border-dashed border-orange-300 my-2"></div>
+
+        <!-- =================================================================
+             PHẦN 2: KHOANH NHÓM CÓ SỐ LƯỢNG LÀ 6 & NỐI HAI NHÓM SỐ LƯỢNG LÀ 6
+             ================================================================= -->
+        <section class="w-full flex flex-col items-center mt-1 mb-3">
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+                <span class="text-xs sm:text-sm font-black text-amber-900 bg-amber-100 px-3 py-1 rounded-full border border-amber-300">
+                    🎯 Hoạt động 2 & 3: Khoanh nhóm có số lượng là 6 và nối hai nhóm số lượng 6 với nhau
+                </span>
+                <div class="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
+                    <span id="status-circled" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Khoanh nhóm 6: 0/2</span>
+                    <span id="status-connected" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Nối hai nhóm 6: Chưa xong</span>
+                </div>
+            </div>
+
+            <!-- Lưới 4 nhóm (2x2 giống hệt trang 9 trong sách: 6 quả cam, 5 li kem, 5 quả cherry, 6 cốc nước cam) -->
+            <div id="groups-grid" class="w-full max-w-3xl grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 justify-items-center py-1">
+                <!-- Render bằng JavaScript -->
+            </div>
+        </section>
+
+        <!-- KHUNG GỢI Ý HƯỚNG DẪN TRẺ Ở CUỐI TRANG SÁCH (Y HỆT TRONG ẢNH) -->
+        <footer class="w-full mt-1 pt-3 border-t border-stone-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-2 text-xs sm:text-sm">
+            <div class="flex flex-col sm:flex-row gap-2 sm:gap-5 items-start sm:items-center">
+                <h2 class="text-orange-700 font-black text-sm sm:text-base whitespace-nowrap">Gợi ý<br class="hidden sm:inline"> hướng dẫn trẻ</h2>
+                <ul class="space-y-1 text-slate-700 font-bold list-disc pl-5">
+                    <li>Đếm số toa tàu trong bức tranh.</li>
+                    <li>Khoanh vào nhóm quả, li kem, cốc nước cam có số lượng là 6.</li>
+                    <li>Nối nhóm quả có số lượng là 6 với nhóm li kem, cốc nước cam có số lượng là 6.</li>
+                </ul>
+            </div>
+            <span class="bg-stone-300 text-slate-700 font-black px-2.5 py-1 rounded-md self-end">9</span>
+        </footer>
+    </main>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (CÓ DỰ PHÒNG ONLINE)
+           ========================================================================= */
+        const SoundSystem = {
+            enabled: true,
+            audioCtx: null,
+            voices: [],
+            voice: null,
+            gender: 'male',
+            unlocked: false,
+            currentAudio: null,
+            lastText: "Hãy đếm số toa tàu trong bức tranh, khoanh vào nhóm quả, li kem, cốc nước cam có số lượng là 6, rồi nối nhóm quả có số lượng là 6 với nhóm li kem, cốc nước cam có số lượng là 6 nhé!",
+
+            init() {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx && !this.audioCtx) {
+                    this.audioCtx = new AudioCtx();
+                }
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+
+                const label = document.getElementById('voice-gender-label');
+                if (label) label.textContent = this.gender === 'male' ? 'Giọng Nam' : 'Giọng Nữ';
+
+                const unlockHandler = () => {
+                    if (!this.unlocked) {
+                        this.unlocked = true;
+                        this.resume();
+                        if ('speechSynthesis' in window && window.speechSynthesis.getVoices().length > 0) {
+                            const allVoices = window.speechSynthesis.getVoices();
+                            this.voices = allVoices.filter(v =>
+                                v.lang.toLowerCase().startsWith('vi') ||
+                                v.name.toLowerCase().includes('vietnam') ||
+                                v.name.toLowerCase().includes('tiếng việt')
+                            );
+                            this.selectBestVoice();
+                        }
+                    }
+                    document.removeEventListener('pointerdown', unlockHandler);
+                    document.removeEventListener('touchstart', unlockHandler);
+                };
+                document.addEventListener('pointerdown', unlockHandler, { once: true });
+                document.addEventListener('touchstart', unlockHandler, { once: true });
+            },
+
+            selectBestVoice() {
+                if (!this.voices || this.voices.length === 0) {
+                    this.voice = null;
+                    return;
+                }
+                if (this.gender === 'male') {
+                    this.voice = this.voices.find(v => /nam|minh|an|male/i.test(v.name)) || this.voices[0];
+                } else {
+                    this.voice = this.voices.find(v => /hoaimy|linh|mai|nu|female|google/i.test(v.name)) || this.voices[0];
+                }
+            },
+
+            resume() {
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            splitTextChunks(text) {
+                const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+                const chunks = [];
+                parts.forEach(p => {
+                    const clean = p.trim();
+                    if (!clean) return;
+                    if (clean.length <= 140) {
+                        chunks.push(clean);
+                    } else {
+                        clean.split(/[,;]/).forEach(sub => {
+                            if (sub.trim()) chunks.push(sub.trim());
+                        });
+                    }
+                });
+                return chunks;
+            },
+
+            // Tự động phát âm thanh giọng đọc tiếng Việt Nam chuẩn từ dịch vụ giọng nói trực tuyến nếu thiết bị chưa cài sẵn gói vi-VN cục bộ
+            playVietnameseOnlineTTS(text) {
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+                const chunks = this.splitTextChunks(text);
+                let idx = 0;
+
+                const playNext = () => {
+                    if (!this.enabled || idx >= chunks.length) return;
+                    const q = encodeURIComponent(chunks[idx]);
+                    const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${q}`;
+                    const audio = new Audio(url);
+                    audio.playbackRate = this.gender === 'male' ? 0.96 : 1.02;
+                    this.currentAudio = audio;
+                    idx++;
+                    audio.onended = playNext;
+                    audio.onerror = () => {
+                        this.fallbackLocalSpeech(text);
+                    };
+                    audio.play().catch(() => {
+                        this.fallbackLocalSpeech(text);
+                    });
+                };
+                playNext();
+            },
+
+            fallbackLocalSpeech(text) {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'vi-VN';
+                if (this.voice) u.voice = this.voice;
+                u.rate = 0.92;
+                u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                window._currentUtterance = u;
+                window.speechSynthesis.speak(u);
+            },
+
+            speak(text, updateBanner = true) {
+                this.lastText = text;
+                if (updateBanner) {
+                    const banner = document.getElementById('instruction-banner');
+                    if (banner) banner.textContent = text;
+                }
+                if (!this.enabled) return;
+
+                try {
+                    if ('speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    }
+
+                    // Kiểm tra đúng giọng tiếng Việt (vi-VN) cục bộ trên thiết bị
+                    if (this.voice) {
+                        if (this.currentAudio) {
+                            this.currentAudio.pause();
+                            this.currentAudio = null;
+                        }
+                        if (window.speechSynthesis.paused) {
+                            window.speechSynthesis.resume();
+                        }
+                        const u = new SpeechSynthesisUtterance(text);
+                        u.lang = 'vi-VN';
+                        u.voice = this.voice;
+                        u.rate = 0.92;
+                        u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                        u.volume = 1.0;
+                        window._currentUtterance = u;
+                        window.speechSynthesis.speak(u);
+                    } else {
+                        // Thiết bị chưa cài sẵn gói giọng đọc tiếng Việt cục bộ -> Tự động phát giọng tiếng Việt Nam chuẩn trực tuyến
+                        this.playVietnameseOnlineTTS(text);
+                    }
+                } catch (e) {
+                    this.playVietnameseOnlineTTS(text);
+                }
+            },
+
+            playTone(freq, duration = 0.2, type = 'sine') {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.28, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + duration);
+            },
+
+            playCountNote(step) {
+                const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00];
+                this.playTone(scale[(step - 1) % scale.length], 0.24, 'triangle');
+            },
+
+            playSuccess() {
+                [523.25, 659.25, 783.99].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.3, 'triangle'), i * 95);
+                });
+            },
+
+            playWin() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.38, 'sine'), i * 110);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. DỮ LIỆU ĐOÀN TÀU 6 TOA & 4 NHÓM ĐỐI TƯỢNG (6 CAM, 5 LI KEM, 5 CHERRY, 6 NƯỚC CAM)
+           ========================================================================= */
+        const NUMBER_WORDS = ["", "Một", "Hai", "Ba", "Bốn", "Năm", "Sáu"];
+
+        const TRAIN_CARS_6 = [
+            { num: 1, animal: "1 bạn voi con", emoji: "🐘" },
+            { num: 2, animal: "2 bạn gà con", emoji: "🐥" },
+            { num: 3, animal: "3 bạn thỏ hồng", emoji: "🐰" },
+            { num: 4, animal: "4 bạn ếch xanh", emoji: "🐸" },
+            { num: 5, animal: "5 bạn sư tử con", emoji: "🦁" },
+            { num: 6, animal: "6 bạn mèo trắng", emoji: "🐱" }
+        ];
+
+        const GROUPS_BASE = [
+            {
+                id: 'group-oranges-6',
+                category: 'fruit',
+                count: 6,
+                isTargetSix: true,
+                title: 'Nhóm 6 quả cam',
+                countSpeech: 'Nhóm quả cam: Một, hai, ba, bốn, năm, sáu! Có tất cả 6 quả cam!',
+                svg: createOranges6SVG()
+            },
+            {
+                id: 'group-icecream-5',
+                category: 'drink',
+                count: 5,
+                isTargetSix: false,
+                title: 'Nhóm 5 li kem',
+                countSpeech: 'Nhóm li kem: Một, hai, ba, bốn, năm! Chỉ có 5 li kem thôi!',
+                svg: createIceCream5SVG()
+            },
+            {
+                id: 'group-cherries-5',
+                category: 'fruit',
+                count: 5,
+                isTargetSix: false,
+                title: 'Nhóm 5 quả anh đào',
+                countSpeech: 'Nhóm quả anh đào: Một, hai, ba, bốn, năm! Chỉ có 5 quả thôi!',
+                svg: createCherries5SVG()
+            },
+            {
+                id: 'group-juice-6',
+                category: 'drink',
+                count: 6,
+                isTargetSix: true,
+                title: 'Nhóm 6 cốc nước cam',
+                countSpeech: 'Nhóm cốc nước cam: Một, hai, ba, bốn, năm, sáu! Có tất cả 6 cốc nước cam!',
+                svg: createOrangeJuice6SVG()
+            }
+        ];
+
+        function createOranges6SVG() {
+            // 6 quả cam vàng cam xếp 2 hàng (3 trên, 3 dưới) y hệt trang 9
+            const positions = [
+                { x: 52, y: 40 }, { x: 110, y: 38 }, { x: 168, y: 40 },
+                { x: 52, y: 96 }, { x: 110, y: 98 }, { x: 168, y: 92 }
+            ];
+            let items = '';
+            positions.forEach(p => {
+                items += `
+                    <g transform="translate(${p.x}, ${p.y})">
+                        <!-- Lá xanh & cuống -->
+                        <path d="M0 -18 Q8 -28 18 -24 Q12 -15 0 -18 Z" fill="#22C55E" stroke="#15803D" stroke-width="1.5"/>
+                        <line x1="0" y1="-15" x2="0" y2="-21" stroke="#78350F" stroke-width="2" stroke-linecap="round"/>
+                        <!-- Quả cam tròn -->
+                        <circle cx="0" cy="0" r="19" fill="#F59E0B" stroke="#B45309" stroke-width="2"/>
+                        <ellipse cx="-6" cy="-6" rx="4" ry="7" transform="rotate(-25 -6 -6)" fill="#FDE047" opacity="0.65"/>
+                        <circle cx="6" cy="6" r="1" fill="#B45309"/><circle cx="10" cy="2" r="1" fill="#B45309"/><circle cx="4" cy="10" r="1" fill="#B45309"/>
+                    </g>
+                `;
+            });
+            return `<svg viewBox="0 0 220 135" class="w-48 h-28 sm:w-56 sm:h-32 pointer-events-none">${items}</svg>`;
+        }
+
+        function createIceCream5SVG() {
+            // 5 li kem dâu gắn quả cherry đỏ xếp 2 hàng (3 trên, 2 dưới) y hệt trang 9
+            const positions = [
+                { x: 52, y: 38 }, { x: 110, y: 38 }, { x: 168, y: 38 },
+                { x: 78, y: 96 }, { x: 142, y: 96 }
+            ];
+            let items = '';
+            positions.forEach(p => {
+                items += `
+                    <g transform="translate(${p.x}, ${p.y})">
+                        <!-- Viên kem hồng -->
+                        <path d="M-15 -4 C-16 -18, 16 -18, 15 -4 Z" fill="#FBCFE8" stroke="#DB2777" stroke-width="1.6"/>
+                        <!-- Quả cherry đỏ & cuống xanh trên đỉnh kem -->
+                        <path d="M0 -17 Q3 -25 8 -26" fill="none" stroke="#16A34A" stroke-width="1.8" stroke-linecap="round"/>
+                        <circle cx="0" cy="-16" r="4.5" fill="#DC2626"/>
+                        <!-- Ly thủy tinh chân cao -->
+                        <path d="M-17 -4 L17 -4 L6 12 L-6 12 Z" fill="#BAE6FD" fill-opacity="0.75" stroke="#0284C7" stroke-width="1.6" stroke-linejoin="round"/>
+                        <line x1="0" y1="12" x2="0" y2="21" stroke="#0284C7" stroke-width="2.5"/>
+                        <ellipse cx="0" cy="22" rx="10" ry="3" fill="#7DD3FC" stroke="#0284C7" stroke-width="1.5"/>
+                    </g>
+                `;
+            });
+            return `<svg viewBox="0 0 220 135" class="w-48 h-28 sm:w-56 sm:h-32 pointer-events-none">${items}</svg>`;
+        }
+
+        function createCherries5SVG() {
+            // 5 quả cherry đỏ cuống xanh dài xếp 2 hàng (3 trên, 2 dưới) y hệt trang 9
+            const positions = [
+                { x: 54, y: 44 }, { x: 108, y: 44 }, { x: 162, y: 42 },
+                { x: 78, y: 102 }, { x: 142, y: 98 }
+            ];
+            let items = '';
+            positions.forEach(p => {
+                items += `
+                    <g transform="translate(${p.x}, ${p.y})">
+                        <!-- Cuống xanh dài -->
+                        <path d="M0 -10 Q-6 -24 -2 -32" fill="none" stroke="#65A30D" stroke-width="2.5" stroke-linecap="round"/>
+                        <!-- Quả cherry đỏ thẫm -->
+                        <circle cx="0" cy="0" r="13" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.8"/>
+                        <ellipse cx="-4" cy="-4" rx="2.5" ry="4" transform="rotate(-25 -4 -4)" fill="#FCA5A5" opacity="0.7"/>
+                    </g>
+                `;
+            });
+            return `<svg viewBox="0 0 220 135" class="w-48 h-28 sm:w-56 sm:h-32 pointer-events-none">${items}</svg>`;
+        }
+
+        function createOrangeJuice6SVG() {
+            // 6 cốc nước cam vàng có ống hút xếp 2 hàng so le (3 trên, 3 dưới) y hệt trang 9
+            const positions = [
+                { x: 46, y: 42 }, { x: 100, y: 42 }, { x: 154, y: 42 },
+                { x: 66, y: 98 }, { x: 120, y: 98 }, { x: 174, y: 98 }
+            ];
+            let items = '';
+            positions.forEach(p => {
+                items += `
+                    <g transform="translate(${p.x}, ${p.y})">
+                        <!-- Ống hút cong -->
+                        <path d="M-4 6 L-6 -20 L-14 -16" fill="none" stroke="#64748B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <!-- Nước cam vàng bên trong -->
+                        <path d="M-11 -4 L11 -4 L9 20 L-9 20 Z" fill="#FACC15"/>
+                        <!-- Thành cốc thủy tinh -->
+                        <path d="M-12 -12 L12 -12 L10 21 L-10 21 Z" fill="none" stroke="#0284C7" stroke-width="2" stroke-linejoin="round"/>
+                        <ellipse cx="0" cy="-12" rx="12" ry="3" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.6"/>
+                    </g>
+                `;
+            });
+            return `<svg viewBox="0 0 220 135" class="w-48 h-28 sm:w-56 sm:h-32 pointer-events-none">${items}</svg>`;
+        }
+
+        /* =========================================================================
+           3. TRẠNG THÁI TRÒ CHƠI (GAME STATE)
+           ========================================================================= */
+        const State = {
+            countedTrainCars: new Set(),    // Các toa tàu (1..6) đã đếm
+            circledGroups: new Set(),       // Các nhóm số lượng 6 đã khoanh tròn ('group-oranges-6', 'group-juice-6')
+            twoSixGroupsConnected: false,   // Đã nối nhóm 6 quả cam với nhóm 6 cốc nước cam
+            selectedForConnect: null,       // ID nhóm số 6 đang chọn để nối
+            autoCounting: false,
+            autoTimer: null,
+            shuffled: false,
+            groups: [...GROUPS_BASE]
+        };
+
+        window.onload = function () {
+            SoundSystem.init();
+            setupConfetti();
+            renderTrainScene();
+            renderGroupsGrid();
+            updateUI();
+            window.addEventListener('resize', redrawConnectionLine);
+        };
+
+        function toggleSound() {
+            SoundSystem.enabled = !SoundSystem.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (SoundSystem.enabled) {
+                btn.textContent = '🔊';
+                btn.classList.replace('bg-slate-400', 'bg-emerald-600');
+                SoundSystem.speak("Âm thanh tiếng Việt đã được bật!", false);
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.replace('bg-emerald-600', 'bg-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                if (SoundSystem.currentAudio) SoundSystem.currentAudio.pause();
+            }
+        }
+
+        function toggleVoiceGender() {
+            SoundSystem.gender = SoundSystem.gender === 'female' ? 'male' : 'female';
+            SoundSystem.selectBestVoice();
+            const label = document.getElementById('voice-gender-label');
+            if (SoundSystem.gender === 'male') {
+                label.textContent = 'Giọng Nam';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nam tiếng Việt!", false);
+            } else {
+                label.textContent = 'Giọng Nữ';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nữ tiếng Việt!", false);
+            }
+        }
+
+        function repeatSpeech() {
+            SoundSystem.speak(SoundSystem.lastText, false);
+        }
+
+        function toggleShuffleGroups() {
+            State.shuffled = !State.shuffled;
+            SoundSystem.playTone(500, 0.16);
+            if (State.shuffled) {
+                State.groups = [...GROUPS_BASE].sort(() => Math.random() - 0.5);
+                document.getElementById('shuffle-label').textContent = "Về vị trí như sách";
+                SoundSystem.speak("Đã đổi vị trí các nhóm! Hãy đếm thật kỹ để tìm nhóm quả và nhóm nước uống có số lượng là 6 nhé!");
+            } else {
+                State.groups = [...GROUPS_BASE];
+                document.getElementById('shuffle-label').textContent = "Đổi vị trí các nhóm";
+                SoundSystem.speak("Đã sắp xếp các nhóm đúng như trong trang sách!");
+            }
+            State.circledGroups.clear();
+            State.twoSixGroupsConnected = false;
+            State.selectedForConnect = null;
+            renderGroupsGrid();
+            redrawConnectionLine();
+            updateUI();
+        }
+
+        function resetWorkbook() {
+            if (State.autoTimer) clearTimeout(State.autoTimer);
+            State.autoCounting = false;
+            State.countedTrainCars.clear();
+            State.circledGroups.clear();
+            State.twoSixGroupsConnected = false;
+            State.selectedForConnect = null;
+
+            renderTrainScene();
+            renderGroupsGrid();
+            redrawConnectionLine();
+            updateUI();
+            SoundSystem.playTone(520, 0.16);
+            SoundSystem.speak("Trang sách đã sẵn sàng! Hãy đếm số toa tàu trong bức tranh, khoanh vào nhóm quả, li kem, cốc nước cam có số lượng là 6, rồi nối nhóm quả có số lượng là 6 với nhóm li kem, cốc nước cam có số lượng là 6 nhé!");
+        }
+
+        /* =========================================================================
+           4. VẼ TRANH ĐOÀN TÀU 6 TOA LEO ĐỒI XANH (MÔ PHỎNG SÁT TRANG 9)
+           ========================================================================= */
+        function renderTrainScene() {
+            const holder = document.getElementById('train-scene-holder');
+
+            // 6 toa tàu nối đuôi nhau leo dốc nhẹ trên thảm cỏ xanh như trong trang 9
+            const carPositions = [
+                { x: 168, y: 128, rot: -2 },
+                { x: 235, y: 124, rot: -6 },
+                { x: 302, y: 116, rot: -10 },
+                { x: 368, y: 104, rot: -14 },
+                { x: 433, y: 89,  rot: -16 },
+                { x: 498, y: 73,  rot: -14 }
+            ];
+
+            let carsSvg = '';
+            TRAIN_CARS_6.forEach((car, idx) => {
+                const pos = carPositions[idx];
+                const isCounted = State.countedTrainCars.has(car.num);
+                const carFill = isCounted ? '#38BDF8' : '#60A5FA';
+                const strokeCol = isCounted ? '#E11D48' : '#1E3A8A';
+
+                carsSvg += `
+                    <g transform="translate(${pos.x}, ${pos.y}) rotate(${pos.rot})" onclick="handleTrainCarClick(${car.num})" class="cursor-pointer">
+                        <line x1="-34" y1="6" x2="-27" y2="6" stroke="#334155" stroke-width="3"/>
+                        <text x="0" y="-14" text-anchor="middle" font-size="20">${car.emoji}</text>
+                        <rect x="-28" y="-9" width="56" height="25" rx="5" fill="${carFill}" stroke="${strokeCol}" stroke-width="${isCounted ? '2.8' : '2'}"/>
+                        <circle cx="-15" cy="18" r="6" fill="#FACC15" stroke="#854D0E" stroke-width="1.6"/>
+                        <circle cx="15" cy="18" r="6" fill="#FACC15" stroke="#854D0E" stroke-width="1.6"/>
+                        <text x="0" y="5" text-anchor="middle" dominant-baseline="central" font-size="16" font-weight="900" fill="${isCounted ? '#BE123C' : '#FFFFFF'}">
+                            ${car.num}
+                        </text>
+                        ${isCounted ? `<circle cx="22" cy="-14" r="6.5" fill="#22C55E" stroke="#FFFFFF" stroke-width="1.5"/>` : ''}
+                    </g>
+                `;
+            });
+
+            holder.innerHTML = `
+                <svg viewBox="0 0 620 175" class="w-full h-auto overflow-visible">
+                    <!-- Hàng cây tán hồng & xanh mờ phía sau sườn đồi như trong sách -->
+                    <g opacity="0.6">
+                        <circle cx="290" cy="70" r="22" fill="#F9A8D4"/>
+                        <circle cx="325" cy="65" r="24" fill="#F472B6"/>
+                        <circle cx="385" cy="56" r="22" fill="#A3E635"/>
+                        <circle cx="420" cy="50" r="25" fill="#84CC16"/>
+                    </g>
+
+                    <!-- Ngọn đồi cỏ xanh -->
+                    <path d="M22 145 Q230 135 585 68 L585 135 Q320 165 22 158 Z" fill="#84CC16"/>
+                    <!-- Đường ray tàu -->
+                    <path d="M35 148 L175 148 Q340 132 545 84" fill="none" stroke="#78350F" stroke-width="4" stroke-dasharray="5,4"/>
+
+                    <!-- ĐẦU TÀU HỎA ĐỎ VÀNG -->
+                    <g transform="translate(105, 128)" onclick="autoCountTrainCars()" class="cursor-pointer">
+                        <circle cx="-16" cy="-34" r="7" fill="#E2E8F0" class="smoke-1"/>
+                        <circle cx="-8" cy="-42" r="9" fill="#CBD5E1" class="smoke-2"/>
+                        <rect x="-22" y="-26" width="8" height="16" fill="#EF4444" stroke="#7F1D1D" stroke-width="1.8"/>
+                        <rect x="-30" y="-12" width="32" height="24" rx="5" fill="#DC2626" stroke="#7F1D1D" stroke-width="2"/>
+                        <rect x="2" y="-22" width="24" height="34" rx="3" fill="#FACC15" stroke="#854D0E" stroke-width="2"/>
+                        <rect x="6" y="-17" width="14" height="12" rx="2" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.5"/>
+                        <circle cx="-20" cy="17" r="6" fill="#FACC15" stroke="#7F1D1D" stroke-width="2"/>
+                        <circle cx="-4" cy="17" r="6" fill="#FACC15" stroke="#7F1D1D" stroke-width="2"/>
+                        <circle cx="14" cy="17" r="7.5" fill="#EF4444" stroke="#7F1D1D" stroke-width="2"/>
+                    </g>
+
+                    <!-- 6 TOA TÀU -->
+                    ${carsSvg}
+                </svg>
+            `;
+        }
+
+        function handleTrainCarClick(carNum) {
+            const info = TRAIN_CARS_6[carNum - 1];
+            State.countedTrainCars.add(carNum);
+            SoundSystem.playCountNote(carNum);
+            renderTrainScene();
+            updateUI();
+
+            if (State.countedTrainCars.size === 6) {
+                SoundSystem.playSuccess();
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak(`Toa số ${carNum} chở ${info.animal}! Tuyệt vời! Đã đếm đủ tất cả 6 toa tàu trong bức tranh rồi!`);
+                }
+            } else {
+                SoundSystem.speak(`Toa số ${carNum} chở ${info.animal}!`);
+            }
+        }
+
+        function autoCountTrainCars() {
+            if (State.autoCounting) return;
+            State.autoCounting = true;
+            State.countedTrainCars.clear();
+            renderTrainScene();
+            SoundSystem.speak("Cùng đếm số toa tàu từ 1 đến 6 nhé!");
+
+            let step = 1;
+            const runStep = () => {
+                if (!State.autoCounting || step > 6) {
+                    State.autoCounting = false;
+                    if (step > 6) {
+                        SoundSystem.playSuccess();
+                        updateUI();
+                        if (!checkAllCompleted()) {
+                            SoundSystem.speak("Đoàn tàu có tất cả 6 toa tàu! Bây giờ hãy khoanh vào nhóm quả, li kem, cốc nước cam có số lượng là 6 nhé!");
+                        }
+                    }
+                    return;
+                }
+                State.countedTrainCars.add(step);
+                SoundSystem.playCountNote(step);
+                renderTrainScene();
+                updateUI();
+                SoundSystem.speak(NUMBER_WORDS[step], false);
+                step++;
+                State.autoTimer = setTimeout(runStep, 850);
+            };
+
+            State.autoTimer = setTimeout(runStep, 1250);
+        }
+
+        /* =========================================================================
+           5. HIỂN THỊ 4 NHÓM & XỬ LÝ KHOANH NHÓM 6 + NỐI HAI NHÓM SỐ LƯỢNG LÀ 6
+           ========================================================================= */
+        function renderGroupsGrid() {
+            const grid = document.getElementById('groups-grid');
+            grid.innerHTML = '';
+
+            State.groups.forEach(group => {
+                const isCircled = State.circledGroups.has(group.id);
+                const isSelected = State.selectedForConnect === group.id;
+
+                const card = document.createElement('div');
+                card.id = `card-${group.id}`;
+                card.className = `group-card relative bg-stone-50/70 rounded-3xl p-3 border-2 ${isCircled ? 'border-rose-400 bg-rose-50/30' : 'border-stone-200/80'} ${isSelected ? 'selected-ring' : ''} flex flex-col items-center justify-between w-full max-w-[300px]`;
+
+                // Nét khoanh tròn tay màu đỏ bao quanh hình khi đã khoanh đúng nhóm 6
+                const circleOverlay = isCircled ? `
+                    <svg viewBox="0 0 240 140" class="absolute inset-x-2 top-2 w-[calc(100%-16px)] h-32 sm:h-36 pointer-events-none z-10 overflow-visible">
+                        <ellipse cx="120" cy="70" rx="112" ry="62" fill="none" stroke="#E11D48" stroke-width="5" stroke-linecap="round" class="circle-hand-drawn"/>
+                    </svg>
+                ` : '';
+
+                // Nút hành động dưới mỗi nhóm
+                let actionBtnHtml = '';
+                if (!isCircled) {
+                    actionBtnHtml = `
+                        <button onclick="handleCircleGroup('${group.id}')" class="btn-3d bg-white hover:bg-amber-50 text-amber-950 border-2 border-amber-400 font-extrabold text-xs sm:text-sm px-3.5 py-1.5 rounded-full cursor-pointer">
+                            ⭕ Khoanh nhóm này (Nếu có 6)
+                        </button>
+                    `;
+                } else if (!State.twoSixGroupsConnected) {
+                    actionBtnHtml = `
+                        <button onclick="handleSelectToConnect('${group.id}')" class="btn-3d ${isSelected ? 'bg-amber-400 text-amber-950' : 'bg-indigo-500 hover:bg-indigo-400 text-white'} border-2 border-indigo-200 font-extrabold text-xs sm:text-sm px-3.5 py-1.5 rounded-full cursor-pointer">
+                            ${isSelected ? '✨ Đang chọn để nối...' : '✏️ Nối với nhóm 6 kia'}
+                        </button>
+                    `;
+                } else {
+                    actionBtnHtml = `
+                        <span class="bg-emerald-500 text-white font-black text-xs sm:text-sm px-3.5 py-1 rounded-full shadow">
+                            Số lượng 6 • Đã khoanh & nối ✓
+                        </span>
+                    `;
+                }
+
+                card.innerHTML = `
+                    ${circleOverlay}
+                    <div onclick="handleGroupImageTap('${group.id}')" class="cursor-pointer hover:scale-105 transition" title="Chạm vào hình để đếm số lượng">
+                        ${group.svg}
+                    </div>
+                    <div class="mt-1 flex flex-col items-center gap-1.5">
+                        ${actionBtnHtml}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        function handleGroupImageTap(groupId) {
+            const group = State.groups.find(g => g.id === groupId);
+            if (!group) return;
+
+            SoundSystem.playTone(group.isTargetSix ? 659.25 : 523.25, 0.22);
+
+            // Nếu cả hai nhóm 6 đã khoanh xong và đang chờ nối -> chạm thẳng vào hình cũng tự động nối luôn!
+            if (State.circledGroups.size === 2 && !State.twoSixGroupsConnected && group.isTargetSix) {
+                handleSelectToConnect(groupId);
+                return;
+            }
+
+            SoundSystem.speak(group.countSpeech);
+        }
+
+        // Bước 2: Khoanh vào nhóm quả, li kem, cốc nước cam có số lượng là 6
+        function handleCircleGroup(groupId) {
+            const group = State.groups.find(g => g.id === groupId);
+            if (!group) return;
+
+            if (group.isTargetSix) {
+                State.circledGroups.add(groupId);
+                SoundSystem.playSuccess();
+                renderGroupsGrid();
+                updateUI();
+
+                if (State.circledGroups.size === 2) {
+                    SoundSystem.speak(`Chính xác! ${group.countSpeech} Cả hai nhóm có số lượng là 6 đều đã được khoanh tròn! Bây giờ hãy nối nhóm 6 quả cam với nhóm 6 cốc nước cam nhé!`);
+                } else {
+                    SoundSystem.speak(`Đúng rồi! ${group.countSpeech} Hãy tìm thêm nhóm còn lại có số lượng là 6 để khoanh tròn nhé!`);
+                }
+            } else {
+                // Chọn nhầm nhóm chỉ có 5 (5 li kem hoặc 5 quả anh đào)
+                SoundSystem.playTone(260, 0.25);
+                const cardEl = document.getElementById(`card-${groupId}`);
+                if (cardEl) {
+                    cardEl.classList.remove('shake-error');
+                    void cardEl.offsetWidth;
+                    cardEl.classList.add('shake-error');
+                }
+                SoundSystem.speak(`${group.countSpeech} Chưa đủ 6! Hãy khoanh vào nhóm có đúng 6 quả cam hoặc 6 cốc nước cam nhé!`);
+            }
+        }
+
+        // Bước 3: Nối nhóm quả có số lượng là 6 với nhóm cốc nước cam có số lượng là 6
+        function handleSelectToConnect(groupId) {
+            if (State.twoSixGroupsConnected) return;
+
+            if (State.circledGroups.size < 2) {
+                SoundSystem.speak("Hãy khoanh tròn đủ cả hai nhóm có số lượng là 6 trước khi nối nhé!");
+                return;
+            }
+
+            if (!State.selectedForConnect) {
+                State.selectedForConnect = groupId;
+                SoundSystem.playTone(580, 0.16);
+                renderGroupsGrid();
+                const group = State.groups.find(g => g.id === groupId);
+                SoundSystem.speak(`Đã chọn ${group.title}! Hãy chạm vào nhóm số lượng 6 còn lại để nối hai nhóm với nhau nhé!`);
+            } else if (State.selectedForConnect === groupId) {
+                State.selectedForConnect = null;
+                renderGroupsGrid();
+            } else {
+                // Nối thành công hai nhóm có số lượng là 6!
+                State.twoSixGroupsConnected = true;
+                State.selectedForConnect = null;
+                SoundSystem.playSuccess();
+                renderGroupsGrid();
+                redrawConnectionLine();
+                updateUI();
+
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak("Tuyệt vời! Đã nối nhóm 6 quả cam với nhóm 6 cốc nước cam! Hãy đếm đủ 6 toa tàu ở bức tranh phía trên nữa nhé!");
+                }
+            }
+        }
+
+        /* =========================================================================
+           6. VẼ ĐƯỜNG NỐI TRỰC QUAN GIỮA NHÓM 6 QUẢ CAM VÀ NHÓM 6 CỐC NƯỚC CAM
+           ========================================================================= */
+        function redrawConnectionLine() {
+            const svgLayer = document.getElementById('lines-layer');
+            const container = document.getElementById('workbook-container');
+            if (!svgLayer || !container) return;
+
+            svgLayer.innerHTML = '';
+            if (!State.twoSixGroupsConnected) return;
+
+            const cardOranges = document.getElementById('card-group-oranges-6');
+            const cardJuice = document.getElementById('card-group-juice-6');
+            if (!cardOranges || !cardJuice) return;
+
+            const containerRect = container.getBoundingClientRect();
+            const r1 = cardOranges.getBoundingClientRect();
+            const r2 = cardJuice.getBoundingClientRect();
+
+            const x1 = (r1.left + r1.width / 2) - containerRect.left;
+            const y1 = (r1.top + r1.height / 2) - containerRect.top;
+            const x2 = (r2.left + r2.width / 2) - containerRect.left;
+            const y2 = (r2.top + r2.height / 2) - containerRect.top;
+
+            const midX = (x1 + x2) / 2;
+            const midY = (y1 + y2) / 2 - 20;
+            const pathD = `M ${x1} ${y1} Q ${midX} ${midY}, ${x2} ${y2}`;
+
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', pathD);
+            path.setAttribute('fill', 'none');
+            path.setAttribute('stroke', '#E11D48');
+            path.setAttribute('stroke-width', '5');
+            path.setAttribute('stroke-linecap', 'round');
+            svgLayer.appendChild(path);
+
+            [ [x1, y1], [x2, y2] ].forEach(([cx, cy]) => {
+                const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                dot.setAttribute('cx', cx);
+                dot.setAttribute('cy', cy);
+                dot.setAttribute('r', '6');
+                dot.setAttribute('fill', '#E11D48');
+                svgLayer.appendChild(dot);
+            });
+        }
+
+        /* =========================================================================
+           7. CẬP NHẬT TIẾN ĐỘ & CHÚC MỪNG HOÀN THÀNH TRANG SÁCH
+           ========================================================================= */
+        function updateUI() {
+            const trainDone = State.countedTrainCars.size === 6;
+            const circledCount = State.circledGroups.size; // 0, 1, hoặc 2
+            const connectDone = State.twoSixGroupsConnected;
+
+            const totalProgress = (trainDone ? 1 : 0) + circledCount + (connectDone ? 1 : 0);
+            document.getElementById('progress-text').textContent = `${totalProgress} / 4`;
+
+            const trainBadge = document.getElementById('status-train');
+            trainBadge.textContent = trainDone ? "Đã đếm: 6/6 toa ✓" : `Đã đếm: ${State.countedTrainCars.size}/6 toa`;
+            trainBadge.className = trainDone
+                ? "text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                : "text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+
+            const circledBadge = document.getElementById('status-circled');
+            circledBadge.textContent = circledCount === 2 ? "Khoanh nhóm 6: 2/2 ✓" : `Khoanh nhóm 6: ${circledCount}/2`;
+            circledBadge.className = circledCount === 2
+                ? "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                : "px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+
+            const connectBadge = document.getElementById('status-connected');
+            connectBadge.textContent = connectDone ? "Nối hai nhóm 6: Đã xong ✓" : "Nối hai nhóm 6: Chưa xong";
+            connectBadge.className = connectDone
+                ? "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                : "px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+        }
+
+        function checkAllCompleted() {
+            const allDone = (State.countedTrainCars.size === 6)
+                         && (State.circledGroups.size === 2)
+                         && State.twoSixGroupsConnected;
+            if (allDone) {
+                SoundSystem.playWin();
+                fireConfetti(95);
+                SoundSystem.speak("Hoan hô! Trang sách số 9 đã hoàn thành xuất sắc! Cả 6 toa tàu đều đã được đếm đúng, nhóm 6 quả cam và nhóm 6 cốc nước cam cũng được khoanh tròn và nối với nhau thật chính xác!");
+            }
+            return allDone;
+        }
+
+        /* =========================================================================
+           8. HIỆU ỨNG PHÁO GIẤY CHÚC MỪNG
+           ========================================================================= */
+        let particles = [];
+        let animId = null;
+
+        function setupConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function fireConfetti(count = 85) {
+            const canvas = document.getElementById('confetti-canvas');
+            const colors = ['#F43F5E', '#FACC15', '#22C55E', '#3B82F6', '#F97316', '#A855F7'];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: canvas.width * (0.2 + Math.random() * 0.6),
+                    y: canvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 13 - 3,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+            if (!animId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rot += p.vRot;
+                p.alpha -= 0.013;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateConfetti);
+            } else {
+                animId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
