@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Đếm 10 Toa Tàu Và Nhóm 10 Quả Bóng</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ tròn trịa dễ đọc cho trẻ mầm non -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            font-family: 'Nunito', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            /* Nền mặt bàn xanh lá tươi sáng giống nền bàn đặt cuốn sách */
+            background: radial-gradient(circle at 50% 25%, #86EFAC 0%, #4ADE80 45%, #22C55E 100%);
+        }
+
+        /* Hiệu ứng trang giấy vở toán học */
+        .workbook-page {
+            background: #FFFDF9;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22), -8px 0 0 #E2E8F0, -14px 0 0 #CBD5E1;
+        }
+
+        /* Nút 3D thân thiện với trẻ nhỏ */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+        }
+
+        /* Hiệu ứng khói tàu bay nhẹ */
+        @keyframes smokePuff {
+            0% { transform: translate(0, 0) scale(0.7); opacity: 0.85; }
+            100% { transform: translate(-18px, -22px) scale(1.35); opacity: 0; }
+        }
+        .smoke-1 { animation: smokePuff 2.4s ease-out infinite; }
+        .smoke-2 { animation: smokePuff 2.4s ease-out infinite 1.2s; }
+
+        /* Hiệu ứng nhún nhẹ cho bạn Sóc */
+        @keyframes squirrelHop {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-4px); }
+        }
+        .squirrel-anim {
+            animation: squirrelHop 2.5s ease-in-out infinite;
+        }
+
+        /* Thẻ nhóm bóng và bạn Sóc */
+        .interactive-zone {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease;
+        }
+        .interactive-zone:hover {
+            transform: scale(1.04);
+        }
+        .interactive-zone:active {
+            transform: scale(0.96);
+        }
+        .selected-ring {
+            box-shadow: 0 0 0 5px #FACC15, 0 10px 24px rgba(250, 204, 21, 0.55) !important;
+        }
+
+        /* Hiệu ứng lắc nhẹ khi chọn chưa đúng */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            75% { transform: translateX(7px); }
+        }
+        .shake-error {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-between min-h-screen py-2 px-2 sm:px-4">
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- THANH CÔNG CỤ TRÊN CÙNG -->
+    <header class="relative z-20 w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+            <button onclick="resetWorkbook()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-amber-200 cursor-pointer">
+                <span class="text-xl">🔄</span>
+                <span>Làm lại trang sách</span>
+            </button>
+
+            <button onclick="toggleShuffleGroups()" id="btn-shuffle" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-sky-200 cursor-pointer">
+                <span class="text-xl">⚽</span>
+                <span id="shuffle-label">Đổi vị trí nhóm bóng</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Tiến độ hoàn thành 4 hoạt động trên trang sách -->
+            <div class="bg-white/95 px-4 py-2 min-h-[52px] rounded-2xl shadow-md border-2 border-amber-400 flex items-center gap-2" title="Tiến độ hoàn thành">
+                <span class="text-2xl">⭐</span>
+                <span id="progress-text" class="text-lg sm:text-xl font-black text-amber-700">0 / 4</span>
+            </div>
+
+            <!-- Nút Đổi Giọng Đọc Nam / Nữ Tiếng Việt -->
+            <button id="btn-voice-gender" onclick="toggleVoiceGender()" class="btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold rounded-2xl px-3.5 py-2.5 min-h-[52px] flex items-center gap-1.5 text-sm sm:text-base border-2 border-indigo-200 cursor-pointer" title="Đổi giọng đọc tiếng Việt Nam hoặc Nữ">
+                <span class="text-xl">🗣️</span>
+                <span id="voice-gender-label">Giọng Nam</span>
+            </button>
+
+            <!-- Bật / Tắt Âm thanh -->
+            <button id="btn-sound" onclick="toggleSound()" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-2xl w-[52px] h-[52px] flex items-center justify-center text-2xl border-2 border-emerald-200 cursor-pointer" aria-label="Bật tắt âm thanh">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- KHUNG LỜI HƯỚNG DẪN ĐỒNG BỘ GIỌNG NÓI TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ") -->
+    <div class="relative z-20 w-full max-w-4xl mb-3">
+        <div onclick="repeatSpeech()" class="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 shadow-md border-3 border-amber-500 flex items-center justify-center gap-3 cursor-pointer hover:bg-amber-50 transition" title="Chạm để nghe lại lời hướng dẫn">
+            <span class="text-2xl sm:text-3xl flex-shrink-0">📖</span>
+            <p id="instruction-banner" class="text-base sm:text-lg md:text-xl font-black text-slate-800 text-center leading-snug">
+                Hãy đếm số toa tàu trong bức tranh, đếm số quả bóng ở mỗi nhóm, rồi nối bạn sóc với nhóm quả bóng có số lượng là 10 nhé!
+            </p>
+            <span class="text-xl text-amber-600 flex-shrink-0">🔈</span>
+        </div>
+    </div>
+
+    <!-- TRANG SÁCH: ĐẾM 10 TOA TÀU & NỐI BẠN SÓC VỚI NHÓM 10 QUẢ BÓNG (TRANG 13) -->
+    <main id="workbook-container" class="workbook-page relative z-10 w-full max-w-4xl rounded-r-3xl rounded-l-xl p-4 sm:p-7 border-2 border-stone-200 flex flex-col items-center">
+
+        <!-- Lớp SVG Vẽ Đường Nối Giữa Bạn Sóc Và Nhóm 10 Quả Bóng -->
+        <svg id="lines-layer" class="absolute inset-0 w-full h-full pointer-events-none z-20"></svg>
+
+        <!-- DẢI VIỀN CAM KẺ Ô VUÔNG ĐẦU TRANG SÁCH NHƯ TRONG ẢNH -->
+        <div class="w-full h-6 rounded-t-xl mb-3 relative overflow-hidden bg-gradient-to-r from-orange-600 via-amber-600 to-orange-600 border-b-2 border-amber-300">
+            <div class="absolute inset-0 opacity-30" style="background-image: linear-gradient(to right, #fff 1px, transparent 1px), linear-gradient(to bottom, #fff 1px, transparent 1px); background-size: 24px 12px;"></div>
+        </div>
+
+        <!-- =================================================================
+             PHẦN 1: ĐOÀN TÀU 10 TOA CHỞ CÁC BẠN THÚ LEO ĐỒI XANH BÊN HỒ NƯỚC
+             ================================================================= -->
+        <section class="w-full flex flex-col items-center mb-3">
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <span class="text-xs sm:text-sm font-black text-sky-900 bg-sky-100 px-3 py-1 rounded-full border border-sky-300">
+                    🚂 Hoạt động 1: Chạm vào từng toa tàu (1 đến 10) hoặc bấm đếm tự động
+                </span>
+                <div class="flex items-center gap-2">
+                    <button onclick="autoCountTrainCars()" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-xs sm:text-sm px-3.5 py-1.5 rounded-full border-2 border-sky-200 cursor-pointer">
+                        🔢 Đếm tự động 10 toa tàu
+                    </button>
+                    <span id="status-train" class="text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                        Đã đếm: 0/10 toa
+                    </span>
+                </div>
+            </div>
+
+            <!-- Tranh minh họa đoàn tàu 10 toa leo đồi bên hồ nước -->
+            <div id="train-scene-holder" class="w-full max-w-3xl bg-gradient-to-b from-sky-50/70 to-emerald-50/40 rounded-3xl p-2 border-2 border-sky-100"></div>
+        </section>
+
+        <!-- ĐƯỜNG KẺ NÉT ĐỨT NGĂN CÁCH HAI PHẦN TRANG SÁCH -->
+        <div class="w-full border-t-2 border-dashed border-orange-300 my-2"></div>
+
+        <!-- =================================================================
+             PHẦN 2: BẠN SÓC ÔM BÓNG XANH & 3 NHÓM QUẢ BÓNG (10, 10 VÀ 8 QUẢ BÓNG)
+             ================================================================= -->
+        <section class="w-full flex flex-col items-center mt-1 mb-3">
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-3 px-1">
+                <span class="text-xs sm:text-sm font-black text-amber-900 bg-amber-100 px-3 py-1 rounded-full border border-amber-300">
+                    🐿️ Hoạt động 2 & 3: Chạm đếm từng nhóm bóng và nối bạn Sóc với nhóm có 10 quả bóng
+                </span>
+                <div class="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
+                    <span id="status-balls-count" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Đếm nhóm: 0/3</span>
+                    <span id="status-balls-connect" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">Nối nhóm 10: 0/2</span>
+                </div>
+            </div>
+
+            <!-- Bố cục 3 cột giống hệt vị trí trong trang sách: Trái (10 bóng tam giác), Giữa (Bạn Sóc), Phải trên (10 bóng vàng xanh) & Phải dưới (8 bóng sọc hồng) -->
+            <div id="squirrel-arena" class="w-full max-w-3xl grid grid-cols-1 md:grid-cols-3 gap-4 items-center justify-items-center py-1">
+                <!-- Cột trái -->
+                <div id="left-col-holder" class="w-full flex flex-col items-center justify-center"></div>
+
+                <!-- Cột giữa: Bạn Sóc ôm quả bóng xanh trắng -->
+                <div class="w-full flex flex-col items-center justify-center">
+                    <button id="squirrel-btn" onclick="handleSquirrelClick()" class="interactive-zone relative bg-amber-50/90 hover:bg-amber-100/90 border-4 border-amber-300 rounded-[36px] p-3 flex flex-col items-center justify-center cursor-pointer shadow-md" title="Chạm vào bạn Sóc để nối với nhóm 10 quả bóng">
+                        <svg viewBox="0 0 180 165" class="w-40 h-36 sm:w-44 sm:h-40 squirrel-anim pointer-events-none">
+                            <!-- Thảm cỏ xanh dưới chân bạn Sóc -->
+                            <ellipse cx="92" cy="148" rx="64" ry="12" fill="#84CC16" opacity="0.8"/>
+
+                            <!-- Đuôi sóc to xù cong tròn màu vàng cam -->
+                            <path d="M74 134 C28 138, 12 96, 26 66 C38 42, 74 44, 78 72 C80 86, 66 94, 58 84 C52 76, 62 66, 68 70"
+                                  fill="#F59E0B" stroke="#92400E" stroke-width="2.5" stroke-linecap="round"/>
+                            <path d="M36 92 C32 72, 48 56, 66 62" fill="none" stroke="#FEF08A" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+
+                            <!-- Thân & chân bạn Sóc -->
+                            <ellipse cx="86" cy="108" rx="22" ry="28" fill="#F59E0B" stroke="#92400E" stroke-width="2.2"/>
+                            <ellipse cx="95" cy="112" rx="13" ry="20" fill="#FEF3C7"/>
+                            <ellipse cx="86" cy="142" rx="14" ry="7" fill="#D97706" stroke="#92400E" stroke-width="2"/>
+
+                            <!-- Đầu & tai bạn Sóc -->
+                            <polygon points="84,48 88,30 98,46" fill="#F59E0B" stroke="#92400E" stroke-width="2" stroke-linejoin="round"/>
+                            <polygon points="102,48 110,30 116,48" fill="#F59E0B" stroke="#92400E" stroke-width="2" stroke-linejoin="round"/>
+                            <ellipse cx="102" cy="64" rx="22" ry="20" fill="#F59E0B" stroke="#92400E" stroke-width="2.2"/>
+                            <ellipse cx="110" cy="68" rx="13" ry="11" fill="#FEF3C7"/>
+                            <circle cx="106" cy="58" r="3" fill="#1E293B"/>
+                            <circle cx="105" cy="57" r="1" fill="#FFFFFF"/>
+                            <circle cx="122" cy="64" r="3" fill="#EF4444"/>
+                            <circle cx="114" cy="68" r="4" fill="#FDA4AF" opacity="0.7"/>
+
+                            <!-- Quả bóng đá xanh trắng bạn Sóc đang ôm -->
+                            <g transform="translate(124, 114)">
+                                <circle cx="0" cy="0" r="28" fill="#FFFFFF" stroke="#0369A1" stroke-width="2.2"/>
+                                <!-- Các mảng ngũ giác xanh dương trên quả bóng -->
+                                <polygon points="0,-10 9,-3 6,8 -6,8 -9,-3" fill="#38BDF8" stroke="#0284C7" stroke-width="1.5"/>
+                                <polygon points="0,-28 8,-22 -8,-22" fill="#38BDF8"/>
+                                <polygon points="26,-8 20,-16 18,-2" fill="#38BDF8"/>
+                                <polygon points="-26,-8 -20,-16 -18,-2" fill="#38BDF8"/>
+                                <polygon points="18,21 22,10 10,16" fill="#38BDF8"/>
+                                <polygon points="-18,21 -22,10 -10,16" fill="#38BDF8"/>
+                            </g>
+
+                            <!-- Tay bạn Sóc ôm lấy quả bóng -->
+                            <ellipse cx="104" cy="106" rx="12" ry="6.5" transform="rotate(15 104 106)" fill="#F59E0B" stroke="#92400E" stroke-width="2"/>
+                        </svg>
+                        <span class="bg-amber-500 text-white font-black text-xs sm:text-sm px-3.5 py-1 rounded-full shadow -mt-1">
+                            Bạn Sóc (Tìm nhóm 10)
+                        </span>
+                    </button>
+                </div>
+
+                <!-- Cột phải: Chứa 2 nhóm bóng xếp chồng dọc như trong sách -->
+                <div id="right-col-holder" class="w-full flex flex-col items-center justify-center gap-4"></div>
+            </div>
+        </section>
+
+        <!-- KHUNG GỢI Ý HƯỚNG DẪN TRẺ Ở CUỐI TRANG SÁCH (Y HỆT TRONG ẢNH) -->
+        <footer class="w-full mt-1 pt-3 border-t border-stone-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-2 text-xs sm:text-sm">
+            <div class="flex flex-col sm:flex-row gap-2 sm:gap-5 items-start sm:items-center">
+                <h2 class="text-orange-700 font-black text-sm sm:text-base whitespace-nowrap">Gợi ý<br class="hidden sm:inline"> hướng dẫn trẻ</h2>
+                <ul class="space-y-1 text-slate-700 font-bold list-disc pl-5">
+                    <li>Đếm số toa tàu trong bức tranh.</li>
+                    <li>Đếm số quả bóng ở mỗi nhóm.</li>
+                    <li>Nối bạn sóc với nhóm quả bóng có số lượng là 10.</li>
+                </ul>
+            </div>
+            <span class="bg-stone-300 text-slate-700 font-black px-2.5 py-1 rounded-md self-end">13</span>
+        </footer>
+    </main>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (CÓ DỰ PHÒNG ONLINE)
+           ========================================================================= */
+        const SoundSystem = {
+            enabled: true,
+            audioCtx: null,
+            voices: [],
+            voice: null,
+            gender: 'male',
+            unlocked: false,
+            currentAudio: null,
+            lastText: "Hãy đếm số toa tàu trong bức tranh, đếm số quả bóng ở mỗi nhóm, rồi nối bạn sóc với nhóm quả bóng có số lượng là 10 nhé!",
+
+            init() {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx && !this.audioCtx) {
+                    this.audioCtx = new AudioCtx();
+                }
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+
+                const label = document.getElementById('voice-gender-label');
+                if (label) label.textContent = this.gender === 'male' ? 'Giọng Nam' : 'Giọng Nữ';
+
+                const unlockHandler = () => {
+                    if (!this.unlocked) {
+                        this.unlocked = true;
+                        this.resume();
+                        if ('speechSynthesis' in window && window.speechSynthesis.getVoices().length > 0) {
+                            const allVoices = window.speechSynthesis.getVoices();
+                            this.voices = allVoices.filter(v =>
+                                v.lang.toLowerCase().startsWith('vi') ||
+                                v.name.toLowerCase().includes('vietnam') ||
+                                v.name.toLowerCase().includes('tiếng việt')
+                            );
+                            this.selectBestVoice();
+                        }
+                    }
+                    document.removeEventListener('pointerdown', unlockHandler);
+                    document.removeEventListener('touchstart', unlockHandler);
+                };
+                document.addEventListener('pointerdown', unlockHandler, { once: true });
+                document.addEventListener('touchstart', unlockHandler, { once: true });
+            },
+
+            selectBestVoice() {
+                if (!this.voices || this.voices.length === 0) {
+                    this.voice = null;
+                    return;
+                }
+                if (this.gender === 'male') {
+                    this.voice = this.voices.find(v => /nam|minh|an|male/i.test(v.name)) || this.voices[0];
+                } else {
+                    this.voice = this.voices.find(v => /hoaimy|linh|mai|nu|female|google/i.test(v.name)) || this.voices[0];
+                }
+            },
+
+            resume() {
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            splitTextChunks(text) {
+                const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+                const chunks = [];
+                parts.forEach(p => {
+                    const clean = p.trim();
+                    if (!clean) return;
+                    if (clean.length <= 140) {
+                        chunks.push(clean);
+                    } else {
+                        clean.split(/[,;]/).forEach(sub => {
+                            if (sub.trim()) chunks.push(sub.trim());
+                        });
+                    }
+                });
+                return chunks;
+            },
+
+            // Tự động phát âm thanh giọng đọc tiếng Việt Nam chuẩn từ dịch vụ giọng nói trực tuyến nếu thiết bị chưa cài gói vi-VN cục bộ
+            playVietnameseOnlineTTS(text) {
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+                const chunks = this.splitTextChunks(text);
+                let idx = 0;
+
+                const playNext = () => {
+                    if (!this.enabled || idx >= chunks.length) return;
+                    const q = encodeURIComponent(chunks[idx]);
+                    const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${q}`;
+                    const audio = new Audio(url);
+                    audio.playbackRate = this.gender === 'male' ? 0.96 : 1.02;
+                    this.currentAudio = audio;
+                    idx++;
+                    audio.onended = playNext;
+                    audio.onerror = () => {
+                        this.fallbackLocalSpeech(text);
+                    };
+                    audio.play().catch(() => {
+                        this.fallbackLocalSpeech(text);
+                    });
+                };
+                playNext();
+            },
+
+            fallbackLocalSpeech(text) {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'vi-VN';
+                if (this.voice) u.voice = this.voice;
+                u.rate = 0.92;
+                u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                window._currentUtterance = u;
+                window.speechSynthesis.speak(u);
+            },
+
+            speak(text, updateBanner = true) {
+                this.lastText = text;
+                if (updateBanner) {
+                    const banner = document.getElementById('instruction-banner');
+                    if (banner) banner.textContent = text;
+                }
+                if (!this.enabled) return;
+
+                try {
+                    if ('speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    }
+
+                    // Kiểm tra đúng giọng tiếng Việt (vi-VN) cục bộ trên thiết bị
+                    if (this.voice) {
+                        if (this.currentAudio) {
+                            this.currentAudio.pause();
+                            this.currentAudio = null;
+                        }
+                        if (window.speechSynthesis.paused) {
+                            window.speechSynthesis.resume();
+                        }
+                        const u = new SpeechSynthesisUtterance(text);
+                        u.lang = 'vi-VN';
+                        u.voice = this.voice;
+                        u.rate = 0.92;
+                        u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                        u.volume = 1.0;
+                        window._currentUtterance = u;
+                        window.speechSynthesis.speak(u);
+                    } else {
+                        // Thiết bị chưa cài sẵn gói giọng đọc tiếng Việt cục bộ -> Tự động phát giọng tiếng Việt Nam chuẩn trực tuyến
+                        this.playVietnameseOnlineTTS(text);
+                    }
+                } catch (e) {
+                    this.playVietnameseOnlineTTS(text);
+                }
+            },
+
+            playTone(freq, duration = 0.2, type = 'sine') {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.28, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + duration);
+            },
+
+            playCountNote(step) {
+                const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.00, 987.77, 1046.50, 1174.66, 1318.51];
+                this.playTone(scale[(step - 1) % scale.length], 0.24, 'triangle');
+            },
+
+            playSuccess() {
+                [523.25, 659.25, 783.99].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.3, 'triangle'), i * 95);
+                });
+            },
+
+            playWin() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.38, 'sine'), i * 110);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. DỮ LIỆU ĐOÀN TÀU 10 TOA & 3 NHÓM QUẢ BÓNG (10, 10 VÀ 8 QUẢ BÓNG)
+           ========================================================================= */
+        const NUMBER_WORDS = ["", "Một", "Hai", "Ba", "Bốn", "Năm", "Sáu", "Bảy", "Tám", "Chín", "Mười"];
+
+        const TRAIN_CARS_10 = [
+            { num: 1, animal: "1 bạn voi con", emoji: "🐘" },
+            { num: 2, animal: "2 bạn gà con", emoji: "🐥" },
+            { num: 3, animal: "3 bạn thỏ hồng", emoji: "🐰" },
+            { num: 4, animal: "4 bạn ếch xanh", emoji: "🐸" },
+            { num: 5, animal: "5 bạn sư tử con", emoji: "🦁" },
+            { num: 6, animal: "6 bạn cừu trắng", emoji: "🐑" },
+            { num: 7, animal: "7 bạn hà mã", emoji: "🦛" },
+            { num: 8, animal: "8 bạn hươu cao cổ", emoji: "🦒" },
+            { num: 9, animal: "9 bạn lợn hồng", emoji: "🐷" },
+            { num: 10, animal: "10 bạn khỉ con", emoji: "🐵" }
+        ];
+
+        // 3 nhóm quả bóng y hệt trong trang 13 của sách
+        const BALL_GROUPS_BASE = [
+            {
+                id: 'balls-red-10',
+                slot: 'left',
+                count: 10,
+                isTargetTen: true,
+                title: 'Nhóm bóng đá đỏ trắng',
+                countSpeech: 'Nhóm bóng đỏ trắng xếp hình tam giác: Một, hai, ba, bốn, năm, sáu, bảy, tám, chín, mười! Có tất cả 10 quả bóng!',
+                svg: createRedBallsTriangleSVG()
+            },
+            {
+                id: 'balls-yellow-10',
+                slot: 'right-top',
+                count: 10,
+                isTargetTen: true,
+                title: 'Nhóm bóng chuyền vàng xanh',
+                countSpeech: 'Nhóm bóng vàng xanh: Hàng trên 3 quả, hàng giữa 4 quả, hàng dưới 3 quả. Tất cả có 10 quả bóng!',
+                svg: createYellowBlueBallsSVG()
+            },
+            {
+                id: 'balls-pink-8',
+                slot: 'right-bottom',
+                count: 8,
+                isTargetTen: false,
+                title: 'Nhóm bóng sọc hồng',
+                countSpeech: 'Nhóm bóng sọc hồng xếp vòng tròn: Một, hai, ba, bốn, năm, sáu, bảy, tám! Chỉ có 8 quả bóng thôi!',
+                svg: createPinkStripedBallsSVG()
+            }
+        ];
+
+        function createRedBallsTriangleSVG() {
+            // 10 quả bóng đá đỏ trắng xếp 4 hàng tam giác (1 - 2 - 3 - 4) trên nền tam giác hồng nhạt
+            const rows = [
+                [{ x: 110, y: 28 }],
+                [{ x: 92, y: 56 }, { x: 128, y: 56 }],
+                [{ x: 74, y: 84 }, { x: 110, y: 84 }, { x: 146, y: 84 }],
+                [{ x: 56, y: 112 }, { x: 92, y: 112 }, { x: 128, y: 112 }, { x: 164, y: 112 }]
+            ];
+            let balls = '';
+            rows.forEach(r => r.forEach(p => {
+                balls += `
+                    <g transform="translate(${p.x}, ${p.y})">
+                        <circle cx="0" cy="0" r="13.5" fill="#FFFFFF" stroke="#991B1B" stroke-width="1.5"/>
+                        <polygon points="0,-5 4.5,-1.5 3,4 -3,4 -4.5,-1.5" fill="#DC2626"/>
+                        <polygon points="0,-13.5 4,-10.5 -4,-10.5" fill="#DC2626"/>
+                        <polygon points="12.5,-4 9.5,-8 8.5,-1" fill="#DC2626"/>
+                        <polygon points="-12.5,-4 -9.5,-8 -8.5,-1" fill="#DC2626"/>
+                        <polygon points="8.5,10 10.5,5 5,8" fill="#DC2626"/>
+                        <polygon points="-8.5,10 -10.5,5 -5,8" fill="#DC2626"/>
+                    </g>
+                `;
+            }));
+
+            return `
+                <svg viewBox="0 0 220 138" class="w-48 h-32 sm:w-56 sm:h-36 pointer-events-none">
+                    <polygon points="110,18 42,120 178,120" fill="#FBCFE8" opacity="0.65" stroke="#F9A8D4" stroke-width="12" stroke-linejoin="round"/>
+                    ${balls}
+                </svg>
+            `;
+        }
+
+        function createYellowBlueBallsSVG() {
+            // 10 quả bóng chuyền vàng xanh xếp 3 hàng (3 - 4 - 3) trên nền bầu dục tím nhạt
+            const rows = [
+                [{ x: 74, y: 30 }, { x: 110, y: 30 }, { x: 146, y: 30 }],
+                [{ x: 56, y: 62 }, { x: 92, y: 62 }, { x: 128, y: 62 }, { x: 164, y: 62 }],
+                [{ x: 74, y: 94 }, { x: 110, y: 94 }, { x: 146, y: 94 }]
+            ];
+            let balls = '';
+            rows.forEach(r => r.forEach(p => {
+                balls += `
+                    <g transform="translate(${p.x}, ${p.y})">
+                        <circle cx="0" cy="0" r="14" fill="#FACC15" stroke="#1E3A8A" stroke-width="1.5"/>
+                        <path d="M-12 -5 Q0 -11 12 -5" fill="none" stroke="#2563EB" stroke-width="3.5"/>
+                        <path d="M-12 5 Q0 11 12 5" fill="none" stroke="#2563EB" stroke-width="3.5"/>
+                        <path d="M-3 -13 Q4 0 -3 13" fill="none" stroke="#1D4ED8" stroke-width="3"/>
+                    </g>
+                `;
+            }));
+
+            return `
+                <svg viewBox="0 0 220 124" class="w-48 h-28 sm:w-56 sm:h-32 pointer-events-none">
+                    <ellipse cx="110" cy="62" rx="68" ry="42" fill="#C7D2FE" opacity="0.7"/>
+                    ${balls}
+                </svg>
+            `;
+        }
+
+        function createPinkStripedBallsSVG() {
+            // 8 quả bóng sọc hồng (7 quả xếp vòng tròn ngoài + 1 quả ở giữa) trên nền tròn xanh nhạt
+            const coords = [
+                { x: 110, y: 66 }, // Giữa
+                { x: 110, y: 28 }, // Trên
+                { x: 146, y: 46 }, // Trên phải
+                { x: 146, y: 86 }, // Dưới phải
+                { x: 110, y: 104 },// Dưới
+                { x: 74, y: 86 },  // Dưới trái
+                { x: 74, y: 46 },  // Trên trái
+                { x: 158, y: 66 }  // Cạnh phải để đủ 8 quả như hình
+            ];
+            // Tinh chỉnh lại 8 quả cân đối y hệt hình (1 trên, 2 hàng trên, 1 giữa + 2 bên, 2 hàng dưới, 1 đáy = 8 quả)
+            const exact8 = [
+                { x: 110, y: 26 },
+                { x: 74, y: 48 }, { x: 146, y: 48 },
+                { x: 110, y: 66 },
+                { x: 74, y: 86 }, { x: 146, y: 86 },
+                { x: 110, y: 106 },
+                { x: 110, y: 66 } // Trùng nếu không tách -> Tách thành 7 vòng ngoài + 1 giữa = 8 quả!
+            ];
+            const ring7Plus1 = [
+                { x: 110, y: 66 }, // 1 ở giữa
+                { x: 110, y: 26 }, // 2 đỉnh
+                { x: 145, y: 42 }, // 3 trên phải
+                { x: 148, y: 82 }, // 4 dưới phải
+                { x: 118, y: 106 },// 5 đáy phải
+                { x: 82, y: 98 },  // 6 đáy trái
+                { x: 72, y: 62 },  // 7 trái
+                { x: 86, y: 34 }   // 8 trên trái
+            ];
+
+            let balls = '';
+            ring7Plus1.forEach(p => {
+                balls += `
+                    <g transform="translate(${p.x}, ${p.y})">
+                        <circle cx="0" cy="0" r="13.5" fill="#FCE7F3" stroke="#9D174D" stroke-width="1.5"/>
+                        <path d="M-8 -11 Q-3 0 -8 11" fill="none" stroke="#BE185D" stroke-width="3.5"/>
+                        <path d="M0 -13.5 L0 13.5" fill="none" stroke="#BE185D" stroke-width="3.5"/>
+                        <path d="M8 -11 Q3 0 8 11" fill="none" stroke="#BE185D" stroke-width="3.5"/>
+                    </g>
+                `;
+            });
+
+            return `
+                <svg viewBox="0 0 220 132" class="w-48 h-28 sm:w-56 sm:h-32 pointer-events-none">
+                    <circle cx="110" cy="66" r="46" fill="#BAE6FD" opacity="0.65"/>
+                    ${balls}
+                </svg>
+            `;
+        }
+
+        /* =========================================================================
+           3. TRẠNG THÁI TRÒ CHƠI (GAME STATE)
+           ========================================================================= */
+        const State = {
+            countedTrainCars: new Set(),    // Các toa tàu (1..10) đã được đếm
+            countedBallGroups: new Set(),   // Các nhóm bóng đã chạm đếm (tổng 3 nhóm)
+            connectedTenGroups: new Set(),  // Các nhóm 10 quả bóng đã nối với bạn Sóc (tổng 2 nhóm)
+            selectedTarget: null,           // 'squirrel' hoặc ID nhóm bóng đang chọn để nối
+            autoCounting: false,
+            autoTimer: null,
+            shuffledGroups: false,
+            ballGroups: [...BALL_GROUPS_BASE]
+        };
+
+        window.onload = function () {
+            SoundSystem.init();
+            setupConfetti();
+            renderTrainScene();
+            renderBallGroups();
+            updateUI();
+            window.addEventListener('resize', redrawAllLines);
+        };
+
+        function toggleSound() {
+            SoundSystem.enabled = !SoundSystem.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (SoundSystem.enabled) {
+                btn.textContent = '🔊';
+                btn.classList.replace('bg-slate-400', 'bg-emerald-600');
+                SoundSystem.speak("Âm thanh tiếng Việt đã được bật!", false);
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.replace('bg-emerald-600', 'bg-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                if (SoundSystem.currentAudio) SoundSystem.currentAudio.pause();
+            }
+        }
+
+        function toggleVoiceGender() {
+            SoundSystem.gender = SoundSystem.gender === 'female' ? 'male' : 'female';
+            SoundSystem.selectBestVoice();
+            const label = document.getElementById('voice-gender-label');
+            if (SoundSystem.gender === 'male') {
+                label.textContent = 'Giọng Nam';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nam tiếng Việt!", false);
+            } else {
+                label.textContent = 'Giọng Nữ';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nữ tiếng Việt!", false);
+            }
+        }
+
+        function repeatSpeech() {
+            SoundSystem.speak(SoundSystem.lastText, false);
+        }
+
+        function toggleShuffleGroups() {
+            State.shuffledGroups = !State.shuffledGroups;
+            SoundSystem.playTone(500, 0.16);
+            if (State.shuffledGroups) {
+                const slots = ['left', 'right-top', 'right-bottom'].sort(() => Math.random() - 0.5);
+                State.ballGroups = BALL_GROUPS_BASE.map((g, i) => ({ ...g, slot: slots[i] }));
+                document.getElementById('shuffle-label').textContent = "Về vị trí như sách";
+                SoundSystem.speak("Đã đổi vị trí các nhóm quả bóng! Hãy đếm lại thật kỹ để tìm hai nhóm có 10 quả bóng nhé!");
+            } else {
+                State.ballGroups = [...BALL_GROUPS_BASE];
+                document.getElementById('shuffle-label').textContent = "Đổi vị trí nhóm bóng";
+                SoundSystem.speak("Đã sắp xếp các nhóm quả bóng đúng như trong trang sách!");
+            }
+            State.connectedTenGroups.clear();
+            State.selectedTarget = null;
+            renderBallGroups();
+            redrawAllLines();
+            updateUI();
+        }
+
+        function resetWorkbook() {
+            if (State.autoTimer) clearTimeout(State.autoTimer);
+            State.autoCounting = false;
+            State.countedTrainCars.clear();
+            State.countedBallGroups.clear();
+            State.connectedTenGroups.clear();
+            State.selectedTarget = null;
+
+            renderTrainScene();
+            renderBallGroups();
+            redrawAllLines();
+            updateUI();
+            SoundSystem.playTone(520, 0.16);
+            SoundSystem.speak("Trang sách đã sẵn sàng! Hãy đếm số toa tàu trong bức tranh, đếm số quả bóng ở mỗi nhóm, rồi nối bạn sóc với nhóm quả bóng có số lượng là 10 nhé!");
+        }
+
+        /* =========================================================================
+           4. VẼ TRANH ĐOÀN TÀU 10 TOA LEO ĐỒI BÊN HỒ NƯỚC XANH (MÔ PHỎNG SÁT TRANG 13)
+           ========================================================================= */
+        function renderTrainScene() {
+            const holder = document.getElementById('train-scene-holder');
+
+            // Tọa độ 10 toa tàu nối đuôi nhau leo dốc đồi xanh
+            const carPositions = [
+                { x: 132, y: 146, rot: -2 },
+                { x: 180, y: 142, rot: -8 },
+                { x: 227, y: 132, rot: -15 },
+                { x: 272, y: 115, rot: -22 },
+                { x: 316, y: 95,  rot: -24 },
+                { x: 360, y: 74,  rot: -21 },
+                { x: 406, y: 58,  rot: -14 },
+                { x: 454, y: 48,  rot: -6 },
+                { x: 503, y: 45,  rot: 0 },
+                { x: 552, y: 47,  rot: 5 }
+            ];
+
+            let carsSvg = '';
+            TRAIN_CARS_10.forEach((car, idx) => {
+                const pos = carPositions[idx];
+                const isCounted = State.countedTrainCars.has(car.num);
+                const carFill = isCounted ? '#38BDF8' : '#60A5FA';
+                const strokeCol = isCounted ? '#E11D48' : '#1E3A8A';
+
+                carsSvg += `
+                    <g transform="translate(${pos.x}, ${pos.y}) rotate(${pos.rot})" onclick="handleTrainCarClick(${car.num})" class="cursor-pointer">
+                        <!-- Khớp nối -->
+                        <line x1="-25" y1="6" x2="-20" y2="6" stroke="#334155" stroke-width="2.8"/>
+                        <!-- Bạn thú ngồi trong toa -->
+                        <text x="0" y="-11" text-anchor="middle" font-size="16">${car.emoji}</text>
+                        <!-- Thân toa tàu xanh dương -->
+                        <rect x="-21" y="-7" width="42" height="20" rx="4" fill="${carFill}" stroke="${strokeCol}" stroke-width="${isCounted ? '2.6' : '1.8'}"/>
+                        <!-- Bánh xe vàng -->
+                        <circle cx="-12" cy="15" r="4.5" fill="#FACC15" stroke="#854D0E" stroke-width="1.4"/>
+                        <circle cx="12" cy="15" r="4.5" fill="#FACC15" stroke="#854D0E" stroke-width="1.4"/>
+                        <!-- Chữ số 1..10 -->
+                        <text x="0" y="4" text-anchor="middle" dominant-baseline="central" font-size="${car.num === 10 ? '12' : '13.5'}" font-weight="900" fill="${isCounted ? '#BE123C' : '#FFFFFF'}">
+                            ${car.num}
+                        </text>
+                        ${isCounted ? `<circle cx="16" cy="-11" r="5.5" fill="#22C55E" stroke="#FFFFFF" stroke-width="1.5"/>` : ''}
+                    </g>
+                `;
+            });
+
+            holder.innerHTML = `
+                <svg viewBox="0 0 640 195" class="w-full h-auto overflow-visible">
+                    <!-- Cây xanh tán tròn phía sau sườn đồi như trong tranh -->
+                    <g transform="translate(215, 78)">
+                        <rect x="-5" y="18" width="10" height="36" fill="#92400E"/>
+                        <circle cx="0" cy="4" r="24" fill="#84CC16" opacity="0.85"/>
+                        <circle cx="-14" cy="12" r="16" fill="#65A30D" opacity="0.85"/>
+                        <circle cx="14" cy="10" r="17" fill="#A3E635" opacity="0.85"/>
+                    </g>
+
+                    <!-- Ngọn đồi cỏ xanh mướt -->
+                    <path d="M12 162 Q185 158 305 102 Q435 42 615 68 Q605 155 460 176 Q230 186 12 168 Z" fill="#84CC16"/>
+                    <!-- Bờ cát vàng & Hồ nước xanh biếc góc phải bên dưới như trong ảnh -->
+                    <path d="M335 176 Q415 110 595 108 L590 168 Q450 184 335 176 Z" fill="#EAB308" opacity="0.8"/>
+                    <path d="M365 176 Q435 122 595 122 L592 168 Q465 182 365 176 Z" fill="#38BDF8"/>
+                    <path d="M445 148 Q475 143 505 148 M485 162 Q520 157 550 162" fill="none" stroke="#E0F2FE" stroke-width="2.5" stroke-linecap="round"/>
+
+                    <!-- Đường ray tàu uốn lượn -->
+                    <path d="M22 162 L135 162 Q245 148 355 92 Q450 50 600 62" fill="none" stroke="#78350F" stroke-width="3.8" stroke-dasharray="4,4"/>
+
+                    <!-- ĐẦU TÀU HỎA ĐỎ VÀNG -->
+                    <g transform="translate(82, 144)" onclick="autoCountTrainCars()" class="cursor-pointer">
+                        <circle cx="-15" cy="-32" r="6.5" fill="#E2E8F0" class="smoke-1"/>
+                        <circle cx="-7" cy="-40" r="8.5" fill="#CBD5E1" class="smoke-2"/>
+                        <rect x="-20" y="-24" width="7" height="15" fill="#EF4444" stroke="#7F1D1D" stroke-width="1.6"/>
+                        <rect x="-28" y="-11" width="30" height="22" rx="4" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.8"/>
+                        <rect x="2" y="-20" width="22" height="31" rx="3" fill="#FACC15" stroke="#854D0E" stroke-width="1.8"/>
+                        <rect x="6" y="-15" width="12" height="11" rx="2" fill="#E0F2FE" stroke="#0369A1" stroke-width="1.4"/>
+                        <circle cx="-18" cy="14" r="5.5" fill="#FACC15" stroke="#7F1D1D" stroke-width="1.8"/>
+                        <circle cx="-3" cy="14" r="5.5" fill="#FACC15" stroke="#7F1D1D" stroke-width="1.8"/>
+                        <circle cx="13" cy="14" r="6.5" fill="#EF4444" stroke="#7F1D1D" stroke-width="1.8"/>
+                    </g>
+
+                    <!-- 10 TOA TÀU -->
+                    ${carsSvg}
+                </svg>
+            `;
+        }
+
+        function handleTrainCarClick(carNum) {
+            const info = TRAIN_CARS_10[carNum - 1];
+            State.countedTrainCars.add(carNum);
+            SoundSystem.playCountNote(carNum);
+            renderTrainScene();
+            updateUI();
+
+            if (State.countedTrainCars.size === 10) {
+                SoundSystem.playSuccess();
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak(`Toa số ${carNum} chở ${info.animal}! Tuyệt vời! Đã đếm đủ tất cả 10 toa tàu trong bức tranh rồi!`);
+                }
+            } else {
+                SoundSystem.speak(`Toa số ${carNum} chở ${info.animal}!`);
+            }
+        }
+
+        function autoCountTrainCars() {
+            if (State.autoCounting) return;
+            State.autoCounting = true;
+            State.countedTrainCars.clear();
+            renderTrainScene();
+            SoundSystem.speak("Cùng đếm số toa tàu từ 1 đến 10 nhé!");
+
+            let step = 1;
+            const runStep = () => {
+                if (!State.autoCounting || step > 10) {
+                    State.autoCounting = false;
+                    if (step > 10) {
+                        SoundSystem.playSuccess();
+                        updateUI();
+                        if (!checkAllCompleted()) {
+                            SoundSystem.speak("Đoàn tàu có tất cả 10 toa tàu! Bây giờ hãy đếm số quả bóng ở mỗi nhóm và nối bạn sóc với nhóm có 10 quả bóng nhé!");
+                        }
+                    }
+                    return;
+                }
+                State.countedTrainCars.add(step);
+                SoundSystem.playCountNote(step);
+                renderTrainScene();
+                updateUI();
+                SoundSystem.speak(NUMBER_WORDS[step], false);
+                step++;
+                State.autoTimer = setTimeout(runStep, 820);
+            };
+
+            State.autoTimer = setTimeout(runStep, 1250);
+        }
+
+        /* =========================================================================
+           5. HIỂN THỊ 3 NHÓM QUẢ BÓNG & XỬ LÝ NỐI BẠN SÓC VỚI NHÓM 10 QUẢ BÓNG
+           ========================================================================= */
+        function renderBallGroups() {
+            const leftCol = document.getElementById('left-col-holder');
+            const rightCol = document.getElementById('right-col-holder');
+            leftCol.innerHTML = '';
+            rightCol.innerHTML = '';
+
+            State.ballGroups.forEach(group => {
+                const isCounted = State.countedBallGroups.has(group.id);
+                const isConnected = State.connectedTenGroups.has(group.id);
+                const isSelected = State.selectedTarget === group.id;
+
+                const card = document.createElement('button');
+                card.id = `group-${group.id}`;
+                card.className = `interactive-zone relative bg-stone-50/90 hover:bg-sky-50/80 border-3 ${isConnected ? 'border-emerald-500' : 'border-stone-200'} ${isSelected ? 'selected-ring' : ''} rounded-3xl p-2.5 flex flex-col items-center justify-center w-full max-w-[260px] cursor-pointer shadow-sm`;
+                card.onclick = () => handleBallGroupClick(group);
+
+                let badgeText = 'Chạm để đếm bóng';
+                let badgeClass = 'bg-slate-100 text-slate-600';
+                if (isConnected) {
+                    badgeText = '10 quả bóng • Đã nối ✓';
+                    badgeClass = 'bg-emerald-500 text-white';
+                } else if (isCounted) {
+                    badgeText = `Có ${group.count} quả bóng`;
+                    badgeClass = group.isTargetTen ? 'bg-amber-200 text-amber-950' : 'bg-sky-100 text-sky-900';
+                }
+
+                card.innerHTML = `
+                    ${group.svg}
+                    <span class="mt-1 text-xs sm:text-sm font-black px-3 py-0.5 rounded-full ${badgeClass}">
+                        ${badgeText}
+                    </span>
+                `;
+
+                if (group.slot === 'left') {
+                    leftCol.appendChild(card);
+                } else {
+                    rightCol.appendChild(card);
+                }
+            });
+
+            const sqBtn = document.getElementById('squirrel-btn');
+            if (sqBtn) {
+                sqBtn.classList.toggle('selected-ring', State.selectedTarget === 'squirrel');
+            }
+        }
+
+        function handleSquirrelClick() {
+            SoundSystem.playTone(587.33, 0.2);
+            if (State.connectedTenGroups.size === 2) {
+                SoundSystem.speak("Bạn Sóc đã được nối chính xác với cả hai nhóm có 10 quả bóng rồi!");
+                return;
+            }
+
+            // Nếu đã chọn sẵn một nhóm bóng trước đó -> kiểm tra nối ngay!
+            if (State.selectedTarget && State.selectedTarget !== 'squirrel') {
+                const groupObj = State.ballGroups.find(g => g.id === State.selectedTarget);
+                if (groupObj) {
+                    attemptConnectWithSquirrel(groupObj);
+                    return;
+                }
+            }
+
+            State.selectedTarget = 'squirrel';
+            renderBallGroups();
+            SoundSystem.speak("Đã chọn bạn Sóc! Hãy chạm vào nhóm quả bóng có số lượng là 10 để nối với bạn Sóc nhé!");
+        }
+
+        function handleBallGroupClick(group) {
+            // Đánh dấu nhóm này đã được đếm
+            State.countedBallGroups.add(group.id);
+            SoundSystem.playTone(group.isTargetTen ? 659.25 : 523.25, 0.22);
+
+            if (State.connectedTenGroups.has(group.id)) {
+                renderBallGroups();
+                updateUI();
+                SoundSystem.speak(`${group.countSpeech} Nhóm này đã được nối đúng với bạn Sóc rồi!`);
+                return;
+            }
+
+            // Nếu đã chọn sẵn bạn Sóc trước đó -> tiến hành kiểm tra nối ngay!
+            if (State.selectedTarget === 'squirrel') {
+                attemptConnectWithSquirrel(group);
+                return;
+            }
+
+            // Chọn nhóm bóng này và đọc số lượng
+            State.selectedTarget = group.id;
+            renderBallGroups();
+            updateUI();
+
+            if (group.isTargetTen) {
+                SoundSystem.speak(`${group.countSpeech} Hãy chạm vào bạn Sóc ở giữa để nối nhé!`);
+            } else {
+                SoundSystem.speak(`${group.countSpeech} Nhóm này có 8 quả bóng nên không nối với bạn Sóc nhé!`);
+            }
+        }
+
+        function attemptConnectWithSquirrel(group) {
+            if (group.isTargetTen) {
+                // ĐÚNG NHÓM 10 QUẢ BÓNG!
+                State.connectedTenGroups.add(group.id);
+                State.selectedTarget = null;
+                SoundSystem.playSuccess();
+                renderBallGroups();
+                redrawAllLines();
+                updateUI();
+
+                if (!checkAllCompleted()) {
+                    SoundSystem.speak(`Chính xác! ${group.title} có đủ 10 quả bóng và đã được nối với bạn Sóc! Còn một nhóm 10 quả bóng nữa, hãy tìm và nối tiếp nhé!`);
+                }
+            } else {
+                // SAI (Nhóm 8 quả bóng sọc hồng)
+                SoundSystem.playTone(260, 0.25);
+                const cardEl = document.getElementById(`group-${group.id}`);
+                if (cardEl) {
+                    cardEl.classList.remove('shake-error');
+                    void cardEl.offsetWidth;
+                    cardEl.classList.add('shake-error');
+                }
+                State.selectedTarget = null;
+                renderBallGroups();
+                updateUI();
+                SoundSystem.speak(`${group.countSpeech} Chưa đủ 10 quả bóng! Hãy tìm nhóm có đúng 10 quả bóng để nối với bạn Sóc nhé!`);
+            }
+        }
+
+        /* =========================================================================
+           6. VẼ ĐƯỜNG NỐI TRỰC QUAN GIỮA BẠN SÓC VÀ CÁC NHÓM 10 QUẢ BÓNG
+           ========================================================================= */
+        function redrawAllLines() {
+            const svgLayer = document.getElementById('lines-layer');
+            const container = document.getElementById('workbook-container');
+            const sqEl = document.getElementById('squirrel-btn');
+            if (!svgLayer || !container || !sqEl) return;
+
+            svgLayer.innerHTML = '';
+            const containerRect = container.getBoundingClientRect();
+            const sqRect = sqEl.getBoundingClientRect();
+
+            const sqCenterX = (sqRect.left + sqRect.width / 2) - containerRect.left;
+            const sqCenterY = (sqRect.top + sqRect.height / 2) - containerRect.top;
+
+            State.connectedTenGroups.forEach(groupId => {
+                const groupEl = document.getElementById(`group-${groupId}`);
+                if (!groupEl) return;
+
+                const gRect = groupEl.getBoundingClientRect();
+                const gCenterX = (gRect.left + gRect.width / 2) - containerRect.left;
+                const gCenterY = (gRect.top + gRect.height / 2) - containerRect.top;
+
+                // Xác định điểm nối mép khung gọn gàng không che khuất khuôn mặt bạn Sóc
+                let x1 = sqCenterX;
+                let y1 = sqCenterY;
+                let x2 = gCenterX;
+                let y2 = gCenterY;
+
+                if (gCenterX < sqCenterX - 40) {
+                    x1 = sqRect.left - containerRect.left + 8;
+                    x2 = gRect.right - containerRect.left - 8;
+                } else if (gCenterX > sqCenterX + 40) {
+                    x1 = sqRect.right - containerRect.left - 8;
+                    x2 = gRect.left - containerRect.left + 8;
+                } else if (gCenterY < sqCenterY) {
+                    y1 = sqRect.top - containerRect.top + 8;
+                    y2 = gRect.bottom - containerRect.top - 8;
+                } else {
+                    y1 = sqRect.bottom - containerRect.top - 8;
+                    y2 = gRect.top - containerRect.top + 8;
+                }
+
+                const midX = (x1 + x2) / 2;
+                const pathD = `M ${x1} ${y1} Q ${midX} ${y1 - 15}, ${x2} ${y2}`;
+                const strokeColor = groupId === 'balls-red-10' ? '#E11D48' : '#0284C7';
+
+                const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+                path.setAttribute('d', pathD);
+                path.setAttribute('fill', 'none');
+                path.setAttribute('stroke', strokeColor);
+                path.setAttribute('stroke-width', '4.5');
+                path.setAttribute('stroke-linecap', 'round');
+                svgLayer.appendChild(path);
+
+                [ [x1, y1], [x2, y2] ].forEach(([cx, cy]) => {
+                    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    dot.setAttribute('cx', cx);
+                    dot.setAttribute('cy', cy);
+                    dot.setAttribute('r', '5.5');
+                    dot.setAttribute('fill', strokeColor);
+                    svgLayer.appendChild(dot);
+                });
+            });
+        }
+
+        /* =========================================================================
+           7. CẬP NHẬT TIẾN ĐỘ & CHÚC MỪNG HOÀN THÀNH TRANG SÁCH
+           ========================================================================= */
+        function updateUI() {
+            const trainDone = State.countedTrainCars.size === 10;
+            const groupsCountDone = State.countedBallGroups.size === 3;
+            const connectCount = State.connectedTenGroups.size; // 0, 1, hoặc 2
+
+            const totalProgress = (trainDone ? 1 : 0) + (groupsCountDone ? 1 : 0) + connectCount;
+            document.getElementById('progress-text').textContent = `${totalProgress} / 4`;
+
+            const trainBadge = document.getElementById('status-train');
+            trainBadge.textContent = trainDone ? "Đã đếm: 10/10 toa ✓" : `Đã đếm: ${State.countedTrainCars.size}/10 toa`;
+            trainBadge.className = trainDone
+                ? "text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                : "text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+
+            const countBadge = document.getElementById('status-balls-count');
+            countBadge.textContent = groupsCountDone ? "Đếm nhóm: 3/3 ✓" : `Đếm nhóm: ${State.countedBallGroups.size}/3`;
+            countBadge.className = groupsCountDone
+                ? "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                : "px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+
+            const connectBadge = document.getElementById('status-balls-connect');
+            connectBadge.textContent = connectCount === 2 ? "Nối nhóm 10: 2/2 ✓" : `Nối nhóm 10: ${connectCount}/2`;
+            connectBadge.className = connectCount === 2
+                ? "px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                : "px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+        }
+
+        function checkAllCompleted() {
+            const allDone = (State.countedTrainCars.size === 10)
+                         && (State.countedBallGroups.size === 3)
+                         && (State.connectedTenGroups.size === 2);
+            if (allDone) {
+                SoundSystem.playWin();
+                fireConfetti(95);
+                SoundSystem.speak("Hoan hô! Trang sách số 13 đã hoàn thành xuất sắc! Cả 10 toa tàu đều đã được đếm đúng và bạn Sóc cũng được nối với cả hai nhóm có 10 quả bóng rồi!");
+            }
+            return allDone;
+        }
+
+        /* =========================================================================
+           8. HIỆU ỨNG PHÁO GIẤY CHÚC MỪNG
+           ========================================================================= */
+        let particles = [];
+        let animId = null;
+
+        function setupConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function fireConfetti(count = 85) {
+            const canvas = document.getElementById('confetti-canvas');
+            const colors = ['#F43F5E', '#FACC15', '#22C55E', '#3B82F6', '#F97316', '#A855F7'];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: canvas.width * (0.2 + Math.random() * 0.6),
+                    y: canvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 13 - 3,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+            if (!animId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rot += p.vRot;
+                p.alpha -= 0.013;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateConfetti);
+            } else {
+                animId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
