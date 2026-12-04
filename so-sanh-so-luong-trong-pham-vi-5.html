@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>So Sánh Số Lượng Trong Phạm Vi 5</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Font chữ tròn trịa dễ đọc cho trẻ mầm non -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Quicksand:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        * {
+            font-family: 'Nunito', 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            min-height: 100vh;
+            /* Nền mặt bàn xanh lá tươi sáng giống nền bàn đặt trang sách */
+            background: radial-gradient(circle at 50% 25%, #86EFAC 0%, #4ADE80 45%, #22C55E 100%);
+        }
+
+        /* Hiệu ứng trang giấy vở toán học */
+        .workbook-page {
+            background: #FFFDF9;
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.22), -8px 0 0 #E2E8F0, -14px 0 0 #CBD5E1;
+        }
+
+        /* Nút 3D thân thiện với trẻ nhỏ */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16);
+        }
+        .btn-3d:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16);
+        }
+
+        /* Hiệu ứng bật nảy dấu X khi đánh dấu đúng */
+        @keyframes popCrossX {
+            0% { transform: scale(0.1) rotate(-25deg); opacity: 0; }
+            70% { transform: scale(1.2) rotate(5deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .cross-x-pop {
+            animation: popCrossX 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Hiệu ứng bật nảy khi vẽ thêm bông hoa */
+        @keyframes popFlower {
+            0% { transform: scale(0.1) rotate(-20deg); opacity: 0; }
+            70% { transform: scale(1.18) rotate(6deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .flower-pop-in {
+            transform-origin: center;
+            animation: popFlower 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Hiệu ứng lắc nhẹ khi chọn chưa đúng */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            75% { transform: translateX(7px); }
+        }
+        .shake-error {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        #confetti-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-between min-h-screen py-2 px-2 sm:px-4">
+
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- THANH CÔNG CỤ TRÊN CÙNG -->
+    <header class="relative z-20 w-full max-w-4xl flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+            <button onclick="resetWorkbook()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-amber-200 cursor-pointer">
+                <span class="text-xl">🔄</span>
+                <span>Làm lại trang sách</span>
+            </button>
+
+            <button onclick="toggleSwapSides()" id="btn-swap" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold rounded-2xl px-4 py-2.5 min-h-[52px] flex items-center gap-2 text-base sm:text-lg border-2 border-sky-200 cursor-pointer">
+                <span class="text-xl">🔁</span>
+                <span id="swap-label">Đổi vị trí trái - phải</span>
+            </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <!-- Tiến độ hoàn thành 4 nhiệm vụ trên trang sách -->
+            <div class="bg-white/95 px-4 py-2 min-h-[52px] rounded-2xl shadow-md border-2 border-rose-300 flex items-center gap-2" title="Tiến độ hoàn thành">
+                <span class="text-2xl">🌟</span>
+                <span id="progress-text" class="text-lg sm:text-xl font-black text-rose-600">0 / 4</span>
+            </div>
+
+            <!-- Nút Đổi Giọng Đọc Nam / Nữ Tiếng Việt -->
+            <button id="btn-voice-gender" onclick="toggleVoiceGender()" class="btn-3d bg-indigo-500 hover:bg-indigo-400 text-white font-extrabold rounded-2xl px-3.5 py-2.5 min-h-[52px] flex items-center gap-1.5 text-sm sm:text-base border-2 border-indigo-200 cursor-pointer" title="Đổi giọng đọc tiếng Việt Nam hoặc Nữ">
+                <span class="text-xl">🗣️</span>
+                <span id="voice-gender-label">Giọng Nam</span>
+            </button>
+
+            <!-- Bật / Tắt Âm thanh -->
+            <button id="btn-sound" onclick="toggleSound()" class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold rounded-2xl w-[52px] h-[52px] flex items-center justify-center text-2xl border-2 border-emerald-200 cursor-pointer" aria-label="Bật tắt âm thanh">
+                🔊
+            </button>
+        </div>
+    </header>
+
+    <!-- KHUNG LỜI HƯỚNG DẪN ĐỒNG BỘ GIỌNG NÓI TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ") -->
+    <div class="relative z-20 w-full max-w-4xl mb-3">
+        <div onclick="repeatSpeech()" class="bg-white/95 backdrop-blur-md rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 shadow-md border-3 border-rose-400 flex items-center justify-center gap-3 cursor-pointer hover:bg-rose-50 transition" title="Chạm để nghe lại lời hướng dẫn">
+            <span class="text-2xl sm:text-3xl flex-shrink-0">📖</span>
+            <p id="instruction-banner" class="text-base sm:text-lg md:text-xl font-black text-slate-800 text-center leading-snug">
+                Hãy đánh dấu X vào vòng tròn dưới rổ có nhiều quả ớt chuông hơn, vườn có nhiều bắp cải hơn, lọ có nhiều bông hoa hơn; rồi vẽ thêm hoặc gạch bớt hoa để hai lọ bằng nhau nhé!
+            </p>
+            <span class="text-xl text-rose-500 flex-shrink-0">🔈</span>
+        </div>
+    </div>
+
+    <!-- TRANG SÁCH: SO SÁNH SỐ LƯỢNG TRONG PHẠM VI 5 -->
+    <main class="workbook-page relative z-10 w-full max-w-4xl rounded-r-3xl rounded-l-xl p-4 sm:p-7 border-2 border-stone-200 flex flex-col items-center">
+
+        <!-- TIÊU ĐỀ TRANG SÁCH: DẢI RUY BĂNG HỒNG -->
+        <div class="w-full bg-gradient-to-r from-rose-300 via-rose-500 to-rose-300 py-2 px-4 rounded-xl shadow-sm flex items-center justify-between mb-4">
+            <span class="text-white/80 font-black tracking-widest text-sm sm:text-base">❮❮❮</span>
+            <h1 class="text-lg sm:text-3xl font-black text-white tracking-wider drop-shadow text-center">
+                SO SÁNH SỐ LƯỢNG TRONG PHẠM VI 5
+            </h1>
+            <span class="text-white/80 font-black tracking-widest text-sm sm:text-base">❯❯❯</span>
+        </div>
+
+        <!-- =================================================================
+             HÀNG 1: HAI RỔ ĐỰNG QUẢ ỚT CHUÔNG ĐỎ (5 QUẢ VÀ 3 QUẢ)
+             ================================================================= -->
+        <section class="w-full pb-4 border-b-2 border-dashed border-amber-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <span class="text-xs sm:text-sm font-black text-red-800 bg-red-50 px-3 py-1 rounded-full border border-red-200">
+                    🫑 Hàng 1: Đánh dấu (X) vào vòng tròn dưới rổ có nhiều quả ớt chuông hơn
+                </span>
+                <span id="badge-pepper" class="text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                    1. Đánh dấu (X) rổ nhiều hơn: Chưa xong
+                </span>
+            </div>
+
+            <div id="peppers-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-10 justify-items-center">
+                <!-- Render bằng JS -->
+            </div>
+        </section>
+
+        <!-- =================================================================
+             HÀNG 2: HAI LUỐNG VƯỜN BẮP CẢI XANH (4 CÂY VÀ 5 CÂY)
+             ================================================================= -->
+        <section class="w-full py-4 border-b-2 border-dashed border-emerald-200">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <span class="text-xs sm:text-sm font-black text-emerald-800 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
+                    🥬 Hàng 2: Đánh dấu (X) vào vòng tròn dưới vườn có nhiều bắp cải hơn
+                </span>
+                <span id="badge-cabbage" class="text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">
+                    2. Đánh dấu (X) vườn nhiều hơn: Chưa xong
+                </span>
+            </div>
+
+            <div id="cabbages-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-10 justify-items-center">
+                <!-- Render bằng JS -->
+            </div>
+        </section>
+
+        <!-- =================================================================
+             HÀNG 3: HAI LỌ HOA CÚC VÀNG (5 BÔNG VÀ 4 BÔNG) + VẼ THÊM / GẠCH BỚT
+             ================================================================= -->
+        <section class="w-full pt-4 pb-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                <span class="text-xs sm:text-sm font-black text-amber-900 bg-amber-50 px-3 py-1 rounded-full border border-amber-200">
+                    🌼 Hàng 3: Đánh dấu (X) lọ nhiều hoa hơn & làm hai lọ có số hoa bằng nhau
+                </span>
+                <div class="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
+                    <span id="badge-flower-x" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">3. Đánh dấu (X): Chưa xong</span>
+                    <span id="badge-flower-equal" class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600">4. Làm bằng nhau: Chưa xong</span>
+                </div>
+            </div>
+
+            <div id="vases-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-10 justify-items-center">
+                <!-- Render bằng JS -->
+            </div>
+        </section>
+
+        <!-- KHUNG GỢI Ý HƯỚNG DẪN TRẺ Ở CUỐI TRANG SÁCH (Y HỆT TRONG ẢNH) -->
+        <footer class="w-full mt-2 pt-3 border-t border-stone-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-2 text-xs sm:text-sm">
+            <div>
+                <h2 class="text-rose-600 font-black text-sm sm:text-base mb-1">Gợi ý hướng dẫn trẻ:</h2>
+                <ul class="space-y-1 text-slate-700 font-bold">
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Đánh dấu (X) vào vòng tròn dưới rổ có nhiều quả ớt chuông hơn, vườn có nhiều bắp cải hơn, lọ có nhiều bông hoa hơn.</li>
+                    <li class="flex items-center gap-1.5"><span class="text-rose-500">➤</span> Vẽ thêm hoặc gạch bớt hoa để hai lọ có số bông hoa bằng nhau.</li>
+                </ul>
+            </div>
+            <span class="font-black text-slate-500 self-end">16</span>
+        </footer>
+    </main>
+
+    <script>
+        /* =========================================================================
+           1. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (CÓ DỰ PHÒNG ONLINE)
+           ========================================================================= */
+        const SoundSystem = {
+            enabled: true,
+            audioCtx: null,
+            voices: [],
+            voice: null,
+            gender: 'male',
+            unlocked: false,
+            currentAudio: null,
+            lastText: "Hãy đánh dấu X vào vòng tròn dưới rổ có nhiều quả ớt chuông hơn, vườn có nhiều bắp cải hơn, lọ có nhiều bông hoa hơn; rồi vẽ thêm hoặc gạch bớt hoa để hai lọ bằng nhau nhé!",
+
+            init() {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (AudioCtx && !this.audioCtx) {
+                    this.audioCtx = new AudioCtx();
+                }
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+
+                const label = document.getElementById('voice-gender-label');
+                if (label) label.textContent = this.gender === 'male' ? 'Giọng Nam' : 'Giọng Nữ';
+
+                const unlockHandler = () => {
+                    if (!this.unlocked) {
+                        this.unlocked = true;
+                        this.resume();
+                        if ('speechSynthesis' in window && window.speechSynthesis.getVoices().length > 0) {
+                            const allVoices = window.speechSynthesis.getVoices();
+                            this.voices = allVoices.filter(v =>
+                                v.lang.toLowerCase().startsWith('vi') ||
+                                v.name.toLowerCase().includes('vietnam') ||
+                                v.name.toLowerCase().includes('tiếng việt')
+                            );
+                            this.selectBestVoice();
+                        }
+                    }
+                    document.removeEventListener('pointerdown', unlockHandler);
+                    document.removeEventListener('touchstart', unlockHandler);
+                };
+                document.addEventListener('pointerdown', unlockHandler, { once: true });
+                document.addEventListener('touchstart', unlockHandler, { once: true });
+            },
+
+            selectBestVoice() {
+                if (!this.voices || this.voices.length === 0) {
+                    this.voice = null;
+                    return;
+                }
+                if (this.gender === 'male') {
+                    this.voice = this.voices.find(v => /nam|minh|an|male/i.test(v.name)) || this.voices[0];
+                } else {
+                    this.voice = this.voices.find(v => /hoaimy|linh|mai|nu|female|google/i.test(v.name)) || this.voices[0];
+                }
+            },
+
+            resume() {
+                if (this.audioCtx && this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            },
+
+            splitTextChunks(text) {
+                const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+                const chunks = [];
+                parts.forEach(p => {
+                    const clean = p.trim();
+                    if (!clean) return;
+                    if (clean.length <= 140) {
+                        chunks.push(clean);
+                    } else {
+                        clean.split(/[,;]/).forEach(sub => {
+                            if (sub.trim()) chunks.push(sub.trim());
+                        });
+                    }
+                });
+                return chunks;
+            },
+
+            // Phát giọng tiếng Việt Nam chuẩn từ dịch vụ giọng nói trực tuyến nếu thiết bị chưa cài gói vi-VN cục bộ
+            playVietnameseOnlineTTS(text) {
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+                const chunks = this.splitTextChunks(text);
+                let idx = 0;
+
+                const playNext = () => {
+                    if (!this.enabled || idx >= chunks.length) return;
+                    const q = encodeURIComponent(chunks[idx]);
+                    const url = `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=tw-ob&tl=vi&q=${q}`;
+                    const audio = new Audio(url);
+                    audio.playbackRate = this.gender === 'male' ? 0.96 : 1.02;
+                    this.currentAudio = audio;
+                    idx++;
+                    audio.onended = playNext;
+                    audio.onerror = () => {
+                        this.fallbackLocalSpeech(text);
+                    };
+                    audio.play().catch(() => {
+                        this.fallbackLocalSpeech(text);
+                    });
+                };
+                playNext();
+            },
+
+            fallbackLocalSpeech(text) {
+                if (!('speechSynthesis' in window)) return;
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'vi-VN';
+                if (this.voice) u.voice = this.voice;
+                u.rate = 0.92;
+                u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                window._currentUtterance = u;
+                window.speechSynthesis.speak(u);
+            },
+
+            speak(text, updateBanner = true) {
+                this.lastText = text;
+                if (updateBanner) {
+                    const banner = document.getElementById('instruction-banner');
+                    if (banner) banner.textContent = text;
+                }
+                if (!this.enabled) return;
+
+                try {
+                    if ('speechSynthesis' in window) {
+                        window.speechSynthesis.cancel();
+                        const allVoices = window.speechSynthesis.getVoices();
+                        this.voices = allVoices.filter(v =>
+                            v.lang.toLowerCase().startsWith('vi') ||
+                            v.name.toLowerCase().includes('vietnam') ||
+                            v.name.toLowerCase().includes('tiếng việt')
+                        );
+                        this.selectBestVoice();
+                    }
+
+                    // Kiểm tra đúng giọng tiếng Việt (vi-VN) cục bộ trên thiết bị
+                    if (this.voice) {
+                        if (this.currentAudio) {
+                            this.currentAudio.pause();
+                            this.currentAudio = null;
+                        }
+                        if (window.speechSynthesis.paused) {
+                            window.speechSynthesis.resume();
+                        }
+                        const u = new SpeechSynthesisUtterance(text);
+                        u.lang = 'vi-VN';
+                        u.voice = this.voice;
+                        u.rate = 0.92;
+                        u.pitch = this.gender === 'male' ? 0.9 : 1.12;
+                        u.volume = 1.0;
+                        window._currentUtterance = u;
+                        window.speechSynthesis.speak(u);
+                    } else {
+                        // Chưa cài gói vi-VN cục bộ -> Tự động dùng giọng tiếng Việt chuẩn trực tuyến
+                        this.playVietnameseOnlineTTS(text);
+                    }
+                } catch (e) {
+                    this.playVietnameseOnlineTTS(text);
+                }
+            },
+
+            playTone(freq, duration = 0.22, type = 'sine') {
+                if (!this.enabled) return;
+                this.resume();
+                if (!this.audioCtx) return;
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.28, this.audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+                osc.start();
+                osc.stop(this.audioCtx.currentTime + duration);
+            },
+
+            playSuccess() {
+                [523.25, 659.25, 783.99].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.3, 'triangle'), i * 95);
+                });
+            },
+
+            playWin() {
+                [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+                    setTimeout(() => this.playTone(f, 0.38, 'sine'), i * 110);
+                });
+            }
+        };
+
+        /* =========================================================================
+           2. TRẠNG THÁI TRANG SÁCH (GAME STATE)
+           ========================================================================= */
+        const State = {
+            swapped: false,           // Đổi vị trí trái - phải để luyện tập đa dạng
+            pepperMarkedX: false,     // Đã đánh dấu X vào vòng tròn dưới rổ 5 quả ớt chuông
+            cabbageMarkedX: false,    // Đã đánh dấu X vào vòng tròn dưới vườn 5 cây bắp cải
+            flowerMarkedX: false,     // Đã đánh dấu X vào vòng tròn dưới lọ 5 bông hoa
+            vaseMoreCount: 5,         // Lọ nhiều hoa hơn (ban đầu 5 bông, hoặc 4 nếu gạch bớt)
+            vaseLessCount: 4,         // Lọ ít hoa hơn (ban đầu 4 bông, hoặc 5 nếu vẽ thêm)
+            vaseMoreCrossed: false,   // Đã gạch bớt 1 bông hoa ở lọ 5 bông
+            vaseLessAdded: false      // Đã vẽ thêm 1 bông hoa ở lọ 4 bông
+        };
+
+        window.onload = function () {
+            SoundSystem.init();
+            setupConfetti();
+            renderAllSections();
+            updateUI();
+        };
+
+        function toggleSound() {
+            SoundSystem.enabled = !SoundSystem.enabled;
+            const btn = document.getElementById('btn-sound');
+            if (SoundSystem.enabled) {
+                btn.textContent = '🔊';
+                btn.classList.replace('bg-slate-400', 'bg-emerald-600');
+                SoundSystem.speak("Âm thanh tiếng Việt đã được bật!", false);
+            } else {
+                btn.textContent = '🔇';
+                btn.classList.replace('bg-emerald-600', 'bg-slate-400');
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+                if (SoundSystem.currentAudio) SoundSystem.currentAudio.pause();
+            }
+        }
+
+        function toggleVoiceGender() {
+            SoundSystem.gender = SoundSystem.gender === 'female' ? 'male' : 'female';
+            SoundSystem.selectBestVoice();
+            const label = document.getElementById('voice-gender-label');
+            if (SoundSystem.gender === 'male') {
+                label.textContent = 'Giọng Nam';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nam tiếng Việt!", false);
+            } else {
+                label.textContent = 'Giọng Nữ';
+                SoundSystem.speak("Đã chuyển sang giọng đọc Nữ tiếng Việt!", false);
+            }
+        }
+
+        function repeatSpeech() {
+            SoundSystem.speak(SoundSystem.lastText, false);
+        }
+
+        function toggleSwapSides() {
+            State.swapped = !State.swapped;
+            SoundSystem.playTone(520, 0.16);
+            document.getElementById('swap-label').textContent = State.swapped ? "Về vị trí như sách" : "Đổi vị trí trái - phải";
+            resetWorkbook(false);
+            SoundSystem.speak("Đã đổi vị trí hai bên trái và phải! Hãy đếm thật kỹ số lượng từng bên trước khi đánh dấu X nhé!");
+        }
+
+        function resetWorkbook(announce = true) {
+            State.pepperMarkedX = false;
+            State.cabbageMarkedX = false;
+            State.flowerMarkedX = false;
+            State.vaseMoreCount = 5;
+            State.vaseLessCount = 4;
+            State.vaseMoreCrossed = false;
+            State.vaseLessAdded = false;
+
+            renderAllSections();
+            updateUI();
+
+            if (announce) {
+                SoundSystem.speak("Trang sách đã sẵn sàng! Hãy đánh dấu X vào vòng tròn dưới rổ có nhiều quả ớt chuông hơn, vườn có nhiều bắp cải hơn, lọ có nhiều bông hoa hơn; rồi vẽ thêm hoặc gạch bớt hoa để hai lọ bằng nhau nhé!");
+            }
+        }
+
+        /* =========================================================================
+           3. VẼ MINH HỌA SVG SẮC NÉT: RỔ ỚT CHUÔNG, VƯỜN BẮP CẢI, LỌ HOA CÚC VÀNG
+           ========================================================================= */
+        function renderAllSections() {
+            renderPeppersSection();
+            renderCabbagesSection();
+            renderVasesSection();
+        }
+
+        // Vẽ 1 quả ớt chuông đỏ bóng bẩy có cuống xanh
+        function drawBellPepperSVG(cx, cy, rot = 0) {
+            return `
+                <g transform="translate(${cx}, ${cy}) rotate(${rot})">
+                    <!-- Cuống xanh cong -->
+                    <path d="M0 -18 Q4 -26 10 -24" fill="none" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/>
+                    <path d="M-6 -16 Q0 -21 6 -16" fill="#22C55E" stroke="#15803D" stroke-width="1.5"/>
+                    <!-- 3 múi quả ớt chuông đỏ -->
+                    <ellipse cx="-10" cy="0" rx="8" ry="17" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.8"/>
+                    <ellipse cx="10" cy="0" rx="8" ry="17" fill="#DC2626" stroke="#7F1D1D" stroke-width="1.8"/>
+                    <ellipse cx="0" cy="1" rx="9" ry="18" fill="#EF4444" stroke="#7F1D1D" stroke-width="1.8"/>
+                    <!-- Ánh sáng bóng -->
+                    <ellipse cx="-3" cy="-5" rx="2.5" ry="7" fill="#FCA5A5" opacity="0.7"/>
+                </g>
+            `;
+        }
+
+        // Vẽ Rổ mây đan đựng ớt chuông (count = 5 hoặc 3)
+        function createBasketSVG(count) {
+            const peppers5 = `
+                ${drawBellPepperSVG(88, 62, -12)}
+                ${drawBellPepperSVG(132, 62, 10)}
+                ${drawBellPepperSVG(66, 84, -22)}
+                ${drawBellPepperSVG(110, 88, 0)}
+                ${drawBellPepperSVG(152, 82, 18)}
+            `;
+            const peppers3 = `
+                ${drawBellPepperSVG(84, 72, -10)}
+                ${drawBellPepperSVG(136, 68, 28)}
+                ${drawBellPepperSVG(110, 90, 0)}
+            `;
+
+            return `
+                <svg viewBox="0 0 220 155" class="w-48 h-36 sm:w-56 sm:h-40 drop-shadow-md pointer-events-none">
+                    <!-- Lòng rổ phía sau -->
+                    <ellipse cx="110" cy="84" rx="84" ry="34" fill="#D97706" stroke="#78350F" stroke-width="2.5"/>
+                    <ellipse cx="110" cy="86" rx="76" ry="28" fill="#FDE68A"/>
+                    <!-- Các quả ớt chuông đỏ trong rổ -->
+                    ${count === 5 ? peppers5 : peppers3}
+                    <!-- Thành rổ mây phía trước -->
+                    <path d="M26 84 C32 132, 68 144, 110 144 C152 144, 188 132, 194 84 Q110 112 26 84 Z"
+                          fill="#EAB354" stroke="#78350F" stroke-width="2.5" stroke-linejoin="round"/>
+                    <!-- Vân đan mây tre trên thành rổ -->
+                    <path d="M36 104 Q110 130 184 104" fill="none" stroke="#B45309" stroke-width="2" stroke-dasharray="8,5"/>
+                    <path d="M48 122 Q110 142 172 122" fill="none" stroke="#B45309" stroke-width="2" stroke-dasharray="8,5"/>
+                </svg>
+            `;
+        }
+
+        function renderPeppersSection() {
+            const grid = document.getElementById('peppers-grid');
+            grid.innerHTML = '';
+
+            const basket5 = { id: 'pepper-5', count: 5, hasMore: true, label: 'Rổ có 5 quả ớt chuông' };
+            const basket3 = { id: 'pepper-3', count: 3, hasMore: false, label: 'Rổ có 3 quả ớt chuông' };
+            const list = State.swapped ? [basket3, basket5] : [basket5, basket3];
+
+            list.forEach(item => {
+                const isMarked = item.hasMore && State.pepperMarkedX;
+                const card = document.createElement('div');
+                card.id = `card-${item.id}`;
+                card.className = "bg-amber-50/40 rounded-3xl p-3 border-2 border-amber-100 flex flex-col items-center w-full max-w-[290px]";
+
+                card.innerHTML = `
+                    <div onclick="handleItemTap('pepper', ${item.count})" class="cursor-pointer hover:scale-105 transition" title="Chạm vào rổ để đếm số quả ớt chuông">
+                        ${createBasketSVG(item.count)}
+                    </div>
+                    <div class="mt-1 flex flex-col items-center gap-1">
+                        <button onclick="handleMarkX('pepper', ${item.hasMore})"
+                                class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white border-3 ${isMarked ? 'border-rose-500 bg-rose-50 shadow-md' : 'border-sky-400 hover:bg-sky-50'} flex items-center justify-center cursor-pointer transition"
+                                title="Chạm để đánh dấu X vào vòng tròn">
+                            ${isMarked ? '<span class="cross-x-pop text-rose-600 font-black text-3xl sm:text-4xl leading-none">X</span>' : ''}
+                        </button>
+                        <span class="text-xs sm:text-sm font-extrabold text-slate-700">${item.label}</span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Vẽ 1 cây bắp cải xanh nhiều lớp lá
+        function drawCabbageSVG(cx, cy) {
+            return `
+                <g transform="translate(${cx}, ${cy})">
+                    <!-- Lá ngoài xoè rộng -->
+                    <ellipse cx="-16" cy="4" rx="14" ry="11" transform="rotate(-20 -16 4)" fill="#4D7C0F" stroke="#1A2E05" stroke-width="1.8"/>
+                    <ellipse cx="16" cy="4" rx="14" ry="11" transform="rotate(20 16 4)" fill="#4D7C0F" stroke="#1A2E05" stroke-width="1.8"/>
+                    <ellipse cx="0" cy="10" rx="18" ry="10" fill="#65A30D" stroke="#1A2E05" stroke-width="1.8"/>
+                    <!-- Búp bắp cải tròn ở giữa -->
+                    <circle cx="0" cy="-2" r="18" fill="#84CC16" stroke="#365314" stroke-width="2"/>
+                    <circle cx="0" cy="-3" r="12" fill="#BEF264" stroke="#4D7C0F" stroke-width="1.5"/>
+                    <path d="M-8 -5 Q0 -12 8 -5" fill="none" stroke="#4D7C0F" stroke-width="1.5" stroke-linecap="round"/>
+                    <path d="M-6 2 Q0 7 6 2" fill="none" stroke="#4D7C0F" stroke-width="1.5" stroke-linecap="round"/>
+                </g>
+            `;
+        }
+
+        // Vẽ Luống vườn bắp cải (4 cây: 2 trên + 2 dưới; hoặc 5 cây: 3 trên + 2 dưới)
+        function createGardenSVG(count) {
+            const cabbages4 = `
+                ${drawCabbageSVG(85, 42)}
+                ${drawCabbageSVG(155, 42)}
+                ${drawCabbageSVG(85, 98)}
+                ${drawCabbageSVG(155, 98)}
+            `;
+            const cabbages5 = `
+                ${drawCabbageSVG(62, 42)}
+                ${drawCabbageSVG(120, 42)}
+                ${drawCabbageSVG(178, 42)}
+                ${drawCabbageSVG(88, 98)}
+                ${drawCabbageSVG(152, 98)}
+            `;
+
+            return `
+                <svg viewBox="0 0 240 135" class="w-52 h-32 sm:w-64 sm:h-36 drop-shadow-sm pointer-events-none">
+                    <!-- Nền đất vườn nâu nhạt -->
+                    <rect x="16" y="34" width="208" height="84" rx="22" fill="#D6B899" opacity="0.55"/>
+                    <!-- Luống đất 1 (Hàng trên) -->
+                    <rect x="20" y="36" width="200" height="28" rx="14" fill="#A17A54" stroke="#785536" stroke-width="1.8"/>
+                    <!-- Luống đất 2 (Hàng dưới) -->
+                    <rect x="20" y="92" width="200" height="28" rx="14" fill="#A17A54" stroke="#785536" stroke-width="1.8"/>
+                    ${count === 5 ? cabbages5 : cabbages4}
+                </svg>
+            `;
+        }
+
+        function renderCabbagesSection() {
+            const grid = document.getElementById('cabbages-grid');
+            grid.innerHTML = '';
+
+            const garden4 = { id: 'cabbage-4', count: 4, hasMore: false, label: 'Vườn có 4 cây bắp cải' };
+            const garden5 = { id: 'cabbage-5', count: 5, hasMore: true, label: 'Vườn có 5 cây bắp cải' };
+            const list = State.swapped ? [garden5, garden4] : [garden4, garden5];
+
+            list.forEach(item => {
+                const isMarked = item.hasMore && State.cabbageMarkedX;
+                const card = document.createElement('div');
+                card.id = `card-${item.id}`;
+                card.className = "bg-emerald-50/40 rounded-3xl p-3 border-2 border-emerald-100 flex flex-col items-center w-full max-w-[290px]";
+
+                card.innerHTML = `
+                    <div onclick="handleItemTap('cabbage', ${item.count})" class="cursor-pointer hover:scale-105 transition" title="Chạm vào vườn để đếm số cây bắp cải">
+                        ${createGardenSVG(item.count)}
+                    </div>
+                    <div class="mt-1 flex flex-col items-center gap-1">
+                        <button onclick="handleMarkX('cabbage', ${item.hasMore})"
+                                class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white border-3 ${isMarked ? 'border-rose-500 bg-rose-50 shadow-md' : 'border-sky-400 hover:bg-sky-50'} flex items-center justify-center cursor-pointer transition"
+                                title="Chạm để đánh dấu X vào vòng tròn">
+                            ${isMarked ? '<span class="cross-x-pop text-rose-600 font-black text-3xl sm:text-4xl leading-none">X</span>' : ''}
+                        </button>
+                        <span class="text-xs sm:text-sm font-extrabold text-slate-700">${item.label}</span>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        // Vẽ 1 bông hoa cúc vàng 6 cánh tròn xinh xắn
+        function drawYellowFlowerSVG(cx, cy, isAdded = false, isCrossed = false) {
+            return `
+                <g transform="translate(${cx}, ${cy})" class="${isAdded ? 'flower-pop-in' : ''}">
+                    <g fill="#FACC15" stroke="#A16207" stroke-width="1.6">
+                        <circle cx="0" cy="-12" r="5.5"/>
+                        <circle cx="10.5" cy="-6" r="5.5"/>
+                        <circle cx="10.5" cy="6" r="5.5"/>
+                        <circle cx="0" cy="12" r="5.5"/>
+                        <circle cx="-10.5" cy="6" r="5.5"/>
+                        <circle cx="-10.5" cy="-6" r="5.5"/>
+                    </g>
+                    <circle cx="0" cy="0" r="6.5" fill="#EA580C" stroke="#7C2D12" stroke-width="1.4"/>
+                    ${isCrossed ? `
+                        <!-- Dấu gạch chéo đỏ khi gạch bớt bông hoa -->
+                        <line x1="-16" y1="-16" x2="16" y2="16" stroke="#DC2626" stroke-width="4.5" stroke-linecap="round"/>
+                        <line x1="16" y1="-16" x2="-16" y2="16" stroke="#DC2626" stroke-width="4.5" stroke-linecap="round"/>
+                    ` : ''}
+                </g>
+            `;
+        }
+
+        // Vẽ Lọ hoa thủy tinh xanh ngọc (isMoreVase = true là lọ 5 bông ban đầu; false là lọ 4 bông ban đầu)
+        function createFlowerVaseSVG(isMoreVase) {
+            if (isMoreVase) {
+                // Lọ nhiều hoa hơn (ban đầu 5 bông, nếu gạch bớt thì bông thứ 5 có gạch chéo đỏ)
+                return `
+                    <svg viewBox="0 0 210 215" class="w-44 h-44 sm:w-52 sm:h-52 drop-shadow-md pointer-events-none overflow-visible">
+                        <!-- Cành & lá xanh -->
+                        <path d="M105 128 L76 48 M105 128 L112 36 M105 128 L66 84 M105 128 L108 82 M105 128 L146 76"
+                              fill="none" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/>
+                        <ellipse cx="86" cy="105" rx="11" ry="4.5" transform="rotate(-30 86 105)" fill="#22C55E" stroke="#15803D" stroke-width="1.2"/>
+                        <ellipse cx="124" cy="105" rx="11" ry="4.5" transform="rotate(30 124 105)" fill="#22C55E" stroke="#15803D" stroke-width="1.2"/>
+
+                        <!-- 5 Bông hoa cúc vàng -->
+                        ${drawYellowFlowerSVG(76, 46, false, false)}
+                        ${drawYellowFlowerSVG(114, 34, false, false)}
+                        ${drawYellowFlowerSVG(62, 82, false, false)}
+                        ${drawYellowFlowerSVG(106, 78, false, false)}
+                        ${drawYellowFlowerSVG(148, 74, false, State.vaseMoreCrossed)}
+
+                        <!-- Bình hoa thủy tinh xanh ngọc -->
+                        <path d="M88 124 L122 124 L118 138 C138 152, 138 192, 122 204 L88 204 C72 192, 72 152, 92 138 Z"
+                              fill="#38BDF8" stroke="#0369A1" stroke-width="2.5" stroke-linejoin="round"/>
+                        <ellipse cx="105" cy="124" rx="17" ry="4" fill="#0284C7" stroke="#0369A1" stroke-width="1.8"/>
+                        <ellipse cx="92" cy="168" rx="4" ry="14" transform="rotate(-12 92 168)" fill="#E0F2FE" opacity="0.65"/>
+                    </svg>
+                `;
+            } else {
+                // Lọ ít hoa hơn (ban đầu 4 bông, nếu vẽ thêm thì xuất hiện bông thứ 5)
+                return `
+                    <svg viewBox="0 0 210 215" class="w-44 h-44 sm:w-52 sm:h-52 drop-shadow-md pointer-events-none overflow-visible">
+                        <!-- Cành & lá xanh -->
+                        <path d="M105 128 L78 52 M105 128 L118 42 M105 128 L68 88 M105 128 L108 82"
+                              fill="none" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/>
+                        ${State.vaseLessAdded ? `<path d="M105 128 L146 76" fill="none" stroke="#15803D" stroke-width="3.5" stroke-linecap="round"/>` : ''}
+                        <ellipse cx="86" cy="105" rx="11" ry="4.5" transform="rotate(-30 86 105)" fill="#22C55E" stroke="#15803D" stroke-width="1.2"/>
+                        <ellipse cx="124" cy="105" rx="11" ry="4.5" transform="rotate(30 124 105)" fill="#22C55E" stroke="#15803D" stroke-width="1.2"/>
+
+                        <!-- 4 Bông hoa có sẵn -->
+                        ${drawYellowFlowerSVG(78, 50, false, false)}
+                        ${drawYellowFlowerSVG(118, 40, false, false)}
+                        ${drawYellowFlowerSVG(66, 86, false, false)}
+                        ${drawYellowFlowerSVG(108, 80, false, false)}
+                        <!-- Bông hoa thứ 5 được vẽ thêm -->
+                        ${State.vaseLessAdded ? drawYellowFlowerSVG(148, 74, true, false) : ''}
+
+                        <!-- Bình hoa thủy tinh xanh ngọc -->
+                        <path d="M88 124 L122 124 L118 138 C138 152, 138 192, 122 204 L88 204 C72 192, 72 152, 92 138 Z"
+                              fill="#38BDF8" stroke="#0369A1" stroke-width="2.5" stroke-linejoin="round"/>
+                        <ellipse cx="105" cy="124" rx="17" ry="4" fill="#0284C7" stroke="#0369A1" stroke-width="1.8"/>
+                        <ellipse cx="92" cy="168" rx="4" ry="14" transform="rotate(-12 92 168)" fill="#E0F2FE" opacity="0.65"/>
+                    </svg>
+                `;
+            }
+        }
+
+        function renderVasesSection() {
+            const grid = document.getElementById('vases-grid');
+            grid.innerHTML = '';
+
+            const vaseMore = {
+                id: 'vase-more',
+                hasMore: true,
+                currentCount: State.vaseMoreCount
+            };
+            const vaseLess = {
+                id: 'vase-less',
+                hasMore: false,
+                currentCount: State.vaseLessCount
+            };
+
+            const list = State.swapped ? [vaseLess, vaseMore] : [vaseMore, vaseLess];
+            const vasesEqual = State.vaseMoreCount === State.vaseLessCount;
+
+            list.forEach(item => {
+                const isMarked = item.hasMore && State.flowerMarkedX;
+                const card = document.createElement('div');
+                card.id = `card-${item.id}`;
+                card.className = "bg-sky-50/40 rounded-3xl p-3 border-2 border-sky-100 flex flex-col items-center w-full max-w-[290px]";
+
+                let actionBtnHtml = '';
+                if (!vasesEqual) {
+                    if (item.hasMore) {
+                        actionBtnHtml = `
+                            <button onclick="handleCrossOutFlower()" class="btn-3d bg-rose-500 hover:bg-rose-400 text-white font-extrabold text-xs sm:text-sm px-3 py-1.5 rounded-full border border-rose-200 cursor-pointer">
+                                ❌ Gạch bớt 1 bông hoa
+                            </button>
+                        `;
+                    } else {
+                        actionBtnHtml = `
+                            <button onclick="handleAddFlower()" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold text-xs sm:text-sm px-3 py-1.5 rounded-full border border-emerald-200 cursor-pointer">
+                                ✏️ Vẽ thêm 1 bông hoa
+                            </button>
+                        `;
+                    }
+                }
+
+                card.innerHTML = `
+                    <div onclick="handleItemTap('flower', ${item.currentCount})" class="cursor-pointer hover:scale-105 transition" title="Chạm vào lọ hoa để đếm số bông hoa">
+                        ${createFlowerVaseSVG(item.hasMore)}
+                    </div>
+                    <div class="mt-1 flex flex-col items-center gap-1.5">
+                        <button onclick="handleMarkX('flower', ${item.hasMore})"
+                                class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-white border-3 ${isMarked ? 'border-rose-500 bg-rose-50 shadow-md' : 'border-sky-400 hover:bg-sky-50'} flex items-center justify-center cursor-pointer transition"
+                                title="Chạm để đánh dấu X vào vòng tròn">
+                            ${isMarked ? '<span class="cross-x-pop text-rose-600 font-black text-3xl sm:text-4xl leading-none">X</span>' : ''}
+                        </button>
+                        <span class="text-xs sm:text-sm font-extrabold text-slate-700">Lọ có ${item.currentCount} bông hoa</span>
+                        ${actionBtnHtml}
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        }
+
+        /* =========================================================================
+           4. XỬ LÝ TƯƠNG TÁC: ĐẾM SỐ LƯỢNG, ĐÁNH DẤU (X) & VẼ THÊM / GẠCH BỚT HOA
+           ========================================================================= */
+        function handleItemTap(category, count) {
+            SoundSystem.playTone(count === 5 ? 659.25 : 523.25, 0.22);
+            if (category === 'pepper') {
+                SoundSystem.speak(count === 5
+                    ? "Rổ này có một, hai, ba, bốn, năm quả ớt chuông! Nhiều hơn rổ bên kia!"
+                    : "Rổ này có một, hai, ba quả ớt chuông! Ít hơn rổ bên kia!");
+            } else if (category === 'cabbage') {
+                SoundSystem.speak(count === 5
+                    ? "Vườn này có một, hai, ba, bốn, năm cây bắp cải! Nhiều hơn vườn bên kia!"
+                    : "Vườn này có một, hai, ba, bốn cây bắp cải! Ít hơn vườn bên kia!");
+            } else if (category === 'flower') {
+                if (State.vaseMoreCount === State.vaseLessCount) {
+                    SoundSystem.speak(`Hai lọ hoa đều đã có ${count} bông hoa bằng nhau rồi!`);
+                } else {
+                    SoundSystem.speak(count === 5
+                        ? "Lọ này có một, hai, ba, bốn, năm bông hoa vàng! Nhiều hơn lọ bên kia!"
+                        : "Lọ này có một, hai, ba, bốn bông hoa vàng! Ít hơn lọ bên kia!");
+                }
+            }
+        }
+
+        // Đánh dấu (X) vào vòng tròn dưới nhóm nhiều hơn (5 quả ớt chuông, 5 cây bắp cải, 5 bông hoa)
+        function handleMarkX(category, isMoreGroup) {
+            if (isMoreGroup) {
+                SoundSystem.playSuccess();
+                if (category === 'pepper') {
+                    State.pepperMarkedX = true;
+                    renderPeppersSection();
+                    updateUI();
+                    if (!checkAllCompleted()) {
+                        SoundSystem.speak("Chính xác! Rổ có 5 quả ớt chuông nhiều hơn rổ có 3 quả ớt chuông! Đã đánh dấu X vào vòng tròn!");
+                    }
+                } else if (category === 'cabbage') {
+                    State.cabbageMarkedX = true;
+                    renderCabbagesSection();
+                    updateUI();
+                    if (!checkAllCompleted()) {
+                        SoundSystem.speak("Đúng rồi! Vườn có 5 cây bắp cải nhiều hơn vườn có 4 cây bắp cải! Đã đánh dấu X vào vòng tròn!");
+                    }
+                } else if (category === 'flower') {
+                    State.flowerMarkedX = true;
+                    renderVasesSection();
+                    updateUI();
+                    if (!checkAllCompleted()) {
+                        SoundSystem.speak("Giỏi lắm! Lọ có 5 bông hoa nhiều hơn lọ có 4 bông hoa! Đã đánh dấu X vào vòng tròn!");
+                    }
+                }
+            } else {
+                // Chọn nhầm nhóm ít hơn
+                SoundSystem.playTone(260, 0.25);
+                const cardId = category === 'pepper' ? 'card-pepper-3' : (category === 'cabbage' ? 'card-cabbage-4' : 'card-vase-less');
+                const cardEl = document.getElementById(cardId);
+                if (cardEl) {
+                    cardEl.classList.remove('shake-error');
+                    void cardEl.offsetWidth;
+                    cardEl.classList.add('shake-error');
+                }
+
+                if (category === 'pepper') {
+                    SoundSystem.speak("Rổ này chỉ có 3 quả ớt chuông, ít hơn! Hãy đánh dấu X vào vòng tròn dưới rổ có 5 quả ớt chuông nhé!");
+                } else if (category === 'cabbage') {
+                    SoundSystem.speak("Vườn này chỉ có 4 cây bắp cải, ít hơn! Hãy đánh dấu X vào vòng tròn dưới vườn có 5 cây bắp cải nhé!");
+                } else {
+                    SoundSystem.speak("Lọ này chỉ có 4 bông hoa, ít hơn! Hãy đánh dấu X vào vòng tròn dưới lọ có 5 bông hoa nhé!");
+                }
+            }
+        }
+
+        // Vẽ thêm 1 bông hoa vào lọ có 4 bông hoa -> hai lọ bằng nhau (cùng bằng 5)
+        function handleAddFlower() {
+            if (State.vaseMoreCount === State.vaseLessCount) return;
+            State.vaseLessCount = 5;
+            State.vaseLessAdded = true;
+            SoundSystem.playSuccess();
+            renderVasesSection();
+            updateUI();
+
+            if (!checkAllCompleted()) {
+                SoundSystem.speak("Tuyệt vời! Đã vẽ thêm một bông hoa vào lọ ít hơn! Bây giờ cả hai lọ đều có 5 bông hoa bằng nhau rồi!");
+            }
+        }
+
+        // Gạch bớt 1 bông hoa ở lọ có 5 bông hoa -> hai lọ bằng nhau (cùng bằng 4)
+        function handleCrossOutFlower() {
+            if (State.vaseMoreCount === State.vaseLessCount) return;
+            State.vaseMoreCount = 4;
+            State.vaseMoreCrossed = true;
+            SoundSystem.playSuccess();
+            renderVasesSection();
+            updateUI();
+
+            if (!checkAllCompleted()) {
+                SoundSystem.speak("Hoan hô! Đã gạch bớt một bông hoa ở lọ nhiều hơn! Bây giờ cả hai lọ đều có 4 bông hoa bằng nhau rồi!");
+            }
+        }
+
+        /* =========================================================================
+           5. CẬP NHẬT GIAO DIỆN TIẾN ĐỘ & CHÚC MỪNG HOÀN THÀNH TRANG SÁCH
+           ========================================================================= */
+        function updateUI() {
+            const vasesEqual = State.vaseMoreCount === State.vaseLessCount;
+            const doneSteps = (State.pepperMarkedX ? 1 : 0)
+                            + (State.cabbageMarkedX ? 1 : 0)
+                            + (State.flowerMarkedX ? 1 : 0)
+                            + (vasesEqual ? 1 : 0);
+
+            document.getElementById('progress-text').textContent = `${doneSteps} / 4`;
+
+            const setBadge = (id, ok, text) => {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.textContent = ok ? `${text}: Đã xong ✓` : `${text}: Chưa xong`;
+                el.className = ok
+                    ? "text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300"
+                    : "text-xs sm:text-sm font-extrabold px-2.5 py-1 rounded-full bg-slate-100 text-slate-600";
+            };
+
+            setBadge('badge-pepper', State.pepperMarkedX, '1. Đánh dấu (X) rổ nhiều hơn');
+            setBadge('badge-cabbage', State.cabbageMarkedX, '2. Đánh dấu (X) vườn nhiều hơn');
+            setBadge('badge-flower-x', State.flowerMarkedX, '3. Đánh dấu (X)');
+            setBadge('badge-flower-equal', vasesEqual, '4. Làm bằng nhau');
+        }
+
+        function checkAllCompleted() {
+            const vasesEqual = State.vaseMoreCount === State.vaseLessCount;
+            const allDone = State.pepperMarkedX && State.cabbageMarkedX && State.flowerMarkedX && vasesEqual;
+            if (allDone) {
+                SoundSystem.playWin();
+                fireConfetti(95);
+                SoundSystem.speak("Hoan hô! Trang sách So sánh số lượng trong phạm vi 5 đã hoàn thành xuất sắc! Các nhóm nhiều hơn đều đã được đánh dấu X và hai lọ hoa cũng có số bông hoa bằng nhau rồi!");
+            }
+            return allDone;
+        }
+
+        /* =========================================================================
+           6. HIỆU ỨNG PHÁO GIẤY CHÚC MỪNG
+           ========================================================================= */
+        let particles = [];
+        let animId = null;
+
+        function setupConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const resize = () => {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+            };
+            window.addEventListener('resize', resize);
+            resize();
+        }
+
+        function fireConfetti(count = 85) {
+            const canvas = document.getElementById('confetti-canvas');
+            const colors = ['#F43F5E', '#FACC15', '#22C55E', '#3B82F6', '#F97316', '#A855F7'];
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: canvas.width * (0.2 + Math.random() * 0.6),
+                    y: canvas.height * 0.45,
+                    vx: (Math.random() - 0.5) * 14,
+                    vy: (Math.random() - 1) * 13 - 3,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rot: Math.random() * 360,
+                    vRot: (Math.random() - 0.5) * 12,
+                    alpha: 1
+                });
+            }
+            if (!animId) animateConfetti();
+        }
+
+        function animateConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            particles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.35;
+                p.rot += p.vRot;
+                p.alpha -= 0.013;
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.alpha);
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rot * Math.PI) / 180);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                ctx.restore();
+            });
+
+            particles = particles.filter(p => p.alpha > 0 && p.y < canvas.height + 20);
+            if (particles.length > 0) {
+                animId = requestAnimationFrame(animateConfetti);
+            } else {
+                animId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+    </script>
+</body>
+</html>
