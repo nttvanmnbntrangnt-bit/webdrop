@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng Dây Chun Nắp Chai - Nối Số Chấm Tròn Với Thẻ Số (1 – 5) 3D</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            /* Bối cảnh mặt bàn học trắng & viền gỗ sáng ấm áp giống hệt bức ảnh */
+            background: radial-gradient(circle at 50% 10%, #ffffff 0%, #f8fafc 55%, #e2e8f0 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.14),
+                        0 4px 10px -2px rgba(15, 23, 42, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Tấm bảng bìa các-tông 3D bo góc giống hệt hình ảnh */
+        .cardboard-pegboard-3d {
+            background-color: #c59b6d;
+            background-image:
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(120, 72, 32, 0.14) 0px,
+                    rgba(120, 72, 32, 0.14) 3px,
+                    rgba(255, 248, 231, 0.16) 4px,
+                    rgba(255, 248, 231, 0.16) 7px
+                ),
+                linear-gradient(145deg, #d6ad7c 0%, #bd9160 55%, #9c7244 100%);
+            box-shadow: 0 24px 44px rgba(41, 37, 36, 0.36),
+                        inset 0 3px 8px rgba(255, 251, 235, 0.55),
+                        inset 0 -8px 16px rgba(69, 26, 3, 0.45);
+            border: 4px solid #a47848;
+        }
+
+        /* Nắp chai 3D nổi khối để mắc dây chun */
+        .bottle-cap-peg {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.35));
+        }
+        .bottle-cap-peg:hover {
+            transform: scale(1.13);
+            filter: drop-shadow(0 12px 12px rgba(0, 0, 0, 0.42));
+        }
+        .bottle-cap-peg.peg-selected {
+            transform: scale(1.18);
+            filter: drop-shadow(0 0 18px rgba(250, 204, 21, 0.95));
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(15, 23, 42, 0.22), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.22);
+        }
+
+        /* Hiệu ứng nảy 3D */
+        .pop-3d {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            cursor: pointer;
+        }
+        .pop-3d:hover {
+            transform: scale(1.06);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .wrong-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-5xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-amber-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 via-amber-500 to-emerald-600 flex items-center justify-center text-white font-extrabold text-xl shadow-lg border-2 border-amber-200">
+                1–5
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-amber-950 tracking-tight">BẢNG DÂY CHUN NẮP CHAI - NỐI CHẤM TRÒN VỚI THẺ SỐ</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Đếm số chấm tròn và căng dây chun 3D nối với đúng thẻ số từ 1 đến 5</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetBoard(false)" title="Làm mới bảng hiện tại" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-5xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-amber-50 via-yellow-50 to-emerald-50 border-2 border-amber-400 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🔴🔵🟢⚫🟣</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-amber-950">
+                Chào mừng bạn! Hãy đếm số chấm tròn ở cột bên phải, sau đó kéo thả hoặc chạm vào hai nắp chai để căng sợi dây chun nối số chấm tròn với đúng thẻ số từ 1 đến 5 nhé!
+            </p>
+        </div>
+
+        <!-- THANH ĐIỀU KHIỂN CHẾ ĐỘ & RỔ DÂY CHUN ĐÀN HỒI -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-stone-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-mode-photo" onclick="resetBoard(false)"
+                        class="btn-3d bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl ring-4 ring-amber-300 cursor-pointer">
+                    📋 Bảng giống hình mẫu
+                </button>
+                <button id="btn-mode-shuffle" onclick="resetBoard(true)"
+                        class="btn-3d bg-white hover:bg-sky-50 text-slate-800 border border-slate-300 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl cursor-pointer">
+                    🔀 Xáo trộn vị trí chấm tròn
+                </button>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-100 text-emerald-950 border border-emerald-300 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold">
+                    Đã căng dây chun: <span id="connected-pairs-count" class="text-base text-rose-600">0</span> / 5 cặp
+                </div>
+            </div>
+        </section>
+
+        <!-- KHU VỰC TRUNG TÂM: TẤM BẢNG BÌA CÁC-TÔNG NẮP CHAI 3D & BÚT DẠ / DÂY CHUN TRANG TRÍ -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+
+            <!-- Bảng bìa các-tông 3D gắn nắp chai nối dây chun (Chiếm 9 cột) -->
+            <div class="lg:col-span-9 flex justify-center">
+                <div id="pegboard-container" class="cardboard-pegboard-3d w-full max-w-2xl rounded-[42px] p-4 sm:p-6 relative">
+
+                    <!-- Lớp SVG vẽ các sợi dây chun đôi 3D căng giữa 2 nắp chai -->
+                    <svg id="rubber-bands-svg" class="absolute inset-0 w-full h-full pointer-events-none z-30"></svg>
+
+                    <!-- Tiêu đề hai cột trên bảng -->
+                    <div class="grid grid-cols-2 text-center mb-2 px-6">
+                        <span class="text-xs sm:text-sm font-extrabold text-stone-900 bg-white/75 px-3 py-0.5 rounded-full mx-auto shadow-2xs">
+                            Thẻ số (1 – 5)
+                        </span>
+                        <span class="text-xs sm:text-sm font-extrabold text-stone-900 bg-white/75 px-3 py-0.5 rounded-full mx-auto shadow-2xs">
+                            Số chấm tròn
+                        </span>
+                    </div>
+
+                    <!-- 5 Hàng nắp chai & ô số / chấm tròn (Kẻ đường ngang đen đậm giống hệt bức ảnh) -->
+                    <div id="pegboard-rows" class="relative z-20 flex flex-col divide-y-[3px] divide-stone-900/80 border-y-[3px] border-stone-900/80">
+                        <!-- Render 5 hàng bằng JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cột phải: Bút dạ đen & Rổ dây chun nhiều màu 3D giống bối cảnh trên bàn trong ảnh -->
+            <div class="lg:col-span-3 flex flex-row lg:flex-col items-center justify-center gap-4">
+                <!-- Bút dạ bảng trắng đen 3D -->
+                <div class="card-3d rounded-3xl p-4 flex flex-col items-center justify-center w-full max-w-[200px]">
+                    <svg class="w-24 h-24 drop-shadow" viewBox="0 0 100 100">
+                        <g transform="rotate(28 50 50)">
+                            <rect x="42" y="10" width="16" height="24" rx="3" fill="#1e293b"/>
+                            <rect x="40" y="34" width="20" height="52" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+                            <rect x="42" y="86" width="16" height="6" rx="2" fill="#1e293b"/>
+                        </g>
+                    </svg>
+                    <span class="text-xs font-extrabold text-slate-700 mt-1">Bút viết bảng 3D</span>
+                </div>
+
+                <!-- Rổ dây chun đàn hồi nhiều màu 3D -->
+                <div class="card-3d rounded-3xl p-4 flex flex-col items-center justify-center w-full max-w-[200px]">
+                    <svg class="w-28 h-24 drop-shadow" viewBox="0 0 120 90">
+                        <ellipse cx="45" cy="45" rx="28" ry="18" transform="rotate(-18 45 45)" fill="none" stroke="#38bdf8" stroke-width="4.5"/>
+                        <ellipse cx="72" cy="48" rx="26" ry="19" transform="rotate(22 72 48)" fill="none" stroke="#f43f5e" stroke-width="4.5"/>
+                        <ellipse cx="58" cy="56" rx="27" ry="16" transform="rotate(-6 58 56)" fill="none" stroke="#eab308" stroke-width="4.5"/>
+                        <ellipse cx="62" cy="36" rx="24" ry="15" transform="rotate(12 62 36)" fill="none" stroke="#10b981" stroke-width="4.5"/>
+                    </svg>
+                    <span class="text-xs font-extrabold text-slate-700 mt-1 text-center">Dây chun đàn hồi 3D</span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng hoàn thành -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🔴🔵🟢⚫🟣🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-600 mb-2">XUẤT SẮC QUÁ!</h2>
+            <p class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã đếm chính xác số chấm tròn và căng dây chun nối đúng tất cả 5 thẻ số từ 1 đến 5!
+            </p>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="resetBoard(false)" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-bold text-sm sm:text-base py-3 rounded-2xl cursor-pointer">
+                    Chơi lại mẫu này
+                </button>
+                <button onclick="resetBoard(true)" class="btn-3d bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-sm sm:text-base py-3 rounded-2xl cursor-pointer">
+                    Thử thách xáo trộn ➔
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS + WEB AUDIO DỰ PHƯƠNG AN TOÀN)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.12, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'G5', 'A5'];
+                const freqs = [523.25, 587.33, 659.25, 783.99, 880];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.14);
+            },
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            },
+            playError() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('E3', '8n', now);
+                        this.synth.triggerAttackRelease('C3', '4n', now + 0.15);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(196, 0.2);
+            }
+        };
+
+        // =========================================================================
+        // 3. DỮ LIỆU & TRẠNG THÁI BẢNG NẮP CHAI (BÁM SÁT HÌNH ẢNH)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'một', 'hai', 'ba', 'bốn', 'năm'];
+
+        // Màu sắc 5 chốt nắp chai cột trái (trên xuống dưới giống hệt bức ảnh: Đỏ, Xanh dương, Chong chóng xanh lá, Đen, Tím)
+        const LEFT_PEGS = [
+            { num: 1, type: 'red', bandColor: '#38bdf8' },
+            { num: 2, type: 'blue', bandColor: '#f43f5e' },
+            { num: 3, type: 'propeller', bandColor: '#10b981' },
+            { num: 4, type: 'black', bandColor: '#facc15' },
+            { num: 5, type: 'purple', bandColor: '#a855f7' }
+        ];
+
+        // Màu sắc 5 chốt nắp chai cột phải (trên xuống dưới giống hệt bức ảnh: Tím, Đen, Chong chóng xanh lá, Xanh dương, Đỏ)
+        const RIGHT_PEG_STYLES = ['purple', 'black', 'propeller', 'blue', 'red'];
+
+        // Thứ tự chấm tròn cột phải giống hệt ảnh: [5, 4, 3, 2, 1]
+        const PHOTO_RIGHT_DOTS = [5, 4, 3, 2, 1];
+
+        let state = {
+            isShuffled: false,
+            rightDotsOrder: [...PHOTO_RIGHT_DOTS],
+            selectedSide: null, // 'left' | 'right'
+            selectedValue: null, // 1..5
+            connections: [], // Mảng các cặp số đã nối thành công: [1, 4, ...]
+            currentInstruction: 'Chào mừng bạn! Hãy đếm số chấm tròn ở cột bên phải, sau đó kéo thả hoặc chạm vào hai nắp chai để căng sợi dây chun nối số chấm tròn với đúng thẻ số từ 1 đến 5 nhé!'
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY CHO NẮP CHAI, CHONG CHÓNG & CHẤM TRÒN
+        // =========================================================================
+        function getCapPeg3DSVG(type, uid) {
+            if (type === 'propeller') {
+                // Chốt chong chóng xanh lá 3D giống hàng giữa trong ảnh
+                return `
+                    <svg class="w-16 h-12 sm:w-20 sm:h-14" viewBox="0 0 90 60">
+                        <defs>
+                            <radialGradient id="propGreen3D_${uid}" cx="40%" cy="35%" r="70%">
+                                <stop offset="0%" stop-color="#86efac"/>
+                                <stop offset="60%" stop-color="#16a34a"/>
+                                <stop offset="100%" stop-color="#14532d"/>
+                            </radialGradient>
+                        </defs>
+                        <!-- Cánh chong chóng trái & phải -->
+                        <ellipse cx="22" cy="30" rx="18" ry="6" transform="rotate(-10 22 30)" fill="url(#propGreen3D_${uid})" stroke="#14532d" stroke-width="1.8"/>
+                        <ellipse cx="68" cy="30" rx="18" ry="6" transform="rotate(10 68 30)" fill="url(#propGreen3D_${uid})" stroke="#14532d" stroke-width="1.8"/>
+                        <!-- Trục tròn giữa -->
+                        <circle cx="45" cy="30" r="10" fill="url(#propGreen3D_${uid})" stroke="#14532d" stroke-width="2"/>
+                        <circle cx="45" cy="30" r="4" fill="#bbf7d0"/>
+                    </svg>
+                `;
+            }
+
+            const palettes = {
+                red: { light: '#fca5a5', mid: '#dc2626', dark: '#7f1d1d', inner: '#ef4444' },
+                blue: { light: '#93c5fd', mid: '#2563eb', dark: '#1e3a8a', inner: '#3b82f6' },
+                black: { light: '#64748b', mid: '#1e293b', dark: '#020617', inner: '#334155' },
+                purple: { light: '#d8b4fe', mid: '#9333ea', dark: '#581c87', inner: '#a855f7' }
+            };
+            const p = palettes[type] || palettes.red;
+
+            return `
+                <svg class="w-14 h-14 sm:w-16 sm:h-16" viewBox="0 0 70 70">
+                    <defs>
+                        <radialGradient id="capGrad3D_${uid}" cx="35%" cy="30%" r="70%">
+                            <stop offset="0%" stop-color="${p.light}"/>
+                            <stop offset="55%" stop-color="${p.mid}"/>
+                            <stop offset="100%" stop-color="${p.dark}"/>
+                        </radialGradient>
+                    </defs>
+                    <!-- Thân nắp chai 3D -->
+                    <circle cx="35" cy="35" r="27" fill="url(#capGrad3D_${uid})" stroke="${p.dark}" stroke-width="2.2"/>
+                    <!-- Vành nổi bên trong nắp chai -->
+                    <circle cx="35" cy="35" r="19" fill="${p.inner}" stroke="${p.light}" stroke-width="1.5" opacity="0.85"/>
+                    <circle cx="35" cy="35" r="9" fill="${p.dark}" opacity="0.45"/>
+                    <!-- Điểm phản chiếu ánh sáng 3D -->
+                    <path d="M 20 20 A 20 20 0 0 1 42 15" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.7"/>
+                </svg>
+            `;
+        }
+
+        function getDotsClusterSVG(count) {
+            // Bố cục chấm tròn đen viết tay bằng bút dạ trên bìa các-tông giống hệt bức ảnh
+            const coords = {
+                1: [[50, 35]],
+                2: [[36, 35], [64, 35]],
+                3: [[34, 24], [64, 24], [49, 46]],
+                4: [[34, 23], [66, 23], [34, 47], [66, 47]],
+                5: [[32, 21], [68, 21], [50, 35], [32, 49], [68, 49]]
+            };
+            const pts = coords[count] || [];
+            const circles = pts.map(([cx, cy]) =>
+                `<circle cx="${cx}" cy="${cy}" r="6.2" fill="#1c1917"/>`
+            ).join('');
+
+            return `
+                <svg class="w-24 h-16 sm:w-28 sm:h-18" viewBox="0 0 100 70">
+                    ${circles}
+                </svg>
+            `;
+        }
+
+        // =========================================================================
+        // 5. RENDER BẢNG NẮP CHAI & VẼ SỢI DÂY CHUN 3D CĂNG GIỮA 2 ĐẦU NẮP CHAI
+        // =========================================================================
+        function renderPegboard() {
+            const rowsContainer = document.getElementById('pegboard-rows');
+            let html = '';
+
+            for (let rowIdx = 0; rowIdx < 5; rowIdx++) {
+                const leftItem = LEFT_PEGS[rowIdx];
+                const rightCount = state.rightDotsOrder[rowIdx];
+                const rightStyle = RIGHT_PEG_STYLES[rowIdx];
+
+                const isLeftSelected = state.selectedSide === 'left' && state.selectedValue === leftItem.num;
+                const isRightSelected = state.selectedSide === 'right' && state.selectedValue === rightCount;
+
+                const isLeftConnected = state.connections.includes(leftItem.num);
+                const isRightConnected = state.connections.includes(rightCount);
+
+                html += `
+                    <div class="grid grid-cols-12 items-center py-2.5 sm:py-3 px-2 sm:px-4 relative">
+                        <!-- Nắp chai bên trái -->
+                        <div class="col-span-3 flex items-center justify-start">
+                            <div id="peg-left-${leftItem.num}"
+                                 draggable="true"
+                                 ondragstart="onDragStartPeg(event, 'left', ${leftItem.num})"
+                                 ondragover="onDragOverPeg(event)"
+                                 ondrop="onDropOnPeg(event, 'left', ${leftItem.num})"
+                                 onclick="handlePegClick('left', ${leftItem.num})"
+                                 class="bottle-cap-peg relative flex items-center justify-center ${isLeftSelected ? 'peg-selected' : ''}">
+                                ${getCapPeg3DSVG(leftItem.type, `L_${leftItem.num}`)}
+                                ${isLeftConnected ? '<span class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 text-white text-[11px] font-extrabold flex items-center justify-center border border-white shadow">✓</span>' : ''}
+                            </div>
+                        </div>
+
+                        <!-- Ô chữ số cột trái (1..5) -->
+                        <div onclick="handlePegClick('left', ${leftItem.num})"
+                             class="col-span-3 border-r-[3px] border-stone-900/80 flex items-center justify-center cursor-pointer pop-3d">
+                            <span class="text-3xl sm:text-5xl font-extrabold text-stone-900 tracking-tight">${leftItem.num}</span>
+                        </div>
+
+                        <!-- Ô chấm tròn cột phải -->
+                        <div onclick="handlePegClick('right', ${rightCount})"
+                             class="col-span-3 flex items-center justify-center cursor-pointer pop-3d">
+                            ${getDotsClusterSVG(rightCount)}
+                        </div>
+
+                        <!-- Nắp chai bên phải -->
+                        <div class="col-span-3 flex items-center justify-end">
+                            <div id="peg-right-${rightCount}"
+                                 draggable="true"
+                                 ondragstart="onDragStartPeg(event, 'right', ${rightCount})"
+                                 ondragover="onDragOverPeg(event)"
+                                 ondrop="onDropOnPeg(event, 'right', ${rightCount})"
+                                 onclick="handlePegClick('right', ${rightCount})"
+                                 class="bottle-cap-peg relative flex items-center justify-center ${isRightSelected ? 'peg-selected' : ''}">
+                                ${getCapPeg3DSVG(rightStyle, `R_${rightCount}`)}
+                                ${isRightConnected ? '<span class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 text-white text-[11px] font-extrabold flex items-center justify-center border border-white shadow">✓</span>' : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            rowsContainer.innerHTML = html;
+            document.getElementById('connected-pairs-count').textContent = state.connections.length;
+
+            // Vẽ lại các sợi dây chun sau khi DOM cập nhật
+            requestAnimationFrame(drawRubberBands);
+        }
+
+        // Vẽ sợi dây chun đôi 3D căng quanh hai đầu nắp chai giống hệt hình ảnh
+        function drawRubberBands() {
+            const svg = document.getElementById('rubber-bands-svg');
+            const board = document.getElementById('pegboard-container');
+            if (!svg || !board) return;
+
+            const boardRect = board.getBoundingClientRect();
+            let paths = '';
+
+            state.connections.forEach(num => {
+                const leftPeg = document.getElementById(`peg-left-${num}`);
+                const rightPeg = document.getElementById(`peg-right-${num}`);
+                if (!leftPeg || !rightPeg) return;
+
+                const lRect = leftPeg.getBoundingClientRect();
+                const rRect = rightPeg.getBoundingClientRect();
+
+                const x1 = lRect.left - boardRect.left + lRect.width / 2;
+                const y1 = lRect.top - boardRect.top + lRect.height / 2;
+                const x2 = rRect.left - boardRect.left + rRect.width / 2;
+                const y2 = rRect.top - boardRect.top + rRect.height / 2;
+
+                const pegInfo = LEFT_PEGS.find(p => p.num === num);
+                const bandColor = pegInfo ? pegInfo.bandColor : '#38bdf8';
+
+                // Tính vector pháp tuyến để vẽ 2 sợi dây chun song song ôm quanh nắp chai giống thật
+                const dx = x2 - x1;
+                const dy = y2 - y1;
+                const len = Math.hypot(dx, dy) || 1;
+                const nx = (-dy / len) * 6;
+                const ny = (dx / len) * 6;
+
+                paths += `
+                    <!-- Bóng đổ sợi dây chun xuống mặt bìa các-tông -->
+                    <line x1="${x1 + nx}" y1="${y1 + ny + 4}" x2="${x2 + nx}" y2="${y2 + ny + 4}" stroke="rgba(0,0,0,0.28)" stroke-width="4" stroke-linecap="round"/>
+                    <line x1="${x1 - nx}" y1="${y1 - ny + 4}" x2="${x2 - nx}" y2="${y2 - ny + 4}" stroke="rgba(0,0,0,0.28)" stroke-width="4" stroke-linecap="round"/>
+
+                    <!-- Hai sợi dây chun màu căng giữa 2 nắp chai -->
+                    <line x1="${x1 + nx}" y1="${y1 + ny}" x2="${x2 + nx}" y2="${y2 + ny}" stroke="${bandColor}" stroke-width="4.5" stroke-linecap="round"/>
+                    <line x1="${x1 - nx}" y1="${y1 - ny}" x2="${x2 - nx}" y2="${y2 - ny}" stroke="${bandColor}" stroke-width="4.5" stroke-linecap="round"/>
+
+                    <!-- Vòng chun ôm quanh chốt nắp chai trái và phải -->
+                    <circle cx="${x1}" cy="${y1}" r="18" fill="none" stroke="${bandColor}" stroke-width="4" opacity="0.85"/>
+                    <circle cx="${x2}" cy="${y2}" r="18" fill="none" stroke="${bandColor}" stroke-width="4" opacity="0.85"/>
+                `;
+            });
+
+            svg.innerHTML = paths;
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function launchConfetti() {
+            const icons = ['🔴', '🔵', '🟢', '🟣', '⭐', '🎉'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ KÉO THẢ & CHẠM CĂNG DÂY CHUN NỐI CHẤM TRÒN VỚI ĐÚNG THẺ SỐ (1 – 5)
+        // =========================================================================
+        function onDragStartPeg(event, side, value) {
+            if (state.connections.includes(value)) return;
+            state.selectedSide = side;
+            state.selectedValue = value;
+            SoundFX.playNote(value - 1);
+            if (event.dataTransfer) {
+                event.dataTransfer.setData('text/plain', `${side}:${value}`);
+            }
+        }
+
+        function onDragOverPeg(event) {
+            event.preventDefault();
+        }
+
+        function onDropOnPeg(event, targetSide, targetValue) {
+            event.preventDefault();
+            if (!state.selectedSide || state.selectedSide === targetSide) return;
+            tryConnectPair(state.selectedSide, state.selectedValue, targetSide, targetValue);
+        }
+
+        function handlePegClick(side, value) {
+            if (state.connections.includes(value)) {
+                SoundFX.playNote(value - 1);
+                setFeedback(`Cặp số ${value} và ${value} chấm tròn đã được căng dây chun chính xác rồi!`);
+                return;
+            }
+
+            // Nếu chưa chọn chốt nào hoặc chọn lại cùng cột -> đặt làm điểm bắt đầu của dây chun
+            if (!state.selectedSide || state.selectedSide === side) {
+                state.selectedSide = side;
+                state.selectedValue = value;
+                SoundFX.playNote(value - 1);
+                renderPegboard();
+
+                if (side === 'left') {
+                    setFeedback(`Bạn đang cầm đầu dây chun ở thẻ số ${value}. Hãy chạm vào nắp chai bên phải có ${value} chấm tròn để căng dây chun nhé!`);
+                } else {
+                    setFeedback(`Bạn đang cầm đầu dây chun ở ô có ${value} chấm tròn (số ${NUMBER_WORDS[value]}). Hãy chạm vào nắp chai bên trái có thẻ số ${value} để căng dây chun nhé!`);
+                }
+                return;
+            }
+
+            // Đã chọn 1 bên, giờ chạm bên đối diện -> kiểm tra ghép nối
+            tryConnectPair(state.selectedSide, state.selectedValue, side, value);
+        }
+
+        function tryConnectPair(sideA, valA, sideB, valB) {
+            if (valA === valB) {
+                state.connections.push(valA);
+                state.selectedSide = null;
+                state.selectedValue = null;
+                SoundFX.playSuccess();
+                renderPegboard();
+
+                if (state.connections.length === 5) {
+                    launchConfetti();
+                    setFeedback('Hoan hô! Bạn đã căng dây chun nối chính xác tất cả 5 cặp số chấm tròn với thẻ số từ 1 đến 5!');
+                    setTimeout(() => {
+                        document.getElementById('victory-modal').classList.remove('hidden');
+                        document.getElementById('victory-modal').classList.add('flex');
+                    }, 700);
+                } else {
+                    setFeedback(`Chính xác! Căng dây chun nối ${valA} chấm tròn với thẻ số ${valA}! Còn ${5 - state.connections.length} cặp nữa, hãy nối tiếp nhé!`);
+                }
+            } else {
+                SoundFX.playError();
+                const targetEl = document.getElementById(`peg-${sideB}-${valB}`);
+                if (targetEl) {
+                    targetEl.classList.add('wrong-shake');
+                    setTimeout(() => targetEl.classList.remove('wrong-shake'), 500);
+                }
+
+                const numSideVal = sideA === 'left' ? valA : valB;
+                const dotSideVal = sideA === 'right' ? valA : valB;
+                state.selectedSide = null;
+                state.selectedValue = null;
+                renderPegboard();
+
+                setFeedback(`Chưa đúng rồi! Thẻ số ${numSideVal} không khớp với ô có ${dotSideVal} chấm tròn. Hãy đếm kỹ số chấm tròn rồi nối lại nhé!`);
+            }
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function resetBoard(shuffle = false) {
+            state.isShuffled = shuffle;
+            state.connections = [];
+            state.selectedSide = null;
+            state.selectedValue = null;
+            state.rightDotsOrder = shuffle ? shuffleArray(PHOTO_RIGHT_DOTS) : [...PHOTO_RIGHT_DOTS];
+
+            const btnPhoto = document.getElementById('btn-mode-photo');
+            const btnShuffle = document.getElementById('btn-mode-shuffle');
+            if (shuffle) {
+                btnShuffle.className = 'btn-3d bg-gradient-to-r from-sky-500 to-blue-600 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl ring-4 ring-sky-300 cursor-pointer';
+                btnPhoto.className = 'btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl cursor-pointer';
+            } else {
+                btnPhoto.className = 'btn-3d bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl ring-4 ring-amber-300 cursor-pointer';
+                btnShuffle.className = 'btn-3d bg-white hover:bg-sky-50 text-slate-800 border border-slate-300 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl cursor-pointer';
+            }
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderPegboard();
+            setFeedback(
+                shuffle
+                    ? 'Đã xáo trộn vị trí các ô chấm tròn! Hãy đếm số chấm tròn và căng dây chun nối với đúng thẻ số từ 1 đến 5 nhé!'
+                    : 'Bảng dây chun đã sẵn sàng! Hãy đếm số chấm tròn ở cột bên phải và căng dây chun nối với đúng thẻ số từ 1 đến 5 nhé!'
+            );
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderPegboard();
+        });
+
+        window.addEventListener('resize', drawRubberBands);
+    </script>
+</body>
+</html>
