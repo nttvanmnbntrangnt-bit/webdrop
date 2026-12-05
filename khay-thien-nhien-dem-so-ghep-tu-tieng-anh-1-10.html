@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khay Thiên Nhiên - Đếm Số & Ghép Lá Chữ (1–10) 3D</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #f5f5f4 0%, #e7e5e4 50%, #d6d3d1 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #fafaf9);
+            box-shadow: 0 12px 26px -6px rgba(41, 37, 36, 0.16),
+                        0 4px 10px -2px rgba(41, 37, 36, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.9);
+        }
+
+        /* Khay gỗ Montessori 3D có chiều sâu */
+        .wooden-tray-3d {
+            background: linear-gradient(145deg, #b45309 0%, #92400e 50%, #78350f 100%);
+            box-shadow: 0 16px 32px rgba(69, 26, 3, 0.35),
+                        inset 0 3px 6px rgba(253, 230, 138, 0.45),
+                        inset 0 -6px 12px rgba(69, 26, 3, 0.6);
+            border: 3px solid #d97706;
+        }
+
+        .tray-pocket-3d {
+            background: linear-gradient(145deg, #78350f, #92400e);
+            box-shadow: inset 0 6px 14px rgba(28, 25, 23, 0.55),
+                        0 1px 2px rgba(254, 243, 199, 0.3);
+        }
+
+        /* Thẻ bìa các-tông 3D */
+        .cardboard-3d {
+            background: repeating-linear-gradient(
+                0deg,
+                #e7cba9,
+                #e7cba9 6px,
+                #dfbe96 7px,
+                #e7cba9 8px
+            );
+            box-shadow: 0 8px 16px rgba(41, 37, 36, 0.25),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.65),
+                        inset 0 -3px 6px rgba(120, 53, 15, 0.25);
+            border: 2px solid #b08968;
+        }
+
+        /* Hiệu ứng nảy 3D khi chạm */
+        .pop-3d {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 6px 6px rgba(0, 0, 0, 0.22));
+        }
+        .pop-3d:hover {
+            transform: translateY(-4px) scale(1.07);
+            filter: drop-shadow(0 12px 10px rgba(0, 0, 0, 0.28));
+        }
+        .pop-3d:active {
+            transform: translateY(2px) scale(0.95);
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(28, 25, 23, 0.25), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(28, 25, 23, 0.25);
+        }
+
+        /* Chiếc lá chữ tiếng Anh 3D */
+        .leaf-3d {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 12px rgba(20, 83, 45, 0.22),
+                        inset 0 2px 5px rgba(255, 255, 255, 0.7);
+        }
+        .leaf-3d.selected-leaf {
+            ring-width: 4px;
+            transform: translateY(-5px) scale(1.1);
+            box-shadow: 0 0 22px rgba(245, 158, 11, 0.75);
+        }
+        .leaf-3d.matched-leaf {
+            opacity: 0.45;
+            pointer-events: none;
+            transform: scale(0.95);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .wrong-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-stone-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-5xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-amber-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-600 via-orange-700 to-stone-800 flex items-center justify-center text-amber-100 font-extrabold text-xl shadow-lg border-2 border-amber-300">
+                1–10
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-amber-950 tracking-tight">KHAY THIÊN NHIÊN - ĐẾM SỐ & GHÉP LÁ CHỮ</h1>
+                <p class="text-xs sm:text-sm text-stone-600 font-semibold">Đặt vật liệu thiên nhiên đúng số lượng & ghép lá chữ tiếng Anh (one – ten)</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-500 hover:to-orange-600 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetGame()" title="Chơi lại từ đầu" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-5xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Thanh 2 nhiệm vụ chính -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="card-3d rounded-2xl p-3 flex items-center gap-3 border-2 border-amber-500">
+                <span class="w-8 h-8 rounded-full bg-gradient-to-br from-amber-600 to-orange-700 text-white font-extrabold flex items-center justify-center shrink-0 shadow">1</span>
+                <span class="text-xs sm:text-sm font-bold text-stone-800">
+                    Chọn vật liệu thiên nhiên trong khay gỗ (quả thông, hoa khô, hạt dẻ, lá khô) và chạm vào ô vuông trên từng thẻ số <strong>1 – 10</strong> để xếp đúng số lượng.
+                </span>
+            </div>
+            <div class="card-3d rounded-2xl p-3 flex items-center gap-3 border-2 border-emerald-500">
+                <span class="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-white font-extrabold flex items-center justify-center shrink-0 shadow">2</span>
+                <span class="text-xs sm:text-sm font-bold text-stone-800">
+                    Chạm chọn chiếc lá viết chữ tiếng Anh (<strong>one</strong> đến <strong>ten</strong>) rồi ghép với thẻ số tương ứng.
+                </span>
+            </div>
+        </div>
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-amber-50 via-stone-50 to-emerald-50 border-2 border-amber-400 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🍂🌰🌼🪵</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-amber-950">
+                Chào mừng bạn! Hãy chọn một loại vật liệu trong khay gỗ rồi chạm vào ô vuông trên thẻ số để đặt đủ số lượng, hoặc ghép những chiếc lá chữ tiếng Anh với thẻ số nhé!
+            </p>
+        </div>
+
+        <!-- TẦNG 1: NHỮNG CHIẾC LÁ VIẾT CHỮ TIẾNG ANH (ONE -> TEN) -->
+        <section class="card-3d rounded-3xl p-4 border-2 border-emerald-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="text-sm font-extrabold text-emerald-950">🍃 Những chiếc lá chữ tiếng Anh (Chạm vào lá để nghe & chọn ghép):</span>
+                <span class="bg-emerald-100 text-emerald-900 border border-emerald-300 px-3 py-0.5 rounded-full text-xs font-extrabold">
+                    Đã ghép lá chữ: <span id="leaf-matched-count" class="text-rose-600 text-sm">0</span> / 10
+                </span>
+            </div>
+            <div id="leaves-pool" class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+                <!-- Render 10 chiếc lá chữ tiếng Anh bằng JS -->
+            </div>
+        </section>
+
+        <!-- TẦNG 2: KHAY GỖ MONTESSORI 3D CHỨA 4 LOẠI VẬT LIỆU THIÊN NHIÊN -->
+        <section class="wooden-tray-3d rounded-[32px] p-4 sm:p-5 text-white">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="text-sm sm:text-base font-extrabold text-amber-100 drop-shadow">🪵 Khay gỗ vật liệu thiên nhiên (Chạm chọn loại vật liệu để đếm):</span>
+                <span class="bg-amber-950/60 border border-amber-400/50 px-3 py-1 rounded-full text-xs font-extrabold text-amber-200">
+                    Đang chọn: <span id="active-material-label" class="text-yellow-300">Quả thông nâu</span>
+                </span>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <!-- Ngăn 1: Quả thông nâu -->
+                <button id="mat-pinecone" onclick="selectMaterial('pinecone')"
+                        class="mat-btn tray-pocket-3d pop-3d rounded-2xl p-3 flex flex-col items-center justify-between border-2 border-amber-300 ring-4 ring-yellow-300 cursor-pointer">
+                    <div class="flex items-center justify-center gap-1.5 py-1" id="preview-pinecone"></div>
+                    <span class="mt-1.5 text-xs font-extrabold bg-amber-100 text-amber-950 px-3 py-0.5 rounded-full shadow">Quả thông</span>
+                </button>
+
+                <!-- Ngăn 2: Hoa cúc khô nhiều màu -->
+                <button id="mat-flower" onclick="selectMaterial('flower')"
+                        class="mat-btn tray-pocket-3d pop-3d rounded-2xl p-3 flex flex-col items-center justify-between border-2 border-amber-700/60 cursor-pointer">
+                    <div class="flex items-center justify-center gap-1.5 py-1" id="preview-flower"></div>
+                    <span class="mt-1.5 text-xs font-extrabold bg-rose-100 text-rose-950 px-3 py-0.5 rounded-full shadow">Hoa khô</span>
+                </button>
+
+                <!-- Ngăn 3: Hạt dẻ rừng -->
+                <button id="mat-acorn" onclick="selectMaterial('acorn')"
+                        class="mat-btn tray-pocket-3d pop-3d rounded-2xl p-3 flex flex-col items-center justify-between border-2 border-amber-700/60 cursor-pointer">
+                    <div class="flex items-center justify-center gap-1.5 py-1" id="preview-acorn"></div>
+                    <span class="mt-1.5 text-xs font-extrabold bg-orange-100 text-orange-950 px-3 py-0.5 rounded-full shadow">Hạt dẻ</span>
+                </button>
+
+                <!-- Ngăn 4: Lá khô mùa thu -->
+                <button id="mat-dryleaf" onclick="selectMaterial('dryleaf')"
+                        class="mat-btn tray-pocket-3d pop-3d rounded-2xl p-3 flex flex-col items-center justify-between border-2 border-amber-700/60 cursor-pointer">
+                    <div class="flex items-center justify-center gap-1.5 py-1" id="preview-dryleaf"></div>
+                    <span class="mt-1.5 text-xs font-extrabold bg-yellow-100 text-yellow-950 px-3 py-0.5 rounded-full shadow">Lá khô</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- TẦNG 3: 10 THẺ BÌA CÁC-TÔNG SỐ TỪ 1 ĐẾN 10 -->
+        <section class="card-3d rounded-3xl p-4 sm:p-5 border-2 border-stone-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm sm:text-base font-extrabold text-stone-900">
+                    📦 Bộ thẻ số bìa các-tông (1 – 10):
+                </h2>
+                <span class="bg-amber-100 text-amber-950 border border-amber-300 px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold">
+                    Hoàn thành: <span id="cards-completed-count" class="text-base text-emerald-700">3</span> / 10 thẻ số
+                </span>
+            </div>
+
+            <div id="number-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <!-- Render 10 thẻ bìa số 1..10 bằng JS -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng hoàn thành -->
+    <div id="victory-modal" class="fixed inset-0 bg-stone-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🍂🌰🌼🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-700 mb-2">XUẤT SẮC QUÁ!</h2>
+            <p class="text-stone-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã xếp đủ số lượng vật liệu thiên nhiên cho tất cả 10 thẻ số và ghép chính xác 10 chiếc lá chữ tiếng Anh từ one đến ten!
+            </p>
+            <button onclick="resetGame()" class="btn-3d w-full bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-500 hover:to-orange-600 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Chơi lại từ đầu
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS + WEB AUDIO DỰ PHƯƠNG AN TOÀN)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.12, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6'];
+                const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.13);
+            },
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            },
+            playError() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('E3', '8n', now);
+                        this.synth.triggerAttackRelease('C3', '4n', now + 0.15);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(196, 0.2);
+            }
+        };
+
+        // =========================================================================
+        // 3. DỮ LIỆU & TRẠNG THÁI TRÒ CHƠI (BÁM SÁT HÌNH ẢNH)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
+
+        const LEAF_WORDS = [
+            { num: 10, word: 'ten', vi: 'số mười', bg: 'from-emerald-200 to-teal-300' },
+            { num: 5, word: 'five', vi: 'số năm', bg: 'from-lime-100 to-amber-200' },
+            { num: 4, word: 'four', vi: 'số bốn', bg: 'from-teal-100 to-emerald-200' },
+            { num: 7, word: 'seven', vi: 'số bảy', bg: 'from-amber-700/70 to-stone-500/80 text-white' },
+            { num: 6, word: 'six', vi: 'số sáu', bg: 'from-lime-200 to-green-300' },
+            { num: 8, word: 'eight', vi: 'số tám', bg: 'from-yellow-100 to-lime-200' },
+            { num: 9, word: 'nine', vi: 'số chín', bg: 'from-green-200 to-emerald-300' },
+            { num: 1, word: 'one', vi: 'số một', bg: 'from-lime-100 to-emerald-200' },
+            { num: 2, word: 'two', vi: 'số hai', bg: 'from-emerald-200 to-lime-300' },
+            { num: 3, word: 'three', vi: 'số ba', bg: 'from-amber-200 to-yellow-300' }
+        ];
+
+        const MATERIALS = {
+            pinecone: { name: 'quả thông', label: 'Quả thông nâu' },
+            flower: { name: 'bông hoa khô', label: 'Hoa cúc khô' },
+            acorn: { name: 'hạt dẻ', label: 'Hạt dẻ rừng' },
+            dryleaf: { name: 'chiếc lá khô', label: 'Lá khô mùa thu' }
+        };
+
+        // Trong hình ảnh gốc: thẻ 2 đã xếp sẵn 2 lá khô, thẻ 3 có 3 hạt dẻ, thẻ 5 có 5 quả thông
+        function createInitialCards() {
+            const cards = [];
+            for (let n = 1; n <= 10; n++) {
+                let items = [];
+                if (n === 2) items = ['dryleaf', 'dryleaf'];
+                if (n === 3) items = ['acorn', 'acorn', 'acorn'];
+                if (n === 5) items = ['pinecone', 'pinecone', 'pinecone', 'pinecone', 'pinecone'];
+                cards.push({
+                    num: n,
+                    items: items,
+                    leafMatched: false
+                });
+            }
+            return cards;
+        }
+
+        let state = {
+            activeMaterial: 'pinecone',
+            selectedLeafNum: null,
+            cards: createInitialCards(),
+            currentInstruction: 'Chào mừng bạn! Hãy chọn một loại vật liệu trong khay gỗ rồi chạm vào ô vuông trên thẻ số để đặt đủ số lượng, hoặc ghép những chiếc lá chữ tiếng Anh với thẻ số nhé!'
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY (QUẢ THÔNG, HOA KHÔ, HẠT DẺ, LÁ KHÔ)
+        // =========================================================================
+        function getNaturalItem3DSVG(type, idx = 0, sizeClass = 'w-6 h-6') {
+            if (type === 'pinecone') {
+                return `
+                    <svg class="${sizeClass} drop-shadow" viewBox="0 0 50 60">
+                        <defs>
+                            <radialGradient id="pine3D_${idx}" cx="35%" cy="30%" r="70%">
+                                <stop offset="0%" stop-color="#d97706"/>
+                                <stop offset="60%" stop-color="#78350f"/>
+                                <stop offset="100%" stop-color="#451a03"/>
+                            </radialGradient>
+                        </defs>
+                        <ellipse cx="25" cy="32" rx="15" ry="21" fill="url(#pine3D_${idx})" stroke="#451a03" stroke-width="1.8"/>
+                        <path d="M 14 22 Q 25 28 36 22 M 12 32 Q 25 38 38 32 M 15 42 Q 25 48 35 42" fill="none" stroke="#fde68a" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                `;
+            } else if (type === 'flower') {
+                const colors = ['#f43f5e', '#facc15', '#ec4899', '#fb923c', '#a855f7'];
+                const petalColor = colors[idx % colors.length];
+                return `
+                    <svg class="${sizeClass} drop-shadow" viewBox="0 0 55 55">
+                        <circle cx="27.5" cy="27.5" r="20" fill="${petalColor}" stroke="#881337" stroke-width="1.5" stroke-dasharray="5 2"/>
+                        <circle cx="27.5" cy="27.5" r="13" fill="#fef08a" opacity="0.85"/>
+                        <circle cx="27.5" cy="27.5" r="7" fill="#b45309"/>
+                    </svg>
+                `;
+            } else if (type === 'acorn') {
+                return `
+                    <svg class="${sizeClass} drop-shadow" viewBox="0 0 50 55">
+                        <circle cx="25" cy="30" r="15" fill="#92400e" stroke="#451a03" stroke-width="2"/>
+                        <path d="M 11 22 Q 25 10 39 22 Q 25 27 11 22 Z" fill="#57534e" stroke="#292524" stroke-width="1.8"/>
+                        <circle cx="20" cy="31" r="2.5" fill="#fde68a" opacity="0.45"/>
+                    </svg>
+                `;
+            } else {
+                // Lá khô mùa thu 3D
+                const fill = idx % 2 === 0 ? '#d97706' : '#eab308';
+                return `
+                    <svg class="${sizeClass} drop-shadow" viewBox="0 0 50 65">
+                        <path d="M 25 6 Q 42 26 25 54 Q 8 26 25 6 Z" fill="${fill}" stroke="#78350f" stroke-width="1.8"/>
+                        <line x1="25" y1="8" x2="25" y2="60" stroke="#78350f" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                `;
+            }
+        }
+
+        // =========================================================================
+        // 5. RENDER GIAO DIỆN & CẬP NHẬT TRẠNG THÁI
+        // =========================================================================
+        function renderTrayPreviews() {
+            document.getElementById('preview-pinecone').innerHTML =
+                getNaturalItem3DSVG('pinecone', 0, 'w-8 h-9') + getNaturalItem3DSVG('pinecone', 1, 'w-8 h-9');
+            document.getElementById('preview-flower').innerHTML =
+                getNaturalItem3DSVG('flower', 0, 'w-8 h-8') + getNaturalItem3DSVG('flower', 1, 'w-8 h-8');
+            document.getElementById('preview-acorn').innerHTML =
+                getNaturalItem3DSVG('acorn', 0, 'w-8 h-8') + getNaturalItem3DSVG('acorn', 1, 'w-8 h-8');
+            document.getElementById('preview-dryleaf').innerHTML =
+                getNaturalItem3DSVG('dryleaf', 0, 'w-8 h-9') + getNaturalItem3DSVG('dryleaf', 1, 'w-8 h-9');
+        }
+
+        function renderLeavesPool() {
+            const pool = document.getElementById('leaves-pool');
+            pool.innerHTML = LEAF_WORDS.map(item => {
+                const card = state.cards.find(c => c.num === item.num);
+                const isMatched = card && card.leafMatched;
+                const isSelected = state.selectedLeafNum === item.num;
+
+                return `
+                    <button onclick="handleLeafClick(${item.num})"
+                            class="leaf-3d pop-3d px-4 py-2 rounded-tl-3xl rounded-br-3xl rounded-tr-lg rounded-bl-lg bg-gradient-to-r ${item.bg} border-2 border-emerald-600/50 font-extrabold text-sm sm:text-base tracking-wide cursor-pointer ${isMatched ? 'matched-leaf' : ''} ${isSelected ? 'selected-leaf ring-amber-400' : ''}">
+                        🍃 ${item.word}
+                    </button>
+                `;
+            }).join('');
+
+            const matchedTotal = state.cards.filter(c => c.leafMatched).length;
+            document.getElementById('leaf-matched-count').textContent = matchedTotal;
+        }
+
+        function renderNumberCards() {
+            const grid = document.getElementById('number-cards-grid');
+            grid.innerHTML = state.cards.map(card => {
+                const countDone = card.items.length === card.num;
+                const allDone = countDone && card.leafMatched;
+                const leafInfo = LEAF_WORDS.find(l => l.num === card.num);
+
+                const itemsHtml = card.items.map((mat, i) =>
+                    getNaturalItem3DSVG(mat, i, card.num >= 7 ? 'w-5 h-5' : 'w-6 h-6')
+                ).join('');
+
+                return `
+                    <div id="num-card-${card.num}" onclick="handleCardClick(${card.num})"
+                         class="cardboard-3d pop-3d rounded-2xl p-2.5 flex flex-col justify-between relative ${allDone ? 'ring-4 ring-emerald-500' : countDone ? 'ring-2 ring-amber-500' : ''}">
+                        <div class="flex items-stretch gap-2 min-h-[76px]">
+                            <!-- Cột chữ số bên trái giống thẻ bìa -->
+                            <div class="w-11 flex flex-col items-center justify-center shrink-0">
+                                <span class="text-2xl sm:text-3xl font-extrabold text-stone-900">${card.num}</span>
+                                <span class="text-[10px] font-extrabold ${countDone ? 'text-emerald-800' : 'text-stone-700'}">
+                                    ${card.items.length}/${card.num}
+                                </span>
+                            </div>
+
+                            <!-- Ô vuông kẻ viền đen chứa vật liệu đếm -->
+                            <div class="flex-1 border-2 border-stone-800 rounded-lg bg-amber-50/45 p-1.5 flex flex-wrap items-center justify-center gap-0.5 content-center">
+                                ${itemsHtml || '<span class="text-[10px] font-bold text-stone-500 text-center">Chạm thêm vật</span>'}
+                            </div>
+                        </div>
+
+                        <!-- Phần ghép lá chữ tiếng Anh bên dưới thẻ -->
+                        <div class="mt-2 pt-1.5 border-t border-stone-500/30 flex items-center justify-between gap-1">
+                            ${card.leafMatched
+                                ? `<span class="w-full text-center text-xs font-extrabold bg-emerald-600 text-white py-0.5 rounded-full shadow-xs">🍃 ${leafInfo.word} ✓</span>`
+                                : `<span class="text-[10px] font-bold text-stone-700">Chưa ghép lá chữ</span>`
+                            }
+                            ${card.items.length > 0 ? `
+                                <button onclick="clearCardItems(event, ${card.num})" title="Xóa vật trên thẻ này"
+                                        class="text-[10px] font-extrabold bg-stone-700/80 hover:bg-rose-600 text-white px-2 py-0.5 rounded-md cursor-pointer">
+                                    Xóa
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const completedCards = state.cards.filter(c => c.items.length === c.num && c.leafMatched).length;
+            document.getElementById('cards-completed-count').textContent = completedCards;
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function launchConfetti() {
+            const icons = ['🍂', '🌰', '🌼', '⭐', '🎉', '✨'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ TƯƠNG TÁC: CHỌN VẬT LIỆU, ĐẾM LÊN THẺ & GHÉP LÁ CHỮ
+        // =========================================================================
+        function selectMaterial(matKey) {
+            state.activeMaterial = matKey;
+            state.selectedLeafNum = null;
+            document.querySelectorAll('.mat-btn').forEach(btn => {
+                btn.classList.remove('ring-4', 'ring-yellow-300', 'border-amber-300');
+                btn.classList.add('border-amber-700/60');
+            });
+            const activeBtn = document.getElementById(`mat-${matKey}`);
+            activeBtn.classList.remove('border-amber-700/60');
+            activeBtn.classList.add('ring-4', 'ring-yellow-300', 'border-amber-300');
+
+            document.getElementById('active-material-label').textContent = MATERIALS[matKey].label;
+            SoundFX.playNote(2);
+            renderLeavesPool();
+            setFeedback(`Đã chọn ${MATERIALS[matKey].label}. Hãy chạm vào ô vuông trên thẻ số để đặt đủ số lượng nhé!`);
+        }
+
+        function handleLeafClick(num) {
+            const leaf = LEAF_WORDS.find(l => l.num === num);
+            state.selectedLeafNum = num;
+            SoundFX.playNote(num - 1);
+            renderLeavesPool();
+            setFeedback(`Bạn đang chọn chiếc lá chữ tiếng Anh "${leaf.word}" (${leaf.vi}). Hãy chạm vào thẻ số ${num} để ghép nhé!`);
+        }
+
+        function clearCardItems(event, num) {
+            event.stopPropagation();
+            const card = state.cards.find(c => c.num === num);
+            card.items = [];
+            SoundFX.playNote(0);
+            renderNumberCards();
+            setFeedback(`Đã dọn trống ô vuông trên thẻ số ${num}.`);
+        }
+
+        function handleCardClick(num) {
+            const card = state.cards.find(c => c.num === num);
+            const cardEl = document.getElementById(`num-card-${num}`);
+
+            // 1. Nếu người chơi đang chọn một chiếc lá chữ tiếng Anh để ghép với thẻ số
+            if (state.selectedLeafNum !== null) {
+                const chosenLeaf = LEAF_WORDS.find(l => l.num === state.selectedLeafNum);
+                if (state.selectedLeafNum === num) {
+                    card.leafMatched = true;
+                    state.selectedLeafNum = null;
+                    SoundFX.playSuccess();
+                    renderLeavesPool();
+                    renderNumberCards();
+                    checkAllVictory(`Chính xác! Chiếc lá "${chosenLeaf.word}" ghép với thẻ số ${num}!`);
+                } else {
+                    SoundFX.playError();
+                    cardEl.classList.add('wrong-shake');
+                    setTimeout(() => cardEl.classList.remove('wrong-shake'), 500);
+                    setFeedback(`Chưa đúng rồi! Chiếc lá "${chosenLeaf.word}" biểu thị ${chosenLeaf.vi}, không phải số ${num}. Hãy chạm vào thẻ số ${chosenLeaf.num} nhé!`);
+                }
+                return;
+            }
+
+            // 2. Nếu người chơi đang đặt vật liệu thiên nhiên vào ô vuông trên thẻ số
+            if (card.items.length < card.num) {
+                card.items.push(state.activeMaterial);
+                const countNow = card.items.length;
+                SoundFX.playNote(countNow - 1);
+                renderNumberCards();
+
+                const matName = MATERIALS[state.activeMaterial].name;
+                if (countNow === card.num) {
+                    SoundFX.playSuccess();
+                    checkAllVictory(`${NUMBER_WORDS[countNow]} ${matName}. Tuyệt vời! Thẻ số ${num} đã có đủ ${num} vật liệu thiên nhiên!`);
+                } else {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[countNow]} ${matName}`);
+                }
+            } else {
+                SoundFX.playNote(num - 1);
+                setFeedback(`Thẻ số ${num} đã đủ ${num} vật liệu rồi! Hãy ghép thêm chiếc lá chữ tiếng Anh tương ứng hoặc chuyển sang thẻ số khác nhé.`);
+            }
+        }
+
+        function checkAllVictory(prefixMsg) {
+            const allCardsDone = state.cards.every(c => c.items.length === c.num && c.leafMatched);
+            if (allCardsDone) {
+                launchConfetti();
+                setFeedback('Hoan hô! Bạn đã hoàn thành xuất sắc tất cả 10 thẻ số và ghép đúng 10 chiếc lá chữ tiếng Anh!');
+                setTimeout(() => {
+                    document.getElementById('victory-modal').classList.remove('hidden');
+                    document.getElementById('victory-modal').classList.add('flex');
+                }, 700);
+            } else {
+                setFeedback(prefixMsg);
+            }
+        }
+
+        function resetGame() {
+            state.activeMaterial = 'pinecone';
+            state.selectedLeafNum = null;
+            state.cards = createInitialCards();
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderLeavesPool();
+            renderNumberCards();
+            setFeedback('Trò chơi đã sẵn sàng! Hãy chọn vật liệu thiên nhiên trong khay gỗ rồi đặt đủ số lượng vào từng thẻ số 1 đến 10 nhé!');
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderTrayPreviews();
+            renderLeavesPool();
+            renderNumberCards();
+        });
+    </script>
+</body>
+</html>
