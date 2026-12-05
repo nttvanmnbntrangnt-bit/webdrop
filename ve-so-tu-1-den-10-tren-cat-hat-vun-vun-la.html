@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vẽ Số Từ 1 Đến 10 Trên Cát, Hạt Vụn & Vụn Lá (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fafaf9 0%, #f5f5f4 48%, #e7e5e4 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #fafaf9);
+            box-shadow: 0 12px 26px -6px rgba(41, 37, 36, 0.15),
+                        0 4px 10px -2px rgba(41, 37, 36, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.9);
+        }
+
+        /* Khay gỗ Montessori 3D có chiều sâu giống hệt hình ảnh */
+        .wooden-tray-3d {
+            background: linear-gradient(145deg, #c27838 0%, #9c5821 50%, #7c3f11 100%);
+            box-shadow: 0 20px 38px rgba(69, 26, 3, 0.35),
+                        inset 0 3px 6px rgba(254, 243, 199, 0.5),
+                        inset 0 -8px 14px rgba(69, 26, 3, 0.65);
+            border: 4px solid #d97706;
+        }
+
+        /* Các ngăn lõm 3D bên trong khay gỗ */
+        .tray-recess-3d {
+            background: linear-gradient(145deg, #854616, #a15a24);
+            box-shadow: inset 0 6px 14px rgba(28, 25, 23, 0.55),
+                        0 1px 2px rgba(254, 243, 199, 0.35);
+            border: 2px solid rgba(120, 53, 15, 0.6);
+        }
+
+        /* Khối thẻ gỗ khắc chữ số 3D */
+        .wood-tile-3d {
+            background: linear-gradient(145deg, #f3d5b5, #d4a373);
+            box-shadow: 0 8px 14px rgba(41, 37, 36, 0.32),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.75),
+                        inset 0 -4px 6px rgba(139, 90, 43, 0.45);
+            border: 2px solid #bc8a5f;
+        }
+
+        /* Chữ số khắc chìm trên gỗ */
+        .engraved-num {
+            color: #7f4f24;
+            text-shadow: 1px 1px 0px rgba(255, 255, 255, 0.55),
+                         -1px -1px 1px rgba(69, 26, 3, 0.45);
+        }
+
+        /* Quả bông Pom-Pom mềm mại 3D */
+        .pompom-3d {
+            box-shadow: inset -3px -4px 8px rgba(0, 0, 0, 0.2),
+                        inset 3px 3px 6px rgba(255, 255, 255, 0.85),
+                        0 5px 8px rgba(0, 0, 0, 0.25);
+        }
+
+        /* Hiệu ứng nảy 3D khi chạm */
+        .pop-3d {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+            cursor: pointer;
+        }
+        .pop-3d:hover {
+            transform: translateY(-3px) scale(1.06);
+        }
+        .pop-3d:active {
+            transform: translateY(2px) scale(0.95);
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(28, 25, 23, 0.25), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(28, 25, 23, 0.25);
+        }
+
+        /* Khung Canvas vẽ trên cát / hạt vụn / vụn lá */
+        #sensory-canvas {
+            touch-action: none;
+            cursor: crosshair;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-stone-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-5xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-amber-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 via-orange-600 to-amber-800 flex items-center justify-center text-white font-extrabold text-xl shadow-lg border-2 border-amber-200">
+                1–10
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-amber-950 tracking-tight">VẼ SỐ TỪ 1 ĐẾN 10 TRÊN CÁT, HẠT VỤN & VỤN LÁ</h1>
+                <p class="text-xs sm:text-sm text-stone-600 font-semibold">Khay học liệu giác quan 3D: Luyện viết số, đếm hạt bông & tạo hình chữ số</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-500 hover:to-orange-600 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetFullGame()" title="Làm mới toàn bộ" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-5xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-amber-50 via-stone-50 to-emerald-50 border-2 border-amber-400 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🏖️🌈🍂✍️</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-amber-950">
+                Chào mừng bạn! Hãy chọn một chữ số từ 1 đến 10, chọn chất liệu Cát, Hạt vụn hoặc Vụn lá, rồi dùng ngón tay hoặc chuột vẽ theo nét chữ số nhé!
+            </p>
+        </div>
+
+        <!-- THANH CHỌN CHỮ SỐ TỪ 1 ĐẾN 10 (RỔ THẺ GỖ KHẮC SỐ 3D) -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-amber-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                <span class="text-xs sm:text-sm font-extrabold text-amber-950">🪵 Rổ thẻ gỗ chữ số (Chạm chọn số từ 1 đến 10):</span>
+                <span class="bg-emerald-100 text-emerald-950 border border-emerald-300 px-3 py-0.5 rounded-full text-xs font-extrabold">
+                    Đã luyện vẽ: <span id="completed-numbers-count" class="text-rose-600 text-sm">0</span> / 10 chữ số
+                </span>
+            </div>
+
+            <div id="number-selector-grid" class="grid grid-cols-5 sm:grid-cols-10 gap-2">
+                <!-- Render 10 thẻ gỗ khắc số 1..10 bằng JS -->
+            </div>
+        </section>
+
+        <!-- THANH CHỌN 3 CHẤT LIỆU TỰ NHIÊN 3D: CÁT - HẠT VỤN - VỤN LÁ -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-stone-300 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <span class="text-xs sm:text-sm font-extrabold text-stone-800 mr-1">✨ Chọn chất liệu khay vẽ:</span>
+
+                <!-- Chất liệu 1: Cát mịn vàng óng -->
+                <button id="tex-sand" onclick="selectTexture('sand')"
+                        class="tex-btn btn-3d flex items-center gap-2 bg-gradient-to-r from-amber-300 to-yellow-500 text-amber-950 font-extrabold text-xs sm:text-sm px-4 py-2 rounded-2xl ring-4 ring-amber-500 cursor-pointer">
+                    <span>🏖️</span>
+                    <span>Cát mịn</span>
+                </button>
+
+                <!-- Chất liệu 2: Hạt vụn ngũ sắc (giống bức ảnh) -->
+                <button id="tex-sprinkles" onclick="selectTexture('sprinkles')"
+                        class="tex-btn btn-3d flex items-center gap-2 bg-gradient-to-r from-pink-200 via-sky-200 to-amber-200 text-stone-900 font-extrabold text-xs sm:text-sm px-4 py-2 rounded-2xl cursor-pointer">
+                    <span>🌈</span>
+                    <span>Hạt vụn ngũ sắc</span>
+                </button>
+
+                <!-- Chất liệu 3: Vụn lá thu khô -->
+                <button id="tex-leaves" onclick="selectTexture('leaves')"
+                        class="tex-btn btn-3d flex items-center gap-2 bg-gradient-to-r from-lime-400 to-amber-600 text-white font-extrabold text-xs sm:text-sm px-4 py-2 rounded-2xl cursor-pointer">
+                    <span>🍂</span>
+                    <span>Vụn lá khô</span>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="smoothTraySurface()" class="btn-3d flex items-center gap-1.5 bg-stone-200 hover:bg-stone-300 text-stone-900 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl cursor-pointer">
+                    <span>🧹</span>
+                    <span>San phẳng khay</span>
+                </button>
+                <button onclick="completeCurrentNumber()" class="btn-3d flex items-center gap-1.5 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-extrabold text-xs sm:text-sm px-4 py-2 rounded-2xl cursor-pointer">
+                    <span>✓</span>
+                    <span>Hoàn thành số <span id="btn-done-num">1</span></span>
+                </button>
+            </div>
+        </section>
+
+        <!-- KHAY GỖ MONTESSORI 3D CHÍNH (BỐ CỤC 3 NGĂN TRÊN + 1 NGĂN LỚN DƯỚI GIỐNG HỆT BỨC ẢNH) -->
+        <section class="wooden-tray-3d rounded-[36px] p-4 sm:p-6 flex flex-col gap-4">
+
+            <!-- HÀNG TRÊN CỦA KHAY GỖ: 3 NGĂN NHỎ (1: THẺ GỖ KHẮC SỐ | 2: ĐẾM QUẢ BÔNG | 3: NẶN CHỮ SỐ) -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+
+                <!-- Ngăn trên bên trái: Thẻ gỗ khắc chìm chữ số mẫu -->
+                <div class="tray-recess-3d rounded-3xl p-3.5 flex flex-col items-center justify-between min-h-[145px]">
+                    <span class="text-[11px] font-extrabold text-amber-200 uppercase tracking-wider">1. Thẻ gỗ chữ số mẫu</span>
+                    <div onclick="speakNumberInfo()" class="wood-tile-3d pop-3d w-24 h-24 rounded-2xl flex items-center justify-center my-1">
+                        <span id="sample-wood-num" class="engraved-num text-5xl font-extrabold">1</span>
+                    </div>
+                    <span class="text-[11px] font-bold text-amber-100">Chạm thẻ gỗ để nghe đọc số</span>
+                </div>
+
+                <!-- Ngăn trên ở giữa: Rổ quả bông Pom-Pom mềm mại để gắp đủ số lượng -->
+                <div class="tray-recess-3d rounded-3xl p-3.5 flex flex-col items-center justify-between min-h-[145px]">
+                    <div class="w-full flex items-center justify-between">
+                        <span class="text-[11px] font-extrabold text-amber-200 uppercase tracking-wider">2. Quả bông đếm số</span>
+                        <span class="text-xs font-extrabold bg-amber-950/70 text-yellow-300 px-2.5 py-0.5 rounded-full">
+                            <span id="pompom-count-label">0</span> / <span id="pompom-target-label">1</span>
+                        </span>
+                    </div>
+
+                    <!-- Khu vực hiển thị các quả bông đã đặt vào ngăn -->
+                    <div id="pompom-tray-slot" onclick="addPompom()"
+                         class="w-full flex-1 my-1.5 rounded-2xl bg-amber-950/30 border border-dashed border-amber-300/40 p-2 flex flex-wrap items-center justify-center gap-1.5 cursor-pointer">
+                        <span class="text-xs font-bold text-amber-200/80">Chạm để gắp quả bông</span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button onclick="addPompom()" class="btn-3d bg-pink-500 hover:bg-pink-400 text-white font-extrabold text-xs px-3 py-1 rounded-xl cursor-pointer">
+                            🥢 Gắp thêm 1 quả bông
+                        </button>
+                        <button onclick="clearPompoms()" class="btn-3d bg-stone-700 hover:bg-stone-600 text-amber-100 font-bold text-xs px-2.5 py-1 rounded-xl cursor-pointer">
+                            Xóa
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ngăn trên bên phải: Chữ số nặn bằng đất sét vàng 3D -->
+                <div class="tray-recess-3d rounded-3xl p-3.5 flex flex-col items-center justify-between min-h-[145px]">
+                    <span class="text-[11px] font-extrabold text-amber-200 uppercase tracking-wider">3. Chữ số đất sét 3D</span>
+                    <div onclick="speakNumberInfo()" class="pop-3d my-1 flex items-center justify-center">
+                        <svg class="w-24 h-24 drop-shadow-lg" viewBox="0 0 100 100">
+                            <defs>
+                                <linearGradient id="clayGold3D" x1="0%" y1="0%" x2="100%" y2="100%">
+                                    <stop offset="0%" stop-color="#fef08a"/>
+                                    <stop offset="50%" stop-color="#eab308"/>
+                                    <stop offset="100%" stop-color="#a16207"/>
+                                </linearGradient>
+                            </defs>
+                            <text id="clay-num-text" x="50" y="78" text-anchor="middle" font-size="76" font-weight="800"
+                                  fill="url(#clayGold3D)" stroke="#78350f" stroke-width="3.5" stroke-linejoin="round">1</text>
+                        </svg>
+                    </div>
+                    <span class="text-[11px] font-bold text-amber-100">Quan sát hình dáng chữ số</span>
+                </div>
+            </div>
+
+            <!-- NGĂN LỚN PHÍA DƯỚI CỦA KHAY GỖ: BỀ MẶT CÁT / HẠT VỤN / VỤN LÁ ĐỂ VẼ CHỮ SỐ -->
+            <div class="tray-recess-3d rounded-3xl p-3 sm:p-4 flex flex-col items-center">
+                <div class="w-full flex flex-wrap items-center justify-between gap-2 mb-2 px-1">
+                    <span class="text-xs sm:text-sm font-extrabold text-amber-100">
+                        ✍️ Vẽ chữ số <strong id="canvas-num-title" class="text-yellow-300 text-base">1</strong> lên bề mặt <strong id="canvas-tex-title" class="text-yellow-300">Cát mịn</strong> (Kéo ngón tay hoặc chuột theo nét gợi ý):
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <span class="bg-amber-950/75 text-emerald-300 border border-emerald-500/40 px-3 py-0.5 rounded-full text-xs font-extrabold">
+                            Độ hoàn thành nét vẽ: <span id="draw-progress-text">0</span>%
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Khung chứa Canvas 3D tương tác vẽ rẽ hạt -->
+                <div class="relative w-full h-64 sm:h-72 rounded-2xl overflow-hidden shadow-inner border-2 border-amber-900/60">
+                    <canvas id="sensory-canvas" class="w-full h-full block"></canvas>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng hoàn thành tất cả 10 số -->
+    <div id="victory-modal" class="fixed inset-0 bg-stone-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🏖️🌈🍂🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-700 mb-2">XUẤT SẮC QUÁ!</h2>
+            <p class="text-stone-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã luyện vẽ thành thạo tất cả các chữ số từ 1 đến 10 trên cát mịn, hạt vụn ngũ sắc và vụn lá khô!
+            </p>
+            <button onclick="resetFullGame()" class="btn-3d w-full bg-gradient-to-r from-amber-600 to-orange-700 hover:from-amber-500 hover:to-orange-600 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Luyện vẽ lại từ đầu
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN & TIẾNG XÀO XẠC KHI VẼ TRÊN CÁT / HẠT / LÁ
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            lastSandSoundTime: 0,
+
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.12, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+
+            // Hiệu ứng âm thanh sột soạt nhẹ khi kéo ngón tay rẽ cát / hạt vụn / vụn lá
+            playGrainBrush() {
+                const now = Date.now();
+                if (now - this.lastSandSoundTime < 95) return;
+                this.lastSandSoundTime = now;
+
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+
+                    const bufferSize = this.audioCtx.sampleRate * 0.05;
+                    const buffer = this.audioCtx.createBuffer(1, bufferSize, this.audioCtx.sampleRate);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < bufferSize; i++) {
+                        data[i] = (Math.random() * 2 - 1) * 0.18;
+                    }
+
+                    const noise = this.audioCtx.createBufferSource();
+                    noise.buffer = buffer;
+
+                    const filter = this.audioCtx.createBiquadFilter();
+                    filter.type = 'bandpass';
+                    filter.frequency.value = state.texture === 'sand' ? 1400 : state.texture === 'sprinkles' ? 2200 : 950;
+
+                    const gain = this.audioCtx.createGain();
+                    gain.gain.setValueAtTime(0.15, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + 0.05);
+
+                    noise.connect(filter);
+                    filter.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    noise.start();
+                } catch (e) {}
+            },
+
+            playNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6'];
+                const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.13);
+            },
+
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            }
+        };
+
+        // =========================================================================
+        // 3. TRẠNG THÁI TRÒ CHƠI & DỮ LIỆU CHỮ SỐ 1..10
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
+
+        const TEXTURE_INFO = {
+            sand: { label: 'Cát mịn', voiceName: 'cát mịn' },
+            sprinkles: { label: 'Hạt vụn ngũ sắc', voiceName: 'hạt vụn ngũ sắc' },
+            leaves: { label: 'Vụn lá khô', voiceName: 'vụn lá khô' }
+        };
+
+        const POMPOM_COLORS = [
+            'radial-gradient(circle at 30% 30%, #fda4af, #e11d48)',
+            'radial-gradient(circle at 30% 30%, #a5f3fc, #0284c7)',
+            'radial-gradient(circle at 30% 30%, #fef08a, #eab308)',
+            'radial-gradient(circle at 30% 30%, #bbf7d0, #16a34a)',
+            'radial-gradient(circle at 30% 30%, #fbcfe8, #db2777)'
+        ];
+
+        let state = {
+            currentNumber: 1,
+            texture: 'sand', // 'sand' | 'sprinkles' | 'leaves'
+            pompomCount: 0,
+            completedNumbers: Array(11).fill(false), // index 1..10
+            drawProgress: 0,
+            hasCelebratedCurrentDraw: false,
+            currentInstruction: 'Chào mừng bạn! Hãy chọn một chữ số từ 1 đến 10, chọn chất liệu Cát, Hạt vụn hoặc Vụn lá, rồi dùng ngón tay hoặc chuột vẽ theo nét chữ số nhé!'
+        };
+
+        // =========================================================================
+        // 4. HỆ THỐNG CANVAS VẼ TRÊN CÁT MỊN, HẠT VỤN NGŨ SẮC & VỤN LÁ KHÔ 3D
+        // =========================================================================
+        let canvas, ctx;
+        let isDrawing = false;
+        let guidePoints = [];
+        let coveredFlags = [];
+
+        function initCanvas() {
+            canvas = document.getElementById('sensory-canvas');
+            ctx = canvas.getContext('2d');
+            resizeCanvas();
+
+            // Sự kiện chuột & cảm ứng mượt mà trên mọi thiết bị
+            canvas.addEventListener('pointerdown', (e) => {
+                isDrawing = true;
+                const pos = getCanvasPos(e);
+                carveAt(pos.x, pos.y);
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                if (!isDrawing) return;
+                const pos = getCanvasPos(e);
+                carveAt(pos.x, pos.y);
+            });
+
+            window.addEventListener('pointerup', () => {
+                isDrawing = false;
+            });
+        }
+
+        function resizeCanvas() {
+            if (!canvas) return;
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = rect.width;
+            canvas.height = rect.height;
+            buildSurfaceAndGuide();
+        }
+
+        function getCanvasPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top
+            };
+        }
+
+        // Tạo bề mặt chất liệu (Cát mịn / Hạt vụn ngũ sắc / Vụn lá khô) + Đường nét đứt hướng dẫn viết số
+        function buildSurfaceAndGuide() {
+            if (!ctx) return;
+            const w = canvas.width;
+            const h = canvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // 1. Vẽ nền chất liệu đầy khay
+            if (state.texture === 'sand') {
+                // Cát biển vàng óng 3D
+                const grad = ctx.createLinearGradient(0, 0, w, h);
+                grad.addColorStop(0, '#fde68a');
+                grad.addColorStop(0.5, '#fcd34d');
+                grad.addColorStop(1, '#f59e0b');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+
+                // Hạt cát li ti tạo chiều sâu 3D
+                for (let i = 0; i < 3200; i++) {
+                    const rx = Math.random() * w;
+                    const ry = Math.random() * h;
+                    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.45)' : 'rgba(146,64,14,0.22)';
+                    ctx.fillRect(rx, ry, 2, 2);
+                }
+            } else if (state.texture === 'sprinkles') {
+                // Hạt vụn ngũ sắc (hồng, xanh ngọc, vàng, trắng kem) giống hệt hình ảnh
+                ctx.fillStyle = '#fef3c7';
+                ctx.fillRect(0, 0, w, h);
+
+                const sprinklePalette = ['#fb7185', '#38bdf8', '#facc15', '#4ade80', '#ffffff', '#f472b6', '#c084fc'];
+                const count = Math.floor((w * h) / 28);
+                for (let i = 0; i < count; i++) {
+                    const rx = Math.random() * w;
+                    const ry = Math.random() * h;
+                    ctx.beginPath();
+                    ctx.arc(rx, ry, 3.2, 0, Math.PI * 2);
+                    ctx.fillStyle = sprinklePalette[i % sprinklePalette.length];
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(120, 53, 15, 0.22)';
+                    ctx.lineWidth = 0.8;
+                    ctx.stroke();
+                }
+            } else if (state.texture === 'leaves') {
+                // Vụn lá thu khô (vàng cam, nâu đỏ, xanh rêu)
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(0, 0, w, h);
+
+                const leafPalette = ['#d97706', '#b45309', '#65a30d', '#ea580c', '#eab308', '#92400e'];
+                const count = Math.floor((w * h) / 48);
+                for (let i = 0; i < count; i++) {
+                    const rx = Math.random() * w;
+                    const ry = Math.random() * h;
+                    const angle = Math.random() * Math.PI;
+                    ctx.save();
+                    ctx.translate(rx, ry);
+                    ctx.rotate(angle);
+                    ctx.beginPath();
+                    ctx.ellipse(0, 0, 7, 3.2, 0, 0, Math.PI * 2);
+                    ctx.fillStyle = leafPalette[i % leafPalette.length];
+                    ctx.fill();
+                    ctx.strokeStyle = 'rgba(28, 25, 23, 0.35)';
+                    ctx.lineWidth = 0.8;
+                    ctx.stroke();
+                    ctx.restore();
+                }
+            }
+
+            // 2. Vẽ nét gợi ý chữ số ở chính giữa & lấy danh sách điểm kiểm tra độ hoàn thành
+            drawGuideOverlayAndSamplePoints();
+        }
+
+        function drawGuideOverlayAndSamplePoints() {
+            const w = canvas.width;
+            const h = canvas.height;
+            const fontSize = Math.min(h * 0.78, 210);
+
+            // Tạo canvas phụ để lấy tọa độ các điểm thuộc chữ số hiện tại
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = w;
+            offCanvas.height = h;
+            const offCtx = offCanvas.getContext('2d');
+            offCtx.font = `800 ${fontSize}px Quicksand, sans-serif`;
+            offCtx.textAlign = 'center';
+            offCtx.textBaseline = 'middle';
+            offCtx.fillStyle = '#000000';
+            offCtx.fillText(String(state.currentNumber), w / 2, h / 2 + 6);
+
+            const imgData = offCtx.getImageData(0, 0, w, h).data;
+            guidePoints = [];
+            const step = 12;
+            for (let y = 0; y < h; y += step) {
+                for (let x = 0; x < w; x += step) {
+                    const alpha = imgData[(y * w + x) * 4 + 3];
+                    if (alpha > 128) {
+                        guidePoints.push({ x, y });
+                    }
+                }
+            }
+            coveredFlags = new Array(guidePoints.length).fill(false);
+            state.drawProgress = 0;
+            state.hasCelebratedCurrentDraw = false;
+            document.getElementById('draw-progress-text').textContent = '0';
+
+            // Vẽ viền nét đứt mờ trên khay để hướng dẫn tay vẽ
+            ctx.save();
+            ctx.font = `800 ${fontSize}px Quicksand, sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.setLineDash([8, 6]);
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = state.texture === 'leaves' ? 'rgba(254, 240, 138, 0.85)' : 'rgba(120, 53, 15, 0.65)';
+            ctx.strokeText(String(state.currentNumber), w / 2, h / 2 + 6);
+            ctx.restore();
+        }
+
+        // Hiệu ứng rẽ hạt/cát lộ đáy khay gỗ nâu 3D khi ngón tay hoặc chuột lướt qua
+        function carveAt(x, y) {
+            SoundFX.playGrainBrush();
+
+            const brushRadius = 18;
+            ctx.save();
+            // Đáy khay gỗ nâu 3D lộ ra khi rẽ cát/hạt vụn/vụn lá
+            const woodGrad = ctx.createRadialGradient(x, y, 2, x, y, brushRadius);
+            woodGrad.addColorStop(0, '#78350f');
+            woodGrad.addColorStop(0.75, '#92400e');
+            woodGrad.addColorStop(1, 'rgba(146, 64, 14, 0)');
+
+            ctx.beginPath();
+            ctx.arc(x, y, brushRadius, 0, Math.PI * 2);
+            ctx.fillStyle = woodGrad;
+            ctx.fill();
+            ctx.restore();
+
+            // Cập nhật phần trăm nét chữ đã vẽ
+            let newlyCovered = 0;
+            for (let i = 0; i < guidePoints.length; i++) {
+                if (!coveredFlags[i]) {
+                    const dx = guidePoints[i].x - x;
+                    const dy = guidePoints[i].y - y;
+                    if (dx * dx + dy * dy <= (brushRadius + 8) * (brushRadius + 8)) {
+                        coveredFlags[i] = true;
+                        newlyCovered++;
+                    }
+                }
+            }
+
+            if (newlyCovered > 0 && guidePoints.length > 0) {
+                const coveredTotal = coveredFlags.filter(Boolean).length;
+                const percent = Math.min(100, Math.round((coveredTotal / guidePoints.length) * 100));
+                state.drawProgress = percent;
+                document.getElementById('draw-progress-text').textContent = percent;
+
+                if (percent >= 78 && !state.hasCelebratedCurrentDraw) {
+                    state.hasCelebratedCurrentDraw = true;
+                    completeCurrentNumber();
+                }
+            }
+        }
+
+        // =========================================================================
+        // 5. RENDER GIAO DIỆN & TƯƠNG TÁC CHỌN SỐ, CHẤT LIỆU, QUẢ BÔNG
+        // =========================================================================
+        function renderNumberButtons() {
+            const grid = document.getElementById('number-selector-grid');
+            let html = '';
+            for (let n = 1; n <= 10; n++) {
+                const isActive = state.currentNumber === n;
+                const isDone = state.completedNumbers[n];
+                html += `
+                    <button onclick="selectNumber(${n})"
+                            class="wood-tile-3d pop-3d py-2.5 rounded-2xl flex flex-col items-center justify-center relative cursor-pointer ${isActive ? 'ring-4 ring-rose-500 scale-105' : ''}">
+                        <span class="engraved-num text-xl sm:text-2xl font-extrabold">${n}</span>
+                        ${isDone ? '<span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white text-[11px] font-extrabold flex items-center justify-center border border-white shadow">✓</span>' : ''}
+                    </button>
+                `;
+            }
+            grid.innerHTML = html;
+
+            const doneCount = state.completedNumbers.filter(Boolean).length;
+            document.getElementById('completed-numbers-count').textContent = doneCount;
+        }
+
+        function renderPompoms() {
+            const slot = document.getElementById('pompom-tray-slot');
+            document.getElementById('pompom-count-label').textContent = state.pompomCount;
+            document.getElementById('pompom-target-label').textContent = state.currentNumber;
+
+            if (state.pompomCount === 0) {
+                slot.innerHTML = `<span class="text-xs font-bold text-amber-200/80">Chạm để gắp quả bông</span>`;
+                return;
+            }
+
+            let html = '';
+            for (let i = 0; i < state.pompomCount; i++) {
+                const bg = POMPOM_COLORS[i % POMPOM_COLORS.length];
+                html += `<span style="background: ${bg};" class="pompom-3d w-7 h-7 sm:w-8 sm:h-8 rounded-full inline-block"></span>`;
+            }
+            slot.innerHTML = html;
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function speakNumberInfo() {
+            SoundFX.playNote(state.currentNumber - 1);
+            VietnameseTTS.speak(`Số ${state.currentNumber}. Hãy vẽ chữ số ${state.currentNumber} lên ${TEXTURE_INFO[state.texture].voiceName} nhé!`);
+        }
+
+        function launchConfetti() {
+            const icons = ['🏖️', '🌈', '🍂', '⭐', '🎉', '✨'];
+            for (let i = 0; i < 28; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        function selectNumber(n) {
+            state.currentNumber = n;
+            state.pompomCount = 0;
+
+            document.getElementById('sample-wood-num').textContent = n;
+            document.getElementById('clay-num-text').textContent = n;
+            document.getElementById('canvas-num-title').textContent = n;
+            document.getElementById('btn-done-num').textContent = n;
+
+            SoundFX.playNote(n - 1);
+            renderNumberButtons();
+            renderPompoms();
+            buildSurfaceAndGuide();
+
+            setFeedback(`Số ${n}. Hãy dùng ngón tay hoặc chuột vẽ chữ số ${n} lên ${TEXTURE_INFO[state.texture].voiceName} nhé!`);
+        }
+
+        function selectTexture(tex) {
+            state.texture = tex;
+            ['sand', 'sprinkles', 'leaves'].forEach(t => {
+                const btn = document.getElementById(`tex-${t}`);
+                btn.classList.toggle('ring-4', t === tex);
+                btn.classList.toggle('ring-amber-500', t === tex);
+            });
+
+            document.getElementById('canvas-tex-title').textContent = TEXTURE_INFO[tex].label;
+            SoundFX.playNote(2);
+            buildSurfaceAndGuide();
+
+            setFeedback(`Đã đổi sang khay ${TEXTURE_INFO[tex].voiceName}. Hãy vẽ chữ số ${state.currentNumber} lên bề mặt này nhé!`);
+        }
+
+        function smoothTraySurface() {
+            SoundFX.playNote(1);
+            buildSurfaceAndGuide();
+            setFeedback(`Đã san phẳng bề mặt ${TEXTURE_INFO[state.texture].voiceName}. Bạn có thể vẽ lại chữ số ${state.currentNumber} thật đẹp!`);
+        }
+
+        function addPompom() {
+            if (state.pompomCount < state.currentNumber) {
+                state.pompomCount++;
+                SoundFX.playNote(state.pompomCount - 1);
+                renderPompoms();
+
+                if (state.pompomCount === state.currentNumber) {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[state.pompomCount]} quả bông. Đủ số lượng ${state.currentNumber} rồi!`);
+                } else {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[state.pompomCount]} quả bông`);
+                }
+            } else {
+                SoundFX.playNote(state.currentNumber - 1);
+                VietnameseTTS.speak(`Đã gắp đủ ${state.currentNumber} quả bông cho số ${state.currentNumber} rồi!`);
+            }
+        }
+
+        function clearPompoms() {
+            state.pompomCount = 0;
+            SoundFX.playNote(0);
+            renderPompoms();
+        }
+
+        function completeCurrentNumber() {
+            const n = state.currentNumber;
+            state.completedNumbers[n] = true;
+            SoundFX.playSuccess();
+            renderNumberButtons();
+
+            const allTenDone = state.completedNumbers.slice(1).every(Boolean);
+            if (allTenDone) {
+                launchConfetti();
+                setFeedback('Hoan hô! Bạn đã hoàn thành xuất sắc việc vẽ tất cả các chữ số từ 1 đến 10 trên cát, hạt vụn và vụn lá!');
+                setTimeout(() => {
+                    document.getElementById('victory-modal').classList.remove('hidden');
+                    document.getElementById('victory-modal').classList.add('flex');
+                }, 650);
+            } else {
+                setFeedback(`Tuyệt vời! Bạn đã hoàn thành chữ số ${n} trên ${TEXTURE_INFO[state.texture].voiceName}! Hãy chọn chữ số hoặc chất liệu tiếp theo để luyện vẽ nhé!`);
+            }
+        }
+
+        function resetFullGame() {
+            state.currentNumber = 1;
+            state.texture = 'sand';
+            state.pompomCount = 0;
+            state.completedNumbers = Array(11).fill(false);
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            selectTexture('sand');
+            selectNumber(1);
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            initCanvas();
+            renderNumberButtons();
+            renderPompoms();
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+    </script>
+</body>
+</html>
