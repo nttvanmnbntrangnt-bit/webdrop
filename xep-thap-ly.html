@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xếp Tháp Ly Chấm Tròn Theo Thẻ Mẫu (1 – 5) - Phiên Bản 3D</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            /* Bối cảnh sàn lớp học & tấm thảm dệt lông kem ấm áp như bức ảnh */
+            background: radial-gradient(circle at 50% 18%, #fcfaf5 0%, #ede7dc 55%, #d6cfc2 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #fafaf9);
+            box-shadow: 0 12px 26px -6px rgba(41, 37, 36, 0.14),
+                        0 4px 10px -2px rgba(41, 37, 36, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Tấm thảm dệt 3D ở khu vực xếp tháp ly */
+        .woven-rug-3d {
+            background-color: #f3ede2;
+            background-image:
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(180, 165, 145, 0.16) 0px,
+                    rgba(180, 165, 145, 0.16) 3px,
+                    transparent 3px,
+                    transparent 8px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(180, 165, 145, 0.12) 0px,
+                    rgba(180, 165, 145, 0.12) 2px,
+                    transparent 2px,
+                    transparent 6px
+                ),
+                radial-gradient(circle at 50% 45%, #faf6ee 0%, #e7dfd1 100%);
+            box-shadow: 0 18px 36px rgba(41, 37, 36, 0.2),
+                        inset 0 3px 8px rgba(255, 255, 255, 0.9),
+                        inset 0 -6px 14px rgba(168, 152, 130, 0.35);
+            border: 4px dashed #d6cbb8;
+        }
+
+        /* Thẻ hình mẫu ép plastic bóng đẹp giống bức ảnh */
+        .pattern-card-3d {
+            background: linear-gradient(145deg, #ffffff 0%, #f8fafc 70%, #e2e8f0 100%);
+            box-shadow: 0 14px 28px rgba(15, 23, 42, 0.18),
+                        inset 0 2px 6px rgba(255, 255, 255, 1);
+            border: 3px solid #cbd5e1;
+        }
+
+        /* Ô đặt ly úp ngược trên tháp */
+        .cup-drop-slot {
+            transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+            cursor: pointer;
+        }
+        .cup-drop-slot.empty-slot:hover, .cup-drop-slot.drag-over {
+            transform: scale(1.07);
+            filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.65));
+        }
+
+        /* Hiệu ứng nảy 3D khi chạm & kéo ly */
+        .pop-3d {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+            cursor: grab;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.22));
+        }
+        .pop-3d:hover {
+            transform: translateY(-6px) scale(1.07);
+            filter: drop-shadow(0 14px 12px rgba(0, 0, 0, 0.28));
+        }
+        .pop-3d:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(28, 25, 23, 0.24), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(28, 25, 23, 0.24);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .wrong-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-stone-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-6xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-rose-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-400 via-pink-500 to-amber-600 flex items-center justify-center text-white font-extrabold text-xl shadow-lg border-2 border-rose-200">
+                🥤1–5
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-rose-950 tracking-tight">XẾP THÁP LY CHẤM TRÒN THEO THẺ MẪU (1 – 5)</h1>
+                <p class="text-xs sm:text-sm text-stone-600 font-semibold">Quan sát thẻ hình mẫu và kéo thả từng chiếc ly (1 – 5 chấm tròn) xếp thành tháp 3D</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-rose-500 to-orange-600 hover:from-rose-400 hover:to-orange-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetCurrentPattern()" title="Xếp lại mẫu hiện tại" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-6xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-rose-50 via-amber-50 to-emerald-50 border-2 border-rose-300 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🥤🔢🃏✨</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-rose-950">
+                Chào mừng bạn! Hãy nhìn các chữ số trên Thẻ hình mẫu bên trái, sau đó kéo thả từng chiếc ly có số chấm tròn tương ứng xếp chồng lên tấm thảm nhé!
+            </p>
+        </div>
+
+        <!-- THANH CHỌN CÁC HÌNH MẪU XẾP LY (MẪU 1, MẪU 2, MẪU 3) -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-amber-300 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <span class="text-xs sm:text-sm font-extrabold text-stone-800 mr-1">🃏 Chọn hình mẫu xếp ly:</span>
+
+                <button id="btn-pattern-0" onclick="selectPattern(0)"
+                        class="pattern-tab-btn btn-3d bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-extrabold text-xs sm:text-sm px-4 py-2 rounded-2xl ring-4 ring-amber-400 cursor-pointer">
+                    Mẫu 1: Tháp 5 ly (1 – 5)
+                </button>
+
+                <button id="btn-pattern-1" onclick="selectPattern(1)"
+                        class="pattern-tab-btn btn-3d bg-white hover:bg-amber-50 text-stone-800 border border-stone-300 font-extrabold text-xs sm:text-sm px-4 py-2 rounded-2xl cursor-pointer">
+                    Mẫu 2: Tháp tăng dần (1 – 5)
+                </button>
+
+                <button id="btn-pattern-2" onclick="selectPattern(2)"
+                        class="pattern-tab-btn btn-3d bg-white hover:bg-amber-50 text-stone-800 border border-stone-300 font-extrabold text-xs sm:text-sm px-4 py-2 rounded-2xl cursor-pointer">
+                    Mẫu 3: Tháp ngược (5 – 1)
+                </button>
+            </div>
+
+            <div class="bg-rose-100 text-rose-950 border border-rose-300 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold">
+                Đã xếp đúng: <span id="placed-cups-count" class="text-base text-emerald-700">0</span> / 5 chiếc ly
+            </div>
+        </section>
+
+        <!-- KHU VỰC CHÍNH: THẺ HÌNH MẪU (TRÁI) & THÁP LY 3D XẾP CHỒNG TRÊN THẢM (PHẢI) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+            <!-- BÊN TRÁI: THẺ HÌNH MẪU XẾP LY (GIỐNG HỆT TẤM THẺ TRẮNG IN HÌNH LY XANH LÁ TRONG ẢNH) -->
+            <div class="lg:col-span-5 flex flex-col items-center justify-center">
+                <span class="mb-2 text-xs sm:text-sm font-extrabold text-emerald-950 bg-emerald-100 border border-emerald-300 px-3.5 py-1 rounded-full shadow-xs">
+                    🃏 Thẻ hình mẫu cần xếp theo:
+                </span>
+
+                <div class="pattern-card-3d w-full max-w-sm rounded-3xl p-4 sm:p-5 flex flex-col items-center justify-center relative">
+                    <div class="w-full flex items-center justify-between mb-2">
+                        <span id="pattern-title-badge" class="text-xs font-extrabold bg-lime-100 text-lime-900 px-3 py-0.5 rounded-full border border-lime-400">
+                            Mẫu 1 (Giống hình)
+                        </span>
+                        <span class="text-[11px] font-bold text-slate-500">Đọc số từng vị trí</span>
+                    </div>
+
+                    <!-- Sơ đồ tháp 3 tầng trên thẻ mẫu -->
+                    <div id="pattern-card-diagram" class="w-full py-2 flex flex-col items-center justify-center gap-1.5">
+                        <!-- Render tháp hình mẫu ly xanh lá ghi số bằng JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- BÊN PHẢI: TẤM THẢM DỆT 3D & KHU VỰC XẾP CHỒNG THÁP LY HỒNG SAN HÔ -->
+            <div class="lg:col-span-7 flex flex-col items-center justify-center">
+                <span class="mb-2 text-xs sm:text-sm font-extrabold text-rose-950 bg-rose-100 border border-rose-300 px-3.5 py-1 rounded-full shadow-xs">
+                    🧶 Khu vực xếp tháp ly 3D (Kéo thả ly vào từng tầng tháp):
+                </span>
+
+                <div class="woven-rug-3d w-full rounded-[38px] p-4 sm:p-6 flex flex-col items-center justify-center min-h-[340px] relative">
+                    <div id="tower-build-area" class="w-full flex flex-col items-center justify-center gap-1">
+                        <!-- Render 3 tầng tháp xếp ly tương tác bằng JS -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- HÀNG DƯỚI: KHAY 5 CHIẾC LY GIẤY 3D CÓ CHẤM TRÒN ĐEN (1 ĐẾN 5 CHẤM) -->
+        <section class="card-3d rounded-3xl p-4 sm:p-5 border-2 border-stone-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="text-xs sm:text-sm font-extrabold text-stone-800">
+                    🥤 Khay ly chấm tròn 3D (Kéo thả từng chiếc ly lên tháp hoặc chạm chọn ly rồi chạm vị trí trên tháp):
+                </span>
+                <span class="bg-amber-100 text-amber-950 border border-amber-300 px-3 py-0.5 rounded-full text-xs font-extrabold">
+                    Đang chọn: <span id="selected-cup-label" class="text-rose-600">Chưa chọn ly</span>
+                </span>
+            </div>
+
+            <div id="cups-tray-container" class="grid grid-cols-2 sm:grid-cols-5 gap-3 justify-items-center py-1">
+                <!-- Render 5 chiếc ly úp ngược 3D (1..5 chấm tròn) bằng JS -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng hoàn thành hình mẫu -->
+    <div id="victory-modal" class="fixed inset-0 bg-stone-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-rose-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🥤🃏🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-rose-600 mb-2">XUẤT SẮC QUÁ!</h2>
+            <p id="victory-message" class="text-stone-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã đếm chính xác các chấm tròn và xếp chồng tháp 5 chiếc ly khớp hoàn toàn với thẻ hình mẫu!
+            </p>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="resetCurrentPattern()" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-bold text-base py-3 rounded-2xl cursor-pointer">
+                    Xếp lại mẫu này
+                </button>
+                <button onclick="nextPattern()" class="btn-3d bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-base py-3 rounded-2xl cursor-pointer">
+                    Mẫu tiếp theo ➔
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS + WEB AUDIO DỰ PHƯƠNG AN TOÀN)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.14) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.14, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'G5', 'A5'];
+                const freqs = [523.25, 587.33, 659.25, 783.99, 880];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.14);
+            },
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            },
+            playError() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('E3', '8n', now);
+                        this.synth.triggerAttackRelease('C3', '4n', now + 0.15);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(196, 0.2);
+            }
+        };
+
+        // =========================================================================
+        // 3. CÁC HÌNH MẪU XẾP THÁP LY (PHẠM VI 1 ĐẾN 5 - THÁP 5 LY 2 TẦNG)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'một', 'hai', 'ba', 'bốn', 'năm'];
+
+        // Mỗi mẫu là mảng 5 vị trí theo thứ tự từ trên xuống dưới:
+        // index 0, 1: Tầng trên (2 ly)
+        // index 2, 3, 4: Tầng đáy (3 ly)
+        const PATTERNS = [
+            {
+                name: 'Mẫu 1: Tháp 5 ly (1 – 5)',
+                // Tầng trên: [4, 5] | Tầng đáy: [1, 3, 2]
+                slots: [4, 5, 1, 3, 2]
+            },
+            {
+                name: 'Mẫu 2: Tháp tăng dần (1 – 5)',
+                // Tầng trên: [1, 2] | Tầng đáy: [3, 4, 5]
+                slots: [1, 2, 3, 4, 5]
+            },
+            {
+                name: 'Mẫu 3: Tháp ngược (5 – 1)',
+                // Tầng trên: [5, 4] | Tầng đáy: [3, 2, 1]
+                slots: [5, 4, 3, 2, 1]
+            }
+        ];
+
+        let state = {
+            patternIndex: 0,
+            placedCups: Array(5).fill(null), // Lưu số chấm của chiếc ly đã đặt vào từng vị trí 0..4
+            selectedCupNum: null,            // Ly đang chọn từ khay (1..5)
+            draggedCupNum: null,             // Ly đang kéo thả
+            currentInstruction: 'Chào mừng bạn! Hãy nhìn các chữ số từ 1 đến 5 trên Thẻ hình mẫu bên trái, sau đó kéo thả từng chiếc ly có số chấm tròn tương ứng xếp chồng lên tấm thảm nhé!'
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG LY GIẤY ÚP NGƯỢC 3D (LY MẪU XANH LÁ & LY HỒNG SAN HÔ CHẤM ĐEN)
+        // =========================================================================
+        // Ly mẫu màu xanh lá in trên thẻ hình mẫu (giống hệt bức ảnh)
+        function getPatternGreenCupSVG(num, isMatched = false) {
+            return `
+                <div class="relative flex items-center justify-center">
+                    <svg class="w-15 h-16 sm:w-16 sm:h-18 drop-shadow" viewBox="0 0 80 88">
+                        <defs>
+                            <linearGradient id="greenCup3D_${num}" x1="0%" y1="0%" x2="100%" y2="0%">
+                                <stop offset="0%" stop-color="#84cc16"/>
+                                <stop offset="45%" stop-color="#a3e635"/>
+                                <stop offset="100%" stop-color="#4d7c0f"/>
+                            </linearGradient>
+                        </defs>
+                        <!-- Đáy ly úp ngược lên trên -->
+                        <ellipse cx="40" cy="11" rx="22" ry="5" fill="#ecfccb" stroke="#4d7c0f" stroke-width="1.8"/>
+                        <!-- Thân ly hình thang úp ngược -->
+                        <path d="M 18 11 L 10 75 Q 40 82 70 75 L 62 11 Q 40 16 18 11 Z"
+                              fill="url(#greenCup3D_${num})" stroke="#3f6212" stroke-width="2"/>
+                        <!-- Viền miệng ly phía dưới -->
+                        <path d="M 9 75 Q 40 83 71 75" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
+                        <!-- Chữ số in trên ly mẫu -->
+                        <text x="40" y="53" text-anchor="middle" font-size="26" font-weight="800" fill="#1a2e05">${num}</text>
+                    </svg>
+                    ${isMatched ? '<span class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-emerald-500 text-white text-[11px] font-extrabold flex items-center justify-center border border-white shadow">✓</span>' : ''}
+                </div>
+            `;
+        }
+
+        // Ly giấy úp ngược màu hồng san hô 3D có vẽ 1 đến 6 chấm tròn đen (giống hệt bức ảnh)
+        function getPinkDotCup3DSVG(num, sizeClass = 'w-20 h-22 sm:w-22 sm:h-24') {
+            // Tọa độ các chấm tròn đen trên thân ly cho số lượng 1..6 (giống bố cục chấm tròn trong ảnh)
+            const dotsMap = {
+                1: [[40, 48]],
+                2: [[40, 38], [40, 58]],
+                3: [[40, 32], [40, 48], [40, 64]],
+                4: [[29, 38], [51, 38], [29, 58], [51, 58]],
+                5: [[27, 35], [53, 35], [40, 48], [27, 62], [53, 62]],
+                6: [[28, 32], [52, 32], [28, 48], [52, 48], [28, 64], [52, 64]]
+            };
+
+            const dots = dotsMap[num] || [];
+            const dotsSvg = dots.map(([cx, cy]) =>
+                `<ellipse cx="${cx}" cy="${cy}" rx="4.5" ry="5.2" fill="#1c1917"/>`
+            ).join('');
+
+            return `
+                <svg class="${sizeClass}" viewBox="0 0 80 90">
+                    <defs>
+                        <linearGradient id="pinkCup3D_${num}" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#e18a86"/>
+                            <stop offset="35%" stop-color="#f7aca8"/>
+                            <stop offset="75%" stop-color="#eb9490"/>
+                            <stop offset="100%" stop-color="#c96f6b"/>
+                        </linearGradient>
+                    </defs>
+                    <!-- Mặt đáy ly úp ngược màu trắng ngà 3D -->
+                    <ellipse cx="40" cy="12" rx="23" ry="6" fill="#fffbeb" stroke="#d6d3d1" stroke-width="2"/>
+                    <ellipse cx="40" cy="11" rx="19" ry="4" fill="#ffffff"/>
+                    <!-- Thân ly hình nón cụt úp ngược 3D -->
+                    <path d="M 17 12 L 8 78 Q 40 86 72 78 L 63 12 Q 40 18 17 12 Z"
+                          fill="url(#pinkCup3D_${num})" stroke="#b85d59" stroke-width="2"/>
+                    <!-- Ánh sáng phản chiếu dọc thân ly 3D -->
+                    <path d="M 25 18 L 19 74 L 26 75 L 31 19 Z" fill="#ffffff" opacity="0.24"/>
+                    <!-- Viền miệng ly trắng cuộn tròn ở đáy -->
+                    <path d="M 7 78 Q 40 87 73 78" fill="none" stroke="#fafaf9" stroke-width="4.5" stroke-linecap="round"/>
+                    <path d="M 7 78 Q 40 87 73 78" fill="none" stroke="#a8a29e" stroke-width="1.2" stroke-linecap="round"/>
+                    <!-- Các chấm tròn đen trên thân ly -->
+                    ${dotsSvg}
+                </svg>
+            `;
+        }
+
+        // =========================================================================
+        // 5. RENDER THẺ HÌNH MẪU, THÁP XẾP LY & KHAY LY CHẤM TRÒN
+        // =========================================================================
+        function renderPatternCard() {
+            const pattern = PATTERNS[state.patternIndex];
+            document.getElementById('pattern-title-badge').textContent = pattern.name;
+
+            const s = pattern.slots;
+            const p = state.placedCups;
+
+            const diagram = document.getElementById('pattern-card-diagram');
+            diagram.innerHTML = `
+                <!-- Tầng 1 (Trên): 2 ly -->
+                <div class="flex justify-center gap-2">
+                    ${getPatternGreenCupSVG(s[0], p[0] === s[0])}
+                    ${getPatternGreenCupSVG(s[1], p[1] === s[1])}
+                </div>
+                <!-- Tầng 2 (Đáy): 3 ly -->
+                <div class="flex justify-center gap-2 -mt-1">
+                    ${getPatternGreenCupSVG(s[2], p[2] === s[2])}
+                    ${getPatternGreenCupSVG(s[3], p[3] === s[3])}
+                    ${getPatternGreenCupSVG(s[4], p[4] === s[4])}
+                </div>
+            `;
+        }
+
+        function renderTowerSlot(slotIdx) {
+            const pattern = PATTERNS[state.patternIndex];
+            const expectedNum = pattern.slots[slotIdx];
+            const placedNum = state.placedCups[slotIdx];
+
+            if (placedNum !== null) {
+                return `
+                    <div id="tower-slot-${slotIdx}" class="relative flex flex-col items-center justify-center transition-all">
+                        ${getPinkDotCup3DSVG(placedNum, 'w-20 h-22 sm:w-24 sm:h-26')}
+                        <span class="absolute -top-1 -right-1 w-6 h-6 rounded-full bg-emerald-500 text-white text-xs font-extrabold flex items-center justify-center border-2 border-white shadow">✓</span>
+                    </div>
+                `;
+            }
+
+            // Vị trí trống chờ kéo thả ly vào (hiển thị gợi ý số hoặc dấu hỏi nhẹ)
+            return `
+                <div id="tower-slot-${slotIdx}"
+                     ondragover="onDragOverSlot(event, ${slotIdx})"
+                     ondragleave="onDragLeaveSlot(event, ${slotIdx})"
+                     ondrop="onDropOnSlot(event, ${slotIdx})"
+                     onclick="handleSlotClick(${slotIdx})"
+                     class="cup-drop-slot empty-slot w-20 h-22 sm:w-24 sm:h-26 rounded-t-2xl rounded-b-3xl border-3 border-dashed border-rose-400/80 bg-white/55 flex flex-col items-center justify-center shadow-inner">
+                    <span class="text-lg sm:text-xl font-extrabold text-rose-800/70">?</span>
+                    <span class="text-[10px] font-bold text-stone-600">Đặt ly</span>
+                </div>
+            `;
+        }
+
+        function renderTowerBuildArea() {
+            const area = document.getElementById('tower-build-area');
+            area.innerHTML = `
+                <!-- Tầng trên (Slot 0, 1) -->
+                <div class="flex justify-center gap-3 sm:gap-4 z-20">
+                    ${renderTowerSlot(0)}
+                    ${renderTowerSlot(1)}
+                </div>
+                <!-- Tầng đáy (Slot 2, 3, 4) -->
+                <div class="flex justify-center gap-3 sm:gap-4 -mt-2 z-10">
+                    ${renderTowerSlot(2)}
+                    ${renderTowerSlot(3)}
+                    ${renderTowerSlot(4)}
+                </div>
+            `;
+
+            const placedTotal = state.placedCups.filter(v => v !== null).length;
+            document.getElementById('placed-cups-count').textContent = placedTotal;
+        }
+
+        function renderCupsTray() {
+            const tray = document.getElementById('cups-tray-container');
+            const usedNumbers = new Set(state.placedCups.filter(v => v !== null));
+            const displayOrder = [1, 2, 3, 4, 5];
+
+            tray.innerHTML = displayOrder.map(num => {
+                const isUsed = usedNumbers.has(num);
+                const isSelected = state.selectedCupNum === num;
+
+                if (isUsed) {
+                    return `
+                        <div class="w-full py-2 rounded-2xl bg-stone-100/70 border-2 border-dashed border-stone-300 flex flex-col items-center justify-center opacity-45">
+                            <span class="text-xs font-extrabold text-stone-500">Ly ${num} chấm</span>
+                            <span class="text-[11px] font-bold text-emerald-700 mt-1">Đã xếp lên tháp ✓</span>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div id="tray-cup-${num}"
+                         draggable="true"
+                         ondragstart="onDragStartCup(event, ${num})"
+                         onclick="selectCupFromTray(${num})"
+                         class="pop-3d w-full py-2 px-1 rounded-2xl bg-gradient-to-b from-amber-50 to-rose-50 border-2 ${isSelected ? 'border-amber-500 ring-4 ring-amber-300 scale-105' : 'border-rose-200'} flex flex-col items-center justify-between shadow-sm">
+                        <div class="pointer-events-none">
+                            ${getPinkDotCup3DSVG(num, 'w-16 h-18 sm:w-20 sm:h-22')}
+                        </div>
+                        <span class="mt-1 text-xs font-extrabold bg-white text-stone-800 px-2.5 py-0.5 rounded-full border border-stone-200 shadow-2xs pointer-events-none">
+                            ${num} chấm tròn
+                        </span>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('selected-cup-label').textContent =
+                state.selectedCupNum ? `Ly có ${state.selectedCupNum} chấm tròn` : 'Chưa chọn ly';
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function launchConfetti() {
+            const icons = ['🥤', '🃏', '⭐', '🎉', '✨', '🏆'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ KÉO THẢ & CHẠM XẾP LY THEO ĐÚNG HÌNH MẪU
+        // =========================================================================
+        function selectCupFromTray(num) {
+            state.selectedCupNum = num;
+            SoundFX.playNote(num - 1);
+            renderCupsTray();
+            setFeedback(`Bạn đang chọn chiếc ly có ${num} chấm tròn (số ${NUMBER_WORDS[num]}). Hãy kéo thả hoặc chạm vào vị trí số ${num} trên tháp nhé!`);
+        }
+
+        function onDragStartCup(event, num) {
+            state.draggedCupNum = num;
+            state.selectedCupNum = num;
+            SoundFX.playNote(num - 1);
+            if (event.dataTransfer) {
+                event.dataTransfer.setData('text/plain', String(num));
+                event.dataTransfer.effectAllowed = 'move';
+            }
+        }
+
+        function onDragOverSlot(event, slotIdx) {
+            event.preventDefault();
+            const el = document.getElementById(`tower-slot-${slotIdx}`);
+            if (el) el.classList.add('drag-over');
+        }
+
+        function onDragLeaveSlot(event, slotIdx) {
+            const el = document.getElementById(`tower-slot-${slotIdx}`);
+            if (el) el.classList.remove('drag-over');
+        }
+
+        function onDropOnSlot(event, slotIdx) {
+            event.preventDefault();
+            const el = document.getElementById(`tower-slot-${slotIdx}`);
+            if (el) el.classList.remove('drag-over');
+
+            const raw = state.draggedCupNum || (event.dataTransfer && event.dataTransfer.getData('text/plain')) || state.selectedCupNum;
+            const cupNum = parseInt(raw, 10);
+            state.draggedCupNum = null;
+
+            if (!isNaN(cupNum)) {
+                tryPlaceCup(slotIdx, cupNum);
+            }
+        }
+
+        function handleSlotClick(slotIdx) {
+            if (state.placedCups[slotIdx] !== null) return;
+
+            if (!state.selectedCupNum) {
+                SoundFX.playNote(0);
+                const expectedNum = PATTERNS[state.patternIndex].slots[slotIdx];
+                setFeedback(`Vị trí này trên hình mẫu là số ${expectedNum}. Hãy kéo thả hoặc chạm chọn chiếc ly có ${expectedNum} chấm tròn ở khay bên dưới nhé!`);
+                return;
+            }
+
+            tryPlaceCup(slotIdx, state.selectedCupNum);
+        }
+
+        function tryPlaceCup(slotIdx, cupNum) {
+            const pattern = PATTERNS[state.patternIndex];
+            const expectedNum = pattern.slots[slotIdx];
+            const slotEl = document.getElementById(`tower-slot-${slotIdx}`);
+
+            if (cupNum === expectedNum) {
+                state.placedCups[slotIdx] = cupNum;
+                state.selectedCupNum = null;
+                SoundFX.playSuccess();
+
+                renderPatternCard();
+                renderTowerBuildArea();
+                renderCupsTray();
+
+                const placedTotal = state.placedCups.filter(v => v !== null).length;
+                if (placedTotal === 5) {
+                    launchConfetti();
+                    document.getElementById('victory-message').textContent =
+                        `Bạn đã đếm chính xác các chấm tròn và xếp chồng tháp 5 chiếc ly khớp hoàn toàn với ${pattern.name}!`;
+                    setFeedback(`Hoan hô! Bạn đã xếp hoàn chỉnh tháp 5 chiếc ly giống hệt ${pattern.name}!`);
+                    setTimeout(() => {
+                        document.getElementById('victory-modal').classList.remove('hidden');
+                        document.getElementById('victory-modal').classList.add('flex');
+                    }, 700);
+                } else {
+                    setFeedback(`Chính xác! Chiếc ly có ${cupNum} chấm tròn đã được xếp đúng vị trí số ${expectedNum}. Hãy tiếp tục xếp các chiếc ly còn lại nhé!`);
+                }
+            } else {
+                SoundFX.playError();
+                if (slotEl) {
+                    slotEl.classList.add('wrong-shake');
+                    setTimeout(() => slotEl.classList.remove('wrong-shake'), 500);
+                }
+                setFeedback(`Chưa đúng rồi! Chiếc ly bạn chọn có ${cupNum} chấm tròn, còn vị trí này trên hình mẫu là số ${expectedNum}. Hãy tìm ly có ${expectedNum} chấm tròn nhé!`);
+            }
+        }
+
+        function selectPattern(idx) {
+            state.patternIndex = idx;
+            state.placedCups = Array(5).fill(null);
+            state.selectedCupNum = null;
+            state.draggedCupNum = null;
+
+            [0, 1, 2].forEach(i => {
+                const btn = document.getElementById(`btn-pattern-${i}`);
+                const isThis = i === idx;
+                btn.classList.toggle('bg-gradient-to-r', isThis);
+                btn.classList.toggle('from-emerald-500', isThis);
+                btn.classList.toggle('to-teal-600', isThis);
+                btn.classList.toggle('text-white', isThis);
+                btn.classList.toggle('ring-4', isThis);
+                btn.classList.toggle('ring-amber-400', isThis);
+
+                btn.classList.toggle('bg-white', !isThis);
+                btn.classList.toggle('text-stone-800', !isThis);
+                btn.classList.toggle('border', !isThis);
+                btn.classList.toggle('border-stone-300', !isThis);
+            });
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderPatternCard();
+            renderTowerBuildArea();
+            renderCupsTray();
+
+            const pName = PATTERNS[idx].name;
+            setFeedback(`Đã chuyển sang ${pName}. Hãy quan sát các chữ số trên thẻ hình mẫu và kéo thả từng chiếc ly chấm tròn xếp chồng lên tháp nhé!`);
+        }
+
+        function resetCurrentPattern() {
+            selectPattern(state.patternIndex);
+        }
+
+        function nextPattern() {
+            const nextIdx = (state.patternIndex + 1) % PATTERNS.length;
+            selectPattern(nextIdx);
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderPatternCard();
+            renderTowerBuildArea();
+            renderCupsTray();
+        });
+    </script>
+</body>
+</html>
