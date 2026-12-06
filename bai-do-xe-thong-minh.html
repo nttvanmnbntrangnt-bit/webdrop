@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trò chơi 8: Bãi đỗ xe thông minh</title>
+  <!-- Tải Tailwind CSS qua CDN để xây dựng giao diện đáp ứng (responsive) nhanh gọn -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tải Three.js cho môi trường bãi đỗ xe và ô tô hoạt hình 3D -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Tải phông chữ Fredoka & Nunito hỗ trợ tiếng Việt rõ ràng, thân thiện cho trẻ 4-5 tuổi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Thiết lập phông chữ và giao diện tươi sáng cho trẻ 4-5 tuổi */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 55%, #dcfce7 100%);
+      color: #0f172a;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Vùng hiển thị Canvas 3D thích ứng kích thước màn hình */
+    #scene-wrapper {
+      position: relative;
+      width: 100%;
+      height: 52vh;
+      min-height: 300px;
+      max-height: 540px;
+      border-radius: 24px;
+      overflow: hidden;
+      box-shadow: 0 14px 30px -10px rgba(14, 116, 144, 0.25), inset 0 0 0 3px rgba(255, 255, 255, 0.8);
+      background: #dbeafe;
+    }
+
+    @media (min-width: 768px) {
+      #scene-wrapper {
+        height: 56vh;
+        min-height: 360px;
+      }
+    }
+
+    canvas#parking-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Nút bấm kiểu hoạt hình nổi khối, dễ chạm cho trẻ nhỏ */
+    .btn-toy {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+    }
+    .btn-toy:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-2px);
+    }
+    .btn-toy:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+    .btn-toy:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Hiệu ứng nhấp nháy nhẹ khi chờ trẻ chạm đếm xe */
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    .animate-pulse-glow {
+      animation: pulseGlow 1.6s ease-in-out infinite;
+    }
+
+    /* Pháo hoa / sao chúc mừng nhẹ nhàng */
+    @keyframes floatUp {
+      0% { transform: translateY(10px) scale(0.7); opacity: 0; }
+      30% { opacity: 1; }
+      100% { transform: translateY(-48px) scale(1.15); opacity: 0; }
+    }
+    .celebration-star {
+      animation: floatUp 1.4s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2 sm:p-4 md:p-5">
+
+  <!-- THANH TRÊN CÙNG: TÊN TRÒ CHƠI, MỨC ĐỘ VÀ NÚT ĐIỀU KHIỂN NHANH -->
+  <header class="w-full max-w-6xl mx-auto bg-white/90 backdrop-blur-md rounded-3xl shadow-md border-2 border-sky-200 px-3 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+    <!-- Tên trò chơi -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-sm border-2 border-white">
+        🚗
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold text-sky-900 leading-tight">
+          Trò chơi 8: Bãi đỗ xe thông minh
+        </h1>
+        <p class="text-xs sm:text-sm font-bold text-emerald-700">
+          Đếm lần lượt &amp; xác định số lượng (1 – 10)
+        </p>
+      </div>
+    </div>
+
+    <!-- Bộ chọn 4 mức độ tăng dần + Nút nghe lại + Nút màn mới -->
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <div id="level-buttons" class="flex items-center gap-1 sm:gap-1.5 bg-sky-100/90 p-1 rounded-2xl border border-sky-200" role="group" aria-label="Chọn mức độ">
+        <button type="button" data-level="1" class="level-btn btn-toy px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-900 shadow-sm">
+          Mức 1<span class="hidden md:inline"> (2–3)</span>
+        </button>
+        <button type="button" data-level="2" class="level-btn btn-toy px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-800 hover:bg-sky-50">
+          Mức 2<span class="hidden md:inline"> (3–5)</span>
+        </button>
+        <button type="button" data-level="3" class="level-btn btn-toy px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-800 hover:bg-sky-50">
+          Mức 3<span class="hidden md:inline"> (5–7)</span>
+        </button>
+        <button type="button" data-level="4" class="level-btn btn-toy px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-800 hover:bg-sky-50">
+          Mức 4<span class="hidden md:inline"> (7–10)</span>
+        </button>
+      </div>
+
+      <button id="btn-replay-prompt" type="button" class="btn-toy px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-xs sm:text-base shadow-md flex items-center gap-1.5" title="Nghe lại hướng dẫn">
+        <span class="text-lg">🔊</span>
+        <span>Nghe lại</span>
+      </button>
+
+      <button id="btn-new-round" type="button" class="btn-toy px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-base shadow-md flex items-center gap-1.5" title="Chơi màn mới">
+        <span class="text-lg">🔄</span>
+        <span>Màn mới</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- KHUNG CHÍNH: NHIỆM VỤ, SÂN CHƠI 3D VÀ BẢNG ĐIỀU KHIỂN TRỰC QUAN -->
+  <main class="w-full max-w-6xl mx-auto my-2.5 sm:my-3 flex-1 flex flex-col gap-2.5 sm:gap-3">
+
+    <!-- BĂNG NHIỆM VỤ & PHẢN HỒI TRỰC QUAN CHO TRẺ -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-amber-300 px-4 py-2.5 sm:px-6 sm:py-3 flex flex-col md:flex-row items-center justify-between gap-2 sm:gap-4">
+      <div class="flex items-center gap-3 text-center md:text-left">
+        <div id="target-badge" class="shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-400 border-4 border-white shadow-md flex flex-col items-center justify-center">
+          <span class="text-[10px] sm:text-xs font-black uppercase text-amber-950 leading-none">Cần</span>
+          <span id="target-count-display" class="text-2xl sm:text-3xl font-black text-slate-900 leading-tight">3</span>
+        </div>
+        <div>
+          <p id="instruction-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-900 leading-snug">
+            Hãy đưa 3 chiếc ô tô vào bãi đỗ xe nhé!
+          </p>
+          <p id="sub-status-text" class="text-xs sm:text-sm md:text-base font-bold text-sky-700 mt-0.5">
+            Hãy bấm vào ô đỗ hoặc bấm "Đưa 1 xe vào bãi" để điều khiển từng xe.
+          </p>
+        </div>
+      </div>
+
+      <!-- Chỉ báo số xe đã đỗ & số đã đếm (không đếm hộ tự động khi trẻ đếm tay, hiển thị số đã đếm lần lượt) -->
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 text-center">
+          <div class="text-[11px] sm:text-xs font-extrabold text-sky-700">Xe trong bãi</div>
+          <div id="parked-count-badge" class="text-xl sm:text-2xl font-black text-sky-950">0</div>
+        </div>
+        <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl px-3 py-1.5 sm:px-4 sm:py-2 text-center">
+          <div class="text-[11px] sm:text-xs font-extrabold text-amber-800">Đã đếm</div>
+          <div id="counted-count-badge" class="text-xl sm:text-2xl font-black text-amber-950">0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SÂN CHƠI 3D BÃI ĐỖ XE THÔNG MINH -->
+    <section id="scene-wrapper">
+      <canvas id="parking-canvas" aria-label="Bãi đỗ xe thông minh 3D"></canvas>
+
+      <!-- Gợi ý góc nhìn 3D nhỏ gọn ở góc trên bên trái -->
+      <div class="pointer-events-none absolute top-3 left-3 bg-white/85 backdrop-blur-sm text-slate-700 text-xs font-bold px-3 py-1.5 rounded-full shadow border border-white">
+        Kéo chuột/ngón tay để xoay góc nhìn 3D • Chạm ô đỗ hoặc chạm xe để tương tác
+      </div>
+
+      <!-- Nhãn nổi hiển thị số đếm ngay trên khung 3D khi trẻ chạm từng xe -->
+      <div id="floating-count-toast" class="pointer-events-none hidden absolute top-3 right-3 bg-amber-400 text-slate-950 font-black text-lg sm:text-2xl px-4 py-1.5 rounded-2xl shadow-lg border-2 border-white">
+        1
+      </div>
+
+      <!-- Hiệu ứng sao chúc mừng khi hoàn thành đúng số lượng -->
+      <div id="celebration-overlay" class="pointer-events-none hidden absolute inset-0 flex items-center justify-center bg-sky-900/15 backdrop-blur-[1px]">
+        <div class="bg-white/95 border-4 border-emerald-400 rounded-3xl px-6 py-5 sm:px-8 sm:py-6 text-center shadow-2xl max-w-sm mx-4">
+          <div class="text-4xl sm:text-5xl mb-2">🌟🚗🎉</div>
+          <h2 id="celebration-title" class="text-2xl sm:text-3xl font-black text-emerald-700 mb-1">
+            Tuyệt vời lắm!
+          </h2>
+          <p id="celebration-message" class="text-sm sm:text-base font-bold text-slate-700 mb-4">
+            Hãy cùng sang màn mới nhé!
+          </p>
+          <button id="btn-celebration-next" type="button" class="pointer-events-auto btn-toy w-full py-3 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-lg shadow-lg">
+            Chơi màn tiếp theo ➡️
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- BẢNG NÚT ĐIỀU KHIỂN LỚN, RÕ RÀNG THEO TỪNG BƯỚC CHƠI -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-sky-200 p-3 sm:p-4">
+      <!-- Giai đoạn 1: Đưa từng xe vào bãi đỗ xe thông minh -->
+      <div id="phase-parking-controls" class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-4">
+        <button id="btn-park-car" type="button" class="btn-toy flex-1 min-w-[170px] max-w-xs py-3.5 px-5 sm:py-4 sm:px-6 rounded-2xl bg-gradient-to-b from-sky-400 to-sky-600 text-white font-black text-base sm:text-xl shadow-lg border-b-4 border-sky-800 flex items-center justify-center gap-2">
+          <span class="text-2xl">🚙</span>
+          <span>Đưa 1 xe vào bãi</span>
+        </button>
+
+        <button id="btn-remove-car" type="button" class="btn-toy py-3.5 px-4 sm:py-4 sm:px-5 rounded-2xl bg-rose-100 hover:bg-rose-200 text-rose-800 font-extrabold text-sm sm:text-lg border-2 border-rose-300 flex items-center justify-center gap-1.5">
+          <span class="text-xl">↩️</span>
+          <span>Lấy bớt 1 xe</span>
+        </button>
+
+        <button id="btn-stop-and-count" type="button" class="btn-toy flex-1 min-w-[190px] max-w-xs py-3.5 px-5 sm:py-4 sm:px-6 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 font-black text-base sm:text-xl shadow-lg border-b-4 border-orange-700 flex items-center justify-center gap-2">
+          <span class="text-2xl">✋</span>
+          <span>Dừng lại &amp; Đếm</span>
+        </button>
+      </div>
+
+      <!-- Giai đoạn 2: Trẻ chạm từng xe đã đỗ để đếm lần lượt "1, 2, 3..." rồi bấm Kiểm tra kết quả -->
+      <div id="phase-counting-controls" class="hidden flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-4">
+          <button id="btn-count-next-car" type="button" class="btn-toy animate-pulse-glow flex-1 min-w-[180px] max-w-xs py-3.5 px-5 sm:py-4 sm:px-6 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-base sm:text-xl shadow-lg border-b-4 border-amber-700 flex items-center justify-center gap-2">
+            <span class="text-2xl">👆</span>
+            <span>Đếm xe tiếp theo</span>
+          </button>
+
+          <button id="btn-reset-count" type="button" class="btn-toy py-3.5 px-4 sm:py-4 sm:px-5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-sm sm:text-lg border-2 border-slate-300 flex items-center justify-center gap-1.5">
+            <span class="text-xl">🔁</span>
+            <span>Đếm lại từ đầu</span>
+          </button>
+
+          <button id="btn-back-to-parking" type="button" class="btn-toy py-3.5 px-4 sm:py-4 sm:px-5 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold text-sm sm:text-lg border-2 border-sky-300 flex items-center justify-center gap-1.5">
+            <span class="text-xl">🚗</span>
+            <span>Điều chỉnh xe</span>
+          </button>
+
+          <button id="btn-check-result" type="button" class="btn-toy flex-1 min-w-[180px] max-w-xs py-3.5 px-5 sm:py-4 sm:px-6 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-base sm:text-xl shadow-lg border-b-4 border-emerald-800 flex items-center justify-center gap-2">
+            <span class="text-2xl">✅</span>
+            <span>Kiểm tra kết quả</span>
+          </button>
+        </div>
+
+        <!-- Thanh hiển thị các số trẻ đã đếm lần lượt (1, 2, 3...) -->
+        <div id="counted-sequence-strip" class="flex flex-wrap items-center justify-center gap-2 min-h-[42px] px-2 py-1 rounded-2xl bg-amber-50/80 border border-amber-200">
+          <span class="text-xs sm:text-sm font-bold text-amber-900">
+            Hãy chạm vào từng ô tô trong bãi (hoặc bấm "Đếm xe tiếp theo") để đếm lần lượt nào!
+          </span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT (vi-VN) + FALLBACK + SFX
+     * - Mọi câu hướng dẫn/nhiệm vụ đều bắt đầu bằng từ "Hãy"
+     * - Tuyệt đối không dùng từ "Bé"
+     * - Hỗ trợ Web Speech API ('vi-VN') + tự động dự phòng (fallback) Google TTS
+     * - Tạo âm thanh hiệu ứng vui nhộn bằng Web Audio API (không dùng file ngoài)
+     * =========================================================================
+     */
+    const AudioEngine = (() => {
+      let audioCtx = null;
+      let currentAudioEl = null;
+      let preferredViVoice = null;
+
+      function ensureContext() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) {
+            audioCtx = new Ctx();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function pickVietnameseVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return null;
+        // Ưu tiên giọng tiếng Việt chuẩn vi-VN hoặc vi
+        const exact = voices.find(v => v.lang && v.lang.toLowerCase() === 'vi-vn');
+        if (exact) return exact;
+        const startsVi = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('vi'));
+        return startsVi || null;
+      }
+
+      if ('speechSynthesis' in window) {
+        preferredViVoice = pickVietnameseVoice();
+        window.speechSynthesis.onvoiceschanged = () => {
+          preferredViVoice = pickVietnameseVoice();
+        };
+      }
+
+      function stopCurrentSpeech() {
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (e) {
+          // Bỏ qua lỗi trình duyệt khi hủy phát âm
+        }
+        if (currentAudioEl) {
+          try {
+            currentAudioEl.pause();
+            currentAudioEl.currentTime = 0;
+          } catch (e) {}
+          currentAudioEl = null;
+        }
+      }
+
+      /**
+       * Cơ chế dự phòng (fallback) khi trình duyệt thiếu giọng vi-VN hoặc Web Speech lỗi:
+       * Phát âm thanh TTS tiếng Việt trực tuyến, và nếu mạng/trình duyệt chặn thì phát chuông báo nhẹ.
+       */
+      function playFallbackTTS(text, onDone) {
+        try {
+          const encoded = encodeURIComponent(text);
+          const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${encoded}&tl=vi&client=tw-ob`;
+          const audio = new Audio(url);
+          currentAudioEl = audio;
+          let finished = false;
+          const finish = () => {
+            if (finished) return;
+            finished = true;
+            if (currentAudioEl === audio) currentAudioEl = null;
+            if (typeof onDone === 'function') onDone();
+          };
+          audio.onended = finish;
+          audio.onerror = () => {
+            playTone(587.33, 0.14, 'triangle', 0.08);
+            finish();
+          };
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+              playTone(587.33, 0.14, 'triangle', 0.08);
+              finish();
+            });
+          }
+        } catch (err) {
+          playTone(587.33, 0.14, 'triangle', 0.08);
+          if (typeof onDone === 'function') onDone();
+        }
+      }
+
+      /**
+       * Đọc câu tiếng Việt ưu tiên Web Speech API 'vi-VN', tự động fallback nếu không có giọng vi-VN hoặc lỗi
+       */
+      function speakVietnamese(text, options = {}) {
+        const { rate = 0.94, pitch = 1.08, interrupt = true, onDone = null } = options;
+        if (!text) {
+          if (typeof onDone === 'function') onDone();
+          return;
+        }
+        if (interrupt) {
+          stopCurrentSpeech();
+        }
+
+        preferredViVoice = preferredViVoice || pickVietnameseVoice();
+
+        if ('speechSynthesis' in window && preferredViVoice) {
+          try {
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.voice = preferredViVoice;
+            utter.lang = 'vi-VN';
+            utter.rate = rate;
+            utter.pitch = pitch;
+            let completed = false;
+            const completeOnce = () => {
+              if (completed) return;
+              completed = true;
+              if (typeof onDone === 'function') onDone();
+            };
+            utter.onend = completeOnce;
+            utter.onerror = () => {
+              if (!completed) {
+                completed = true;
+                playFallbackTTS(text, onDone);
+              }
+            };
+            window.speechSynthesis.speak(utter);
+            return;
+          } catch (e) {
+            playFallbackTTS(text, onDone);
+            return;
+          }
+        }
+
+        // Không tìm thấy giọng vi-VN trong trình duyệt -> dùng fallback
+        playFallbackTTS(text, onDone);
+      }
+
+      /**
+       * Đọc số đếm 1, 2, 3... rõ ràng khi trẻ đếm từng chiếc xe
+       */
+      function speakNumber(num, onDone = null) {
+        speakVietnamese(String(num), { rate: 0.92, pitch: 1.14, interrupt: true, onDone });
+      }
+
+      function playTone(freq, duration = 0.18, type = 'sine', gainVal = 0.14, delay = 0) {
+        const ctx = ensureContext();
+        if (!ctx) return;
+        const now = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      // Hiệu ứng khi xe lăn bánh vào ô đỗ
+      function playCarParkSfx() {
+        playTone(330, 0.12, 'triangle', 0.12, 0);
+        playTone(440, 0.14, 'triangle', 0.12, 0.08);
+        playTone(554.37, 0.18, 'sine', 0.13, 0.16);
+      }
+
+      // Hiệu ứng khi lấy bớt xe ra khỏi bãi
+      function playCarRemoveSfx() {
+        playTone(440, 0.12, 'triangle', 0.1, 0);
+        playTone(330, 0.15, 'triangle', 0.1, 0.08);
+      }
+
+      // Hiệu ứng khi bấm Dừng lại & Đếm
+      function playStopCountSfx() {
+        playTone(523.25, 0.12, 'sine', 0.13, 0);
+        playTone(659.25, 0.15, 'sine', 0.13, 0.09);
+      }
+
+      // Hiệu ứng bong bóng vui nhộn khi chạm đếm từng xe
+      function playCountPopSfx(index) {
+        const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5];
+        const freq = scale[(index - 1) % scale.length] || 587.33;
+        playTone(freq, 0.16, 'sine', 0.15, 0);
+      }
+
+      // Hiệu ứng khích lệ nhẹ nhàng khi chưa đủ hoặc thừa xe
+      function playGentleAdjustSfx() {
+        playTone(392.0, 0.18, 'triangle', 0.12, 0);
+        playTone(349.23, 0.22, 'triangle', 0.12, 0.16);
+      }
+
+      // Giai điệu vui tươi khi hoàn thành chính xác
+      function playSuccessSfx() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => {
+          playTone(n, 0.24, 'triangle', 0.16, idx * 0.12);
+        });
+      }
+
+      return {
+        speakVietnamese,
+        speakNumber,
+        playCarParkSfx,
+        playCarRemoveSfx,
+        playStopCountSfx,
+        playCountPopSfx,
+        playGentleAdjustSfx,
+        playSuccessSfx
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * TRẠNG THÁI TRÒ CHƠI & CẤU HÌNH 4 MỨC ĐỘ TĂNG DẦN (PHẠM VI 1 - 10)
+     * - Mức 1: 2 - 3 xe
+     * - Mức 2: 3 - 5 xe
+     * - Mức 3: 5 - 7 xe
+     * - Mức 4: 7 - 10 xe
+     * =========================================================================
+     */
+    const LEVEL_CONFIG = {
+      1: { min: 2, max: 3, label: 'Mức 1' },
+      2: { min: 3, max: 5, label: 'Mức 2' },
+      3: { min: 5, max: 7, label: 'Mức 3' },
+      4: { min: 7, max: 10, label: 'Mức 4' }
+    };
+
+    const MAX_SLOTS = 10; // Bãi đỗ xe thông minh có tối đa 10 ô đỗ đánh số 1..10
+
+    const GameState = {
+      level: 1,
+      targetCount: 3,
+      phase: 'parking', // 'parking' | 'counting' | 'completed'
+      parkedCars: [],   // Mảng các đối tượng xe đã đưa vào bãi theo thứ tự đỗ
+      countedCount: 0,  // Số lượng xe trẻ đã chạm/đếm lần lượt trong lượt hiện tại
+      currentInstruction: ''
+    };
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function setInstruction(text, options = {}) {
+      // Đảm bảo mọi lời hướng dẫn/nhiệm vụ luôn bắt đầu bằng "Hãy" và không dùng từ "Bé"
+      let cleanText = (text || '').trim();
+      cleanText = cleanText.replace(/\bbé\b/gi, 'bạn');
+      if (!/^hãy\b/i.test(cleanText)) {
+        cleanText = 'Hãy ' + cleanText.charAt(0).toLowerCase() + cleanText.slice(1);
+      }
+      GameState.currentInstruction = cleanText;
+      const el = document.getElementById('instruction-text');
+      if (el) el.textContent = cleanText;
+
+      if (options.speak !== false) {
+        AudioEngine.speakVietnamese(cleanText, {
+          interrupt: options.interrupt !== false,
+          onDone: options.onDone || null
+        });
+      }
+    }
+
+    function setSubStatus(text) {
+      const el = document.getElementById('sub-status-text');
+      if (el) el.textContent = text;
+    }
+
+    /**
+     * =========================================================================
+     * MÔI TRƯỜNG 3D BÃI ĐỖ XE THÔNG MINH (THREE.JS)
+     * - Bãi đỗ xe hoạt hình tươi sáng có 10 ô đỗ (2 hàng x 5 ô) có biển số 1..10
+     * - Cổng thông minh, mái che năng lượng mặt trời/đèn báo ô trống, cây xanh
+     * - Ô tô hoạt hình nhiều màu sắc có bánh xe quay, đèn xe, mui xe bo tròn
+     * - Hỗ trợ xoay camera bằng chuột/cảm ứng và chạm trực tiếp vào ô đỗ hoặc xe
+     * =========================================================================
+     */
+    const ParkingScene3D = (() => {
+      let scene, camera, renderer;
+      let slotMeshes = [];      // Các ô đỗ xe (chứa thông tin index 0..9)
+      let carMeshes = [];       // Các mô hình xe 3D
+      let raycaster, pointer;
+      let isDraggingCamera = false;
+      let pointerDownPos = { x: 0, y: 0 };
+      let prevPointerPos = { x: 0, y: 0 };
+      let camAngleY = 0.0;
+      let camAngleX = 0.68;
+      let camDistance = 17.5;
+      let animTime = 0;
+
+      const CAR_PALETTE = [
+        0xef4444, // Đỏ tươi
+        0x3b82f6, // Xanh dương
+        0xf59e0b, // Vàng cam
+        0x10b981, // Xanh ngọc
+        0x8b5cf6, // Tím hoạt hình
+        0xec4899, // Hồng tươi
+        0x06b6d4, // Xanh lơ
+        0xf97316, // Cam rực
+        0x84cc16, // Xanh chanh
+        0x6366f1  // Chàm sáng
+      ];
+
+      // Vị trí 10 ô đỗ chia thành 2 hàng (hàng trước: 1-5, hàng sau: 6-10)
+      function getSlotWorldPosition(index) {
+        const col = index % 5;
+        const row = Math.floor(index / 5);
+        const x = (col - 2) * 2.55;
+        const z = row === 0 ? 1.45 : -2.35;
+        return new THREE.Vector3(x, 0, z);
+      }
+
+      // Vị trí điểm xuất phát ngoài cổng bãi đỗ xe trước khi xe lăn bánh vào ô
+      function getEntryPoint(index) {
+        const slotPos = getSlotWorldPosition(index);
+        return new THREE.Vector3(slotPos.x * 0.45, 0, 7.6);
+      }
+
+      function createNumberTexture(numberText, bgColor = '#ffffff', textColor = '#0f172a', borderColor = '#0284c7') {
+        const canvas = document.createElement('canvas');
+        canvas.width = 160;
+        canvas.height = 160;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = bgColor;
+        ctx.beginPath();
+        ctx.roundRect(10, 10, 140, 140, 28);
+        ctx.fill();
+
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = borderColor;
+        ctx.stroke();
+
+        ctx.fillStyle = textColor;
+        ctx.font = '900 78px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(numberText), 80, 84);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createSmartSignTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+
+        ctx.fillStyle = '#0284c7';
+        ctx.beginPath();
+        ctx.roundRect(8, 8, 496, 112, 24);
+        ctx.fill();
+
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#fde047';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 44px Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('BÃI ĐỖ XE THÔNG MINH', 256, 66);
+
+        const tex = new THREE.CanvasTexture(canvas);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function buildEnvironment() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0xdbeafe);
+        scene.fog = new THREE.FogExp2(0xdbeafe, 0.014);
+
+        const wrapper = document.getElementById('scene-wrapper');
+        const width = wrapper.clientWidth || 800;
+        const height = wrapper.clientHeight || 420;
+
+        camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 120);
+        updateCameraPosition();
+
+        renderer = new THREE.WebGLRenderer({
+          canvas: document.getElementById('parking-canvas'),
+          antialias: true,
+          alpha: false
+        });
+        renderer.setSize(width, height, false);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        // Ánh sáng tươi sáng kiểu hoạt hình ban ngày
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x86efac, 1.05);
+        hemiLight.position.set(0, 20, 0);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        dirLight.position.set(10, 18, 12);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        dirLight.shadow.camera.near = 2;
+        dirLight.shadow.camera.far = 45;
+        const d = 14;
+        dirLight.shadow.camera.left = -d;
+        dirLight.shadow.camera.right = d;
+        dirLight.shadow.camera.top = d;
+        dirLight.shadow.camera.bottom = -d;
+        scene.add(dirLight);
+
+        // Thảm cỏ xanh tươi bao quanh bãi đỗ xe
+        const lawnGeo = new THREE.BoxGeometry(44, 0.5, 34);
+        const lawnMat = new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.9 });
+        const lawn = new THREE.Mesh(lawnGeo, lawnMat);
+        lawn.position.set(0, -0.32, 0);
+        lawn.receiveShadow = true;
+        scene.add(lawn);
+
+        // Mặt sân bãi đỗ xe màu xám xanh sáng sạch sẽ
+        const lotGeo = new THREE.BoxGeometry(15.6, 0.16, 9.8);
+        const lotMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.75 });
+        const lot = new THREE.Mesh(lotGeo, lotMat);
+        lot.position.set(0, -0.02, -0.3);
+        lot.receiveShadow = true;
+        scene.add(lot);
+
+        // Đường vào phía trước bãi đỗ xe
+        const roadGeo = new THREE.BoxGeometry(11.5, 0.14, 4.2);
+        const roadMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 });
+        const road = new THREE.Mesh(roadGeo, roadMat);
+        road.position.set(0, -0.03, 6.4);
+        road.receiveShadow = true;
+        scene.add(road);
+
+        // Vạch kẻ đường đứt khúc màu vàng ấm
+        for (let i = -2; i <= 2; i++) {
+          const dashGeo = new THREE.BoxGeometry(0.9, 0.16, 0.24);
+          const dashMat = new THREE.MeshStandardMaterial({ color: 0xfacc15 });
+          const dash = new THREE.Mesh(dashGeo, dashMat);
+          dash.position.set(i * 2.1, -0.02, 6.4);
+          dash.receiveShadow = true;
+          scene.add(dash);
+        }
+
+        // Cổng chào "BÃI ĐỖ XE THÔNG MINH"
+        const signTex = createSmartSignTexture();
+        const signBoard = new THREE.Mesh(
+          new THREE.BoxGeometry(7.6, 1.8, 0.25),
+          new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.4 })
+        );
+        signBoard.position.set(0, 3.6, -5.2);
+        signBoard.castShadow = true;
+        scene.add(signBoard);
+
+        const pillarGeo = new THREE.CylinderGeometry(0.18, 0.2, 3.6, 16);
+        const pillarMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 });
+        [-3.4, 3.4].forEach((px) => {
+          const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+          pillar.position.set(px, 1.8, -5.2);
+          pillar.castShadow = true;
+          scene.add(pillar);
+        });
+
+        // Tạo 10 ô đỗ xe đánh số từ 1 đến 10 có đèn cảm biến thông minh
+        slotMeshes = [];
+        for (let i = 0; i < MAX_SLOTS; i++) {
+          const pos = getSlotWorldPosition(i);
+          const slotGroup = new THREE.Group();
+          slotGroup.position.set(pos.x, 0.07, pos.z);
+
+          // Nền ô đỗ
+          const padMat = new THREE.MeshStandardMaterial({
+            color: 0xf0f9ff,
+            roughness: 0.6
+          });
+          const pad = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.04, 3.05), padMat);
+          pad.receiveShadow = true;
+          pad.userData = { slotIndex: i };
+          slotGroup.add(pad);
+
+          // Viền vàng quanh ô đỗ
+          const borderMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.5 });
+          const sideGeo = new THREE.BoxGeometry(0.12, 0.07, 3.05);
+          const leftBorder = new THREE.Mesh(sideGeo, borderMat);
+          leftBorder.position.set(-1.02, 0.02, 0);
+          leftBorder.userData = { slotIndex: i };
+          slotGroup.add(leftBorder);
+
+          const rightBorder = new THREE.Mesh(sideGeo, borderMat);
+          rightBorder.position.set(1.02, 0.02, 0);
+          rightBorder.userData = { slotIndex: i };
+          slotGroup.add(rightBorder);
+
+          const backBorder = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.07, 0.12), borderMat);
+          backBorder.position.set(0, 0.02, -1.46);
+          backBorder.userData = { slotIndex: i };
+          slotGroup.add(backBorder);
+
+          // Biển số ô đỗ (1 -> 10)
+          const numTex = createNumberTexture(i + 1, '#ffffff', '#0369a1', '#38bdf8');
+          const numPlate = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.85, 0.85),
+            new THREE.MeshBasicMaterial({ map: numTex, transparent: true })
+          );
+          numPlate.rotation.x = -Math.PI / 2;
+          numPlate.position.set(0, 0.03, 0.92);
+          numPlate.userData = { slotIndex: i };
+          slotGroup.add(numPlate);
+
+          // Đèn báo thông minh trên cột nhỏ phía sau ô đỗ (xanh = trống, cam/đỏ = có xe)
+          const beaconMat = new THREE.MeshStandardMaterial({
+            color: 0x22c55e,
+            emissive: 0x16a34a,
+            emissiveIntensity: 0.45,
+            roughness: 0.3
+          });
+          const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), beaconMat);
+          beacon.position.set(0, 0.45, -1.35);
+          slotGroup.add(beacon);
+
+          scene.add(slotGroup);
+          slotMeshes.push({
+            index: i,
+            group: slotGroup,
+            padMat,
+            beaconMat,
+            occupied: false
+          });
+        }
+
+        // Thêm vài cây xanh hoạt hình trang trí xung quanh bãi
+        const treeCoords = [
+          [-9.5, -3.5], [9.5, -3.5], [-9.8, 3.2], [9.8, 3.2]
+        ];
+        treeCoords.forEach(([tx, tz]) => {
+          const tree = new THREE.Group();
+          tree.position.set(tx, 0, tz);
+          const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.25, 0.32, 1.4, 12),
+            new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.9 })
+          );
+          trunk.position.y = 0.7;
+          trunk.castShadow = true;
+          tree.add(trunk);
+
+          const crown = new THREE.Mesh(
+            new THREE.DodecahedronGeometry(1.15, 1),
+            new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.7 })
+          );
+          crown.position.y = 1.95;
+          crown.castShadow = true;
+          tree.add(crown);
+
+          scene.add(tree);
+        });
+
+        raycaster = new THREE.Raycaster();
+        pointer = new THREE.Vector2();
+        bindCanvasEvents();
+      }
+
+      /**
+       * Tạo một chiếc ô tô hoạt hình 3D đáng yêu với thân xe, cabin, kính, đèn, 4 bánh xe và huy hiệu số đếm
+       */
+      function createCarModel(carIndex, colorHex) {
+        const carGroup = new THREE.Group();
+        const startPos = getEntryPoint(carIndex);
+        const targetPos = getSlotWorldPosition(carIndex);
+
+        carGroup.position.copy(startPos);
+        carGroup.rotation.y = Math.PI; // Hướng đầu xe chạy về phía bãi đỗ (hướng -Z)
+
+        const bodyMat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          roughness: 0.35,
+          metalness: 0.1
+        });
+
+        // Thân xe chính bo góc mềm mại
+        const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.46, 2.35), bodyMat);
+        lowerBody.position.y = 0.44;
+        lowerBody.castShadow = true;
+        lowerBody.receiveShadow = true;
+        carGroup.add(lowerBody);
+
+        // Mui xe / cabin
+        const cabinMat = new THREE.MeshStandardMaterial({
+          color: colorHex,
+          roughness: 0.3,
+          metalness: 0.12
+        });
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.44, 1.25), cabinMat);
+        cabin.position.set(0, 0.86, -0.12);
+        cabin.castShadow = true;
+        carGroup.add(cabin);
+
+        // Cửa kính xanh ngọc sáng
+        const glassMat = new THREE.MeshStandardMaterial({
+          color: 0xbae6fd,
+          roughness: 0.15,
+          metalness: 0.25
+        });
+        const windshield = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.32, 1.12), glassMat);
+        windshield.position.set(0, 0.86, -0.12);
+        carGroup.add(windshield);
+
+        // Hai đèn pha phía trước (lưu ý: đầu xe hướng về -Z cục bộ)
+        const headlightMat = new THREE.MeshStandardMaterial({
+          color: 0xfef08a,
+          emissive: 0xfde047,
+          emissiveIntensity: 0.6
+        });
+        [-0.48, 0.48].forEach((hx) => {
+          const light = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 12), headlightMat);
+          light.position.set(hx, 0.46, -1.19);
+          carGroup.add(light);
+        });
+
+        // 4 bánh xe đen có mâm sáng
+        const wheels = [];
+        const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.22, 18);
+        wheelGeo.rotateZ(Math.PI / 2);
+        const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+        const hubMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
+
+        const wheelPositions = [
+          [-0.76, 0.28, -0.72],
+          [0.76, 0.28, -0.72],
+          [-0.76, 0.28, 0.72],
+          [0.76, 0.28, 0.72]
+        ];
+        wheelPositions.forEach(([wx, wy, wz]) => {
+          const wGroup = new THREE.Group();
+          wGroup.position.set(wx, wy, wz);
+          const tire = new THREE.Mesh(wheelGeo, wheelMat);
+          tire.castShadow = true;
+          wGroup.add(tire);
+
+          const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.24, 12).rotateZ(Math.PI / 2), hubMat);
+          wGroup.add(hub);
+
+          carGroup.add(wGroup);
+          wheels.push(wGroup);
+        });
+
+        // Huy hiệu số đếm nổi trên nóc xe (chỉ hiện khi trẻ đếm lần lượt xe này)
+        const badgePlate = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.75, 0.75),
+          new THREE.MeshBasicMaterial({ transparent: true, depthTest: false })
+        );
+        badgePlate.position.set(0, 1.55, 0);
+        badgePlate.visible = false;
+        badgePlate.renderOrder = 20;
+        carGroup.add(badgePlate);
+
+        // Vòng sáng highlight dưới xe khi được đếm
+        const ringGeo = new THREE.RingGeometry(1.18, 1.42, 32);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0xfacc15,
+          side: THREE.DoubleSide,
+          transparent: true,
+          opacity: 0.9
+        });
+        const highlightRing = new THREE.Mesh(ringGeo, ringMat);
+        highlightRing.position.y = 0.05;
+        highlightRing.visible = false;
+        carGroup.add(highlightRing);
+
+        // Gán userData cho toàn bộ mesh con để raycaster nhận diện khi trẻ chạm vào xe
+        carGroup.traverse((child) => {
+          child.userData.carIndex = carIndex;
+        });
+
+        scene.add(carGroup);
+
+        const carObj = {
+          index: carIndex,
+          group: carGroup,
+          bodyMat,
+          wheels,
+          badgePlate,
+          highlightRing,
+          startPos,
+          targetPos,
+          animProgress: 0, // 0 -> 1 khi xe đang chạy vào ô đỗ
+          isMoving: true,
+          countedNumber: null // Số trẻ đã đếm cho xe này (1, 2, 3...)
+        };
+
+        carMeshes.push(carObj);
+        updateSlotVisuals();
+        return carObj;
+      }
+
+      function removeLastCarModel() {
+        const last = carMeshes.pop();
+        if (!last) return;
+        scene.remove(last.group);
+        updateSlotVisuals();
+      }
+
+      function clearAllCars() {
+        carMeshes.forEach((c) => scene.remove(c.group));
+        carMeshes = [];
+        updateSlotVisuals();
+      }
+
+      function updateSlotVisuals() {
+        for (let i = 0; i < MAX_SLOTS; i++) {
+          const slot = slotMeshes[i];
+          const occupied = i < carMeshes.length;
+          slot.occupied = occupied;
+          if (occupied) {
+            slot.beaconMat.color.setHex(0xf97316);
+            slot.beaconMat.emissive.setHex(0xea580c);
+            slot.padMat.color.setHex(0xfef9c3);
+          } else {
+            slot.beaconMat.color.setHex(0x22c55e);
+            slot.beaconMat.emissive.setHex(0x16a34a);
+            slot.padMat.color.setHex(0xf0f9ff);
+          }
+        }
+      }
+
+      function setCarCountedBadge(carIndex, countNumber) {
+        const car = carMeshes[carIndex];
+        if (!car) return;
+        car.countedNumber = countNumber;
+        const tex = createNumberTexture(countNumber, '#facc15', '#0f172a', '#ea580c');
+        car.badgePlate.material.map = tex;
+        car.badgePlate.material.needsUpdate = true;
+        car.badgePlate.visible = true;
+        car.highlightRing.visible = true;
+      }
+
+      function clearAllCountBadges() {
+        carMeshes.forEach((car) => {
+          car.countedNumber = null;
+          car.badgePlate.visible = false;
+          car.highlightRing.visible = false;
+          car.group.scale.set(1, 1, 1);
+        });
+      }
+
+      function updateCameraPosition() {
+        const clampedX = Math.max(0.28, Math.min(1.25, camAngleX));
+        const sinX = Math.sin(clampedX);
+        const cosX = Math.cos(clampedX);
+        camera.position.set(
+          camDistance * sinX * Math.sin(camAngleY),
+          camDistance * cosX,
+          camDistance * sinX * Math.cos(camAngleY)
+        );
+        camera.lookAt(0, 0.3, 0.4);
+      }
+
+      function bindCanvasEvents() {
+        const canvas = renderer.domElement;
+
+        const getLocalPointer = (e) => {
+          const rect = canvas.getBoundingClientRect();
+          const clientX = e.touches && e.touches.length ? e.touches[0].clientX : e.clientX;
+          const clientY = e.touches && e.touches.length ? e.touches[0].clientY : e.clientY;
+          pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+          pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+          return { x: clientX, y: clientY };
+        };
+
+        const onPointerDown = (e) => {
+          const pt = getLocalPointer(e);
+          isDraggingCamera = true;
+          pointerDownPos = { ...pt };
+          prevPointerPos = { ...pt };
+        };
+
+        const onPointerMove = (e) => {
+          if (!isDraggingCamera) return;
+          const pt = getLocalPointer(e);
+          const dx = pt.x - prevPointerPos.x;
+          const dy = pt.y - prevPointerPos.y;
+          prevPointerPos = { ...pt };
+          camAngleY -= dx * 0.008;
+          camAngleX -= dy * 0.006;
+          updateCameraPosition();
+        };
+
+        const onPointerUp = (e) => {
+          if (!isDraggingCamera) return;
+          isDraggingCamera = false;
+          const clientX = e.changedTouches && e.changedTouches.length ? e.changedTouches[0].clientX : e.clientX;
+          const clientY = e.changedTouches && e.changedTouches.length ? e.changedTouches[0].clientY : e.clientY;
+          const moveDist = Math.hypot(clientX - pointerDownPos.x, clientY - pointerDownPos.y);
+
+          // Nếu là thao tác chạm/nhấp (không kéo xoay góc nhìn), kiểm tra chạm ô đỗ hoặc chạm xe
+          if (moveDist < 10) {
+            const rect = canvas.getBoundingClientRect();
+            pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+            pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            handleCanvasTap();
+          }
+        };
+
+        canvas.addEventListener('pointerdown', onPointerDown);
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+
+        window.addEventListener('resize', () => {
+          const wrapper = document.getElementById('scene-wrapper');
+          if (!wrapper || !renderer || !camera) return;
+          const w = wrapper.clientWidth || 800;
+          const h = wrapper.clientHeight || 420;
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h, false);
+        });
+      }
+
+      function handleCanvasTap() {
+        raycaster.setFromCamera(pointer, camera);
+
+        // Trong giai đoạn đếm lần lượt: ưu tiên chạm vào xe đã đỗ
+        if (GameState.phase === 'counting') {
+          const carRoots = carMeshes.map((c) => c.group);
+          const carHits = raycaster.intersectObjects(carRoots, true);
+          if (carHits.length > 0) {
+            const hitCarIdx = carHits[0].object.userData.carIndex;
+            if (typeof hitCarIdx === 'number') {
+              GameController.onCarTappedForCounting(hitCarIdx);
+              return;
+            }
+          }
+        }
+
+        // Trong giai đoạn đưa xe vào bãi: chạm vào ô đỗ xe trống để đưa 1 xe vào bãi
+        if (GameState.phase === 'parking') {
+          const slotPads = slotMeshes.map((s) => s.group);
+          const slotHits = raycaster.intersectObjects(slotPads, true);
+          if (slotHits.length > 0) {
+            GameController.parkOneCar();
+          }
+        }
+      }
+
+      function animateLoop() {
+        requestAnimationFrame(animateLoop);
+        animTime += 0.025;
+
+        // Cập nhật chuyển động xe lăn bánh vào ô đỗ
+        carMeshes.forEach((car, idx) => {
+          if (car.isMoving) {
+            car.animProgress = Math.min(1, car.animProgress + 0.045);
+            const t = 1 - Math.pow(1 - car.animProgress, 3); // easeOutCubic
+            car.group.position.lerpVectors(car.startPos, car.targetPos, t);
+
+            // Xoay nhẹ bánh xe khi di chuyển
+            car.wheels.forEach((w) => {
+              w.rotation.x -= 0.25;
+            });
+
+            if (car.animProgress >= 1) {
+              car.isMoving = false;
+              car.group.position.copy(car.targetPos);
+            }
+          } else {
+            // Nhịp nhún vui mắt khi xe đã đỗ và được đếm
+            if (car.countedNumber !== null) {
+              const bounce = 1 + Math.sin(animTime * 4 + idx) * 0.045;
+              car.group.scale.set(bounce, bounce, bounce);
+              car.badgePlate.lookAt(camera.position);
+              car.highlightRing.rotation.z += 0.04;
+            }
+          }
+        });
+
+        renderer.render(scene, camera);
+      }
+
+      function getNextCarColor(index) {
+        return CAR_PALETTE[index % CAR_PALETTE.length];
+      }
+
+      return {
+        buildEnvironment,
+        createCarModel,
+        removeLastCarModel,
+        clearAllCars,
+        setCarCountedBadge,
+        clearAllCountBadges,
+        getNextCarColor,
+        animateLoop
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * BỘ ĐIỀU KHIỂN TRÒ CHƠI (GAME CONTROLLER)
+     * - Quản lý các bước:
+     *   1) Đưa từng chiếc ô tô vào bãi đỗ xe
+     *   2) Bấm "Dừng lại & Đếm" -> chạm từng xe (hoặc bấm "Đếm xe tiếp theo")
+     *      để đếm lần lượt "1, 2, 3..." và làm nổi bật xe đó
+     *   3) Bấm "Kiểm tra kết quả" -> xác định số lượng nhóm đối tượng có khớp
+     *      với yêu cầu không, phản hồi nhẹ nhàng nếu thiếu/thừa
+     * =========================================================================
+     */
+    const GameController = (() => {
+      function updateBadgesUI() {
+        document.getElementById('target-count-display').textContent = String(GameState.targetCount);
+        document.getElementById('parked-count-badge').textContent = String(GameState.parkedCars.length);
+        document.getElementById('counted-count-badge').textContent = String(GameState.countedCount);
+      }
+
+      function updatePhaseUI() {
+        const parkControls = document.getElementById('phase-parking-controls');
+        const countControls = document.getElementById('phase-counting-controls');
+        const btnPark = document.getElementById('btn-park-car');
+        const btnRemove = document.getElementById('btn-remove-car');
+        const btnStopCount = document.getElementById('btn-stop-and-count');
+        const btnCountNext = document.getElementById('btn-count-next-car');
+        const btnCheck = document.getElementById('btn-check-result');
+
+        if (GameState.phase === 'parking' || GameState.phase === 'completed') {
+          parkControls.classList.remove('hidden');
+          parkControls.classList.add('flex');
+          countControls.classList.add('hidden');
+          countControls.classList.remove('flex');
+
+          btnPark.disabled = GameState.phase === 'completed' || GameState.parkedCars.length >= MAX_SLOTS;
+          btnRemove.disabled = GameState.phase === 'completed' || GameState.parkedCars.length <= 0;
+          btnStopCount.disabled = GameState.phase === 'completed' || GameState.parkedCars.length <= 0;
+        } else if (GameState.phase === 'counting') {
+          parkControls.classList.add('hidden');
+          parkControls.classList.remove('flex');
+          countControls.classList.remove('hidden');
+          countControls.classList.add('flex');
+
+          const totalParked = GameState.parkedCars.length;
+          btnCountNext.disabled = GameState.countedCount >= totalParked;
+          btnCheck.disabled = GameState.countedCount === 0;
+        }
+      }
+
+      function renderCountedSequenceStrip() {
+        const strip = document.getElementById('counted-sequence-strip');
+        if (!strip) return;
+        if (GameState.countedCount === 0) {
+          strip.innerHTML = '<span class="text-xs sm:text-sm font-bold text-amber-900">Hãy chạm vào từng ô tô trong bãi (hoặc bấm "Đếm xe tiếp theo") để đếm lần lượt nào!</span>';
+          return;
+        }
+
+        const chips = [];
+        for (let i = 1; i <= GameState.countedCount; i++) {
+          chips.push(
+            `<span class="inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-amber-400 text-slate-950 font-black text-base sm:text-lg shadow border-2 border-white">${i}</span>`
+          );
+        }
+        strip.innerHTML = chips.join('');
+      }
+
+      function showFloatingCount(num) {
+        const toast = document.getElementById('floating-count-toast');
+        if (!toast) return;
+        toast.textContent = `🚗 ${num}`;
+        toast.classList.remove('hidden');
+      }
+
+      function hideFloatingCount() {
+        const toast = document.getElementById('floating-count-toast');
+        if (!toast) return;
+        toast.classList.add('hidden');
+      }
+
+      function hideCelebration() {
+        const overlay = document.getElementById('celebration-overlay');
+        if (overlay) overlay.classList.add('hidden');
+      }
+
+      function showCelebration() {
+        const overlay = document.getElementById('celebration-overlay');
+        const titleEl = document.getElementById('celebration-title');
+        const msgEl = document.getElementById('celebration-message');
+        if (overlay && titleEl && msgEl) {
+          titleEl.textContent = 'Tuyệt vời quá!';
+          msgEl.textContent = `Hãy cùng sang màn mới với ${GameState.targetCount} chiếc ô tô đã đếm đúng nhé!`;
+          overlay.classList.remove('hidden');
+        }
+      }
+
+      /**
+       * Bắt đầu màn chơi mới theo mức độ hiện tại
+       */
+      function startNewRound(options = {}) {
+        const { speak = true } = options;
+        const cfg = LEVEL_CONFIG[GameState.level] || LEVEL_CONFIG[1];
+        GameState.targetCount = randomInt(cfg.min, cfg.max);
+        GameState.phase = 'parking';
+        GameState.parkedCars = [];
+        GameState.countedCount = 0;
+
+        ParkingScene3D.clearAllCars();
+        hideFloatingCount();
+        hideCelebration();
+        renderCountedSequenceStrip();
+        updateBadgesUI();
+        updatePhaseUI();
+
+        setSubStatus('Hãy đưa từng chiếc ô tô vào bãi, rồi bấm "Dừng lại & Đếm".');
+        setInstruction(`Hãy đưa ${GameState.targetCount} chiếc ô tô vào bãi đỗ xe nhé!`, { speak });
+      }
+
+      function setLevel(newLevel) {
+        if (!LEVEL_CONFIG[newLevel]) return;
+        GameState.level = newLevel;
+        document.querySelectorAll('.level-btn').forEach((btn) => {
+          const lvl = Number(btn.getAttribute('data-level'));
+          if (lvl === newLevel) {
+            btn.classList.remove('bg-white', 'text-sky-800', 'hover:bg-sky-50');
+            btn.classList.add('bg-amber-400', 'text-slate-900', 'shadow-sm');
+          } else {
+            btn.classList.remove('bg-amber-400', 'text-slate-900', 'shadow-sm');
+            btn.classList.add('bg-white', 'text-sky-800', 'hover:bg-sky-50');
+          }
+        });
+        startNewRound({ speak: true });
+      }
+
+      /**
+       * Đưa 1 chiếc ô tô vào bãi đỗ xe thông minh
+       */
+      function parkOneCar() {
+        if (GameState.phase !== 'parking') return;
+        if (GameState.parkedCars.length >= MAX_SLOTS) return;
+
+        const idx = GameState.parkedCars.length;
+        const colorHex = ParkingScene3D.getNextCarColor(idx);
+        const carModel = ParkingScene3D.createCarModel(idx, colorHex);
+        GameState.parkedCars.push(carModel);
+
+        AudioEngine.playCarParkSfx();
+        updateBadgesUI();
+        updatePhaseUI();
+
+        const currentCount = GameState.parkedCars.length;
+        if (currentCount === GameState.targetCount) {
+          setSubStatus('Đã đủ số xe theo yêu cầu rồi! Hãy bấm "Dừng lại & Đếm" nào.');
+          setInstruction('Hãy bấm dừng lại và đếm xem có mấy chiếc xe nhé!', { interrupt: true });
+        } else {
+          setSubStatus(`Trong bãi đang có ${currentCount} xe. Hãy tiếp tục đưa thêm xe hoặc bấm "Dừng lại & Đếm".`);
+        }
+      }
+
+      /**
+       * Lấy bớt 1 chiếc ô tô khỏi bãi nếu trẻ muốn điều chỉnh
+       */
+      function removeOneCar() {
+        if (GameState.phase !== 'parking') return;
+        if (GameState.parkedCars.length <= 0) return;
+
+        GameState.parkedCars.pop();
+        ParkingScene3D.removeLastCarModel();
+        AudioEngine.playCarRemoveSfx();
+        updateBadgesUI();
+        updatePhaseUI();
+        setSubStatus('Hãy đưa thêm hoặc bớt xe cho vừa ý rồi bấm "Dừng lại & Đếm".');
+      }
+
+      /**
+       * Chuyển sang giai đoạn trẻ tự đếm lần lượt từng chiếc xe đã đỗ
+       */
+      function stopAndStartCounting() {
+        if (GameState.phase !== 'parking' || GameState.parkedCars.length === 0) return;
+
+        GameState.phase = 'counting';
+        GameState.countedCount = 0;
+        ParkingScene3D.clearAllCountBadges();
+        hideFloatingCount();
+        renderCountedSequenceStrip();
+        updateBadgesUI();
+        updatePhaseUI();
+
+        AudioEngine.playStopCountSfx();
+        setSubStatus('Hãy chạm vào từng ô tô trong bãi để đếm 1, 2, 3... rồi bấm "Kiểm tra kết quả".');
+        setInstruction('Hãy đếm lần lượt từng chiếc xe vừa đỗ nào!', { interrupt: true });
+      }
+
+      function resetCounting() {
+        if (GameState.phase !== 'counting') return;
+        GameState.countedCount = 0;
+        ParkingScene3D.clearAllCountBadges();
+        hideFloatingCount();
+        renderCountedSequenceStrip();
+        updateBadgesUI();
+        updatePhaseUI();
+        setInstruction('Hãy đếm lại lần lượt từng chiếc xe từ đầu nhé!', { interrupt: true });
+      }
+
+      function backToParking() {
+        if (GameState.phase !== 'counting') return;
+        GameState.phase = 'parking';
+        GameState.countedCount = 0;
+        ParkingScene3D.clearAllCountBadges();
+        hideFloatingCount();
+        renderCountedSequenceStrip();
+        updateBadgesUI();
+        updatePhaseUI();
+        setSubStatus('Hãy điều chỉnh thêm hoặc bớt xe trong bãi nhé.');
+        setInstruction(`Hãy đưa ${GameState.targetCount} chiếc ô tô vào bãi đỗ xe nhé!`, { interrupt: true });
+      }
+
+      /**
+       * Xử lý khi trẻ chạm vào một chiếc xe trong bãi hoặc bấm "Đếm xe tiếp theo"
+       * Đếm lần lượt 1, 2, 3... và làm nổi bật xe đó
+       */
+      function countStepForCar(preferredCarIndex = null) {
+        if (GameState.phase !== 'counting') return;
+        const totalParked = GameState.parkedCars.length;
+        if (GameState.countedCount >= totalParked) return;
+
+        // Xác định xe được làm nổi bật: ưu tiên xe trẻ chạm vào nếu chưa được đếm, nếu không thì lấy xe tiếp theo theo thứ tự
+        let targetIdx = GameState.countedCount;
+        if (
+          typeof preferredCarIndex === 'number' &&
+          preferredCarIndex >= 0 &&
+          preferredCarIndex < totalParked &&
+          GameState.parkedCars[preferredCarIndex].countedNumber === null
+        ) {
+          targetIdx = preferredCarIndex;
+        }
+
+        const nextNumber = GameState.countedCount + 1;
+        GameState.countedCount = nextNumber;
+
+        ParkingScene3D.setCarCountedBadge(targetIdx, nextNumber);
+        AudioEngine.playCountPopSfx(nextNumber);
+        AudioEngine.speakNumber(nextNumber);
+        showFloatingCount(nextNumber);
+        renderCountedSequenceStrip();
+        updateBadgesUI();
+        updatePhaseUI();
+
+        if (GameState.countedCount === totalParked) {
+          setSubStatus(`Đã đếm xong ${totalParked} chiếc xe! Hãy bấm "Kiểm tra kết quả" nhé.`);
+          setInstruction('Hãy bấm kiểm tra kết quả xem đã đúng chưa nào!', { interrupt: false });
+        } else {
+          setSubStatus(`Đã đếm tới số ${nextNumber}. Hãy chạm tiếp vào chiếc xe tiếp theo!`);
+        }
+      }
+
+      function onCarTappedForCounting(carIndex) {
+        countStepForCar(carIndex);
+      }
+
+      function countNextCarByButton() {
+        countStepForCar(null);
+      }
+
+      /**
+       * Kiểm tra kết quả số lượng nhóm xe đã đỗ và đếm so với yêu cầu
+       */
+      function checkResult() {
+        if (GameState.phase !== 'counting') return;
+
+        const actualParked = GameState.parkedCars.length;
+        const target = GameState.targetCount;
+
+        if (actualParked === target && GameState.countedCount === actualParked) {
+          GameState.phase = 'completed';
+          updatePhaseUI();
+          AudioEngine.playSuccessSfx();
+          showCelebration();
+          setSubStatus(`Chính xác! Có ${target} chiếc ô tô đúng như yêu cầu.`);
+          setInstruction(`Hãy chúc mừng vì đã đếm đúng ${target} chiếc ô tô nhé!`, { interrupt: true });
+        } else if (actualParked < target) {
+          AudioEngine.playGentleAdjustSfx();
+          setSubStatus(`Trong bãi mới có ${actualParked} xe, còn thiếu so với yêu cầu ${target} xe.`);
+          setInstruction(`Hãy đưa thêm ô tô vào bãi cho đủ ${target} chiếc nhé!`, {
+            interrupt: true,
+            onDone: () => {
+              backToParking();
+            }
+          });
+        } else {
+          // Trường hợp thừa xe (actualParked > target)
+          AudioEngine.playGentleAdjustSfx();
+          setSubStatus(`Trong bãi có ${actualParked} xe, nhiều hơn yêu cầu ${target} xe.`);
+          setInstruction(`Hãy bớt ô tô ra cho còn đúng ${target} chiếc nhé!`, {
+            interrupt: true,
+            onDone: () => {
+              backToParking();
+            }
+          });
+        }
+      }
+
+      function replayPrompt() {
+        AudioEngine.speakVietnamese(GameState.currentInstruction, { interrupt: true });
+      }
+
+      function bindUIButtons() {
+        document.querySelectorAll('.level-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            setLevel(Number(btn.getAttribute('data-level')));
+          });
+        });
+
+        document.getElementById('btn-replay-prompt').addEventListener('click', replayPrompt);
+        document.getElementById('btn-new-round').addEventListener('click', () => startNewRound({ speak: true }));
+        document.getElementById('btn-celebration-next').addEventListener('click', () => startNewRound({ speak: true }));
+
+        document.getElementById('btn-park-car').addEventListener('click', parkOneCar);
+        document.getElementById('btn-remove-car').addEventListener('click', removeOneCar);
+        document.getElementById('btn-stop-and-count').addEventListener('click', stopAndStartCounting);
+
+        document.getElementById('btn-count-next-car').addEventListener('click', countNextCarByButton);
+        document.getElementById('btn-reset-count').addEventListener('click', resetCounting);
+        document.getElementById('btn-back-to-parking').addEventListener('click', backToParking);
+        document.getElementById('btn-check-result').addEventListener('click', checkResult);
+      }
+
+      return {
+        init() {
+          bindUIButtons();
+          ParkingScene3D.buildEnvironment();
+          startNewRound({ speak: false });
+          ParkingScene3D.animateLoop();
+
+          // Thử phát lời chào/nhiệm vụ đầu tiên ngay khi tải (nếu trình duyệt cho phép tự động phát)
+          AudioEngine.speakVietnamese(GameState.currentInstruction, { interrupt: true });
+        },
+        parkOneCar,
+        onCarTappedForCounting
+      };
+    })();
+
+    window.addEventListener('load', () => {
+      GameController.init();
+    });
+  </script>
+</body>
+</html>
