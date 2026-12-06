@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trò chơi 14: Chú ếch bắt côn trùng</title>
+  <!-- Tải Tailwind CSS qua CDN cho bố cục đáp ứng gọn đẹp trên mọi màn hình -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tải phông chữ Fredoka & Nunito hỗ trợ tiếng Việt rõ ràng, thân thiện với trẻ 4–5 tuổi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Thiết lập tổng thể ấm áp, tươi sáng, không áp lực cho trẻ 4–5 tuổi */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 14% 10%, rgba(254, 249, 195, 0.85) 0%, transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(186, 230, 253, 0.88) 0%, transparent 42%),
+        linear-gradient(180deg, #bae6fd 0%, #e0f2fe 46%, #dcfce7 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Mặt ao 3D hoạt hình nắng ấm với gợn sóng nhẹ, lá sen và bèo nổi */
+    .pond-stage {
+      position: relative;
+      width: 100%;
+      min-height: 350px;
+      height: 50vh;
+      max-height: 520px;
+      border-radius: 28px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(125, 211, 252, 0.55) 0%, rgba(14, 165, 233, 0.25) 62%, rgba(3, 105, 161, 0.35) 100%),
+        linear-gradient(180deg, #7dd3fc 0%, #38bdf8 48%, #0284c7 100%);
+      box-shadow:
+        0 18px 34px -12px rgba(3, 105, 161, 0.28),
+        inset 0 0 0 3px rgba(255, 255, 255, 0.85);
+      touch-action: manipulation;
+    }
+
+    @media (min-width: 768px) {
+      .pond-stage {
+        height: 52vh;
+        min-height: 390px;
+      }
+    }
+
+    /* Nút bấm nổi khối thân thiện với ngón tay nhỏ */
+    .btn-pond {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+    }
+
+    .btn-pond:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-2px);
+    }
+
+    .btn-pond:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    .btn-pond:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Gợn sóng nước lan tỏa nhẹ */
+    @keyframes rippleExpand {
+      0% { transform: translate(-50%, -50%) scale(0.65); opacity: 0.85; }
+      100% { transform: translate(-50%, -50%) scale(1.75); opacity: 0; }
+    }
+
+    .water-ripple-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 96px;
+      height: 54px;
+      border-radius: 9999px;
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      pointer-events: none;
+      animation: rippleExpand 1.9s ease-out infinite;
+    }
+
+    /* Chú ếch nhún nhẹ khi chờ lệnh và bật cao khi nhảy bắt côn trùng */
+    @keyframes frogSitBounce {
+      0%, 100% { transform: translate(-50%, -50%) scale(1, 1); }
+      50% { transform: translate(-50%, -54%) scale(1.03, 0.96); }
+    }
+
+    .frog-idle-bounce {
+      animation: frogSitBounce 2.1s ease-in-out infinite;
+    }
+
+    @keyframes frogLeapArc {
+      0% { transform: translate(-50%, -50%) scale(0.9, 1.12); }
+      45% { transform: translate(-50%, -88%) scale(1.14, 0.92); }
+      100% { transform: translate(-50%, -50%) scale(1, 1); }
+    }
+
+    .frog-leaping-anim {
+      animation: frogLeapArc 0.46s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Côn trùng bay lượn nhẹ nhàng trên mặt ao */
+    @keyframes insectHover {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0px) rotate(-2deg); }
+      50% { transform: translate(-50%, -50%) translateY(-6px) rotate(2.5deg); }
+    }
+
+    .insect-hover-anim {
+      animation: insectHover 2s ease-in-out infinite;
+    }
+
+    /* Hiệu ứng làm nổi bật từng côn trùng khi đếm lần lượt */
+    @keyframes countPulseRing {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.22); }
+      100% { transform: scale(1.08); }
+    }
+
+    .counting-item-highlight {
+      animation: countPulseRing 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      box-shadow: 0 0 0 4px #facc15, 0 12px 20px rgba(15, 23, 42, 0.25);
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .gentle-retry-shake {
+      animation: gentleShake 0.36s ease-in-out;
+    }
+
+    @keyframes starCelebration {
+      0% { transform: translateY(6px) scale(0.7); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-68px) scale(1.22); opacity: 0; }
+    }
+
+    .star-celebration {
+      animation: starCelebration 1.55s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2.5 sm:p-4 md:p-5">
+
+  <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG: TÊN TRÒ CHƠI, KỸ NĂNG, MỨC ĐỘ (1–4), ÂM THANH & NGHE LẠI / MÀN MỚI -->
+  <header class="w-full max-w-6xl mx-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-md border-2 border-sky-200 px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 via-green-500 to-teal-600 flex items-center justify-center text-2xl shadow-sm border-2 border-white">
+        🐸
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold text-sky-950 leading-tight">
+          Trò chơi 14: Chú ếch bắt côn trùng
+        </h1>
+        <p class="text-xs sm:text-sm font-extrabold text-emerald-700">
+          Đếm lần lượt • Không bỏ sót đối tượng • Xác định số lượng (1–10)
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Chọn 4 mức độ tăng dần -->
+      <div id="level-group" class="flex items-center gap-1 bg-sky-100/90 p-1 rounded-2xl border border-sky-200" role="group" aria-label="Chọn mức độ">
+        <button type="button" data-level="1" class="level-btn btn-pond px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-900 shadow-sm">
+          Mức 1 <span class="hidden md:inline">(1–3)</span>
+        </button>
+        <button type="button" data-level="2" class="level-btn btn-pond px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-900 hover:bg-sky-50">
+          Mức 2 <span class="hidden md:inline">(3–5)</span>
+        </button>
+        <button type="button" data-level="3" class="level-btn btn-pond px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-900 hover:bg-sky-50">
+          Mức 3 <span class="hidden md:inline">(5–8)</span>
+        </button>
+        <button type="button" data-level="4" class="level-btn btn-pond px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-900 hover:bg-sky-50">
+          Mức 4 <span class="hidden md:inline">(7–10)</span>
+        </button>
+      </div>
+
+      <!-- Nút bật/tắt âm thanh -->
+      <button id="btn-toggle-audio" type="button" class="btn-pond px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs sm:text-sm border border-amber-300 flex items-center gap-1.5" aria-label="Bật hoặc tắt âm thanh">
+        <span id="audio-icon" class="text-base sm:text-lg">🔊</span>
+        <span class="hidden sm:inline">Âm thanh</span>
+      </button>
+
+      <!-- Nút nghe lại hướng dẫn -->
+      <button id="btn-replay-voice" type="button" class="btn-pond px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-950 font-extrabold text-xs sm:text-sm border border-sky-300 flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">👂</span>
+        <span class="hidden sm:inline">Nghe lại</span>
+      </button>
+
+      <!-- Nút màn mới -->
+      <button id="btn-new-round" type="button" class="btn-pond px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-base shadow-md flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">🔄</span>
+        <span>Màn mới</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- KHUNG NỘI DUNG CHÍNH -->
+  <main class="w-full max-w-6xl mx-auto my-2.5 sm:my-3.5 flex-1 flex flex-col gap-3">
+
+    <!-- THẺ NHIỆM VỤ BẮT ĐẦU BẰNG "HÃY..." + HUY HIỆU SỐ LƯỢNG YÊU CẦU -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-emerald-200 px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col lg:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5 text-center lg:text-left">
+        <div class="shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 border-4 border-white shadow-md flex flex-col items-center justify-center text-slate-950">
+          <span class="text-[10px] sm:text-xs font-extrabold uppercase">Mục tiêu</span>
+          <span id="target-insect-badge" class="text-2xl sm:text-3xl font-black leading-none">3</span>
+        </div>
+        <div>
+          <p id="prompt-banner-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-900 leading-snug">
+            Hãy giúp chú ếch bắt 3 con côn trùng nhé!
+          </p>
+          <p id="helper-status-text" class="text-xs sm:text-sm md:text-base font-bold text-emerald-800 mt-0.5">
+            Chạm vào từng con côn trùng trong ao (hoặc bấm "Bắt con tiếp theo") để chú ếch nhảy tới bắt!
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl px-4 py-2 text-center min-w-[116px]">
+          <div class="text-[11px] sm:text-xs font-extrabold text-emerald-800">Đã bắt được</div>
+          <div id="caught-total-counter" class="text-2xl sm:text-3xl font-black text-emerald-950 leading-tight">0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KHU VỰC AO SEN 3D + KHU VỰC CÔN TRÙNG ĐÃ BẮT -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+
+      <!-- Mặt ao 3D với lá sen, bèo nổi, chú ếch xanh dễ thương và các côn trùng đáng yêu -->
+      <section id="pond-stage" class="pond-stage lg:col-span-7" aria-label="Mặt ao sen với chú ếch và côn trùng">
+        <!-- Gợn sóng nước trang trí nhẹ nhàng -->
+        <div class="water-ripple-ring" style="left: 24%; top: 32%; animation-delay: 0s;"></div>
+        <div class="water-ripple-ring" style="left: 74%; top: 28%; animation-delay: 0.7s;"></div>
+        <div class="water-ripple-ring" style="left: 50%; top: 72%; animation-delay: 1.3s;"></div>
+
+        <!-- Bờ cỏ & lau sậy 3D xung quanh góc ao -->
+        <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 800 460" preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="lilyPadGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#4ade80" />
+              <stop offset="70%" stop-color="#16a34a" />
+              <stop offset="100%" stop-color="#15803d" />
+            </linearGradient>
+          </defs>
+          <!-- Cụm lá sen nổi 3D trên mặt nước -->
+          <g opacity="0.92">
+            <ellipse cx="145" cy="120" rx="66" ry="30" fill="url(#lilyPadGrad)" stroke="#bbf7d0" stroke-width="2.5" />
+            <ellipse cx="655" cy="128" rx="68" ry="31" fill="url(#lilyPadGrad)" stroke="#bbf7d0" stroke-width="2.5" />
+            <ellipse cx="180" cy="365" rx="62" ry="28" fill="url(#lilyPadGrad)" stroke="#bbf7d0" stroke-width="2.5" />
+            <ellipse cx="645" cy="360" rx="64" ry="29" fill="url(#lilyPadGrad)" stroke="#bbf7d0" stroke-width="2.5" />
+          </g>
+          <!-- Bờ cỏ xanh tươi viền dưới ao -->
+          <path d="M -20 422 Q 200 402 410 424 T 820 412 L 820 480 L -20 480 Z" fill="#4ade80" />
+        </svg>
+
+        <!-- Lớp chứa các côn trùng đáng yêu đang bay/đậu trên ao -->
+        <div id="insects-layer" class="absolute inset-0 z-10"></div>
+
+        <!-- Chú ếch xanh 3D hoạt hình dễ thương trên lá sen trung tâm -->
+        <div id="frog-actor" class="frog-idle-bounce absolute left-1/2 top-[56%] -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none transition-all duration-400">
+          <!-- Lá sen đỡ chú ếch -->
+          <svg viewBox="0 0 150 130" class="w-28 h-24 sm:w-32 sm:h-28 overflow-visible drop-shadow-lg" aria-hidden="true">
+            <defs>
+              <radialGradient id="frogSkin3d" cx="42%" cy="32%" r="65%">
+                <stop offset="0%" stop-color="#86efac" />
+                <stop offset="60%" stop-color="#22c55e" />
+                <stop offset="100%" stop-color="#15803d" />
+              </radialGradient>
+            </defs>
+            <!-- Lá sen dưới chân ếch -->
+            <ellipse cx="75" cy="102" rx="62" ry="22" fill="#16a34a" stroke="#bbf7d0" stroke-width="2.5" />
+            <ellipse cx="75" cy="100" rx="54" ry="17" fill="#22c55e" opacity="0.65" />
+
+            <!-- Hai mắt lồi 3D ngộ nghĩnh -->
+            <circle cx="52" cy="34" r="17" fill="url(#frogSkin3d)" stroke="#14532d" stroke-width="2.5" />
+            <circle cx="98" cy="34" r="17" fill="url(#frogSkin3d)" stroke="#14532d" stroke-width="2.5" />
+            <circle cx="52" cy="33" r="10" fill="#ffffff" />
+            <circle cx="98" cy="33" r="10" fill="#ffffff" />
+            <circle cx="54" cy="33" r="5.5" fill="#0f172a" />
+            <circle cx="96" cy="33" r="5.5" fill="#0f172a" />
+            <circle cx="56" cy="31" r="2" fill="#ffffff" />
+            <circle cx="98" cy="31" r="2" fill="#ffffff" />
+
+            <!-- Thân ếch tròn trịa & má hồng -->
+            <ellipse cx="75" cy="70" rx="38" ry="28" fill="url(#frogSkin3d)" stroke="#14532d" stroke-width="2.5" />
+            <ellipse cx="47" cy="72" rx="7" ry="4.5" fill="#fb7185" opacity="0.7" />
+            <ellipse cx="103" cy="72" rx="7" ry="4.5" fill="#fb7185" opacity="0.7" />
+            <!-- Nụ cười thân thiện -->
+            <path d="M 56 76 Q 75 88 94 76" stroke="#14532d" stroke-width="3" stroke-linecap="round" fill="none" />
+          </svg>
+        </div>
+
+        <!-- Lớp sao chúc mừng khi xác định đúng số lượng -->
+        <div id="pond-celebration-stars" class="pointer-events-none absolute inset-0 z-30 overflow-hidden"></div>
+      </section>
+
+      <!-- KHU VỰC CÔN TRÙNG ĐÃ BẮT + NÚT ĐẾM LẦN LƯỢT & CHỌN TỔNG SỐ LƯỢNG -->
+      <section class="lg:col-span-5 bg-white/95 rounded-3xl shadow-md border-2 border-amber-200 p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <h2 class="text-base sm:text-xl font-black text-amber-950 flex items-center gap-2">
+              <span>🧺</span>
+              <span>Khu vực côn trùng đã bắt</span>
+            </h2>
+            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+              Đếm 1 → <span id="caught-badge-inline">0</span>
+            </span>
+          </div>
+
+          <!-- Khay trưng bày các côn trùng đã bắt theo thứ tự kèm số đếm 1, 2, 3... -->
+          <div id="caught-insects-tray" class="min-h-[116px] rounded-2xl bg-amber-50/90 border-2 border-dashed border-amber-300 p-2.5 flex flex-wrap items-center justify-center gap-2">
+            <span class="text-xs sm:text-sm font-bold text-amber-900/75 text-center">
+              Các con côn trùng chú ếch bắt được sẽ xuất hiện lần lượt tại đây để con đếm!
+            </span>
+          </div>
+        </div>
+
+        <!-- Hàng nút điều khiển: Bắt con tiếp theo / Đếm lần lượt / Đếm lại -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-catch-next" type="button" class="btn-pond flex-1 py-2.5 px-3.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-sm sm:text-base shadow border-b-4 border-emerald-800 flex items-center justify-center gap-1.5">
+            <span>🐸</span>
+            <span>Bắt 1 con</span>
+          </button>
+
+          <button id="btn-count-in-order" type="button" class="btn-pond flex-1 py-2.5 px-3.5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-sm sm:text-base shadow border-b-4 border-amber-700 flex items-center justify-center gap-1.5">
+            <span>🔢</span>
+            <span>Đếm lần lượt</span>
+          </button>
+
+          <button id="btn-reset-catch" type="button" class="btn-pond py-2.5 px-3.5 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-800 font-extrabold text-sm border-2 border-rose-200 flex items-center justify-center gap-1" title="Bắt lại từ đầu">
+            <span>🔁</span>
+            <span>Bắt lại</span>
+          </button>
+        </div>
+
+        <!-- Xác định tổng số lượng côn trùng đã bắt bằng các thẻ số -->
+        <div id="quantity-selection-box" class="border-t border-slate-100 pt-3">
+          <div id="quantity-question-label" class="text-xs sm:text-sm font-black text-slate-800 mb-2">
+            Hãy chọn thẻ số chỉ tổng số côn trùng đã bắt:
+          </div>
+          <div id="quantity-cards-grid" class="grid grid-cols-5 gap-2">
+            <!-- Các thẻ số 1..10 được tạo động -->
+          </div>
+        </div>
+
+        <!-- Nút sang màn mới xuất hiện sau khi hoàn thành -->
+        <div id="next-round-footer" class="hidden pt-1">
+          <button id="btn-continue-next-round" type="button" class="btn-pond w-full py-3 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-base sm:text-lg shadow-lg flex items-center justify-center gap-2">
+            <span>Hãy chơi màn tiếp theo</span>
+            <span class="text-xl">➡️</span>
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * CẤU HÌNH 4 MỨC ĐỘ TĂNG DẦN (PHẠM VI 1–10) CHO TRÒ CHƠI 14: CHÚ ẾCH BẮT CÔN TRÙNG
+     * - Mức 1: 1–3 con côn trùng
+     * - Mức 2: 3–5 con côn trùng
+     * - Mức 3: 5–8 con côn trùng
+     * - Mức 4: 7–10 con côn trùng
+     * =========================================================================
+     */
+    const FROG_LEVELS = {
+      1: { min: 1, max: 3, cardMin: 1, cardMax: 5 },
+      2: { min: 3, max: 5, cardMin: 1, cardMax: 6 },
+      3: { min: 5, max: 8, cardMin: 2, cardMax: 9 },
+      4: { min: 7, max: 10, cardMin: 4, cardMax: 10 }
+    };
+
+    const VI_NUMBERS = {
+      1: 'Một',
+      2: 'Hai',
+      3: 'Ba',
+      4: 'Bốn',
+      5: 'Năm',
+      6: 'Sáu',
+      7: 'Bảy',
+      8: 'Tám',
+      9: 'Chín',
+      10: 'Mười'
+    };
+
+    // 4 loại côn trùng đáng yêu, thân thiện, không gây sợ hãi: bọ rùa, bướm xinh, chuồn chuồn, bọ cánh cứng
+    const INSECT_KINDS = [
+      { id: 'ladybug',    name: 'bọ rùa' },
+      { id: 'butterfly',  name: 'bướm xinh' },
+      { id: 'dragonfly',  name: 'chuồn chuồn' },
+      { id: 'beetle',     name: 'bọ cánh cứng' }
+    ];
+
+    /**
+     * =========================================================================
+     * BỘ ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT (vi-VN + FALLBACK TTS + WEB AUDIO)
+     * - Luôn dùng câu mệnh lệnh bắt đầu bằng "Hãy" cho mọi hướng dẫn/nhiệm vụ
+     * - Tuyệt đối không dùng từ "Bé"
+     * =========================================================================
+     */
+    const PondAudio = (() => {
+      let enabled = true;
+      let ctx = null;
+      let fallbackAudio = null;
+      let viVoice = null;
+
+      function sanitize(text) {
+        return String(text || '').replace(/\bbé\b/gi, 'con').trim();
+      }
+
+      function ensureCtx() {
+        if (!enabled) return null;
+        if (!ctx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) ctx = new Ctx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function pickVietnameseVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return null;
+        return (
+          voices.find(v => v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+          voices.find(v => v.lang && v.lang.toLowerCase().startsWith('vi')) ||
+          null
+        );
+      }
+
+      if ('speechSynthesis' in window) {
+        viVoice = pickVietnameseVoice();
+        window.speechSynthesis.onvoiceschanged = () => {
+          viVoice = pickVietnameseVoice();
+        };
+      }
+
+      function stopSpeech() {
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (e) {}
+        if (fallbackAudio) {
+          try {
+            fallbackAudio.pause();
+            fallbackAudio.currentTime = 0;
+          } catch (e) {}
+          fallbackAudio = null;
+        }
+      }
+
+      function playTone(freq, duration = 0.16, type = 'sine', vol = 0.14, delay = 0) {
+        const audioCtx = ensureCtx();
+        if (!audioCtx) return;
+        const t0 = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t0);
+        osc.stop(t0 + duration + 0.02);
+      }
+
+      // Tiếng chú ếch bật nhảy và tiếng bong bóng bắt được côn trùng
+      function playFrogCatchPop(stepNum) {
+        const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5];
+        const f = scale[(stepNum - 1) % scale.length] || 659.25;
+        playTone(260, 0.09, 'sine', 0.11, 0);
+        playTone(f, 0.17, 'sine', 0.15, 0.05);
+      }
+
+      // Tiếng marimba nhẹ nhàng khi đếm lần lượt từng con đã bắt
+      function playCountMarimba(stepNum) {
+        const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5, 1567.98];
+        playTone(scale[(stepNum - 1) % scale.length] || 587.33, 0.15, 'triangle', 0.14, 0);
+      }
+
+      // Giai điệu khích lệ nhẹ nhàng khi cần đếm lại
+      function playGentleEncourage() {
+        playTone(392.0, 0.17, 'triangle', 0.11, 0);
+        playTone(349.23, 0.21, 'triangle', 0.11, 0.13);
+      }
+
+      // Giai điệu vui tươi khi hoàn thành
+      function playSuccessChime() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => playTone(n, 0.22, 'triangle', 0.16, idx * 0.11));
+      }
+
+      function fallbackOnlineTTS(cleanText) {
+        if (!enabled) return;
+        try {
+          const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
+          const audio = new Audio(url);
+          fallbackAudio = audio;
+          audio.onended = () => {
+            if (fallbackAudio === audio) fallbackAudio = null;
+          };
+          audio.onerror = () => {
+            if (fallbackAudio === audio) fallbackAudio = null;
+            playTone(587.33, 0.14, 'sine', 0.08);
+          };
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => playTone(587.33, 0.14, 'sine', 0.08));
+          }
+        } catch (err) {
+          playTone(587.33, 0.14, 'sine', 0.08);
+        }
+      }
+
+      function speak(text, opts = {}) {
+        if (!enabled) return;
+        const cleaned = sanitize(text);
+        if (!cleaned) return;
+        const { rate = 0.94, pitch = 1.08, interrupt = true } = opts;
+
+        if (interrupt) stopSpeech();
+        viVoice = viVoice || pickVietnameseVoice();
+
+        if ('speechSynthesis' in window && viVoice) {
+          try {
+            const utter = new SpeechSynthesisUtterance(cleaned);
+            utter.voice = viVoice;
+            utter.lang = 'vi-VN';
+            utter.rate = rate;
+            utter.pitch = pitch;
+            let fellBack = false;
+            utter.onerror = () => {
+              if (!fellBack) {
+                fellBack = true;
+                fallbackOnlineTTS(cleaned);
+              }
+            };
+            window.speechSynthesis.speak(utter);
+            return;
+          } catch (e) {
+            fallbackOnlineTTS(cleaned);
+            return;
+          }
+        }
+
+        fallbackOnlineTTS(cleaned);
+      }
+
+      function setEnabled(val) {
+        enabled = Boolean(val);
+        if (!enabled) stopSpeech();
+      }
+
+      function isEnabled() {
+        return enabled;
+      }
+
+      return {
+        sanitize,
+        speak,
+        stopSpeech,
+        playFrogCatchPop,
+        playCountMarimba,
+        playGentleEncourage,
+        playSuccessChime,
+        setEnabled,
+        isEnabled
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * ĐỒ HỌA SVG 3D CHO CÁC LOẠI CÔN TRÙNG THÂN THIỆN, ĐÁNG YÊU
+     * =========================================================================
+     */
+    function renderInsectSVG(kindId, sizeClass = 'w-14 h-14 sm:w-16 sm:h-16') {
+      if (kindId === 'ladybug') {
+        return `
+          <svg viewBox="0 0 100 100" class="${sizeClass} overflow-visible drop-shadow-md pointer-events-none" aria-hidden="true">
+            <defs>
+              <radialGradient id="ladyRed" cx="38%" cy="32%" r="65%">
+                <stop offset="0%" stop-color="#fca5a5" />
+                <stop offset="60%" stop-color="#ef4444" />
+                <stop offset="100%" stop-color="#991b1b" />
+              </radialGradient>
+            </defs>
+            <path d="M 40 24 Q 32 10 24 14" stroke="#1e293b" stroke-width="3" stroke-linecap="round" fill="none" />
+            <path d="M 60 24 Q 68 10 76 14" stroke="#1e293b" stroke-width="3" stroke-linecap="round" fill="none" />
+            <circle cx="50" cy="28" r="14" fill="#1e293b" />
+            <circle cx="45" cy="25" r="3" fill="#ffffff" />
+            <circle cx="55" cy="25" r="3" fill="#ffffff" />
+            <ellipse cx="50" cy="58" rx="28" ry="26" fill="url(#ladyRed)" stroke="#7f1d1d" stroke-width="2" />
+            <line x1="50" y1="34" x2="50" y2="83" stroke="#1e293b" stroke-width="2.5" />
+            <circle cx="38" cy="50" r="4.5" fill="#1e293b" />
+            <circle cx="62" cy="50" r="4.5" fill="#1e293b" />
+            <circle cx="40" cy="66" r="4" fill="#1e293b" />
+            <circle cx="60" cy="66" r="4" fill="#1e293b" />
+          </svg>
+        `;
+      }
+
+      if (kindId === 'butterfly') {
+        return `
+          <svg viewBox="0 0 110 100" class="${sizeClass} overflow-visible drop-shadow-md pointer-events-none" aria-hidden="true">
+            <defs>
+              <linearGradient id="wingPink" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f9a8d4" />
+                <stop offset="65%" stop-color="#ec4899" />
+                <stop offset="100%" stop-color="#9d174d" />
+              </linearGradient>
+            </defs>
+            <path d="M 52 28 Q 40 10 30 14" stroke="#334155" stroke-width="2.8" stroke-linecap="round" fill="none" />
+            <path d="M 58 28 Q 70 10 80 14" stroke="#334155" stroke-width="2.8" stroke-linecap="round" fill="none" />
+            <ellipse cx="32" cy="42" rx="22" ry="18" transform="rotate(-18 32 42)" fill="url(#wingPink)" stroke="#ffffff" stroke-width="2" />
+            <ellipse cx="78" cy="42" rx="22" ry="18" transform="rotate(18 78 42)" fill="url(#wingPink)" stroke="#ffffff" stroke-width="2" />
+            <ellipse cx="36" cy="66" rx="15" ry="13" fill="#f472b6" stroke="#ffffff" stroke-width="1.8" />
+            <ellipse cx="74" cy="66" rx="15" ry="13" fill="#f472b6" stroke="#ffffff" stroke-width="1.8" />
+            <ellipse cx="55" cy="52" rx="7" ry="24" fill="#334155" />
+            <circle cx="55" cy="32" r="7" fill="#475569" />
+          </svg>
+        `;
+      }
+
+      if (kindId === 'dragonfly') {
+        return `
+          <svg viewBox="0 0 120 90" class="${sizeClass} overflow-visible drop-shadow-md pointer-events-none" aria-hidden="true">
+            <ellipse cx="46" cy="28" rx="24" ry="9" transform="rotate(-22 46 28)" fill="#e0f2fe" fill-opacity="0.88" stroke="#38bdf8" stroke-width="2" />
+            <ellipse cx="74" cy="28" rx="24" ry="9" transform="rotate(22 74 28)" fill="#e0f2fe" fill-opacity="0.88" stroke="#38bdf8" stroke-width="2" />
+            <rect x="55" y="34" width="10" height="44" rx="5" fill="#06b6d4" stroke="#0e7490" stroke-width="2" />
+            <circle cx="60" cy="30" r="11" fill="#22d3ee" stroke="#0e7490" stroke-width="2" />
+            <circle cx="55" cy="28" r="4" fill="#0f172a" />
+            <circle cx="65" cy="28" r="4" fill="#0f172a" />
+          </svg>
+        `;
+      }
+
+      // Bọ cánh cứng vàng cam tươi sáng
+      return `
+        <svg viewBox="0 0 100 100" class="${sizeClass} overflow-visible drop-shadow-md pointer-events-none" aria-hidden="true">
+          <defs>
+            <radialGradient id="beetleGold" cx="38%" cy="32%" r="65%">
+              <stop offset="0%" stop-color="#fef08a" />
+              <stop offset="60%" stop-color="#f97316" />
+              <stop offset="100%" stop-color="#9a3412" />
+            </radialGradient>
+          </defs>
+          <circle cx="50" cy="28" r="12" fill="#334155" />
+          <ellipse cx="50" cy="58" rx="26" ry="25" fill="url(#beetleGold)" stroke="#7c2d12" stroke-width="2" />
+          <circle cx="42" cy="54" r="4" fill="#fde047" />
+          <circle cx="58" cy="54" r="4" fill="#fde047" />
+          <circle cx="50" cy="68" r="4.5" fill="#fde047" />
+        </svg>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * TRẠNG THÁI VÁN CHƠI & ĐIỀU PHỐI BẮT CÔN TRÙNG + ĐẾM LẦN LƯỢT
+     * =========================================================================
+     */
+    const FrogGameState = {
+      level: 1,
+      targetCount: 3,      // Số lượng côn trùng mục tiêu của màn hiện tại
+      spawnCount: 4,       // Tổng số côn trùng xuất hiện trong ao (luôn >= targetCount để trẻ bắt đủ)
+      insects: [],         // { id, kindObj, xPct, yPct, caught, catchOrder, el }
+      caughtOrder: [],     // Danh sách id côn trùng theo thứ tự chú ếch bắt được
+      isBusy: false,
+      roundCompleted: false,
+      lastPrompt: ''
+    };
+
+    const POND_SPOTS = [
+      { xPct: 18, yPct: 24 },
+      { xPct: 40, yPct: 19 },
+      { xPct: 62, yPct: 21 },
+      { xPct: 82, yPct: 26 },
+      { xPct: 16, yPct: 50 },
+      { xPct: 84, yPct: 48 },
+      { xPct: 22, yPct: 76 },
+      { xPct: 38, yPct: 82 },
+      { xPct: 62, yPct: 81 },
+      { xPct: 78, yPct: 74 }
+    ];
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function shuffleList(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function ensureHayStart(text) {
+      const cleaned = PondAudio.sanitize(text);
+      if (!cleaned) return '';
+      if (/^hãy\b/i.test(cleaned)) return cleaned;
+      return 'Hãy ' + cleaned.charAt(0).toLowerCase() + cleaned.slice(1);
+    }
+
+    function setPrompt(text, shouldSpeak = true) {
+      const formatted = ensureHayStart(text);
+      FrogGameState.lastPrompt = formatted;
+      const el = document.getElementById('prompt-banner-text');
+      if (el) el.textContent = formatted;
+      if (shouldSpeak) {
+        PondAudio.speak(formatted, { interrupt: true });
+      }
+    }
+
+    function setHelperText(msg) {
+      const el = document.getElementById('helper-status-text');
+      if (el) el.textContent = PondAudio.sanitize(msg);
+    }
+
+    /**
+     * Render khu vực "Khu vực côn trùng đã bắt" kèm số đếm lần lượt 1, 2, 3...
+     */
+    function renderCaughtTray(highlightOrderNum = null) {
+      const tray = document.getElementById('caught-insects-tray');
+      const count = FrogGameState.caughtOrder.length;
+      document.getElementById('caught-total-counter').textContent = String(count);
+      document.getElementById('caught-badge-inline').textContent = String(count);
+
+      if (!tray) return;
+      if (count === 0) {
+        tray.innerHTML = '<span class="text-xs sm:text-sm font-bold text-amber-900/75 text-center">Các con côn trùng chú ếch bắt được sẽ xuất hiện lần lượt tại đây để con đếm!</span>';
+        return;
+      }
+
+      tray.innerHTML = '';
+      FrogGameState.caughtOrder.forEach((insId, idx) => {
+        const seqNum = idx + 1;
+        const ins = FrogGameState.insects.find(item => item.id === insId);
+        if (!ins) return;
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.dataset.orderNum = String(seqNum);
+        card.className = [
+          'relative w-16 h-18 sm:w-18 sm:h-20 rounded-2xl bg-white border-2 border-amber-300 shadow-sm flex flex-col items-center justify-center p-1 transition-transform cursor-pointer',
+          highlightOrderNum === seqNum ? 'counting-item-highlight bg-amber-100 border-amber-500' : 'hover:scale-105'
+        ].join(' ');
+
+        card.innerHTML = `
+          <span class="absolute -top-2 -left-2 w-6 h-6 rounded-full bg-amber-400 text-slate-950 font-black text-xs flex items-center justify-center shadow border border-white">${seqNum}</span>
+          ${renderInsectSVG(ins.kindObj.id, 'w-10 h-10 sm:w-12 sm:h-12')}
+          <span class="text-[10px] font-extrabold text-slate-700 leading-tight mt-0.5">${ins.kindObj.name}</span>
+        `;
+
+        // Khi trẻ chạm vào từng con côn trùng đã bắt trong khay, đọc số thứ tự đó để rèn đếm không bỏ sót
+        card.addEventListener('click', () => {
+          PondAudio.playCountMarimba(seqNum);
+          PondAudio.speak(String(seqNum), { rate: 0.94, pitch: 1.14, interrupt: true });
+          setHelperText(`Đang đếm con thứ ${seqNum} (${VI_NUMBERS[seqNum] || seqNum}).`);
+        });
+
+        tray.appendChild(card);
+      });
+    }
+
+    /**
+     * Render các thẻ số xác định tổng số lượng côn trùng đã bắt
+     */
+    function renderQuantityCards() {
+      const cfg = FROG_LEVELS[FrogGameState.level] || FROG_LEVELS[1];
+      const grid = document.getElementById('quantity-cards-grid');
+      grid.innerHTML = '';
+
+      const caughtCount = FrogGameState.caughtOrder.length;
+      const canChoose = caughtCount > 0 && !FrogGameState.roundCompleted;
+
+      for (let n = cfg.cardMin; n <= cfg.cardMax; n++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.val = String(n);
+        btn.disabled = !canChoose;
+        btn.className = [
+          'btn-pond py-2.5 px-2 rounded-2xl border-2 flex flex-col items-center justify-center shadow-sm',
+          canChoose
+            ? 'bg-sky-50 hover:bg-sky-100 border-sky-300 text-slate-900 cursor-pointer'
+            : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+        ].join(' ');
+        btn.innerHTML = `
+          <span class="text-xl sm:text-2xl font-black leading-none">${n}</span>
+          <span class="text-[11px] font-extrabold opacity-80">${VI_NUMBERS[n] || ''}</span>
+        `;
+
+        btn.addEventListener('click', () => handleConfirmTotalQuantity(n, btn));
+        grid.appendChild(btn);
+      }
+
+      document.getElementById('btn-catch-next').disabled =
+        FrogGameState.isBusy ||
+        FrogGameState.roundCompleted ||
+        FrogGameState.insects.every(i => i.caught);
+
+      document.getElementById('btn-count-in-order').disabled =
+        FrogGameState.isBusy || FrogGameState.caughtOrder.length === 0;
+    }
+
+    /**
+     * Dựng màn chơi mới theo mức độ hiện tại
+     */
+    function startFrogRound(shouldSpeak = true) {
+      PondAudio.stopSpeech();
+      document.getElementById('pond-celebration-stars').innerHTML = '';
+      document.getElementById('next-round-footer').classList.add('hidden');
+
+      const cfg = FROG_LEVELS[FrogGameState.level] || FROG_LEVELS[1];
+      const target = randomInt(cfg.min, cfg.max);
+      const spawnTotal = Math.min(10, Math.max(target + 1, cfg.max));
+
+      FrogGameState.targetCount = target;
+      FrogGameState.spawnCount = spawnTotal;
+      FrogGameState.insects = [];
+      FrogGameState.caughtOrder = [];
+      FrogGameState.isBusy = false;
+      FrogGameState.roundCompleted = false;
+
+      document.getElementById('target-insect-badge').textContent = String(target);
+
+      // Đặt chú ếch về lá sen trung tâm
+      const frogEl = document.getElementById('frog-actor');
+      frogEl.style.left = '50%';
+      frogEl.style.top = '56%';
+
+      const layer = document.getElementById('insects-layer');
+      layer.innerHTML = '';
+
+      const spots = shuffleList(POND_SPOTS).slice(0, spawnTotal);
+
+      spots.forEach((sp, idx) => {
+        const kindObj = INSECT_KINDS[idx % INSECT_KINDS.length];
+        const insBtn = document.createElement('button');
+        insBtn.type = 'button';
+        insBtn.className = 'insect-hover-anim absolute -translate-x-1/2 -translate-y-1/2 p-1.5 rounded-full focus:outline-none cursor-pointer';
+        insBtn.style.left = `${sp.xPct}%`;
+        insBtn.style.top = `${sp.yPct}%`;
+        insBtn.style.animationDelay = `${(idx % 4) * 0.25}s`;
+        insBtn.setAttribute('aria-label', `Bắt ${kindObj.name}`);
+        insBtn.innerHTML = renderInsectSVG(kindObj.id, 'w-14 h-14 sm:w-16 sm:h-16');
+
+        const insObj = {
+          id: idx,
+          kindObj,
+          xPct: sp.xPct,
+          yPct: sp.yPct,
+          caught: false,
+          catchOrder: null,
+          el: insBtn
+        };
+
+        insBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          catchSingleInsect(insObj);
+        });
+
+        layer.appendChild(insBtn);
+        FrogGameState.insects.push(insObj);
+      });
+
+      renderCaughtTray(null);
+      renderQuantityCards();
+
+      setHelperText(`Chạm vào từng con côn trùng trong ao (hoặc bấm "Bắt 1 con") để giúp chú ếch bắt đủ ${target} con nhé!`);
+      setPrompt(`Hãy giúp chú ếch bắt ${target} con côn trùng nhé!`, shouldSpeak);
+    }
+
+    /**
+     * Điều khiển chú ếch nhảy tới bắt từng con côn trùng, chuyển vào khu vực đã bắt và đếm lần lượt
+     */
+    function catchSingleInsect(insObj) {
+      if (FrogGameState.isBusy || FrogGameState.roundCompleted || insObj.caught) return;
+
+      FrogGameState.isBusy = true;
+      renderQuantityCards();
+
+      const frogEl = document.getElementById('frog-actor');
+      frogEl.classList.remove('frog-idle-bounce', 'frog-leaping-anim');
+      void frogEl.offsetWidth;
+      frogEl.classList.add('frog-leaping-anim');
+      frogEl.style.left = `${insObj.xPct}%`;
+      frogEl.style.top = `${insObj.yPct}%`;
+
+      setTimeout(() => {
+        insObj.caught = true;
+        FrogGameState.caughtOrder.push(insObj.id);
+        const stepNumber = FrogGameState.caughtOrder.length;
+        insObj.catchOrder = stepNumber;
+
+        // Ẩn côn trùng trên mặt ao sau khi chú ếch bắt được
+        insObj.el.style.display = 'none';
+
+        // Đưa chú ếch trở về lá sen trung tâm sẵn sàng bắt con tiếp theo
+        frogEl.classList.remove('frog-leaping-anim');
+        frogEl.classList.add('frog-idle-bounce');
+        frogEl.style.left = '50%';
+        frogEl.style.top = '56%';
+
+        renderCaughtTray(stepNumber);
+        FrogGameState.isBusy = false;
+        renderQuantityCards();
+
+        PondAudio.playFrogCatchPop(stepNumber);
+        const word = VI_NUMBERS[stepNumber] || String(stepNumber);
+        PondAudio.speak(`${word}!`, { rate: 0.95, pitch: 1.14, interrupt: true });
+
+        if (stepNumber === FrogGameState.targetCount) {
+          setHelperText(`Đã bắt đủ ${stepNumber} con côn trùng! Hãy bấm "Đếm lần lượt" và chọn thẻ số đúng nhé.`);
+        } else if (stepNumber < FrogGameState.targetCount) {
+          setHelperText(`Đã bắt ${stepNumber} con (${word}). Hãy bắt tiếp cho đủ ${FrogGameState.targetCount} con nhé!`);
+        } else {
+          setHelperText(`Đã bắt ${stepNumber} con côn trùng. Hãy bấm "Đếm lần lượt" để xác định tổng số nhé!`);
+        }
+      }, 320);
+    }
+
+    function catchNextAvailableInsect() {
+      if (FrogGameState.isBusy || FrogGameState.roundCompleted) return;
+      const nextIns = FrogGameState.insects.find(i => !i.caught);
+      if (nextIns) {
+        catchSingleInsect(nextIns);
+      }
+    }
+
+    /**
+     * Đếm lần lượt toàn bộ côn trùng trong "Khu vực côn trùng đã bắt" từ 1 -> N để không bỏ sót
+     */
+    function countAllCaughtInOrder() {
+      if (FrogGameState.isBusy || FrogGameState.caughtOrder.length === 0) return;
+      FrogGameState.isBusy = true;
+      renderQuantityCards();
+
+      const totalCaught = FrogGameState.caughtOrder.length;
+      let idx = 0;
+
+      function stepCount() {
+        if (idx >= totalCaught) {
+          FrogGameState.isBusy = false;
+          renderCaughtTray(null);
+          renderQuantityCards();
+          setHelperText(`Đã đếm xong ${totalCaught} con côn trùng. Hãy chọn thẻ số ${totalCaught} bên dưới nhé!`);
+          PondAudio.speak(`Hãy chọn thẻ số chỉ tổng số côn trùng đã bắt nhé!`, { interrupt: false });
+          return;
+        }
+
+        const orderNum = idx + 1;
+        renderCaughtTray(orderNum);
+        PondAudio.playCountMarimba(orderNum);
+        PondAudio.speak(String(orderNum), { rate: 0.92, pitch: 1.14, interrupt: true });
+
+        idx += 1;
+        setTimeout(stepCount, 760);
+      }
+
+      stepCount();
+    }
+
+    function spawnPondStars() {
+      const layer = document.getElementById('pond-celebration-stars');
+      if (!layer) return;
+      const icons = ['⭐', '🐸', '🌟', '💛', '🎉'];
+      for (let i = 0; i < 16; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'star-celebration absolute text-2xl sm:text-3xl';
+        sp.textContent = icons[i % icons.length];
+        sp.style.left = `${10 + Math.random() * 80}%`;
+        sp.style.top = `${30 + Math.random() * 48}%`;
+        sp.style.animationDelay = `${(i % 4) * 0.09}s`;
+        layer.appendChild(sp);
+        setTimeout(() => sp.remove(), 1650);
+      }
+    }
+
+    /**
+     * Xác nhận tổng số lượng côn trùng trẻ chọn
+     */
+    function handleConfirmTotalQuantity(chosenVal, btnEl) {
+      if (FrogGameState.isBusy || FrogGameState.roundCompleted) return;
+      const caughtCount = FrogGameState.caughtOrder.length;
+      const target = FrogGameState.targetCount;
+
+      if (chosenVal === caughtCount && caughtCount === target) {
+        FrogGameState.roundCompleted = true;
+        renderQuantityCards();
+
+        const rightBtn = document.querySelector(`#quantity-cards-grid button[data-val="${chosenVal}"]`);
+        if (rightBtn) {
+          rightBtn.classList.remove('bg-sky-50', 'border-sky-300', 'text-slate-900', 'bg-slate-50', 'border-slate-200', 'text-slate-400');
+          rightBtn.classList.add('bg-emerald-500', 'border-emerald-200', 'text-white', 'scale-105', 'shadow-lg');
+        }
+
+        document.getElementById('next-round-footer').classList.remove('hidden');
+        spawnPondStars();
+        PondAudio.playSuccessChime();
+
+        setHelperText(`Chính xác! Chú ếch đã bắt đủ ${caughtCount} con côn trùng.`);
+        setPrompt(`Hãy chúc mừng vì đã đếm đúng ${caughtCount} con côn trùng nhé!`, true);
+      } else if (chosenVal === caughtCount && caughtCount !== target) {
+        // Trẻ đếm đúng số con đã bắt nhưng số con bắt chưa bằng mục tiêu màn chơi
+        PondAudio.playGentleEncourage();
+        setHelperText(`Trong khay có ${caughtCount} con, mà mục tiêu màn này là ${target} con. Hãy bấm "Bắt lại" hoặc bắt thêm cho đủ ${target} con nhé!`);
+        setPrompt(`Hãy bắt cho đủ ${target} con côn trùng theo mục tiêu nhé!`, true);
+      } else {
+        PondAudio.playGentleEncourage();
+        btnEl.classList.remove('gentle-retry-shake');
+        void btnEl.offsetWidth;
+        btnEl.classList.add('gentle-retry-shake');
+
+        setHelperText(`Hãy bấm "Đếm lần lượt" để đếm từng con trong khay từ 1 rồi chọn lại thẻ số nhé!`);
+        setPrompt(`Hãy đếm lại cùng nhau xem có mấy con côn trùng nhé!`, true);
+      }
+    }
+
+    function selectLevel(lvl) {
+      if (!FROG_LEVELS[lvl]) return;
+      FrogGameState.level = lvl;
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        const val = Number(btn.getAttribute('data-level'));
+        if (val === lvl) {
+          btn.classList.remove('bg-white', 'text-sky-900', 'hover:bg-sky-50');
+          btn.classList.add('bg-amber-400', 'text-slate-900', 'shadow-sm');
+        } else {
+          btn.classList.remove('bg-amber-400', 'text-slate-900', 'shadow-sm');
+          btn.classList.add('bg-white', 'text-sky-900', 'hover:bg-sky-50');
+        }
+      });
+      startFrogRound(true);
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        btn.addEventListener('click', () => selectLevel(Number(btn.getAttribute('data-level'))));
+      });
+
+      document.getElementById('btn-toggle-audio').addEventListener('click', () => {
+        const next = !PondAudio.isEnabled();
+        PondAudio.setEnabled(next);
+        document.getElementById('audio-icon').textContent = next ? '🔊' : '🔇';
+        if (next) {
+          PondAudio.speak(FrogGameState.lastPrompt, { interrupt: true });
+        }
+      });
+
+      document.getElementById('btn-replay-voice').addEventListener('click', () => {
+        if (!PondAudio.isEnabled()) {
+          PondAudio.setEnabled(true);
+          document.getElementById('audio-icon').textContent = '🔊';
+        }
+        PondAudio.speak(FrogGameState.lastPrompt, { interrupt: true });
+      });
+
+      document.getElementById('btn-new-round').addEventListener('click', () => startFrogRound(true));
+      document.getElementById('btn-continue-next-round').addEventListener('click', () => startFrogRound(true));
+      document.getElementById('btn-catch-next').addEventListener('click', catchNextAvailableInsect);
+      document.getElementById('btn-count-in-order').addEventListener('click', countAllCaughtInOrder);
+      document.getElementById('btn-reset-catch').addEventListener('click', () => startFrogRound(true));
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      startFrogRound(false);
+    });
+  </script>
+</body>
+</html>
