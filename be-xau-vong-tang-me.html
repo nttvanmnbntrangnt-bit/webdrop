@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trò chơi 9: Xâu vòng tặng mẹ</title>
+  <!-- Tải Tailwind CSS qua CDN cho bố cục đáp ứng mượt mà trên máy tính bảng và máy tính -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Phông chữ Nunito & Fredoka hỗ trợ tiếng Việt rõ ràng, thân thiện với trẻ 4-5 tuổi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Thiết lập chung cho bàn thủ công sáng nắng, thân thiện và không gây áp lực */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 12%, rgba(254, 240, 138, 0.75) 0%, transparent 38%),
+        radial-gradient(circle at 88% 15%, rgba(251, 207, 232, 0.65) 0%, transparent 40%),
+        linear-gradient(180deg, #fffbeb 0%, #fef3c7 52%, #fde68a 100%);
+      color: #1e293b;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Mặt bàn gỗ thủ công ấm áp có ánh sáng dịu nhẹ */
+    .craft-table-surface {
+      background:
+        radial-gradient(circle at 50% 15%, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0) 62%),
+        linear-gradient(180deg, #fde68a 0%, #fcd34d 100%);
+      box-shadow:
+        inset 0 2px 0 rgba(255, 255, 255, 0.8),
+        inset 0 -8px 18px rgba(180, 83, 9, 0.14),
+        0 14px 28px -12px rgba(146, 64, 14, 0.25);
+    }
+
+    /* Hạt vòng 3D bóng đẹp với chiều sâu, highlight sáng và bóng đổ mềm */
+    .bead-3d {
+      position: relative;
+      border-radius: 9999px;
+      cursor: grab;
+      touch-action: none;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+      box-shadow:
+        inset -6px -8px 14px rgba(15, 23, 42, 0.34),
+        inset 6px 6px 12px rgba(255, 255, 255, 0.65),
+        0 8px 14px -4px rgba(15, 23, 42, 0.28),
+        0 2px 4px rgba(255, 255, 255, 0.6);
+    }
+
+    .bead-3d:hover {
+      transform: translateY(-4px) scale(1.06);
+      box-shadow:
+        inset -6px -8px 14px rgba(15, 23, 42, 0.32),
+        inset 6px 6px 14px rgba(255, 255, 255, 0.78),
+        0 13px 20px -4px rgba(15, 23, 42, 0.34);
+    }
+
+    .bead-3d:active {
+      cursor: grabbing;
+      transform: scale(0.97);
+    }
+
+    /* Điểm sáng phản chiếu thủy tinh ở góc trên trái của hạt vòng 3D */
+    .bead-3d::before {
+      content: '';
+      position: absolute;
+      top: 14%;
+      left: 18%;
+      width: 34%;
+      height: 22%;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.72);
+      transform: rotate(-26deg);
+      pointer-events: none;
+    }
+
+    /* Lỗ xâu hạt nhỏ ở tâm hạt vòng */
+    .bead-hole {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 22%;
+      height: 22%;
+      border-radius: 9999px;
+      transform: translate(-50%, -50%);
+      background: rgba(30, 41, 59, 0.45);
+      box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.55);
+      pointer-events: none;
+    }
+
+    /* Hạt vòng đang được kéo thả bay trên toàn màn hình */
+    .dragging-bead-ghost {
+      position: fixed;
+      z-index: 90;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.18);
+      filter: drop-shadow(0 16px 22px rgba(15, 23, 42, 0.35));
+    }
+
+    /* Sợi dây xâu vòng uốn cong nhẹ và vùng thả hạt sáng rõ */
+    .cord-dropzone {
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .cord-dropzone.drag-over {
+      background-color: rgba(254, 249, 195, 0.95);
+      border-color: #f59e0b;
+      transform: scale(1.01);
+    }
+
+    /* Nút bấm nổi khối thân thiện với trẻ nhỏ */
+    .btn-craft {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+    }
+
+    .btn-craft:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-2px);
+    }
+
+    .btn-craft:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+    }
+
+    .btn-craft:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Hiệu ứng nhấp nháy nhẹ trên ô gợi ý tiếp theo */
+    @keyframes gentlePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    .animate-gentle-pulse {
+      animation: gentlePulse 1.7s ease-in-out infinite;
+    }
+
+    /* Hiệu ứng hạt lấp lánh chúc mừng nhẹ nhàng */
+    @keyframes sparkleFloat {
+      0% { transform: translateY(0) scale(0.6) rotate(0deg); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-75px) scale(1.25) rotate(25deg); opacity: 0; }
+    }
+
+    .sparkle-item {
+      animation: sparkleFloat 1.6s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2.5 sm:p-4 md:p-5">
+
+  <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG: TIÊU ĐỀ, MỨC ĐỘ, ÂM THANH & NGHE LẠI -->
+  <header class="w-full max-w-6xl mx-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-md border-2 border-amber-200 px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-400 via-pink-500 to-amber-400 flex items-center justify-center text-2xl shadow-sm border-2 border-white">
+        📿
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold text-amber-950 leading-tight">
+          Trò chơi 9: Xâu vòng tặng mẹ
+        </h1>
+        <p class="text-xs sm:text-sm font-bold text-rose-700">
+          Đếm theo trình tự • Không đếm thiếu • Tạo nhóm theo yêu cầu
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Chọn mức độ bất kỳ lúc nào -->
+      <div id="level-selector" class="flex items-center gap-1 bg-amber-100/90 p-1 rounded-2xl border border-amber-200" role="group" aria-label="Chọn mức độ">
+        <button type="button" data-level="1" class="level-btn btn-craft px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-900 shadow-sm">
+          Mức 1 <span class="hidden md:inline">(1–3)</span>
+        </button>
+        <button type="button" data-level="2" class="level-btn btn-craft px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-900 hover:bg-amber-50">
+          Mức 2 <span class="hidden md:inline">(1–5)</span>
+        </button>
+        <button type="button" data-level="3" class="level-btn btn-craft px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-900 hover:bg-amber-50">
+          Mức 3 <span class="hidden md:inline">(1–7)</span>
+        </button>
+        <button type="button" data-level="4" class="level-btn btn-craft px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-900 hover:bg-amber-50">
+          Mức 4 <span class="hidden md:inline">(1–10)</span>
+        </button>
+      </div>
+
+      <!-- Nút bật/tắt âm thanh -->
+      <button id="btn-toggle-mute" type="button" class="btn-craft px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs sm:text-sm border border-amber-300 flex items-center gap-1.5" aria-label="Bật hoặc tắt âm thanh">
+        <span id="mute-icon" class="text-base sm:text-lg">🔊</span>
+        <span id="mute-label" class="hidden sm:inline">Bật tiếng</span>
+      </button>
+
+      <!-- Nút nghe lại câu hướng dẫn -->
+      <button id="btn-replay" type="button" class="btn-craft px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-xs sm:text-base shadow-md flex items-center gap-1.5">
+        <span class="text-lg">👂</span>
+        <span>Nghe lại</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- KHU VỰC CHÍNH: NHIỆM VỤ, BÀN THỦ CÔNG XÂU VÒNG 3D VÀ KHAY HẠT VÒNG -->
+  <main class="w-full max-w-6xl mx-auto my-2.5 sm:my-3.5 flex-1 flex flex-col gap-3">
+
+    <!-- THẺ NHIỆM VỤ & HƯỚNG DẪN "HÃY..." -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-rose-200 px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col lg:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5 text-center lg:text-left">
+        <div class="shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-rose-400 to-pink-500 border-4 border-white shadow-md flex flex-col items-center justify-center text-white">
+          <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wide opacity-90">Cần</span>
+          <span id="target-number-display" class="text-2xl sm:text-3xl font-black leading-none">4</span>
+        </div>
+        <div>
+          <p id="task-prompt-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-900 leading-snug">
+            Hãy chọn hạt vòng yêu thích và kéo thả vào sợi dây để đủ 4 hạt tặng mẹ nhé.
+          </p>
+          <p id="feedback-banner-text" class="text-xs sm:text-sm md:text-base font-bold text-amber-800 mt-0.5">
+            Kéo thả từng hạt vòng vào dây (hoặc chạm vào hạt để xâu nhanh) và đếm cùng nhau nào!
+          </p>
+        </div>
+      </div>
+
+      <!-- Huy hiệu số đếm hiện tại trên sợi dây -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl px-4 py-2 text-center min-w-[116px]">
+          <div class="text-[11px] sm:text-xs font-extrabold text-amber-800">Đã xâu trên dây</div>
+          <div id="current-count-badge" class="text-2xl sm:text-3xl font-black text-rose-600 leading-tight">0</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BÀN THỦ CÔNG 3D: HỘP QUÀ TẶNG MẸ + SỢI DÂY VÒNG & CÁC Ô ĐẾM THỨ TỰ -->
+    <section id="craft-board" class="craft-table-surface relative rounded-3xl border-2 border-amber-300/90 p-3.5 sm:p-5 md:p-6 flex flex-col gap-4">
+      <!-- Lớp hiệu ứng lấp lánh khi hoàn thành vòng -->
+      <div id="sparkle-layer" class="pointer-events-none absolute inset-0 overflow-hidden rounded-3xl z-20"></div>
+
+      <!-- Hàng trên của bàn thủ công: Hộp quà tặng mẹ ấm áp & Dải số đếm 1..N -->
+      <div class="flex flex-wrap items-center justify-between gap-3 z-10">
+        <div class="inline-flex items-center gap-2.5 bg-white/90 backdrop-blur-sm px-3.5 py-2 rounded-2xl shadow-sm border border-rose-200">
+          <span class="text-2xl">🎁</span>
+          <div>
+            <div class="text-xs font-extrabold text-rose-600 uppercase tracking-wide">Món quà yêu thương</div>
+            <div class="text-sm sm:text-base font-black text-slate-800">Vòng tay xinh tặng mẹ</div>
+          </div>
+        </div>
+
+        <!-- Dải thứ tự đếm 1, 2, 3... giúp trẻ không bỏ sót hoặc nhảy số -->
+        <div id="sequence-tracker" class="flex flex-wrap items-center gap-1.5 bg-white/85 px-3 py-2 rounded-2xl border border-amber-300 shadow-sm">
+          <!-- Các ô số 1..targetCount được render động -->
+        </div>
+      </div>
+
+      <!-- VÙNG SỢI DÂY XÂU VÒNG (HỖ TRỢ KÉO THẢ & CHẠM) -->
+      <div id="cord-dropzone" class="cord-dropzone relative min-h-[152px] sm:min-h-[172px] rounded-3xl bg-white/75 border-4 border-dashed border-amber-400 px-4 py-5 flex flex-col justify-center items-center overflow-hidden">
+        <!-- Nút khóa móc ở đầu và đuôi sợi dây -->
+        <div class="w-full max-w-4xl relative flex items-center justify-center min-h-[96px]">
+          <!-- Sợi dây lụa hồng/vàng uốn cong nhẹ -->
+          <svg class="w-full h-24 pointer-events-none" viewBox="0 0 800 110" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="cordGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#f43f5e" />
+                <stop offset="50%" stop-color="#ec4899" />
+                <stop offset="100%" stop-color="#f59e0b" />
+              </linearGradient>
+            </defs>
+            <path d="M 28 56 Q 400 84 772 56" fill="none" stroke="rgba(15,23,42,0.12)" stroke-width="10" stroke-linecap="round" transform="translate(0, 5)" />
+            <path d="M 28 56 Q 400 84 772 56" fill="none" stroke="url(#cordGrad)" stroke-width="8" stroke-linecap="round" />
+            <!-- Khóa tròn hai đầu sợi dây -->
+            <circle cx="28" cy="56" r="11" fill="#fbbf24" stroke="#ffffff" stroke-width="3" />
+            <circle cx="772" cy="56" r="11" fill="#fbbf24" stroke="#ffffff" stroke-width="3" />
+          </svg>
+
+          <!-- Các hạt vòng 3D đã được xâu lần lượt lên dây -->
+          <div id="threaded-beads-container" class="absolute inset-0 flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-8 z-10">
+            <!-- Hạt đã xâu hiển thị tại đây; chạm vào hạt bất kỳ trên dây để tháo bớt nếu muốn -->
+          </div>
+        </div>
+
+        <p id="cord-hint-text" class="text-xs sm:text-sm font-extrabold text-amber-900/80 mt-1 text-center z-10">
+          Kéo hạt vòng vào đây hoặc chạm vào hạt ở khay bên dưới để xâu từng hạt (chạm hạt trên dây để tháo bớt).
+        </p>
+      </div>
+
+      <!-- CÁC NÚT HÀNH ĐỘNG CHÍNH: LÀM LẠI, KIỂM TRA, TIẾP TỤC -->
+      <div class="flex flex-wrap items-center justify-center gap-3 z-10">
+        <button id="btn-reset-string" type="button" class="btn-craft px-5 py-3 sm:py-3.5 rounded-2xl bg-white hover:bg-rose-50 text-rose-700 font-black text-base sm:text-lg border-2 border-rose-300 shadow-sm flex items-center gap-2">
+          <span class="text-xl">🧹</span>
+          <span>Làm lại</span>
+        </button>
+
+        <button id="btn-check-group" type="button" class="btn-craft px-7 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-lg sm:text-xl shadow-lg border-b-4 border-emerald-800 flex items-center gap-2">
+          <span class="text-2xl">✨</span>
+          <span>Kiểm tra</span>
+        </button>
+
+        <button id="btn-next-round" type="button" class="btn-craft hidden px-7 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 font-black text-lg sm:text-xl shadow-lg border-b-4 border-orange-700 flex items-center gap-2">
+          <span>Tiếp tục</span>
+          <span class="text-2xl">➡️</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- KHAY HẠT VÒNG 3D NHIỀU MÀU SẮC YÊU THÍCH -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-amber-200 p-3.5 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-xl sm:text-2xl">🎨</span>
+          <h2 class="text-base sm:text-xl font-black text-slate-800">
+            Khay hạt vòng yêu thích
+          </h2>
+        </div>
+        <span class="text-xs sm:text-sm font-bold text-slate-500">
+          Kéo thả từng hạt lên dây hoặc chạm để xâu ngay
+        </span>
+      </div>
+
+      <div id="bead-tray" class="grid grid-cols-4 sm:grid-cols-8 gap-3 sm:gap-4 justify-items-center py-2">
+        <!-- 8 màu hạt vòng 3D bóng đẹp được tạo qua JavaScript -->
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * BẢNG MÀU HẠT VÒNG 3D YÊU THÍCH (8 MÀU TƯƠI SÁNG, CÓ ĐỘ SÂU & ÁNH SÁNG)
+     * =========================================================================
+     */
+    const BEAD_COLORS = [
+      { id: 'red',    name: 'đỏ',       grad: 'radial-gradient(circle at 30% 28%, #fca5a5, #ef4444 55%, #991b1b 100%)' },
+      { id: 'yellow', name: 'vàng',     grad: 'radial-gradient(circle at 30% 28%, #fef08a, #facc15 55%, #a16207 100%)' },
+      { id: 'blue',   name: 'xanh dương',grad: 'radial-gradient(circle at 30% 28%, #93c5fd, #3b82f6 55%, #1e3a8a 100%)' },
+      { id: 'green',  name: 'xanh lá',  grad: 'radial-gradient(circle at 30% 28%, #86efac, #22c55e 55%, #166534 100%)' },
+      { id: 'purple', name: 'tím',      grad: 'radial-gradient(circle at 30% 28%, #d8b4fe, #a855f7 55%, #581c87 100%)' },
+      { id: 'orange', name: 'cam',      grad: 'radial-gradient(circle at 30% 28%, #fdba74, #f97316 55%, #9a3412 100%)' },
+      { id: 'pink',   name: 'hồng',     grad: 'radial-gradient(circle at 30% 28%, #f9a8d4, #ec4899 55%, #9d174d 100%)' },
+      { id: 'teal',   name: 'xanh ngọc',grad: 'radial-gradient(circle at 30% 28%, #5eead4, #14b8a6 55%, #115e59 100%)' }
+    ];
+
+    const VI_NUMBER_WORDS = {
+      1: 'Một',
+      2: 'Hai',
+      3: 'Ba',
+      4: 'Bốn',
+      5: 'Năm',
+      6: 'Sáu',
+      7: 'Bảy',
+      8: 'Tám',
+      9: 'Chín',
+      10: 'Mười'
+    };
+
+    const LEVEL_RANGES = {
+      1: { min: 1, max: 3 },
+      2: { min: 1, max: 5 },
+      3: { min: 1, max: 7 },
+      4: { min: 1, max: 10 }
+    };
+
+    /**
+     * =========================================================================
+     * BỘ ÂM THANH & GIỌNG NÓI TIẾNG VIỆT (vi-VN + FALLBACK TTS + WEB AUDIO)
+     * - Tuyệt đối không chứa từ "Bé" trong mọi chuỗi âm thanh/văn bản
+     * - Tự động dùng giọng 'vi-VN' nếu trình duyệt hỗ trợ, dự phòng Google TTS
+     *   và tiếng chuông nhẹ nhàng từ Web Audio API
+     * =========================================================================
+     */
+    const VoiceAndAudio = (() => {
+      let muted = false;
+      let audioCtx = null;
+      let activeFallbackAudio = null;
+      let viVoice = null;
+
+      function sanitizeVietnamese(str) {
+        return String(str || '').replace(/\bbé\b/gi, 'con').trim();
+      }
+
+      function getAudioContext() {
+        if (muted) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function detectVietnameseVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const list = window.speechSynthesis.getVoices() || [];
+        if (!list.length) return null;
+        return (
+          list.find(v => v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+          list.find(v => v.lang && v.lang.toLowerCase().startsWith('vi')) ||
+          null
+        );
+      }
+
+      if ('speechSynthesis' in window) {
+        viVoice = detectVietnameseVoice();
+        window.speechSynthesis.onvoiceschanged = () => {
+          viVoice = detectVietnameseVoice();
+        };
+      }
+
+      function stopSpeech() {
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (e) {}
+        if (activeFallbackAudio) {
+          try {
+            activeFallbackAudio.pause();
+            activeFallbackAudio.currentTime = 0;
+          } catch (e) {}
+          activeFallbackAudio = null;
+        }
+      }
+
+      function playChime(freq, duration = 0.16, type = 'sine', volume = 0.14, delay = 0) {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        const startAt = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, startAt);
+        gain.gain.setValueAtTime(0.0001, startAt);
+        gain.gain.exponentialRampToValueAtTime(volume, startAt + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(startAt);
+        osc.stop(startAt + duration + 0.02);
+      }
+
+      function playThreadChime(stepIndex) {
+        const notes = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5];
+        const note = notes[(stepIndex - 1) % notes.length] || 587.33;
+        playChime(note, 0.16, 'sine', 0.15, 0);
+        playChime(note * 1.5, 0.12, 'triangle', 0.07, 0.05);
+      }
+
+      function playRemoveChime() {
+        playChime(440, 0.12, 'triangle', 0.1, 0);
+        playChime(349.23, 0.14, 'triangle', 0.1, 0.07);
+      }
+
+      function playGentlePromptChime() {
+        playChime(440, 0.16, 'triangle', 0.11, 0);
+        playChime(392, 0.2, 'triangle', 0.11, 0.14);
+      }
+
+      function playCelebrationChime() {
+        const melody = [523.25, 659.25, 783.99, 1046.5];
+        melody.forEach((n, idx) => {
+          playChime(n, 0.22, 'triangle', 0.16, idx * 0.11);
+        });
+      }
+
+      function fallbackOnlineTTS(cleanText) {
+        if (muted) return;
+        try {
+          const query = encodeURIComponent(cleanText);
+          const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${query}`;
+          const audio = new Audio(url);
+          activeFallbackAudio = audio;
+          audio.onended = () => {
+            if (activeFallbackAudio === audio) activeFallbackAudio = null;
+          };
+          audio.onerror = () => {
+            if (activeFallbackAudio === audio) activeFallbackAudio = null;
+            playChime(587.33, 0.14, 'sine', 0.08);
+          };
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => {
+              playChime(587.33, 0.14, 'sine', 0.08);
+            });
+          }
+        } catch (err) {
+          playChime(587.33, 0.14, 'sine', 0.08);
+        }
+      }
+
+      function speak(text, opts = {}) {
+        if (muted) return;
+        const cleanText = sanitizeVietnamese(text);
+        if (!cleanText) return;
+
+        const { rate = 0.94, pitch = 1.08, interrupt = true } = opts;
+        if (interrupt) stopSpeech();
+
+        viVoice = viVoice || detectVietnameseVoice();
+
+        if ('speechSynthesis' in window && viVoice) {
+          try {
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+            utterance.voice = viVoice;
+            utterance.lang = 'vi-VN';
+            utterance.rate = rate;
+            utterance.pitch = pitch;
+            let fellBack = false;
+            utterance.onerror = () => {
+              if (!fellBack) {
+                fellBack = true;
+                fallbackOnlineTTS(cleanText);
+              }
+            };
+            window.speechSynthesis.speak(utterance);
+            return;
+          } catch (e) {
+            fallbackOnlineTTS(cleanText);
+            return;
+          }
+        }
+
+        fallbackOnlineTTS(cleanText);
+      }
+
+      function setMuted(val) {
+        muted = Boolean(val);
+        if (muted) stopSpeech();
+      }
+
+      function isMuted() {
+        return muted;
+      }
+
+      return {
+        sanitizeVietnamese,
+        speak,
+        stopSpeech,
+        playThreadChime,
+        playRemoveChime,
+        playGentlePromptChime,
+        playCelebrationChime,
+        setMuted,
+        isMuted
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * TRẠNG THÁI TRÒ CHƠI & ĐIỀU PHỐI TƯƠNG TÁC KÉO THẢ + CHẠM
+     * =========================================================================
+     */
+    const GameState = {
+      level: 1,
+      targetCount: 4,
+      threadedBeads: [], // Mảng các hạt đã xâu trên dây: { uid, colorId, name, grad }
+      roundCompleted: false,
+      lastSpokenPrompt: ''
+    };
+
+    let activeDrag = null; // Lưu trạng thái kéo thả hạt vòng đang diễn ra
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function ensureStartsWithHay(sentence) {
+      const cleaned = VoiceAndAudio.sanitizeVietnamese(sentence);
+      if (!cleaned) return '';
+      if (/^hãy\b/i.test(cleaned)) return cleaned;
+      return 'Hãy ' + cleaned.charAt(0).toLowerCase() + cleaned.slice(1);
+    }
+
+    function setTaskPrompt(text, shouldSpeak = true) {
+      const formatted = ensureStartsWithHay(text);
+      GameState.lastSpokenPrompt = formatted;
+      const el = document.getElementById('task-prompt-text');
+      if (el) el.textContent = formatted;
+      if (shouldSpeak) {
+        VoiceAndAudio.speak(formatted, { interrupt: true });
+      }
+    }
+
+    function setFeedbackMessage(msg) {
+      const el = document.getElementById('feedback-banner-text');
+      if (el) el.textContent = VoiceAndAudio.sanitizeVietnamese(msg);
+    }
+
+    /**
+     * Render khay 8 hạt vòng 3D bóng đẹp để trẻ chọn kéo thả hoặc chạm xâu
+     */
+    function renderBeadTray() {
+      const tray = document.getElementById('bead-tray');
+      if (!tray) return;
+      tray.innerHTML = '';
+
+      BEAD_COLORS.forEach((color) => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'flex flex-col items-center gap-1.5';
+
+        const bead = document.createElement('button');
+        bead.type = 'button';
+        bead.className = 'bead-3d w-14 h-14 sm:w-16 sm:h-16 flex items-center justify-center focus:outline-none focus:ring-4 focus:ring-amber-300';
+        bead.style.background = color.grad;
+        bead.setAttribute('aria-label', `Hạt vòng màu ${color.name}`);
+
+        const hole = document.createElement('span');
+        hole.className = 'bead-hole';
+        bead.appendChild(hole);
+
+        // Hỗ trợ kéo thả mượt mà trên chuột lẫn cảm ứng
+        bead.addEventListener('pointerdown', (e) => {
+          if (GameState.roundCompleted) return;
+          if (GameState.threadedBeads.length >= 10) return;
+          e.preventDefault();
+
+          const ghost = document.createElement('div');
+          ghost.className = 'bead-3d dragging-bead-ghost w-16 h-16 sm:w-20 sm:h-20';
+          ghost.style.background = color.grad;
+          ghost.style.left = `${e.clientX}px`;
+          ghost.style.top = `${e.clientY}px`;
+          const ghostHole = document.createElement('span');
+          ghostHole.className = 'bead-hole';
+          ghost.appendChild(ghostHole);
+          document.body.appendChild(ghost);
+
+          activeDrag = {
+            color,
+            startX: e.clientX,
+            startY: e.clientY,
+            moved: false,
+            ghostEl: ghost
+          };
+        });
+
+        const label = document.createElement('span');
+        label.className = 'text-[11px] sm:text-xs font-extrabold text-slate-700 capitalize';
+        label.textContent = color.name;
+
+        wrapper.appendChild(bead);
+        wrapper.appendChild(label);
+        tray.appendChild(wrapper);
+      });
+    }
+
+    /**
+     * Render dải số đếm 1..targetCount và các hạt vòng đã xâu trên dây
+     */
+    function renderStringAndSequence() {
+      const count = GameState.threadedBeads.length;
+      document.getElementById('target-number-display').textContent = String(GameState.targetCount);
+      document.getElementById('current-count-badge').textContent = String(count);
+
+      // Dải số thứ tự 1, 2, 3... theo yêu cầu của màn chơi
+      const tracker = document.getElementById('sequence-tracker');
+      tracker.innerHTML = '';
+      for (let i = 1; i <= GameState.targetCount; i++) {
+        const isCounted = i <= count;
+        const isNext = i === count + 1 && !GameState.roundCompleted;
+        const pill = document.createElement('span');
+        pill.className = [
+          'w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-xs sm:text-sm font-black border-2 transition-all',
+          isCounted
+            ? 'bg-emerald-500 text-white border-emerald-200 shadow-sm scale-105'
+            : isNext
+              ? 'bg-amber-200 text-amber-950 border-amber-400 animate-gentle-pulse'
+              : 'bg-white text-slate-400 border-slate-200'
+        ].join(' ');
+        pill.textContent = String(i);
+        tracker.appendChild(pill);
+      }
+
+      // Hiển thị các hạt vòng 3D đã xâu trên dây kèm số thứ tự đếm rõ ràng
+      const container = document.getElementById('threaded-beads-container');
+      container.innerHTML = '';
+
+      GameState.threadedBeads.forEach((item, idx) => {
+        const orderNum = idx + 1;
+        const slotItem = document.createElement('div');
+        slotItem.className = 'flex flex-col items-center gap-1';
+
+        const beadBtn = document.createElement('button');
+        beadBtn.type = 'button';
+        beadBtn.className = 'bead-3d w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center relative focus:outline-none';
+        beadBtn.style.background = item.grad;
+        beadBtn.title = `Hạt số ${orderNum} màu ${item.name} - chạm để tháo bớt`;
+        beadBtn.setAttribute('aria-label', `Hạt thứ ${orderNum} màu ${item.name}, chạm để tháo`);
+
+        const hole = document.createElement('span');
+        hole.className = 'bead-hole';
+        beadBtn.appendChild(hole);
+
+        // Chạm vào hạt trên dây để tháo bớt nếu trẻ muốn sửa lại
+        beadBtn.addEventListener('click', () => {
+          if (GameState.roundCompleted) return;
+          removeBeadAt(idx);
+        });
+
+        const numTag = document.createElement('span');
+        numTag.className = 'px-2 py-0.5 rounded-full bg-amber-900 text-amber-100 font-black text-xs shadow-sm';
+        numTag.textContent = String(orderNum);
+
+        slotItem.appendChild(beadBtn);
+        slotItem.appendChild(numTag);
+        container.appendChild(slotItem);
+      });
+
+      const hintEl = document.getElementById('cord-hint-text');
+      if (hintEl) {
+        if (count === 0) {
+          hintEl.textContent = 'Kéo hạt vòng vào đây hoặc chạm vào hạt ở khay bên dưới để xâu từng hạt nhé.';
+        } else {
+          hintEl.textContent = `Đã đếm tới ${count} hạt (${VI_NUMBER_WORDS[count] || count}). Chạm vào hạt trên dây nếu con muốn tháo bớt.`;
+        }
+      }
+
+      // Cập nhật trạng thái nút Kiểm tra & Tiếp tục
+      const btnCheck = document.getElementById('btn-check-group');
+      const btnNext = document.getElementById('btn-next-round');
+      const btnReset = document.getElementById('btn-reset-string');
+
+      if (GameState.roundCompleted) {
+        btnCheck.classList.add('hidden');
+        btnNext.classList.remove('hidden');
+        btnReset.disabled = true;
+      } else {
+        btnCheck.classList.remove('hidden');
+        btnNext.classList.add('hidden');
+        btnReset.disabled = count === 0;
+        btnCheck.disabled = count === 0;
+      }
+    }
+
+    /**
+     * Xâu thêm một hạt vòng vào dây và đọc số đếm tuần tự ("Một", "Hai", "Ba"...)
+     */
+    function threadBead(colorObj) {
+      if (GameState.roundCompleted) return;
+      if (GameState.threadedBeads.length >= 10) {
+        setFeedbackMessage('Sợi dây đã có tối đa 10 hạt rồi, hãy bấm Kiểm tra hoặc Làm lại nhé.');
+        return;
+      }
+
+      GameState.threadedBeads.push({
+        uid: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        colorId: colorObj.id,
+        name: colorObj.name,
+        grad: colorObj.grad
+      });
+
+      const step = GameState.threadedBeads.length;
+      const word = VI_NUMBER_WORDS[step] || String(step);
+
+      renderStringAndSequence();
+      VoiceAndAudio.playThreadChime(step);
+      VoiceAndAudio.speak(`${word}!`, { rate: 0.95, pitch: 1.14, interrupt: true });
+
+      if (step === GameState.targetCount) {
+        setFeedbackMessage(`Đã đủ ${step} hạt rồi! Con hãy đếm lại một lượt rồi bấm "Kiểm tra" nhé.`);
+      } else if (step < GameState.targetCount) {
+        setFeedbackMessage(`Đã xâu ${step} hạt (${word}). Hãy xâu tiếp cho đủ ${GameState.targetCount} hạt nhé.`);
+      } else {
+        setFeedbackMessage(`Đang có ${step} hạt trên dây (nhiều hơn ${GameState.targetCount} hạt). Con có thể chạm hạt trên dây để bớt hoặc bấm Kiểm tra.`);
+      }
+    }
+
+    function removeBeadAt(index) {
+      if (index < 0 || index >= GameState.threadedBeads.length) return;
+      GameState.threadedBeads.splice(index, 1);
+      renderStringAndSequence();
+      VoiceAndAudio.playRemoveChime();
+      const left = GameState.threadedBeads.length;
+      if (left === 0) {
+        setFeedbackMessage('Đã tháo hết hạt trên dây. Hãy chọn hạt và xâu lại từ đầu nhé.');
+      } else {
+        setFeedbackMessage(`Còn ${left} hạt trên dây. Hãy đếm lại và xâu tiếp nhé.`);
+      }
+    }
+
+    function resetString() {
+      if (GameState.roundCompleted) return;
+      GameState.threadedBeads = [];
+      renderStringAndSequence();
+      VoiceAndAudio.playRemoveChime();
+      setFeedbackMessage('Sợi dây đã sạch sẽ! Hãy bắt đầu đếm từ một khi xâu hạt đầu tiên nhé.');
+      setTaskPrompt(`Hãy chọn hạt vòng yêu thích và kéo thả vào sợi dây để đủ ${GameState.targetCount} hạt tặng mẹ nhé.`, true);
+    }
+
+    function spawnCelebrationSparkles() {
+      const layer = document.getElementById('sparkle-layer');
+      if (!layer) return;
+      const icons = ['✨', '💖', '🌸', '⭐', '🎀'];
+      for (let i = 0; i < 18; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'sparkle-item absolute text-xl sm:text-2xl';
+        sp.textContent = icons[i % icons.length];
+        sp.style.left = `${8 + Math.random() * 84}%`;
+        sp.style.top = `${35 + Math.random() * 45}%`;
+        sp.style.animationDelay = `${(i % 5) * 0.08}s`;
+        layer.appendChild(sp);
+        setTimeout(() => sp.remove(), 1800);
+      }
+    }
+
+    /**
+     * Kiểm tra số lượng hạt vòng con đã xâu so với yêu cầu của màn chơi
+     */
+    function checkThreadedGroup() {
+      if (GameState.roundCompleted) return;
+      const actual = GameState.threadedBeads.length;
+      const target = GameState.targetCount;
+
+      if (actual === target) {
+        GameState.roundCompleted = true;
+        renderStringAndSequence();
+        spawnCelebrationSparkles();
+        VoiceAndAudio.playCelebrationChime();
+
+        const sequenceReadout = Array.from({ length: actual }, (_, idx) => VI_NUMBER_WORDS[idx + 1] || (idx + 1)).join(', ');
+        setFeedbackMessage(`Đúng rồi! Đếm cùng nhau: ${sequenceReadout}. Vòng tay có đủ ${target} hạt tặng mẹ!`);
+        setTaskPrompt(`Hãy cùng vui vì con đã xâu đủ ${target} hạt vòng tặng mẹ nhé!`, true);
+      } else if (actual < target) {
+        const diff = target - actual;
+        VoiceAndAudio.playGentlePromptChime();
+        setFeedbackMessage(`Mới có ${actual} hạt thôi, hãy xâu thêm ${diff} hạt nữa cho đủ ${target} hạt nhé.`);
+        setTaskPrompt(`Hãy đếm lại từng hạt từ một và xâu thêm cho đủ ${target} hạt nhé.`, true);
+      } else {
+        const diff = actual - target;
+        VoiceAndAudio.playGentlePromptChime();
+        setFeedbackMessage(`Có ${actual} hạt rồi, hãy chạm vào hạt trên dây để bớt ${diff} hạt cho còn ${target} hạt nhé.`);
+        setTaskPrompt(`Hãy bớt ${diff} hạt để sợi dây còn đúng ${target} hạt tặng mẹ nhé.`, true);
+      }
+    }
+
+    /**
+     * Bắt đầu vòng chơi mới theo mức độ hiện tại
+     */
+    function startNewRound(shouldSpeak = true) {
+      const range = LEVEL_RANGES[GameState.level] || LEVEL_RANGES[1];
+      GameState.targetCount = randomInt(range.min, range.max);
+      GameState.threadedBeads = [];
+      GameState.roundCompleted = false;
+
+      renderStringAndSequence();
+      setFeedbackMessage('Kéo thả từng hạt vòng vào dây (hoặc chạm vào hạt để xâu nhanh) và đếm cùng nhau nào!');
+      setTaskPrompt(
+        `Hãy chọn hạt vòng yêu thích và kéo thả vào sợi dây để đủ ${GameState.targetCount} hạt tặng mẹ nhé.`,
+        shouldSpeak
+      );
+    }
+
+    function selectLevel(levelNum) {
+      if (!LEVEL_RANGES[levelNum]) return;
+      GameState.level = levelNum;
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        const bLevel = Number(btn.getAttribute('data-level'));
+        if (bLevel === levelNum) {
+          btn.classList.remove('bg-white', 'text-amber-900', 'hover:bg-amber-50');
+          btn.classList.add('bg-amber-400', 'text-slate-900', 'shadow-sm');
+        } else {
+          btn.classList.remove('bg-amber-400', 'text-slate-900', 'shadow-sm');
+          btn.classList.add('bg-white', 'text-amber-900', 'hover:bg-amber-50');
+        }
+      });
+      startNewRound(true);
+    }
+
+    /**
+     * Lắng nghe chuyển động kéo thả toàn cục để hỗ trợ mượt cả chuột và màn hình cảm ứng
+     */
+    function bindDragAndDrop() {
+      const dropzone = document.getElementById('cord-dropzone');
+
+      window.addEventListener('pointermove', (e) => {
+        if (!activeDrag) return;
+        const dist = Math.hypot(e.clientX - activeDrag.startX, e.clientY - activeDrag.startY);
+        if (dist > 6) activeDrag.moved = true;
+
+        activeDrag.ghostEl.style.left = `${e.clientX}px`;
+        activeDrag.ghostEl.style.top = `${e.clientY}px`;
+
+        const rect = dropzone.getBoundingClientRect();
+        const overCord =
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom;
+        dropzone.classList.toggle('drag-over', overCord && activeDrag.moved);
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!activeDrag) return;
+        const dragInfo = activeDrag;
+        activeDrag = null;
+        if (dragInfo.ghostEl && dragInfo.ghostEl.parentNode) {
+          dragInfo.ghostEl.parentNode.removeChild(dragInfo.ghostEl);
+        }
+        dropzone.classList.remove('drag-over');
+
+        const rect = dropzone.getBoundingClientRect();
+        const droppedOnCord =
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom;
+
+        // Xâu hạt khi kéo thả trúng vùng dây hoặc khi trẻ chạm/nhấp nhanh vào hạt ở khay
+        if (droppedOnCord || !dragInfo.moved) {
+          threadBead(dragInfo.color);
+        }
+      });
+    }
+
+    function bindControls() {
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectLevel(Number(btn.getAttribute('data-level')));
+        });
+      });
+
+      document.getElementById('btn-toggle-mute').addEventListener('click', () => {
+        const nextMuted = !VoiceAndAudio.isMuted();
+        VoiceAndAudio.setMuted(nextMuted);
+        const iconEl = document.getElementById('mute-icon');
+        const labelEl = document.getElementById('mute-label');
+        if (nextMuted) {
+          iconEl.textContent = '🔇';
+          labelEl.textContent = 'Đang tắt';
+        } else {
+          iconEl.textContent = '🔊';
+          labelEl.textContent = 'Bật tiếng';
+          VoiceAndAudio.speak(GameState.lastSpokenPrompt, { interrupt: true });
+        }
+      });
+
+      document.getElementById('btn-replay').addEventListener('click', () => {
+        if (VoiceAndAudio.isMuted()) {
+          VoiceAndAudio.setMuted(false);
+          document.getElementById('mute-icon').textContent = '🔊';
+          document.getElementById('mute-label').textContent = 'Bật tiếng';
+        }
+        VoiceAndAudio.speak(GameState.lastSpokenPrompt, { interrupt: true });
+      });
+
+      document.getElementById('btn-reset-string').addEventListener('click', resetString);
+      document.getElementById('btn-check-group').addEventListener('click', checkThreadedGroup);
+      document.getElementById('btn-next-round').addEventListener('click', () => startNewRound(true));
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderBeadTray();
+      bindDragAndDrop();
+      bindControls();
+      startNewRound(false);
+    });
+  </script>
+</body>
+</html>
