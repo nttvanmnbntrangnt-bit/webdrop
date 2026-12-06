@@ -1,0 +1,872 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bữa Tiệc Sinh Nhật - Trang Trí & Đếm Số Lượng (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fff1f2 0%, #fae8ff 42%, #fef9c3 80%, #fde68a 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #fffafb);
+            box-shadow: 0 12px 26px -6px rgba(157, 23, 77, 0.16),
+                        0 4px 10px -2px rgba(157, 23, 77, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Khung phòng tiệc sinh nhật 3D */
+        .party-room-3d {
+            background: linear-gradient(180deg, #fce7f3 0%, #fae8ff 48%, #fef3c7 52%, #f59e0b 88%, #b45309 100%);
+            box-shadow: 0 22px 44px rgba(131, 24, 67, 0.24),
+                        inset 0 4px 14px rgba(255, 255, 255, 0.9),
+                        inset 0 -10px 22px rgba(120, 53, 15, 0.45);
+            border: 4px solid #f472b6;
+        }
+
+        /* Ngọn lửa nến lung linh */
+        @keyframes candleFlicker {
+            0%, 100% { transform: scale(1) rotate(-3deg); opacity: 0.95; }
+            50% { transform: scale(1.15) rotate(4deg); opacity: 1; }
+        }
+        .candle-flame {
+            transform-origin: bottom center;
+            animation: candleFlicker 0.9s ease-in-out infinite;
+        }
+
+        /* Bóng bay bồng bềnh */
+        @keyframes balloonSway {
+            0%, 100% { transform: translateY(0px) rotate(-3deg); }
+            50% { transform: translateY(-7px) rotate(3deg); }
+        }
+        .balloon-float {
+            animation: balloonSway 3s ease-in-out infinite;
+        }
+
+        /* Hiệu ứng bung nảy 3D khi thêm đồ vật */
+        @keyframes partyItemPop {
+            0% { transform: scale(0.3) translateY(18px); opacity: 0; }
+            70% { transform: scale(1.14) translateY(-4px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .party-pop-in {
+            animation: partyItemPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+        }
+
+        .pop-3d {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.2));
+        }
+        .pop-3d:hover {
+            transform: translateY(-5px) scale(1.08);
+            filter: drop-shadow(0 13px 11px rgba(0, 0, 0, 0.26));
+        }
+        .pop-3d:active {
+            transform: translateY(2px) scale(0.95);
+        }
+
+        /* Vùng thả 3D nổi sáng khi kéo qua */
+        .drop-target-zone {
+            transition: all 0.25s ease;
+        }
+        .drop-target-zone.drag-over {
+            transform: scale(1.03);
+            box-shadow: 0 0 28px rgba(250, 204, 21, 0.9);
+            border-color: #facc15 !important;
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(131, 24, 67, 0.24), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(131, 24, 67, 0.24);
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-6xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-pink-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-pink-500 via-rose-500 to-amber-500 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-pink-200">
+                🎂
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-rose-950 tracking-tight">BỮA TIỆC SINH NHẬT - TRANG TRÍ & ĐẾM SỐ LƯỢNG</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Tự lựa chọn cắm nến lên bánh, trang trí bóng bay, chuẩn bị quà và đếm số lượng</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-400 hover:to-pink-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetParty()" title="Chuẩn bị bữa tiệc mới" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-6xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-rose-50 via-amber-50 to-purple-50 border-2 border-rose-300 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🎂🕯️🎈🎁🎉</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-rose-950">
+                Chào mừng bạn đến với Bữa Tiệc Sinh Nhật! Hãy tự chọn cắm nến lên bánh sinh nhật, trang trí bóng bay hoặc chuẩn bị quà cho các bạn, sau đó chạm đếm số lượng đồ vật vừa dùng nhé!
+            </p>
+        </div>
+
+        <!-- KỆ ĐỒ TRANG TRÍ SINH NHẬT 3D (KÉO THẢ HOẶC CHẠM CHỌN) -->
+        <section class="card-3d rounded-3xl p-4 border-2 border-pink-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="text-xs sm:text-sm font-extrabold text-rose-950">
+                    🎀 Kho đồ chuẩn bị sinh nhật (Kéo thả lên bàn tiệc hoặc chạm để chọn hoạt động yêu thích):
+                </span>
+                <div class="flex items-center gap-2">
+                    <button onclick="celebrateBirthdaySong()" class="btn-3d bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-extrabold text-xs sm:text-sm px-3.5 py-1.5 rounded-xl cursor-pointer">
+                        🎶 Hát chúc mừng sinh nhật!
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <!-- Hoạt động 1: Nến sinh nhật -->
+                <div id="tool-card-candles"
+                     draggable="true"
+                     ondragstart="onDragStartPartyItem(event, 'candles')"
+                     onclick="selectAndAddPartyItem('candles')"
+                     class="pop-3d rounded-2xl p-3 bg-gradient-to-br from-amber-50 to-orange-100 border-2 border-amber-400 ring-4 ring-rose-300 flex items-center justify-between cursor-grab">
+                    <div class="flex items-center gap-3 pointer-events-none">
+                        <span class="text-3xl sm:text-4xl">🕯️</span>
+                        <div>
+                            <div class="text-sm font-extrabold text-amber-950">1. Nến sinh nhật</div>
+                            <div class="text-[11px] font-bold text-amber-800">Kéo thả lên bánh kem</div>
+                        </div>
+                    </div>
+                    <span id="badge-count-candles" class="bg-amber-500 text-white text-xs font-extrabold px-2.5 py-1 rounded-full shadow pointer-events-none">
+                        0 cây
+                    </span>
+                </div>
+
+                <!-- Hoạt động 2: Bóng bay trang trí -->
+                <div id="tool-card-balloons"
+                     draggable="true"
+                     ondragstart="onDragStartPartyItem(event, 'balloons')"
+                     onclick="selectAndAddPartyItem('balloons')"
+                     class="pop-3d rounded-2xl p-3 bg-gradient-to-br from-sky-50 to-indigo-100 border-2 border-sky-300 flex items-center justify-between cursor-grab">
+                    <div class="flex items-center gap-3 pointer-events-none">
+                        <span class="text-3xl sm:text-4xl">🎈</span>
+                        <div>
+                            <div class="text-sm font-extrabold text-sky-950">2. Bóng bay màu sắc</div>
+                            <div class="text-[11px] font-bold text-sky-800">Kéo thả trang trí phòng</div>
+                        </div>
+                    </div>
+                    <span id="badge-count-balloons" class="bg-sky-500 text-white text-xs font-extrabold px-2.5 py-1 rounded-full shadow pointer-events-none">
+                        0 quả
+                    </span>
+                </div>
+
+                <!-- Hoạt động 3: Hộp quà tặng bạn -->
+                <div id="tool-card-gifts"
+                     draggable="true"
+                     ondragstart="onDragStartPartyItem(event, 'gifts')"
+                     onclick="selectAndAddPartyItem('gifts')"
+                     class="pop-3d rounded-2xl p-3 bg-gradient-to-br from-fuchsia-50 to-pink-100 border-2 border-fuchsia-300 flex items-center justify-between cursor-grab">
+                    <div class="flex items-center gap-3 pointer-events-none">
+                        <span class="text-3xl sm:text-4xl">🎁</span>
+                        <div>
+                            <div class="text-sm font-extrabold text-fuchsia-950">3. Hộp quà cho bạn</div>
+                            <div class="text-[11px] font-bold text-fuchsia-800">Kéo thả bày lên bàn tiệc</div>
+                        </div>
+                    </div>
+                    <span id="badge-count-gifts" class="bg-fuchsia-500 text-white text-xs font-extrabold px-2.5 py-1 rounded-full shadow pointer-events-none">
+                        0 hộp
+                    </span>
+                </div>
+            </div>
+        </section>
+
+        <!-- PHÒNG TIỆC SINH NHẬT 3D (BÓNG BAY TRÊN CAO • BÁNH KEM CẮM NẾN Ở GIỮA • QUÀ TẶNG TRÊN BÀN) -->
+        <section class="party-room-3d rounded-[38px] p-4 sm:p-6 min-h-[390px] flex flex-col justify-between gap-4 relative overflow-hidden">
+
+            <!-- Dây cờ tam giác chúc mừng sinh nhật 3D -->
+            <div class="w-full flex items-center justify-between px-2 pointer-events-none">
+                <span class="text-xs sm:text-sm font-extrabold text-rose-950 bg-white/90 px-3.5 py-1 rounded-full shadow-xs">
+                    🎊 Khu vực trang trí & đếm đồ vật bữa tiệc
+                </span>
+                <div class="flex gap-1 text-lg">
+                    <span>🚩</span><span>🏳️</span><span>🚩</span><span>🏳️</span><span>🚩</span>
+                </div>
+            </div>
+
+            <!-- KHU VỰC 1: CHÙM BÓNG BAY TRANG TRÍ PHÍA TRÊN (DROP ZONE BALLOONS) -->
+            <div id="zone-balloons"
+                 ondragover="onDragOverZone(event, 'balloons')"
+                 ondragleave="onDragLeaveZone(event, 'balloons')"
+                 ondrop="onDropOnZone(event, 'balloons')"
+                 onclick="handleZoneClick('balloons')"
+                 class="drop-target-zone w-full min-h-[100px] rounded-3xl bg-white/45 backdrop-blur-xs border-2 border-dashed border-sky-400 p-3 flex flex-col justify-between cursor-pointer">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-sky-950 bg-white/90 px-3 py-0.5 rounded-full shadow-2xs">
+                        🎈 Khu vực trang trí Bóng bay (${"<span id='inline-balloon-count'>0</span>"} quả)
+                    </span>
+                    <div class="flex items-center gap-1.5">
+                        <button onclick="startCountActivity(event, 'balloons')" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-[11px] px-2.5 py-1 rounded-xl cursor-pointer">
+                            🔊 Đếm bóng bay
+                        </button>
+                        <button onclick="clearActivity(event, 'balloons')" class="bg-white/80 hover:bg-rose-100 text-slate-700 font-bold text-[11px] px-2 py-1 rounded-lg cursor-pointer">
+                            Bớt hết
+                        </button>
+                    </div>
+                </div>
+                <div id="placed-balloons-row" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 py-1">
+                    <span class="text-xs font-bold text-sky-900/75">Kéo thả hoặc chạm để treo bóng bay nhiều màu!</span>
+                </div>
+            </div>
+
+            <!-- KHU VỰC 2 & 3 (TRÊN BÀN TIỆC SINH NHẬT 3D): BÁNH KEM CẮM NẾN & HỘP QUÀ TẶNG BẠN -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+
+                <!-- Khu vực 2: Chiếc bánh sinh nhật 2 tầng 3D & Nến lung linh (7 cột) -->
+                <div id="zone-candles"
+                     ondragover="onDragOverZone(event, 'candles')"
+                     ondragleave="onDragLeaveZone(event, 'candles')"
+                     ondrop="onDropOnZone(event, 'candles')"
+                     onclick="handleZoneClick('candles')"
+                     class="lg:col-span-7 drop-target-zone rounded-3xl bg-white/55 backdrop-blur-xs border-2 border-dashed border-amber-400 p-3.5 flex flex-col items-center justify-between cursor-pointer">
+                    <div class="w-full flex flex-wrap items-center justify-between gap-1 mb-2">
+                        <span class="text-xs font-extrabold text-amber-950 bg-white/90 px-3 py-0.5 rounded-full shadow-2xs">
+                            🎂 Bánh kem & Nến (<span id="inline-candle-count">0</span> cây nến)
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="startCountActivity(event, 'candles')" class="btn-3d bg-amber-500 hover:bg-amber-400 text-white font-extrabold text-[11px] px-2.5 py-1 rounded-xl cursor-pointer">
+                                🔊 Đếm số nến
+                            </button>
+                            <button onclick="clearActivity(event, 'candles')" class="bg-white/80 hover:bg-rose-100 text-slate-700 font-bold text-[11px] px-2 py-1 rounded-lg cursor-pointer">
+                                Bớt hết
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Hàng nến cắm trên đỉnh bánh kem 3D -->
+                    <div id="placed-candles-row" class="min-h-[58px] flex flex-wrap items-end justify-center gap-1.5 sm:gap-2 -mb-2 z-20 px-2">
+                        <span class="text-xs font-bold text-amber-900/80 mb-3">Kéo thả nến lên bánh kem!</span>
+                    </div>
+
+                    <!-- Chiếc bánh sinh nhật 2 tầng 3D phủ kem dâu & sô-cô-la -->
+                    <div class="w-full max-w-sm flex flex-col items-center pointer-events-none z-10">
+                        <!-- Tầng trên của bánh kem -->
+                        <div class="w-44 sm:w-52 h-14 rounded-t-3xl bg-gradient-to-r from-rose-300 via-pink-200 to-rose-300 border-3 border-rose-400 shadow-md relative flex items-center justify-around px-3">
+                            <span class="text-sm">🍓</span><span class="text-sm">🍒</span><span class="text-sm">🍓</span>
+                        </div>
+                        <!-- Tầng dưới của bánh kem -->
+                        <div class="w-60 sm:w-72 h-16 rounded-t-2xl rounded-b-xl bg-gradient-to-r from-amber-200 via-yellow-100 to-amber-200 border-3 border-amber-400 shadow-lg flex items-center justify-around px-4">
+                            <span class="w-3 h-3 rounded-full bg-rose-500"></span>
+                            <span class="w-3 h-3 rounded-full bg-sky-500"></span>
+                            <span class="text-xs font-extrabold text-rose-700">CHÚC MỪNG SINH NHẬT</span>
+                            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                            <span class="w-3 h-3 rounded-full bg-purple-500"></span>
+                        </div>
+                        <!-- Đĩa bánh kem 3D -->
+                        <div class="w-72 sm:w-80 h-3.5 rounded-full bg-gradient-to-r from-slate-200 via-white to-slate-300 border border-slate-400 shadow"></div>
+                    </div>
+                </div>
+
+                <!-- Khu vực 3: Bàn bày Hộp quà tặng các bạn (5 cột) -->
+                <div id="zone-gifts"
+                     ondragover="onDragOverZone(event, 'gifts')"
+                     ondragleave="onDragLeaveZone(event, 'gifts')"
+                     ondrop="onDropOnZone(event, 'gifts')"
+                     onclick="handleZoneClick('gifts')"
+                     class="lg:col-span-5 drop-target-zone rounded-3xl bg-white/55 backdrop-blur-xs border-2 border-dashed border-fuchsia-400 p-3.5 flex flex-col justify-between min-h-[205px] cursor-pointer">
+                    <div class="w-full flex flex-wrap items-center justify-between gap-1 mb-2">
+                        <span class="text-xs font-extrabold text-fuchsia-950 bg-white/90 px-3 py-0.5 rounded-full shadow-2xs">
+                            🎁 Quà tặng bạn (<span id="inline-gift-count">0</span> hộp quà)
+                        </span>
+                        <div class="flex items-center gap-1.5">
+                            <button onclick="startCountActivity(event, 'gifts')" class="btn-3d bg-fuchsia-500 hover:bg-fuchsia-400 text-white font-extrabold text-[11px] px-2.5 py-1 rounded-xl cursor-pointer">
+                                🔊 Đếm hộp quà
+                            </button>
+                            <button onclick="clearActivity(event, 'gifts')" class="bg-white/80 hover:bg-rose-100 text-slate-700 font-bold text-[11px] px-2 py-1 rounded-lg cursor-pointer">
+                                Bớt hết
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="placed-gifts-row" class="flex-1 flex flex-wrap items-end justify-center gap-2 py-2">
+                        <span class="text-xs font-bold text-fuchsia-900/80 text-center my-auto">Kéo thả hoặc chạm để bày quà cho các bạn!</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN & GIAI ĐIỆU CHÚC MỪNG SINH NHẬT (TONE.JS + WEB AUDIO)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.14) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.13, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playCountNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6'];
+                const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.14);
+            },
+            // Giai điệu Happy Birthday rộn ràng
+            playHappyBirthdayMelody() {
+                const melody = [
+                    { f: 392, t: 0, d: 0.2 },
+                    { f: 392, t: 250, d: 0.2 },
+                    { f: 440, t: 500, d: 0.4 },
+                    { f: 392, t: 950, d: 0.4 },
+                    { f: 523.25, t: 1400, d: 0.4 },
+                    { f: 493.88, t: 1850, d: 0.65 }
+                ];
+                melody.forEach(n => {
+                    setTimeout(() => this.playFallbackBeep(n.f, n.d), n.t);
+                });
+            }
+        };
+
+        // =========================================================================
+        // 3. TRẠNG THÁI TRÒ CHƠI BỮA TIỆC SINH NHẬT (1 – 10 ĐỒ VẬT MỖI LOẠI)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
+
+        let state = {
+            selectedType: 'candles', // 'candles' | 'balloons' | 'gifts'
+            draggedType: null,
+            counts: {
+                candles: 0,
+                balloons: 0,
+                gifts: 0
+            },
+            recountTimers: [],
+            currentInstruction: 'Chào mừng bạn đến với Bữa Tiệc Sinh Nhật! Hãy tự chọn cắm nến lên bánh sinh nhật, trang trí bóng bay hoặc chuẩn bị quà cho các bạn, sau đó chạm đếm số lượng đồ vật vừa dùng nhé!'
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY CHO NẾN SINH NHẬT, BÓNG BAY & HỘP QUÀ
+        // =========================================================================
+        function getCandle3DSVG(idx) {
+            const colors = [
+                ['#fca5a5', '#ef4444'],
+                ['#7dd3fc', '#0284c7'],
+                ['#86efac', '#16a34a'],
+                ['#d8b4fe', '#9333ea'],
+                ['#fde047', '#eab308']
+            ];
+            const [c1, c2] = colors[idx % colors.length];
+            return `
+                <svg class="w-7 h-14 sm:w-8 sm:h-16" viewBox="0 0 36 75">
+                    <!-- Ngọn lửa nến lung linh -->
+                    <path class="candle-flame" d="M 18 4 C 24 12, 24 20, 18 23 C 12 20, 12 12, 18 4 Z" fill="#facc15" stroke="#ea580c" stroke-width="1.2"/>
+                    <ellipse cx="18" cy="16" rx="2.5" ry="4.5" fill="#ffffff"/>
+                    <!-- Bấc nến -->
+                    <line x1="18" y1="22" x2="18" y2="28" stroke="#1e293b" stroke-width="2"/>
+                    <!-- Thân cây nến sọc 3D -->
+                    <rect x="12" y="28" width="12" height="42" rx="3" fill="${c2}" stroke="#ffffff" stroke-width="1.5"/>
+                    <path d="M 12 36 L 24 42 M 12 48 L 24 54 M 12 60 L 24 66" stroke="${c1}" stroke-width="3.5"/>
+                </svg>
+            `;
+        }
+
+        function getBalloon3DSVG(idx) {
+            const colors = [
+                ['#fca5a5', '#ef4444'],
+                ['#fef08a', '#eab308'],
+                ['#7dd3fc', '#0284c7'],
+                ['#d8b4fe', '#9333ea'],
+                ['#6ee7b7', '#10b981']
+            ];
+            const [light, dark] = colors[idx % colors.length];
+            return `
+                <svg class="w-11 h-15 sm:w-12 sm:h-16 balloon-float" style="animation-delay: ${idx * 0.25}s;" viewBox="0 0 60 85">
+                    <path d="M 30 58 Q 26 70 32 82" fill="none" stroke="#64748b" stroke-width="1.8"/>
+                    <ellipse cx="30" cy="32" rx="20" ry="25" fill="${dark}" stroke="#ffffff" stroke-width="1.8"/>
+                    <ellipse cx="23" cy="21" rx="4" ry="8" transform="rotate(-22 23 21)" fill="${light}" opacity="0.75"/>
+                    <polygon points="27,57 33,57 30,61" fill="${dark}"/>
+                </svg>
+            `;
+        }
+
+        function getGift3DSVG(idx) {
+            const colors = [
+                ['#f43f5e', '#facc15'],
+                ['#38bdf8', '#f472b6'],
+                ['#a855f7', '#fde047'],
+                ['#10b981', '#ffffff'],
+                ['#f97316', '#38bdf8']
+            ];
+            const [boxColor, ribbonColor] = colors[idx % colors.length];
+            return `
+                <svg class="w-12 h-13 sm:w-14 sm:h-14" viewBox="0 0 70 75">
+                    <rect x="12" y="26" width="46" height="40" rx="6" fill="${boxColor}" stroke="#ffffff" stroke-width="1.8"/>
+                    <rect x="31" y="26" width="8" height="40" fill="${ribbonColor}"/>
+                    <rect x="9" y="18" width="52" height="10" rx="4" fill="${boxColor}" stroke="#ffffff" stroke-width="1.8"/>
+                    <rect x="31" y="18" width="8" height="10" fill="${ribbonColor}"/>
+                    <circle cx="30" cy="14" r="5" fill="${ribbonColor}"/>
+                    <circle cx="40" cy="14" r="5" fill="${ribbonColor}"/>
+                </svg>
+            `;
+        }
+
+        // =========================================================================
+        // 5. RENDER GIAO DIỆN PHÒNG TIỆC SINH NHẬT & ĐỒ VẬT ĐÃ TRANG TRÍ
+        // =========================================================================
+        function renderPartyScene() {
+            // Cập nhật thẻ chọn công cụ
+            ['candles', 'balloons', 'gifts'].forEach(type => {
+                const card = document.getElementById(`tool-card-${type}`);
+                const isSelected = state.selectedType === type;
+                card.classList.toggle('ring-4', isSelected);
+                card.classList.toggle('ring-rose-300', isSelected);
+            });
+
+            document.getElementById('badge-count-candles').textContent = `${state.counts.candles} cây`;
+            document.getElementById('badge-count-balloons').textContent = `${state.counts.balloons} quả`;
+            document.getElementById('badge-count-gifts').textContent = `${state.counts.gifts} hộp`;
+
+            document.getElementById('inline-candle-count').textContent = state.counts.candles;
+            document.getElementById('inline-balloon-count').textContent = state.counts.balloons;
+            document.getElementById('inline-gift-count').textContent = state.counts.gifts;
+
+            // 1. Render Nến cắm trên bánh sinh nhật
+            const candlesRow = document.getElementById('placed-candles-row');
+            if (state.counts.candles === 0) {
+                candlesRow.innerHTML = `<span class="text-xs font-bold text-amber-900/80 mb-3">Kéo thả nến lên bánh kem!</span>`;
+            } else {
+                let html = '';
+                for (let i = 0; i < state.counts.candles; i++) {
+                    html += `
+                        <div id="unit-candles-${i}" onclick="removeOneItem(event, 'candles')" title="Chạm để bớt 1 cây nến"
+                             class="party-pop-in pop-3d relative flex flex-col items-center">
+                            ${getCandle3DSVG(i)}
+                            <span class="text-[10px] font-extrabold bg-rose-600 text-white w-4 h-4 rounded-full flex items-center justify-center -mt-1 shadow">${i + 1}</span>
+                        </div>
+                    `;
+                }
+                candlesRow.innerHTML = html;
+            }
+
+            // 2. Render Bóng bay trang trí
+            const balloonsRow = document.getElementById('placed-balloons-row');
+            if (state.counts.balloons === 0) {
+                balloonsRow.innerHTML = `<span class="text-xs font-bold text-sky-900/75">Kéo thả hoặc chạm để treo bóng bay nhiều màu!</span>`;
+            } else {
+                let html = '';
+                for (let i = 0; i < state.counts.balloons; i++) {
+                    html += `
+                        <div id="unit-balloons-${i}" onclick="removeOneItem(event, 'balloons')" title="Chạm để bớt 1 quả bóng bay"
+                             class="party-pop-in pop-3d relative flex flex-col items-center">
+                            ${getBalloon3DSVG(i)}
+                            <span class="absolute -top-1 -right-1 text-[10px] font-extrabold bg-sky-700 text-white w-5 h-5 rounded-full flex items-center justify-center border border-white shadow">${i + 1}</span>
+                        </div>
+                    `;
+                }
+                balloonsRow.innerHTML = html;
+            }
+
+            // 3. Render Hộp quà tặng các bạn
+            const giftsRow = document.getElementById('placed-gifts-row');
+            if (state.counts.gifts === 0) {
+                giftsRow.innerHTML = `<span class="text-xs font-bold text-fuchsia-900/80 text-center my-auto">Kéo thả hoặc chạm để bày quà cho các bạn!</span>`;
+            } else {
+                let html = '';
+                for (let i = 0; i < state.counts.gifts; i++) {
+                    html += `
+                        <div id="unit-gifts-${i}" onclick="removeOneItem(event, 'gifts')" title="Chạm để bớt 1 hộp quà"
+                             class="party-pop-in pop-3d relative flex flex-col items-center">
+                            ${getGift3DSVG(i)}
+                            <span class="absolute -top-1 -right-1 text-[10px] font-extrabold bg-fuchsia-700 text-white w-5 h-5 rounded-full flex items-center justify-center border border-white shadow">${i + 1}</span>
+                        </div>
+                    `;
+                }
+                giftsRow.innerHTML = html;
+            }
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function clearRecountTimers() {
+            state.recountTimers.forEach(t => clearTimeout(t));
+            state.recountTimers = [];
+        }
+
+        function launchConfetti() {
+            const icons = ['🎂', '🕯️', '🎈', '🎁', '🎉', '✨'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ KÉO THẢ, THÊM / BỚT ĐỒ VẬT & KHÁM PHÁ, ĐẾM SỐ LƯỢNG SAU HOẠT ĐỘNG
+        // =========================================================================
+        function onDragStartPartyItem(event, type) {
+            state.draggedType = type;
+            state.selectedType = type;
+            renderPartyScene();
+            if (event.dataTransfer) {
+                event.dataTransfer.setData('text/plain', type);
+            }
+        }
+
+        function onDragOverZone(event, type) {
+            event.preventDefault();
+            const zone = document.getElementById(`zone-${type}`);
+            if (zone) zone.classList.add('drag-over');
+        }
+
+        function onDragLeaveZone(event, type) {
+            const zone = document.getElementById(`zone-${type}`);
+            if (zone) zone.classList.remove('drag-over');
+        }
+
+        function onDropOnZone(event, zoneType) {
+            event.preventDefault();
+            const zone = document.getElementById(`zone-${zoneType}`);
+            if (zone) zone.classList.remove('drag-over');
+
+            const droppedType = state.draggedType || (event.dataTransfer && event.dataTransfer.getData('text/plain')) || zoneType;
+            state.draggedType = null;
+            addPartyItem(droppedType);
+        }
+
+        function selectAndAddPartyItem(type) {
+            state.selectedType = type;
+            addPartyItem(type);
+        }
+
+        function handleZoneClick(zoneType) {
+            state.selectedType = zoneType;
+            addPartyItem(zoneType);
+        }
+
+        function addPartyItem(type) {
+            clearRecountTimers();
+            const labels = {
+                candles: { singular: 'cây nến', maxMsg: 'Đã cắm đủ 10 cây nến lung linh trên bánh sinh nhật rồi! Hãy bấm Đếm số nến nhé!' },
+                balloons: { singular: 'quả bóng bay', maxMsg: 'Đã trang trí đủ 10 quả bóng bay rực rỡ rồi! Hãy bấm Đếm bóng bay nhé!' },
+                gifts: { singular: 'hộp quà', maxMsg: 'Đã chuẩn bị đủ 10 hộp quà xinh xắn cho các bạn rồi! Hãy bấm Đếm hộp quà nhé!' }
+            };
+
+            if (state.counts[type] >= 10) {
+                setFeedback(labels[type].maxMsg);
+                return;
+            }
+
+            state.counts[type]++;
+            const countNow = state.counts[type];
+            SoundFX.playCountNote(countNow - 1);
+            renderPartyScene();
+
+            VietnameseTTS.speak(`${NUMBER_WORDS[countNow]} ${labels[type].singular}`);
+        }
+
+        function removeOneItem(event, type) {
+            event.stopPropagation();
+            clearRecountTimers();
+            if (state.counts[type] > 0) {
+                state.counts[type]--;
+                SoundFX.playCountNote(0);
+                renderPartyScene();
+            }
+        }
+
+        function clearActivity(event, type) {
+            event.stopPropagation();
+            clearRecountTimers();
+            state.counts[type] = 0;
+            SoundFX.playCountNote(0);
+            renderPartyScene();
+        }
+
+        // Sau mỗi hoạt động, khám phá và đếm tuần tự số lượng đồ vật vừa sử dụng
+        function startCountActivity(event, type) {
+            event.stopPropagation();
+            clearRecountTimers();
+
+            const count = state.counts[type];
+            const names = {
+                candles: { singular: 'cây nến', action: 'cắm trên bánh sinh nhật' },
+                balloons: { singular: 'quả bóng bay', action: 'trang trí trong phòng tiệc' },
+                gifts: { singular: 'hộp quà', action: 'chuẩn bị cho các bạn' }
+            };
+
+            if (count === 0) {
+                setFeedback(`Chưa có ${names[type].singular} nào được ${names[type].action}. Hãy kéo thả hoặc chạm để thêm trước nhé!`);
+                return;
+            }
+
+            setFeedback(`Cùng khám phá và đếm số lượng nào! Bạn đã dùng tất cả ${count} ${names[type].singular} ${names[type].action}!`);
+
+            for (let i = 0; i < count; i++) {
+                const t = setTimeout(() => {
+                    const el = document.getElementById(`unit-${type}-${i}`);
+                    if (el) {
+                        el.classList.add('scale-125', 'ring-4', 'ring-yellow-400', 'rounded-2xl');
+                        SoundFX.playCountNote(i);
+                        setTimeout(() => {
+                            el.classList.remove('scale-125', 'ring-4', 'ring-yellow-400', 'rounded-2xl');
+                        }, 360);
+                    }
+                }, i * 380);
+                state.recountTimers.push(t);
+            }
+        }
+
+        function celebrateBirthdaySong() {
+            const totalAll = state.counts.candles + state.counts.balloons + state.counts.gifts;
+            if (totalAll === 0) {
+                setFeedback('Hãy trang trí thêm nến lên bánh, bóng bay và hộp quà trước khi hát chúc mừng sinh nhật nhé!');
+                return;
+            }
+
+            SoundFX.playHappyBirthdayMelody();
+            launchConfetti();
+            setFeedback(`Chúc mừng sinh nhật thật vui vẻ! Bữa tiệc hôm nay có ${state.counts.candles} cây nến trên bánh, ${state.counts.balloons} quả bóng bay và ${state.counts.gifts} hộp quà tặng bạn!`);
+        }
+
+        function resetParty() {
+            clearRecountTimers();
+            state.counts = { candles: 0, balloons: 0, gifts: 0 };
+            state.selectedType = 'candles';
+            renderPartyScene();
+            setFeedback('Bữa tiệc sinh nhật mới đã sẵn sàng! Hãy tự chọn cắm nến lên bánh, trang trí bóng bay hoặc bày quà cho các bạn nhé!');
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderPartyScene();
+        });
+    </script>
+</body>
+</html>
