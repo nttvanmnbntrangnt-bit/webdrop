@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thám Tử Nhí Săn Tìm Chữ Số Trong Lớp Học (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fef9c3 0%, #e0f2fe 48%, #dcfce7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.14),
+                        0 4px 10px -2px rgba(15, 23, 42, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Không gian lớp học 3D ấm áp */
+        .classroom-stage-3d {
+            background: linear-gradient(180deg, #fef3c7 0%, #fde68a 58%, #d4a373 60%, #b08968 100%);
+            box-shadow: 0 22px 44px rgba(69, 26, 3, 0.25),
+                        inset 0 4px 12px rgba(255, 255, 255, 0.85),
+                        inset 0 -10px 22px rgba(69, 26, 3, 0.45);
+            border: 4px solid #f59e0b;
+        }
+
+        /* Tủ đồ chơi & Kệ sách gỗ 3D */
+        .wood-furniture-3d {
+            background: linear-gradient(145deg, #d97706 0%, #b45309 55%, #78350f 100%);
+            box-shadow: 0 12px 22px rgba(41, 37, 36, 0.35),
+                        inset 0 2px 5px rgba(254, 243, 199, 0.55),
+                        inset 0 -5px 10px rgba(69, 26, 3, 0.6);
+            border: 2.5px solid #f59e0b;
+        }
+
+        .shelf-recess-3d {
+            background: linear-gradient(180deg, #78350f 0%, #92400e 100%);
+            box-shadow: inset 0 6px 12px rgba(28, 25, 23, 0.6);
+        }
+
+        /* Đồng hồ treo tường 3D */
+        .wall-clock-3d {
+            background: radial-gradient(circle at 35% 30%, #ffffff 0%, #f1f5f9 75%, #cbd5e1 100%);
+            box-shadow: 0 12px 24px rgba(15, 23, 42, 0.28),
+                        inset 0 3px 6px #ffffff,
+                        inset 0 -4px 8px rgba(100, 116, 139, 0.35);
+            border: 6px solid #ef4444;
+        }
+
+        /* Bảng đen lớp học 3D */
+        .classroom-board-3d {
+            background: linear-gradient(160deg, #1e3a2f 0%, #142820 65%, #0d1b15 100%);
+            box-shadow: 0 12px 24px rgba(15, 23, 42, 0.32),
+                        inset 0 2px 5px rgba(255, 255, 255, 0.15);
+            border: 6px solid #b45309;
+        }
+
+        /* Hộp bút 3D trên bàn học */
+        .pencil-cup-3d {
+            background: linear-gradient(135deg, #38bdf8 0%, #0284c7 60%, #0369a1 100%);
+            box-shadow: 0 10px 18px rgba(3, 105, 161, 0.38),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.75);
+            border: 2.5px solid #bae6fd;
+        }
+
+        /* Chữ số ẩn trong lớp học - hiệu ứng phóng to rực rỡ khi chạm đúng */
+        .hidden-digit-btn {
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease, background-color 0.25s ease;
+            cursor: pointer;
+        }
+        .hidden-digit-btn:hover {
+            transform: scale(1.16);
+        }
+        .hidden-digit-btn.found-digit {
+            transform: scale(1.22);
+            box-shadow: 0 0 20px rgba(250, 204, 21, 0.95), 0 6px 12px rgba(0, 0, 0, 0.3);
+            z-index: 25;
+        }
+
+        /* Hiệu ứng phóng to chữ số ở khu vực Kính Lúp Thám Tử */
+        @keyframes magnifierZoomPop {
+            0% { transform: scale(0.35) rotate(-12deg); opacity: 0; }
+            65% { transform: scale(1.22) rotate(4deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .zoom-digit-pop {
+            animation: magnifierZoomPop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(15, 23, 42, 0.22), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.22);
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-6xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-amber-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-yellow-200">
+                🔍
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-amber-950 tracking-tight">THÁM TỬ NHÍ SĂN TÌM CHỮ SỐ TRONG LỚP HỌC</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Quan sát đồng hồ, quyển sách, tủ đồ chơi, hộp bút và chạm vào chữ số phát hiện được</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetGame(state.targetMode)" title="Chơi lại từ đầu" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-6xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-amber-50 via-yellow-50 to-sky-50 border-2 border-amber-300 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🕵️‍♂️🕒📚🧸✏️</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-amber-950">
+                Chào mừng thám tử nhí! Hãy quan sát thật kỹ chiếc đồng hồ, quyển sách, tủ đồ chơi và hộp bút trong lớp học, sau đó chạm vào từng chữ số bạn phát hiện được nhé!
+            </p>
+        </div>
+
+        <!-- THANH CHỌN CHẾ ĐỘ SĂN TÌM & BẢNG THEO DÕI CHỮ SỐ ĐÃ TÌM THẤY -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-amber-300 flex flex-col gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs sm:text-sm font-extrabold text-slate-800 mr-1">🎯 Chế độ thám tử:</span>
+                    <button id="btn-mode-free" onclick="resetGame(false)"
+                            class="btn-3d bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl ring-4 ring-emerald-300 cursor-pointer">
+                        🔍 Săn tìm tự do (Số 1 – 10)
+                    </button>
+                    <button id="btn-mode-mission" onclick="resetGame(true)"
+                            class="btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl cursor-pointer">
+                        🎯 Tìm theo mật lệnh từng số
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="giveClue()" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-400 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl cursor-pointer">
+                        💡 Gợi ý vị trí
+                    </button>
+                    <span class="bg-rose-100 text-rose-950 border border-rose-300 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-extrabold">
+                        Đã tìm thấy: <span id="found-count-text" class="text-base text-emerald-700">0</span> / 10 số
+                    </span>
+                </div>
+            </div>
+
+            <!-- Dãy 10 huy hiệu số 1..10 hiển thị tiến độ tìm kiếm -->
+            <div id="tracker-badges-row" class="grid grid-cols-5 sm:grid-cols-10 gap-2 pt-1">
+                <!-- Render 10 huy hiệu số 1..10 bằng JS -->
+            </div>
+        </section>
+
+        <!-- KHU VỰC CHÍNH: BỐI CẢNH LỚP HỌC 3D (9 CỘT) & KÍNH LÚP PHÓNG TO CHỮ SỐ (3 CỘT) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+            <!-- BỐI CẢNH LỚP HỌC 3D TƯƠNG TÁC (ĐỒNG HỒ, BẢNG ĐEN, TỦ ĐỒ CHƠI, BÀN HỌC, QUYỂN SÁCH, HỘP BÚT) -->
+            <div class="lg:col-span-9 classroom-stage-3d rounded-[36px] p-4 sm:p-6 relative overflow-hidden flex flex-col justify-between gap-5">
+
+                <!-- TẦNG TRÊN (TƯỜNG LỚP HỌC): ĐỒNG HỒ TREO TƯỜNG 3D & BẢNG ĐEN LỚP HỌC 3D -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center z-10">
+
+                    <!-- 1. Đồng hồ treo tường 3D (Chứa số 1, số 2, số 3) -->
+                    <div class="sm:col-span-5 flex flex-col items-center">
+                        <span class="mb-1.5 text-[11px] font-extrabold bg-white/90 text-rose-950 px-3 py-0.5 rounded-full shadow-xs">
+                            🕒 Đồng hồ treo tường
+                        </span>
+                        <div class="wall-clock-3d w-44 h-44 sm:w-48 sm:h-48 rounded-full relative flex items-center justify-center">
+                            <!-- Tâm đồng hồ & Kim giờ / Kim phút 3D -->
+                            <div class="w-1.5 h-14 bg-slate-800 rounded-full origin-bottom -translate-y-7 rotate-12 pointer-events-none"></div>
+                            <div class="w-2 h-10 bg-rose-600 rounded-full origin-bottom -translate-y-5 -rotate-45 pointer-events-none"></div>
+                            <div class="w-4 h-4 rounded-full bg-amber-500 border-2 border-slate-900 z-20 pointer-events-none"></div>
+
+                            <!-- Số 12 trang trí -->
+                            <span class="absolute top-2 text-xs font-extrabold text-slate-400 pointer-events-none">12</span>
+
+                            <!-- SỐ 1 trên đồng hồ -->
+                            <button id="digit-btn-1" onclick="handleDigitFound(1)"
+                                    class="hidden-digit-btn absolute top-4 right-9 w-9 h-9 rounded-full bg-rose-100 hover:bg-rose-200 border-2 border-rose-400 text-rose-700 font-extrabold text-lg flex items-center justify-center shadow"
+                                    title="Chạm vào chữ số">
+                                1
+                            </button>
+
+                            <!-- SỐ 2 trên đồng hồ -->
+                            <button id="digit-btn-2" onclick="handleDigitFound(2)"
+                                    class="hidden-digit-btn absolute top-11 right-3.5 w-9 h-9 rounded-full bg-amber-100 hover:bg-amber-200 border-2 border-amber-400 text-amber-800 font-extrabold text-lg flex items-center justify-center shadow"
+                                    title="Chạm vào chữ số">
+                                2
+                            </button>
+
+                            <!-- SỐ 3 trên đồng hồ -->
+                            <button id="digit-btn-3" onclick="handleDigitFound(3)"
+                                    class="hidden-digit-btn absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-sky-100 hover:bg-sky-200 border-2 border-sky-400 text-sky-800 font-extrabold text-lg flex items-center justify-center shadow"
+                                    title="Chạm vào chữ số">
+                                3
+                            </button>
+
+                            <!-- Các số mờ trang trí khác trên mặt đồng hồ -->
+                            <span class="absolute bottom-3 text-xs font-extrabold text-slate-400 pointer-events-none">6</span>
+                            <span class="absolute left-3 text-xs font-extrabold text-slate-400 pointer-events-none">9</span>
+                        </div>
+                    </div>
+
+                    <!-- 2. Bảng lớp học & Cửa sổ nắng 3D (Chứa số 4 trên bảng) -->
+                    <div class="sm:col-span-7 flex flex-col items-center">
+                        <span class="mb-1.5 text-[11px] font-extrabold bg-white/90 text-emerald-950 px-3 py-0.5 rounded-full shadow-xs">
+                            🏫 Bảng lớp học xanh
+                        </span>
+                        <div class="classroom-board-3d w-full h-40 sm:h-44 rounded-3xl p-4 flex flex-col justify-between relative">
+                            <div class="flex items-center justify-between text-emerald-200/80 text-xs font-bold">
+                                <span>☀️ Lớp học vui vẻ</span>
+                                <span>🌸🌼</span>
+                            </div>
+
+                            <!-- Nội dung trang trí trên bảng có ẩn Số 4 -->
+                            <div class="flex items-center justify-around my-auto">
+                                <div class="text-white/90 text-sm sm:text-base font-extrabold tracking-wide">
+                                    A • B • C
+                                </div>
+
+                                <!-- SỐ 4 viết phấn màu nổi bật trên bảng -->
+                                <button id="digit-btn-4" onclick="handleDigitFound(4)"
+                                        class="hidden-digit-btn w-12 h-12 rounded-2xl bg-emerald-800/80 hover:bg-emerald-700 border-2 border-yellow-300 text-yellow-300 font-extrabold text-2xl flex items-center justify-center shadow-lg"
+                                        title="Chạm vào chữ số">
+                                    4
+                                </button>
+
+                                <div class="text-amber-200/90 text-xl">
+                                    ☀️☁️
+                                </div>
+                            </div>
+
+                            <!-- Khay phấn & giẻ lau bảng -->
+                            <div class="w-full h-2.5 rounded-full bg-amber-600/80 flex items-center gap-2 px-4">
+                                <span class="w-4 h-1.5 rounded-full bg-white"></span>
+                                <span class="w-4 h-1.5 rounded-full bg-rose-300"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TẦNG DƯỚI (SÀN LỚP HỌC): TỦ ĐỒ CHƠI 3D & BÀN HỌC ĐẶT QUYỂN SÁCH, HỘP BÚT 3D -->
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end z-10 pt-2">
+
+                    <!-- 3. Tủ đồ chơi 3D (Chứa số 5 trên khối rubik, số 6 trên ô tô đồ chơi, số 7 trên gấu bông/bóng) -->
+                    <div class="sm:col-span-6 flex flex-col items-center">
+                        <span class="mb-1.5 text-[11px] font-extrabold bg-white/90 text-amber-950 px-3 py-0.5 rounded-full shadow-xs">
+                            🧸 Tủ đồ chơi nhiều ngăn
+                        </span>
+                        <div class="wood-furniture-3d w-full rounded-3xl p-3 flex flex-col gap-2.5">
+                            <!-- Ngăn tủ trên -->
+                            <div class="shelf-recess-3d rounded-2xl p-2.5 grid grid-cols-2 gap-2.5 items-center">
+                                <!-- Khối đồ chơi lập phương chứa SỐ 5 -->
+                                <div class="bg-rose-500 rounded-2xl p-2 flex items-center justify-between border-2 border-rose-300 shadow">
+                                    <span class="text-2xl">🎲</span>
+                                    <button id="digit-btn-5" onclick="handleDigitFound(5)"
+                                            class="hidden-digit-btn w-10 h-10 rounded-xl bg-white hover:bg-yellow-100 text-rose-600 font-extrabold text-xl flex items-center justify-center shadow"
+                                            title="Chạm vào chữ số">
+                                        5
+                                    </button>
+                                </div>
+
+                                <!-- Xe đồ chơi chứa SỐ 6 -->
+                                <div class="bg-sky-500 rounded-2xl p-2 flex items-center justify-between border-2 border-sky-300 shadow">
+                                    <span class="text-2xl">🚂</span>
+                                    <button id="digit-btn-6" onclick="handleDigitFound(6)"
+                                            class="hidden-digit-btn w-10 h-10 rounded-xl bg-white hover:bg-yellow-100 text-sky-700 font-extrabold text-xl flex items-center justify-center shadow"
+                                            title="Chạm vào chữ số">
+                                        6
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Ngăn tủ dưới -->
+                            <div class="shelf-recess-3d rounded-2xl p-2.5 flex items-center justify-between px-4">
+                                <span class="text-2xl">🧸</span>
+                                <span class="text-xs font-extrabold text-amber-100">Hộp đồ chơi gỗ</span>
+                                <!-- SỐ 7 trên hộp đồ chơi -->
+                                <button id="digit-btn-7" onclick="handleDigitFound(7)"
+                                        class="hidden-digit-btn w-10 h-10 rounded-xl bg-amber-300 hover:bg-amber-200 border-2 border-white text-amber-950 font-extrabold text-xl flex items-center justify-center shadow"
+                                        title="Chạm vào chữ số">
+                                    7
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 4. Bàn học 3D đặt Quyển sách (Số 8, Số 9) & Hộp bút (Số 10) -->
+                    <div class="sm:col-span-6 flex flex-col items-center">
+                        <span class="mb-1.5 text-[11px] font-extrabold bg-white/90 text-sky-950 px-3 py-0.5 rounded-full shadow-xs">
+                            📚 Quyển sách & ✏️ Hộp bút trên bàn
+                        </span>
+
+                        <!-- Mặt bàn học 3D -->
+                        <div class="w-full rounded-3xl bg-gradient-to-b from-amber-200 via-amber-400 to-amber-700 p-3.5 border-3 border-amber-100 shadow-xl flex items-end justify-around gap-3">
+
+                            <!-- Quyển sách bìa đỏ mở/đứng 3D chứa SỐ 8 -->
+                            <div class="flex flex-col items-center">
+                                <div class="w-24 h-28 rounded-r-2xl rounded-l-md bg-gradient-to-br from-rose-400 via-rose-500 to-red-700 border-l-8 border-amber-950 border-y-2 border-r-2 border-rose-200 shadow-lg p-2 flex flex-col items-center justify-between">
+                                    <span class="text-[10px] font-extrabold text-yellow-200 uppercase">Sách Toán</span>
+                                    <button id="digit-btn-8" onclick="handleDigitFound(8)"
+                                            class="hidden-digit-btn w-11 h-11 rounded-full bg-white hover:bg-yellow-100 text-rose-600 font-extrabold text-2xl flex items-center justify-center shadow-md"
+                                            title="Chạm vào chữ số">
+                                        8
+                                    </button>
+                                    <div class="w-12 h-1 rounded-full bg-rose-200/70"></div>
+                                </div>
+                                <span class="mt-1 text-[10px] font-extrabold text-amber-950 bg-white/85 px-2 py-0.5 rounded-full">Quyển sách</span>
+                            </div>
+
+                            <!-- Quyển vở / Sách truyện xanh lá 3D chứa SỐ 9 -->
+                            <div class="flex flex-col items-center">
+                                <div class="w-22 h-24 rounded-r-2xl rounded-l-md bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-700 border-l-8 border-emerald-950 border-y-2 border-r-2 border-emerald-200 shadow-lg p-2 flex flex-col items-center justify-between">
+                                    <span class="text-[10px] font-extrabold text-white uppercase">Truyện</span>
+                                    <button id="digit-btn-9" onclick="handleDigitFound(9)"
+                                            class="hidden-digit-btn w-10 h-10 rounded-xl bg-yellow-300 hover:bg-yellow-200 text-emerald-950 font-extrabold text-xl flex items-center justify-center shadow-md"
+                                            title="Chạm vào chữ số">
+                                        9
+                                    </button>
+                                    <span class="text-xs">🌿</span>
+                                </div>
+                                <span class="mt-1 text-[10px] font-extrabold text-amber-950 bg-white/85 px-2 py-0.5 rounded-full">Sách tranh</span>
+                            </div>
+
+                            <!-- Hộp bút 3D cắm bút chì màu chứa SỐ 10 -->
+                            <div class="flex flex-col items-center">
+                                <!-- Các cây bút chì nhô lên từ hộp bút -->
+                                <div class="flex items-end gap-1 -mb-1.5 z-10 pointer-events-none">
+                                    <div class="w-2.5 h-10 rounded-t-full bg-rose-500 border border-rose-800 -rotate-12"></div>
+                                    <div class="w-2.5 h-12 rounded-t-full bg-amber-400 border border-amber-700"></div>
+                                    <div class="w-2.5 h-10 rounded-t-full bg-emerald-500 border border-emerald-800 rotate-12"></div>
+                                </div>
+                                <div class="pencil-cup-3d w-20 h-20 rounded-b-2xl rounded-t-lg flex flex-col items-center justify-center p-1.5 relative">
+                                    <button id="digit-btn-10" onclick="handleDigitFound(10)"
+                                            class="hidden-digit-btn w-11 h-11 rounded-full bg-white hover:bg-yellow-100 text-sky-800 font-extrabold text-xl flex items-center justify-center shadow-md"
+                                            title="Chạm vào chữ số">
+                                        10
+                                    </button>
+                                </div>
+                                <span class="mt-1 text-[10px] font-extrabold text-amber-950 bg-white/85 px-2 py-0.5 rounded-full">Hộp bút</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CỘT BÊN PHẢI: KÍNH LÚP THÁM TỬ PHÓNG TO CHỮ SỐ & PHÁT ÂM TÊN SỐ -->
+            <div class="lg:col-span-3 card-3d rounded-[36px] p-4 sm:p-5 border-2 border-sky-300 flex flex-col items-center justify-between text-center">
+                <div class="w-full">
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-sky-900 bg-sky-100 border border-sky-300 px-3 py-1 rounded-full">
+                        🔍 Kính lúp thám tử
+                    </span>
+                    <p id="magnifier-subtitle" class="text-xs text-slate-600 font-bold mt-2">
+                        Chạm vào chữ số bạn tìm thấy để phóng to và nghe phát âm!
+                    </p>
+                </div>
+
+                <!-- Vòng tròn kính lúp 3D phóng to chữ số vừa chạm -->
+                <div id="magnifier-lens" onclick="replayLastFoundDigit()"
+                     class="my-4 w-40 h-40 sm:w-44 sm:h-44 rounded-full bg-gradient-to-br from-amber-50 via-yellow-100 to-sky-100 border-8 border-amber-500 shadow-[0_16px_32px_rgba(245,158,11,0.3),inset_0_4px_10px_#ffffff] flex flex-col items-center justify-center cursor-pointer relative">
+                    <div id="zoomed-digit-display" class="text-6xl sm:text-7xl font-extrabold text-rose-600 drop-shadow">
+                        ?
+                    </div>
+                    <span id="zoomed-digit-word" class="text-sm font-extrabold text-amber-950 mt-1">
+                        Chưa chọn số
+                    </span>
+                </div>
+
+                <!-- Nút nghe lại tên số phóng to -->
+                <div class="w-full flex flex-col gap-2">
+                    <button onclick="replayLastFoundDigit()"
+                            class="btn-3d w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-extrabold text-xs sm:text-sm py-2.5 rounded-2xl cursor-pointer">
+                        🔊 Nghe lại tên số
+                    </button>
+                    <div id="mission-box" class="hidden bg-amber-100 border-2 border-amber-400 rounded-2xl p-2.5">
+                        <span class="text-[11px] font-extrabold text-amber-900 uppercase">Mật lệnh đang tìm:</span>
+                        <div id="mission-target-num" class="text-2xl font-extrabold text-rose-600">Số 1</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng thám tử nhí hoàn thành xuất sắc -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🕵️‍♂️🔍🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-600 mb-2">THÁM TỬ TÀI BA!</h2>
+            <p class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã quan sát thật tinh mắt và tìm thấy tất cả 10 chữ số ẩn trên đồng hồ, bảng lớp học, tủ đồ chơi, quyển sách và hộp bút!
+            </p>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="resetGame(false)" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-bold text-sm sm:text-base py-3 rounded-2xl cursor-pointer">
+                    Săn tìm tự do
+                </button>
+                <button onclick="resetGame(true)" class="btn-3d bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-sm sm:text-base py-3 rounded-2xl cursor-pointer">
+                    Chơi theo mật lệnh
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS + WEB AUDIO DỰ PHƯƠNG AN TOÀN)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.12, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playFoundChime() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('E5', '16n', now);
+                        this.synth.triggerAttackRelease('A5', '8n', now + 0.09);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(659.25, 0.1);
+                setTimeout(() => this.playFallbackBeep(880, 0.16), 95);
+            },
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            },
+            playError() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('E3', '8n', now);
+                        this.synth.triggerAttackRelease('C3', '4n', now + 0.15);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(196, 0.2);
+            }
+        };
+
+        // =========================================================================
+        // 3. DỮ LIỆU VỊ TRÍ CÁC CHỮ SỐ TRONG LỚP HỌC (1 – 10)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Số một', 'Số hai', 'Số ba', 'Số bốn', 'Số năm', 'Số sáu', 'Số bảy', 'Số tám', 'Số chín', 'Số mười'];
+
+        const DIGIT_LOCATIONS = {
+            1: 'trên đồng hồ treo tường',
+            2: 'trên đồng hồ treo tường',
+            3: 'trên đồng hồ treo tường',
+            4: 'trên tấm bảng xanh của lớp học',
+            5: 'trên khối đồ chơi trong tủ đồ chơi',
+            6: 'trên đoàn tàu đồ chơi trong tủ đồ chơi',
+            7: 'trên hộp đồ chơi gỗ trong tủ đồ chơi',
+            8: 'trên bìa quyển sách toán trên bàn',
+            9: 'trên bìa quyển sách tranh trên bàn',
+            10: 'trên chiếc hộp bút màu xanh trên bàn'
+        };
+
+        let state = {
+            targetMode: false, // false: Săn tìm tự do | true: Tìm theo mật lệnh từng số
+            missionQueue: [],
+            currentMissionDigit: null,
+            foundDigits: Array(11).fill(false), // index 1..10
+            lastFoundDigit: null,
+            currentInstruction: 'Chào mừng thám tử nhí! Hãy quan sát thật kỹ chiếc đồng hồ, quyển sách, tủ đồ chơi và hộp bút trong lớp học, sau đó chạm vào từng chữ số bạn phát hiện được nhé!'
+        };
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // =========================================================================
+        // 4. RENDER HUY HIỆU THEO DÕI & KÍNH LÚP PHÓNG TO CHỮ SỐ
+        // =========================================================================
+        function renderTrackerBadges() {
+            const row = document.getElementById('tracker-badges-row');
+            let html = '';
+            for (let n = 1; n <= 10; n++) {
+                const isFound = state.foundDigits[n];
+                const isTarget = state.targetMode && state.currentMissionDigit === n;
+                html += `
+                    <div class="py-1.5 rounded-2xl text-center font-extrabold text-sm sm:text-base border-2 transition-all ${
+                        isFound
+                            ? 'bg-gradient-to-br from-emerald-400 to-teal-600 text-white border-emerald-200 shadow-md scale-105'
+                            : isTarget
+                            ? 'bg-amber-200 text-amber-950 border-amber-500 animate-pulse'
+                            : 'bg-slate-100 text-slate-400 border-slate-200'
+                    }">
+                        ${isFound ? `${n} ✓` : n}
+                    </div>
+                `;
+            }
+            row.innerHTML = html;
+
+            const foundTotal = state.foundDigits.slice(1).filter(Boolean).length;
+            document.getElementById('found-count-text').textContent = foundTotal;
+        }
+
+        function showZoomedDigitInMagnifier(num) {
+            state.lastFoundDigit = num;
+            const displayEl = document.getElementById('zoomed-digit-display');
+            const wordEl = document.getElementById('zoomed-digit-word');
+            const subEl = document.getElementById('magnifier-subtitle');
+
+            displayEl.classList.remove('zoom-digit-pop');
+            void displayEl.offsetWidth;
+            displayEl.textContent = num;
+            displayEl.classList.add('zoom-digit-pop');
+
+            wordEl.textContent = NUMBER_WORDS[num];
+            subEl.textContent = `Tìm thấy ${DIGIT_LOCATIONS[num]}`;
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function replayLastFoundDigit() {
+            if (!state.lastFoundDigit) {
+                setFeedback('Bạn chưa chạm vào chữ số nào! Hãy quan sát đồng hồ, quyển sách, tủ đồ chơi và hộp bút để tìm chữ số nhé.');
+                return;
+            }
+            const num = state.lastFoundDigit;
+            showZoomedDigitInMagnifier(num);
+            SoundFX.playFoundChime();
+            VietnameseTTS.speak(`${NUMBER_WORDS[num]}! Chữ số ${num} ở ${DIGIT_LOCATIONS[num]}.`);
+        }
+
+        function launchConfetti() {
+            const icons = ['🔍', '⭐', '🎉', '🕒', '📚', '🧸'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 5. XỬ LÝ KHI CHẠM VÀO CHỮ SỐ TRONG LỚP HỌC
+        // =========================================================================
+        function handleDigitFound(num) {
+            const btnEl = document.getElementById(`digit-btn-${num}`);
+
+            // Nếu đang ở chế độ Tìm theo mật lệnh từng số
+            if (state.targetMode && state.currentMissionDigit !== null && !state.foundDigits[num]) {
+                if (num !== state.currentMissionDigit) {
+                    SoundFX.playError();
+                    showZoomedDigitInMagnifier(num);
+                    setFeedback(`Bạn vừa chạm vào ${NUMBER_WORDS[num]} ở ${DIGIT_LOCATIONS[num]}. Mật lệnh đang tìm ${NUMBER_WORDS[state.currentMissionDigit]}, hãy quan sát tiếp nhé!`);
+                    return;
+                }
+            }
+
+            // Phóng to chữ số ngay trên đồ vật và trong kính lúp + phát âm tên số
+            if (btnEl) {
+                btnEl.classList.add('found-digit');
+            }
+            showZoomedDigitInMagnifier(num);
+            SoundFX.playFoundChime();
+
+            if (!state.foundDigits[num]) {
+                state.foundDigits[num] = true;
+                renderTrackerBadges();
+
+                const foundTotal = state.foundDigits.slice(1).filter(Boolean).length;
+                if (foundTotal === 10) {
+                    SoundFX.playSuccess();
+                    launchConfetti();
+                    setFeedback(`${NUMBER_WORDS[num]}! Hoan hô thám tử nhí! Bạn đã tìm thấy tất cả 10 chữ số trong lớp học!`);
+                    setTimeout(() => {
+                        document.getElementById('victory-modal').classList.remove('hidden');
+                        document.getElementById('victory-modal').classList.add('flex');
+                    }, 800);
+                    return;
+                }
+
+                if (state.targetMode) {
+                    const nextNum = state.missionQueue.find(n => !state.foundDigits[n]);
+                    state.currentMissionDigit = nextNum || null;
+                    document.getElementById('mission-target-num').textContent = nextNum ? `Số ${nextNum}` : 'Hoàn thành!';
+                    renderTrackerBadges();
+                    setFeedback(`${NUMBER_WORDS[num]}! Tuyệt vời, chữ số ${num} nằm ở ${DIGIT_LOCATIONS[num]}! Mật lệnh tiếp theo: hãy tìm ${NUMBER_WORDS[nextNum]} nhé!`);
+                } else {
+                    setFeedback(`${NUMBER_WORDS[num]}! Bạn đã phát hiện chữ số ${num} ở ${DIGIT_LOCATIONS[num]}! Còn ${10 - foundTotal} chữ số nữa, hãy tìm tiếp nhé!`);
+                }
+            } else {
+                // Nếu đã tìm thấy trước đó, chạm lại vẫn phóng to và đọc lại tên số
+                VietnameseTTS.speak(`${NUMBER_WORDS[num]}`);
+            }
+        }
+
+        function giveClue() {
+            const target = state.targetMode && state.currentMissionDigit
+                ? state.currentMissionDigit
+                : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].find(n => !state.foundDigits[n]);
+
+            if (!target) return;
+
+            const btnEl = document.getElementById(`digit-btn-${target}`);
+            if (btnEl) {
+                btnEl.classList.add('ring-4', 'ring-yellow-400', 'scale-125');
+                setTimeout(() => btnEl.classList.remove('ring-4', 'ring-yellow-400', 'scale-125'), 1600);
+            }
+
+            SoundFX.playFoundChime();
+            setFeedback(`Gợi ý cho thám tử nhí: Hãy thử nhìn ${DIGIT_LOCATIONS[target]} để tìm ${NUMBER_WORDS[target]} nhé!`);
+        }
+
+        function resetGame(isMissionMode = false) {
+            state.targetMode = isMissionMode;
+            state.foundDigits = Array(11).fill(false);
+            state.lastFoundDigit = null;
+
+            for (let n = 1; n <= 10; n++) {
+                const btnEl = document.getElementById(`digit-btn-${n}`);
+                if (btnEl) btnEl.classList.remove('found-digit');
+            }
+
+            document.getElementById('zoomed-digit-display').textContent = '?';
+            document.getElementById('zoomed-digit-word').textContent = 'Chưa chọn số';
+            document.getElementById('magnifier-subtitle').textContent = 'Chạm vào chữ số bạn tìm thấy để phóng to và nghe phát âm!';
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            const btnFree = document.getElementById('btn-mode-free');
+            const btnMission = document.getElementById('btn-mode-mission');
+            const missionBox = document.getElementById('mission-box');
+
+            if (isMissionMode) {
+                state.missionQueue = shuffleArray([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+                state.currentMissionDigit = state.missionQueue[0];
+                missionBox.classList.remove('hidden');
+                document.getElementById('mission-target-num').textContent = `Số ${state.currentMissionDigit}`;
+
+                btnMission.className = 'btn-3d bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl ring-4 ring-amber-300 cursor-pointer';
+                btnFree.className = 'btn-3d bg-white hover:bg-emerald-50 text-slate-800 border border-slate-300 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl cursor-pointer';
+
+                renderTrackerBadges();
+                setFeedback(`Mật lệnh thám tử bắt đầu! Hãy quan sát lớp học và tìm ${NUMBER_WORDS[state.currentMissionDigit]} nhé!`);
+            } else {
+                state.missionQueue = [];
+                state.currentMissionDigit = null;
+                missionBox.classList.add('hidden');
+
+                btnFree.className = 'btn-3d bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl ring-4 ring-emerald-300 cursor-pointer';
+                btnMission.className = 'btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl cursor-pointer';
+
+                renderTrackerBadges();
+                setFeedback('Chào mừng thám tử nhí! Hãy quan sát thật kỹ chiếc đồng hồ, quyển sách, tủ đồ chơi và hộp bút trong lớp học, sau đó chạm vào từng chữ số bạn phát hiện được nhé!');
+            }
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            resetGame(false);
+        });
+    </script>
+</body>
+</html>
