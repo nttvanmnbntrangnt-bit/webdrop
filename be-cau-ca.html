@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Câu Cá Vui Nhộn - Thu Thập & Đếm Số Cá Vào Giỏ (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fef9c3 0%, #bae6fd 45%, #dcfce7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.14),
+                        0 4px 10px -2px rgba(15, 23, 42, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Sân khấu hồ câu cá 3D có bờ cỏ, cầu gỗ & làn nước xanh trong */
+        .fishing-lake-3d {
+            background: linear-gradient(180deg,
+                #7dd3fc 0%,
+                #bae6fd 26%,
+                #a3e635 28%,
+                #65a30d 35%,
+                #38bdf8 37%,
+                #0284c7 75%,
+                #0369a1 94%,
+                #ca8a04 96%,
+                #a16207 100%);
+            box-shadow: 0 22px 44px rgba(3, 105, 161, 0.35),
+                        inset 0 4px 14px rgba(255, 255, 255, 0.85),
+                        inset 0 -10px 22px rgba(7, 89, 133, 0.55);
+            border: 4px solid #38bdf8;
+            touch-action: none;
+        }
+
+        /* Giỏ tre đan đựng cá 3D */
+        .creel-basket-3d {
+            background: repeating-linear-gradient(
+                45deg,
+                #d4a373,
+                #d4a373 8px,
+                #bc8a5f 8px,
+                #bc8a5f 16px
+            );
+            box-shadow: 0 16px 32px rgba(69, 26, 3, 0.28),
+                        inset 0 3px 6px rgba(254, 243, 199, 0.7),
+                        inset 0 -8px 16px rgba(69, 26, 3, 0.5);
+            border: 4px solid #9c6644;
+        }
+
+        .basket-water-inside {
+            background: radial-gradient(circle at 40% 35%, #bae6fd 0%, #38bdf8 65%, #0284c7 100%);
+            box-shadow: inset 0 6px 14px rgba(7, 89, 133, 0.6);
+        }
+
+        /* Hiệu ứng cá bơi lượn sinh động dưới hồ */
+        @keyframes fishSwimGlide {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-7px) rotate(2deg); }
+        }
+        .lake-fish-3d {
+            animation: fishSwimGlide 2.8s ease-in-out infinite;
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.25));
+        }
+        .lake-fish-3d:hover {
+            transform: scale(1.14);
+            filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.9));
+        }
+
+        /* Hiệu ứng chú cá nhảy vào giỏ */
+        @keyframes fishLandInBasket {
+            0% { transform: translateY(-45px) scale(0.35) rotate(-18deg); opacity: 0; }
+            70% { transform: translateY(4px) scale(1.14) rotate(5deg); opacity: 1; }
+            100% { transform: translateY(0px) scale(1) rotate(0deg); opacity: 1; }
+        }
+        .caught-fish-pop {
+            animation: fishLandInBasket 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Hiệu ứng nảy 3D */
+        .pop-3d {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            cursor: pointer;
+        }
+        .pop-3d:hover {
+            transform: translateY(-4px) scale(1.07);
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(15, 23, 42, 0.22), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.22);
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-6xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-sky-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 via-blue-500 to-teal-700 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-sky-200">
+                🎣
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-sky-950 tracking-tight">CÂU CÁ VUI NHỘN - THU THẬP & ĐẾM SỐ CÁ VÀO GIỎ</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Điều khiển cần câu thu thập những chú cá yêu thích vào giỏ và đếm lại số lượng</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetFishingPond()" title="Thả đàn cá mới xuống hồ" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-6xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-sky-50 via-yellow-50 to-emerald-50 border-2 border-sky-300 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🎣🐠🐟🐡🧺</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-sky-950">
+                Chào mừng bạn đến với Hồ Câu Vui Nhộn! Hãy điều khiển cần câu (di chuyển lưỡi câu hoặc chạm vào chú cá yêu thích) để câu cá vào giỏ và đếm số lượng nhé!
+            </p>
+        </div>
+
+        <!-- KHU VỰC CHÍNH: HỒ CÂU CÁ 3D CÓ CẦN CÂU ĐIỀU KHIỂN (8 CỘT) & GIỎ TRE ĐỰNG CÁ (4 CỘT) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+            <!-- BÊN TRÁI: HỒ CÂU CÁ 3D VỚI CẦN CÂU & DÂY CÂU DI CHUYỂN LINH HOẠT -->
+            <div id="fishing-pond-arena"
+                 onpointermove="moveFishingRod(event)"
+                 class="lg:col-span-8 fishing-lake-3d rounded-[38px] p-4 sm:p-5 min-h-[410px] relative overflow-hidden flex flex-col justify-between">
+
+                <!-- Bầu trời & Cầu gỗ câu cá 3D -->
+                <div class="flex items-start justify-between px-2 z-10 pointer-events-none">
+                    <span class="text-3xl drop-shadow">☀️</span>
+                    <!-- Cầu gỗ nhô ra mặt hồ 3D -->
+                    <div class="bg-gradient-to-b from-amber-600 to-amber-900 border-2 border-amber-300 px-4 py-1.5 rounded-2xl shadow-lg flex items-center gap-2">
+                        <span class="text-xl">🎣</span>
+                        <span class="text-xs font-extrabold text-amber-100">Di chuyển cần câu hoặc chạm vào chú cá yêu thích!</span>
+                    </div>
+                    <span class="text-2xl opacity-90">☁️</span>
+                </div>
+
+                <!-- Sợi dây câu & Lưỡi câu 3D di chuyển theo tay / chuột -->
+                <svg id="fishing-line-svg" class="absolute inset-0 w-full h-full pointer-events-none z-30">
+                    <!-- Dây câu trắng mảnh nối từ đầu cần câu trên cầu gỗ tới lưỡi câu -->
+                    <line id="rod-string-line" x1="50%" y1="54" x2="50%" y2="55%" stroke="#ffffff" stroke-width="2.5" stroke-dasharray="4 2"/>
+                    <!-- Phao câu đỏ trắng 3D -->
+                    <circle id="rod-bobber" cx="50%" cy="42%" r="7" fill="#ef4444" stroke="#ffffff" stroke-width="2.5"/>
+                    <!-- Lưỡi câu cong vàng óng 3D -->
+                    <path id="rod-hook-shape" d="M 0 0 V 14 A 6 6 0 0 1 -10 10" fill="none" stroke="#facc15" stroke-width="3.5" stroke-linecap="round" transform="translate(300, 220)"/>
+                </svg>
+
+                <!-- Đàn cá nhiều màu sắc 3D bơi lượn dưới mặt hồ -->
+                <div id="pond-fish-layer" class="relative flex-1 w-full my-4 z-20">
+                    <!-- Render 10 chú cá 3D nhiều màu sắc bơi ở các vị trí khác nhau -->
+                </div>
+
+                <!-- Rong biển & Vỏ sò dưới đáy cát hồ -->
+                <div class="flex items-end justify-between px-4 text-xl sm:text-2xl pointer-events-none z-10">
+                    <span>🌿🐚🪸</span>
+                    <span class="text-xs font-extrabold text-amber-950 bg-amber-200/90 px-3 py-0.5 rounded-full shadow">
+                        Còn dưới hồ: <span id="pond-remaining-text">10</span> chú cá
+                    </span>
+                    <span>🪸🌿🐚</span>
+                </div>
+            </div>
+
+            <!-- BÊN PHẢI: GIỎ TRE ĐỰNG CÁ 3D & BẢNG ĐẾM LẠI SỐ CÁ CÂU ĐƯỢC -->
+            <div class="lg:col-span-4 flex flex-col gap-4">
+
+                <!-- Giỏ tre đựng cá 3D -->
+                <div class="creel-basket-3d rounded-[38px] p-4 sm:p-5 flex-1 flex flex-col justify-between min-h-[300px]">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="text-xs sm:text-sm font-extrabold text-amber-950 bg-amber-100/95 px-3 py-1 rounded-full shadow">
+                            🧺 Giỏ cá của bạn
+                        </span>
+                        <span class="bg-emerald-700 text-white px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold shadow">
+                            Đã câu: <span id="caught-fish-count" class="text-yellow-300 text-base">0</span> chú cá
+                        </span>
+                    </div>
+
+                    <!-- Lòng giỏ nước trong chứa những chú cá vừa câu được -->
+                    <div id="basket-fish-container"
+                         class="basket-water-inside flex-1 rounded-3xl border-2 border-sky-200/80 p-3 flex flex-wrap items-center justify-center content-start gap-2 my-1">
+                        <div class="flex flex-col items-center justify-center text-center py-10 text-white">
+                            <span class="text-4xl mb-1.5">🎣🐟</span>
+                            <p class="text-xs sm:text-sm font-bold drop-shadow">Giỏ chưa có cá, hãy thả câu ngay nhé!</p>
+                        </div>
+                    </div>
+
+                    <!-- Thanh nút Khám phá & Đếm lại giỏ cá sau mỗi lượt câu -->
+                    <div class="grid grid-cols-2 gap-2 mt-2">
+                        <button onclick="recountCaughtFish()"
+                                class="btn-3d bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-extrabold text-xs sm:text-sm py-2.5 rounded-xl cursor-pointer">
+                            🔊 Đếm lại giỏ cá
+                        </button>
+                        <button onclick="resetFishingPond()"
+                                class="btn-3d bg-white/95 hover:bg-white text-amber-950 font-extrabold text-xs sm:text-sm py-2.5 rounded-xl cursor-pointer">
+                            🔄 Thả hồ mới
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng câu hết đàn cá trong hồ -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-sky-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🎣🐠🐟🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-sky-700 mb-2">CẦN THỦ TÀI BA!</h2>
+            <p class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã điều khiển cần câu thu thập trọn vẹn tất cả 10 chú cá đầy màu sắc vào giỏ và đếm chính xác số lượng!
+            </p>
+            <button onclick="resetFishingPond()" class="btn-3d w-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Câu đàn cá mới
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN & TIẾNG TÕM NƯỚC KHI CÂU ĐƯỢC CÁ (TONE.JS + WEB AUDIO)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.13, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playCatchSplash(step = 0) {
+                const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+                this.playFallbackBeep(320, 0.08);
+                setTimeout(() => this.playFallbackBeep(scale[step % scale.length], 0.16), 80);
+            },
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            }
+        };
+
+        // =========================================================================
+        // 3. DỮ LIỆU 10 CHÚ CÁ 3D NHIỀU MÀU SẮC BƠI TRONG HỒ
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
+
+        const FISH_PALETTES = [
+            { name: 'cá vàng cam', light: '#fef08a', main: '#f97316', dark: '#c2410c', stripe: '#ffffff' },
+            { name: 'cá hồng đào', light: '#fbcfe8', main: '#ec4899', dark: '#9d174d', stripe: '#fef08a' },
+            { name: 'cá xanh ngọc', light: '#a5f3fc', main: '#06b6d4', dark: '#155e75', stripe: '#ffffff' },
+            { name: 'cá tím mộng mơ', light: '#e9d5ff', main: '#a855f7', dark: '#6b21a8', stripe: '#fde047' },
+            { name: 'cá đỏ san hô', light: '#fecaca', main: '#ef4444', dark: '#991b1b', stripe: '#fef08a' }
+        ];
+
+        const POND_SPOTS = [
+            { x: 14, y: 24, flip: false },
+            { x: 38, y: 18, flip: true },
+            { x: 64, y: 22, flip: false },
+            { x: 86, y: 28, flip: true },
+            { x: 22, y: 52, flip: true },
+            { x: 50, y: 48, flip: false },
+            { x: 78, y: 54, flip: true },
+            { x: 16, y: 80, flip: false },
+            { x: 48, y: 78, flip: true },
+            { x: 82, y: 82, flip: false }
+        ];
+
+        function createPondFish() {
+            return POND_SPOTS.map((spot, idx) => ({
+                id: idx,
+                palette: FISH_PALETTES[idx % FISH_PALETTES.length],
+                xPct: spot.x,
+                yPct: spot.y,
+                flip: spot.flip,
+                caught: false,
+                delay: (idx % 4) * 0.35
+            }));
+        }
+
+        let state = {
+            pondFish: createPondFish(),
+            caughtList: [], // Mảng lưu các chú cá đã câu vào giỏ theo đúng thứ tự câu
+            recountTimers: [],
+            currentInstruction: 'Chào mừng bạn đến với Hồ Câu Vui Nhộn! Hãy điều khiển cần câu (di chuyển lưỡi câu hoặc chạm vào chú cá yêu thích) để câu cá vào giỏ và đếm số lượng nhé!'
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY CHO CÁC CHÚ CÁ NHIỀU MÀU SẮC
+        // =========================================================================
+        function getColoredFish3DSVG(palette, uid, flip = false, sizeClass = 'w-16 h-13 sm:w-20 sm:h-15') {
+            return `
+                <svg class="${sizeClass} ${flip ? 'scale-x-[-1]' : ''}" viewBox="0 0 90 68">
+                    <defs>
+                        <radialGradient id="fishBody3D_${uid}" cx="35%" cy="30%" r="70%">
+                            <stop offset="0%" stop-color="${palette.light}"/>
+                            <stop offset="55%" stop-color="${palette.main}"/>
+                            <stop offset="100%" stop-color="${palette.dark}"/>
+                        </radialGradient>
+                    </defs>
+                    <!-- Đuôi cá xòe mềm mại -->
+                    <polygon points="62,34 84,15 78,34 84,53" fill="${palette.main}" stroke="${palette.dark}" stroke-width="2" stroke-linejoin="round"/>
+                    <!-- Vây trên & dưới -->
+                    <path d="M 32 16 Q 44 6 52 18 Z" fill="${palette.light}" stroke="${palette.dark}" stroke-width="1.6"/>
+                    <path d="M 35 52 Q 44 61 52 50 Z" fill="${palette.light}" stroke="${palette.dark}" stroke-width="1.6"/>
+                    <!-- Thân cá bầu bĩnh 3D -->
+                    <ellipse cx="40" cy="34" rx="26" ry="18" fill="url(#fishBody3D_${uid})" stroke="${palette.dark}" stroke-width="2.2"/>
+                    <!-- Sọc màu trang trí -->
+                    <path d="M 33 17 Q 37 34 33 51 M 45 18 Q 49 34 45 50" fill="none" stroke="${palette.stripe}" stroke-width="3.2" opacity="0.85"/>
+                    <!-- Mắt long lanh & miệng cười -->
+                    <circle cx="22" cy="30" r="4" fill="#ffffff"/>
+                    <circle cx="21.2" cy="30" r="2" fill="#1e293b"/>
+                    <path d="M 15 38 Q 19 42 23 39" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            `;
+        }
+
+        // =========================================================================
+        // 5. RENDER HỒ CÂU CÁ, DÂY CÂU ĐIỀU KHIỂN & GIỎ TRE ĐỰNG CÁ
+        // =========================================================================
+        function renderPondFish() {
+            const layer = document.getElementById('pond-fish-layer');
+            const remaining = state.pondFish.filter(f => !f.caught);
+            document.getElementById('pond-remaining-text').textContent = remaining.length;
+
+            layer.innerHTML = state.pondFish.map(fish => {
+                if (fish.caught) return '';
+                return `
+                    <div onclick="catchFish(${fish.id})"
+                         style="left: ${fish.xPct}%; top: ${fish.yPct}%; animation-delay: ${fish.delay}s;"
+                         class="lake-fish-3d absolute -translate-x-1/2 -translate-y-1/2 p-1"
+                         title="Thả lưỡi câu bắt ${fish.palette.name}">
+                        ${getColoredFish3DSVG(fish.palette, `pond_${fish.id}`, fish.flip)}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderBasketFish() {
+            const container = document.getElementById('basket-fish-container');
+            const countBadge = document.getElementById('caught-fish-count');
+            countBadge.textContent = state.caughtList.length;
+
+            if (state.caughtList.length === 0) {
+                container.innerHTML = `
+                    <div class="flex flex-col items-center justify-center text-center py-10 text-white">
+                        <span class="text-4xl mb-1.5">🎣🐟</span>
+                        <p class="text-xs sm:text-sm font-bold drop-shadow">Giỏ chưa có cá, hãy thả câu ngay nhé!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = state.caughtList.map((fish, idx) => `
+                <div id="basket-fish-unit-${idx}"
+                     onclick="speakSingleBasketFish(${idx})"
+                     class="caught-fish-pop pop-3d relative bg-white/95 p-1.5 rounded-2xl shadow-md border-2 border-amber-300 flex items-center justify-center">
+                    ${getColoredFish3DSVG(fish.palette, `basket_${fish.id}`, false, 'w-12 h-10 sm:w-14 sm:h-11')}
+                    <span class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white text-[11px] font-extrabold flex items-center justify-center border border-white shadow">
+                        ${idx + 1}
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        // Cập nhật vị trí dây câu & lưỡi câu 3D theo con trỏ chuột hoặc ngón tay
+        function moveFishingRod(event) {
+            const arena = document.getElementById('fishing-pond-arena');
+            if (!arena) return;
+            const rect = arena.getBoundingClientRect();
+
+            const x = Math.max(24, Math.min(rect.width - 24, event.clientX - rect.left));
+            const y = Math.max(90, Math.min(rect.height - 24, event.clientY - rect.top));
+
+            const lineEl = document.getElementById('rod-string-line');
+            const bobberEl = document.getElementById('rod-bobber');
+            const hookEl = document.getElementById('rod-hook-shape');
+
+            if (lineEl && bobberEl && hookEl) {
+                lineEl.setAttribute('x1', rect.width * 0.5);
+                lineEl.setAttribute('y1', 46);
+                lineEl.setAttribute('x2', x);
+                lineEl.setAttribute('y2', y);
+
+                bobberEl.setAttribute('cx', (rect.width * 0.5 + x) / 2);
+                bobberEl.setAttribute('cy', Math.max(135, (46 + y) * 0.55));
+
+                hookEl.setAttribute('transform', `translate(${x}, ${y})`);
+            }
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function clearRecountTimers() {
+            state.recountTimers.forEach(t => clearTimeout(t));
+            state.recountTimers = [];
+        }
+
+        function launchConfetti() {
+            const icons = ['🎣', '🐠', '🐟', '⭐', '🎉', '✨'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ CÂU CÁ VÀO GIỎ & KHÁM PHÁ, ĐẾM LẠI SỐ CÁ SAU MỖI LƯỢT CÂU
+        // =========================================================================
+        function catchFish(fishId) {
+            clearRecountTimers();
+            const fish = state.pondFish.find(f => f.id === fishId);
+            if (!fish || fish.caught) return;
+
+            fish.caught = true;
+            state.caughtList.push(fish);
+
+            const totalCaught = state.caughtList.length;
+            SoundFX.playCatchSplash(totalCaught - 1);
+
+            renderPondFish();
+            renderBasketFish();
+
+            if (totalCaught === 10) {
+                SoundFX.playSuccess();
+                launchConfetti();
+                setFeedback(`Mười chú cá! Hoan hô! Bạn đã câu được tất cả 10 chú cá đầy màu sắc vào giỏ rồi!`);
+                setTimeout(() => {
+                    document.getElementById('victory-modal').classList.remove('hidden');
+                    document.getElementById('victory-modal').classList.add('flex');
+                }, 850);
+            } else {
+                setFeedback(`Câu được một chú ${fish.palette.name}! Trong giỏ hiện có ${totalCaught} chú cá. Hãy câu tiếp hoặc bấm Đếm lại giỏ cá nhé!`);
+            }
+        }
+
+        function speakSingleBasketFish(idx) {
+            clearRecountTimers();
+            const fish = state.caughtList[idx];
+            if (!fish) return;
+            SoundFX.playCatchSplash(idx);
+            VietnameseTTS.speak(`${NUMBER_WORDS[idx + 1]} chú ${fish.palette.name}`);
+        }
+
+        // Sau mỗi lượt câu, khám phá và đếm lại tuần tự toàn bộ số cá trong giỏ
+        function recountCaughtFish() {
+            clearRecountTimers();
+            const total = state.caughtList.length;
+            if (total === 0) {
+                setFeedback('Giỏ cá đang trống! Hãy điều khiển cần câu để câu những chú cá yêu thích vào giỏ trước nhé.');
+                return;
+            }
+
+            setFeedback(`Cùng khám phá và đếm lại giỏ cá nào! Bạn đã câu được tất cả ${total} chú cá!`);
+
+            state.caughtList.forEach((_, idx) => {
+                const t = setTimeout(() => {
+                    const el = document.getElementById(`basket-fish-unit-${idx}`);
+                    if (el) {
+                        el.classList.add('scale-125', 'ring-4', 'ring-yellow-400');
+                        SoundFX.playCatchSplash(idx);
+                        setTimeout(() => {
+                            el.classList.remove('scale-125', 'ring-4', 'ring-yellow-400');
+                        }, 360);
+                    }
+                }, idx * 380);
+                state.recountTimers.push(t);
+            });
+        }
+
+        function resetFishingPond() {
+            clearRecountTimers();
+            state.pondFish = createPondFish();
+            state.caughtList = [];
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderPondFish();
+            renderBasketFish();
+            setFeedback('Đàn cá mới đã bơi tung tăng dưới hồ! Hãy điều khiển cần câu để câu những chú cá yêu thích vào giỏ và đếm số lượng nhé!');
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderPondFish();
+            renderBasketFish();
+        });
+    </script>
+</body>
+</html>
