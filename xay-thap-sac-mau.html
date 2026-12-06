@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Xây Tháp Sắc Màu - Đếm Theo Chiều Dọc (1 – 10) 3D</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fdf4ff 0%, #e0f2fe 45%, #fef9c3 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.14),
+                        0 4px 10px -2px rgba(15, 23, 42, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Sân khấu xây tháp 3D có chiều sâu */
+        .tower-stage-3d {
+            background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 55%, #fef3c7 84%, #d97706 100%);
+            box-shadow: 0 22px 44px rgba(15, 23, 42, 0.22),
+                        inset 0 4px 14px rgba(255, 255, 255, 0.85),
+                        inset 0 -10px 22px rgba(120, 53, 15, 0.45);
+            border: 4px solid #38bdf8;
+        }
+
+        /* Khối vuông 3D bóng đẹp */
+        .cube-block-3d {
+            box-shadow: 0 8px 16px rgba(15, 23, 42, 0.25),
+                        inset 0 3px 6px rgba(255, 255, 255, 0.78),
+                        inset 0 -5px 10px rgba(0, 0, 0, 0.28);
+            border: 2.5px solid rgba(255, 255, 255, 0.85);
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+        }
+
+        /* Hiệu ứng nảy 3D khi chạm & kéo */
+        .pop-3d {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+            cursor: grab;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.2));
+        }
+        .pop-3d:hover {
+            transform: translateY(-4px) scale(1.07);
+            filter: drop-shadow(0 13px 11px rgba(0, 0, 0, 0.26));
+        }
+        .pop-3d:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+
+        /* Hiệu ứng khối vuông đặt chồng lên tháp */
+        @keyframes stackCubeDrop {
+            0% { transform: scale(0.3) translateY(-28px); opacity: 0; }
+            70% { transform: scale(1.14) translateY(3px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .stacked-cube-anim {
+            animation: stackCubeDrop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Vùng thả xây tháp nổi sáng khi kéo qua */
+        .tower-drop-zone.drag-over {
+            background-color: rgba(250, 204, 21, 0.24);
+            border-color: #f59e0b !important;
+            transform: scale(1.02);
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(15, 23, 42, 0.22), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.22);
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-6xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-sky-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 via-amber-500 to-sky-600 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-yellow-200">
+                🧱
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-sky-950 tracking-tight">XÂY THÁP SẮC MÀU - ĐẾM THEO CHIỀU DỌC (1 – 10)</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Kéo thả từng khối vuông xếp chồng dọc theo yêu cầu, rồi đếm từ dưới lên trên hoặc từ trên xuống dưới</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe yêu cầu</span>
+            </button>
+
+            <button onclick="startNewTowerOrder(true)" title="Yêu cầu xây tháp mới" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-6xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- KHUNG YÊU CẦU SỐ LƯỢNG KHỐI VUÔNG & NÚT KIỂM TRA KẾT QUẢ -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-amber-300 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-amber-50 via-white to-sky-50">
+            <div class="flex items-center gap-3.5 flex-1 min-w-[260px]">
+                <div onclick="readCurrentInstruction()" class="pop-3d shrink-0 w-16 h-16 rounded-3xl bg-gradient-to-br from-rose-400 to-orange-500 border-3 border-white shadow-lg flex items-center justify-center text-3xl text-white">
+                    🏗️
+                </div>
+                <div>
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-rose-700 bg-rose-100 border border-rose-300 px-2.5 py-0.5 rounded-full">
+                        🧱 Yêu cầu xây tòa tháp:
+                    </span>
+                    <p id="instruction-text" class="text-sm sm:text-base font-extrabold text-sky-950 mt-1">
+                        Đang chuẩn bị yêu cầu xây tháp sắc màu...
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-100 border-2 border-amber-400 rounded-2xl px-4 py-2 text-center shadow-inner">
+                    <span class="block text-[10px] font-extrabold text-amber-900 uppercase">Cần xây</span>
+                    <span id="target-blocks-num" class="text-2xl sm:text-3xl font-extrabold text-rose-600">5</span>
+                    <span class="text-xs font-extrabold text-amber-950">khối</span>
+                </div>
+
+                <div class="bg-emerald-100 border-2 border-emerald-400 rounded-2xl px-4 py-2 text-center shadow-inner">
+                    <span class="block text-[10px] font-extrabold text-emerald-900 uppercase">Trên tháp</span>
+                    <span id="current-blocks-num" class="text-2xl sm:text-3xl font-extrabold text-emerald-700">0</span>
+                    <span class="text-xs font-extrabold text-emerald-950">khối</span>
+                </div>
+
+                <button onclick="checkTowerResult()"
+                        class="btn-3d bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-extrabold text-sm sm:text-base px-4 py-3.5 rounded-2xl cursor-pointer">
+                    ✓ Kiểm tra
+                </button>
+            </div>
+        </section>
+
+        <!-- KHU VỰC CHÍNH: RỔ KHỐI VUÔNG SẮC MÀU (5 CỘT) & SÂN KHẤU XÂY THÁP DỌC + ĐẾM 2 CHIỀU (7 CỘT) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+            <!-- BÊN TRÁI: RỔ KHỐI VUÔNG SẮC MÀU 3D (KÉO THẢ HOẶC CHẠM CHỌN) -->
+            <div class="lg:col-span-5 card-3d rounded-[36px] p-4 sm:p-5 border-2 border-pink-300 flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs sm:text-sm font-extrabold text-rose-950">
+                            🎨 Chọn hoặc kéo thả Khối vuông sắc màu:
+                        </span>
+                        <span class="text-xs font-extrabold text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full">
+                            Kéo lên tháp
+                        </span>
+                    </div>
+
+                    <div id="color-cubes-palette" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        <!-- Render 6 khối vuông màu sắc 3D bằng JS -->
+                    </div>
+                </div>
+
+                <!-- Hai nút đếm theo chiều dọc để kiểm tra kết quả -->
+                <div class="mt-4 pt-3 border-t border-slate-200 flex flex-col gap-2">
+                    <span class="text-xs font-extrabold text-sky-950 text-center">
+                        ↕️ Đếm kiểm tra kết quả theo chiều dọc:
+                    </span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="countTowerVertical('up')"
+                                class="btn-3d bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-extrabold text-xs py-2.5 px-2 rounded-xl cursor-pointer">
+                            ⬆️ Đếm từ dưới lên trên
+                        </button>
+                        <button onclick="countTowerVertical('down')"
+                                class="btn-3d bg-gradient-to-r from-purple-500 to-fuchsia-600 hover:from-purple-400 hover:to-fuchsia-500 text-white font-extrabold text-xs py-2.5 px-2 rounded-xl cursor-pointer">
+                            ⬇️ Đếm từ trên xuống dưới
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BÊN PHẢI: SÂN KHẤU XÂY TÒA THÁP DỌC 3D -->
+            <div id="tower-drop-zone"
+                 ondragover="onDragOverTower(event)"
+                 ondragleave="onDragLeaveTower(event)"
+                 ondrop="onDropCubeToTower(event)"
+                 onclick="handleTowerZoneClick()"
+                 class="lg:col-span-7 tower-stage-3d tower-drop-zone rounded-[38px] p-4 sm:p-6 min-h-[430px] flex flex-col justify-between relative overflow-hidden cursor-pointer">
+
+                <div class="flex items-center justify-between px-2 z-20">
+                    <span class="bg-white/95 text-sky-950 border border-sky-300 px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold shadow">
+                        🗼 Tòa tháp sắc màu (Chạm khối trên tháp để bớt 1 khối)
+                    </span>
+                    <button onclick="clearTowerBlocks(event)"
+                            class="btn-3d bg-white/90 hover:bg-rose-100 text-rose-700 font-extrabold text-xs px-3 py-1 rounded-xl cursor-pointer">
+                        🧹 Dọn tháp
+                    </button>
+                </div>
+
+                <!-- Khu vực xếp chồng các khối vuông theo chiều dọc (từ dưới lên trên) -->
+                <div class="my-auto py-2 flex flex-col items-center justify-end z-20">
+                    <!-- Cột tháp xếp dọc từ đáy lên đỉnh -->
+                    <div id="vertical-tower-stack" class="flex flex-col-reverse items-center justify-start gap-1 min-h-[260px] justify-end">
+                        <!-- Render các khối vuông đã xếp chồng theo chiều dọc bằng JS -->
+                    </div>
+
+                    <!-- Bệ gỗ vững chãi đỡ tòa tháp sắc màu -->
+                    <div class="w-44 sm:w-52 h-5 rounded-2xl bg-gradient-to-b from-amber-600 to-amber-900 border-2 border-amber-200 shadow-xl mt-1 flex items-center justify-center">
+                        <span class="text-[10px] font-extrabold text-amber-100 tracking-wide">BỆ ĐỠ TÒA THÁP</span>
+                    </div>
+                </div>
+
+                <div class="text-center z-10 pointer-events-none">
+                    <span class="text-xs font-extrabold text-amber-950 bg-white/85 px-3.5 py-0.5 rounded-full shadow-2xs">
+                        💡 Kéo thả hoặc chạm để xếp chồng khối vuông theo chiều dọc!
+                    </span>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng xây đúng số lượng khối của tòa tháp -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-emerald-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🧱🗼🌈🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mb-2">TÒA THÁP HOÀN HẢO!</h2>
+            <p id="victory-summary-msg" class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã xếp chồng các khối vuông theo chiều dọc đúng số lượng yêu cầu và đếm kiểm tra chính xác!
+            </p>
+            <button onclick="startNewTowerOrder(true)" class="btn-3d w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Yêu cầu xây tháp tiếp theo ➔
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS + WEB AUDIO DỰ PHƯƠNG AN TOÀN)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.13, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playStackNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6'];
+                const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.14);
+            },
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            },
+            playError() {
+                this.playFallbackBeep(196, 0.2);
+            }
+        };
+
+        // =========================================================================
+        // 3. DỮ LIỆU 6 MÀU KHỐI VUÔNG & TRẠNG THÁI XÂY THÁP DỌC (1 – 10)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
+
+        const BLOCK_COLORS = [
+            { id: 'red', name: 'Đỏ', grad: 'linear-gradient(145deg, #fca5a5, #ef4444, #b91c1c)' },
+            { id: 'orange', name: 'Cam', grad: 'linear-gradient(145deg, #fed7aa, #f97316, #c2410c)' },
+            { id: 'yellow', name: 'Vàng', grad: 'linear-gradient(145deg, #fef08a, #eab308, #a16207)' },
+            { id: 'green', name: 'Xanh lá', grad: 'linear-gradient(145deg, #86efac, #22c55e, #15803d)' },
+            { id: 'blue', name: 'Xanh dương', grad: 'linear-gradient(145deg, #7dd3fc, #0284c7, #0369a1)' },
+            { id: 'purple', name: 'Tím', grad: 'linear-gradient(145deg, #e9d5ff, #a855f7, #6b21a8)' }
+        ];
+
+        let state = {
+            targetBlocks: 5,
+            selectedColorId: 'red',
+            draggedColorId: null,
+            towerBlocks: [], // Mảng từ đáy tháp (index 0) lên đỉnh tháp
+            countTimers: [],
+            currentInstruction: ''
+        };
+
+        // =========================================================================
+        // 4. RENDER BẢNG KHỐI VUÔNG MÀU SẮC & TÒA THÁP XẾP CHỒNG THEO CHIỀU DỌC
+        // =========================================================================
+        function renderColorPalette() {
+            const palette = document.getElementById('color-cubes-palette');
+            palette.innerHTML = BLOCK_COLORS.map(c => {
+                const isSelected = state.selectedColorId === c.id;
+                return `
+                    <div draggable="true"
+                         ondragstart="onDragStartBlock(event, '${c.id}')"
+                         onclick="selectBlockColor('${c.id}')"
+                         class="pop-3d rounded-2xl p-2.5 bg-white border-2 ${isSelected ? 'border-rose-500 ring-4 ring-amber-300 scale-105' : 'border-slate-200'} flex flex-col items-center justify-center cursor-grab">
+                        <div style="background: ${c.grad};" class="cube-block-3d w-12 h-12 sm:w-14 sm:h-14 rounded-xl pointer-events-none"></div>
+                        <span class="mt-1.5 text-xs font-extrabold text-slate-800 pointer-events-none">${c.name}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderVerticalTower() {
+            const stackEl = document.getElementById('vertical-tower-stack');
+            const total = state.towerBlocks.length;
+
+            document.getElementById('target-blocks-num').textContent = state.targetBlocks;
+            document.getElementById('current-blocks-num').textContent = total;
+
+            if (total === 0) {
+                stackEl.innerHTML = `
+                    <div class="my-auto text-center text-sky-950/75 font-extrabold text-xs sm:text-sm px-4 py-8 border-2 border-dashed border-sky-400 rounded-3xl bg-white/45">
+                        Kéo thả hoặc chạm để xếp khối vuông lên bệ đỡ!
+                    </div>
+                `;
+                return;
+            }
+
+            // Kích thước mỗi khối tự động gọn gàng khi tòa tháp cao tới 8–10 khối
+            const blockSizeClass = total >= 8
+                ? 'w-14 h-9 sm:w-16 sm:h-10'
+                : 'w-16 h-11 sm:w-20 sm:h-12';
+
+            stackEl.innerHTML = state.towerBlocks.map((colorId, idx) => {
+                const cInfo = BLOCK_COLORS.find(item => item.id === colorId) || BLOCK_COLORS[0];
+                const bottomUpOrder = idx + 1;
+
+                return `
+                    <div id="tower-block-item-${idx}"
+                         onclick="removeBlockAt(event, ${idx})"
+                         title="Chạm để bớt khối vuông này"
+                         style="background: ${cInfo.grad};"
+                         class="stacked-cube-anim cube-block-3d ${blockSizeClass} rounded-xl flex items-center justify-center relative cursor-pointer">
+                        <span id="tower-block-badge-${idx}"
+                              class="w-6 h-6 rounded-full bg-white/95 text-slate-900 text-xs font-extrabold flex items-center justify-center shadow">
+                            ${bottomUpOrder}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function clearCountTimers() {
+            state.countTimers.forEach(t => clearTimeout(t));
+            state.countTimers = [];
+        }
+
+        function launchConfetti() {
+            const icons = ['🧱', '🗼', '🌈', '⭐', '🎉', '✨'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 5. XỬ LÝ CHỌN MÀU, KÉO THẢ XÂY THÁP DỌC & ĐẾM TỪ DƯỚI LÊN / TỪ TRÊN XUỐNG
+        // =========================================================================
+        function selectBlockColor(colorId) {
+            state.selectedColorId = colorId;
+            SoundFX.playStackNote(2);
+            renderColorPalette();
+            const cInfo = BLOCK_COLORS.find(item => item.id === colorId);
+            setFeedback(`Đã chọn khối vuông màu ${cInfo.name.toLowerCase()}. Hãy kéo thả hoặc chạm để xếp chồng lên tòa tháp nhé!`);
+        }
+
+        function onDragStartBlock(event, colorId) {
+            state.draggedColorId = colorId;
+            state.selectedColorId = colorId;
+            renderColorPalette();
+            if (event.dataTransfer) {
+                event.dataTransfer.setData('text/plain', colorId);
+            }
+        }
+
+        function onDragOverTower(event) {
+            event.preventDefault();
+            const zone = document.getElementById('tower-drop-zone');
+            if (zone) zone.classList.add('drag-over');
+        }
+
+        function onDragLeaveTower(event) {
+            const zone = document.getElementById('tower-drop-zone');
+            if (zone) zone.classList.remove('drag-over');
+        }
+
+        function onDropCubeToTower(event) {
+            event.preventDefault();
+            const zone = document.getElementById('tower-drop-zone');
+            if (zone) zone.classList.remove('drag-over');
+
+            const cId = state.draggedColorId || (event.dataTransfer && event.dataTransfer.getData('text/plain')) || state.selectedColorId;
+            state.draggedColorId = null;
+            addBlockToTower(cId);
+        }
+
+        function handleTowerZoneClick() {
+            addBlockToTower(state.selectedColorId);
+        }
+
+        function addBlockToTower(colorId) {
+            clearCountTimers();
+            if (state.towerBlocks.length >= 10) {
+                setFeedback('Tòa tháp đã xếp đủ 10 khối vuông rồi! Hãy bấm nút đếm từ dưới lên trên hoặc từ trên xuống dưới để kiểm tra nhé!');
+                return;
+            }
+
+            state.towerBlocks.push(colorId);
+            const countNow = state.towerBlocks.length;
+            SoundFX.playStackNote(countNow - 1);
+            renderVerticalTower();
+
+            VietnameseTTS.speak(`${NUMBER_WORDS[countNow]} khối`);
+        }
+
+        function removeBlockAt(event, idx) {
+            event.stopPropagation();
+            clearCountTimers();
+            state.towerBlocks.splice(idx, 1);
+            SoundFX.playStackNote(0);
+            renderVerticalTower();
+            setFeedback(`Đã bớt 1 khối vuông. Trên tháp hiện có ${state.towerBlocks.length} khối.`);
+        }
+
+        function clearTowerBlocks(event) {
+            if (event) event.stopPropagation();
+            clearCountTimers();
+            state.towerBlocks = [];
+            SoundFX.playStackNote(0);
+            renderVerticalTower();
+            setFeedback(`Đã dọn trống tòa tháp. Hãy xây tòa tháp có ${state.targetBlocks} khối vuông theo chiều dọc nhé!`);
+        }
+
+        // Đếm các khối vuông theo chiều dọc: 'up' (từ dưới lên trên) hoặc 'down' (từ trên xuống dưới)
+        function countTowerVertical(direction) {
+            clearCountTimers();
+            const total = state.towerBlocks.length;
+            if (total === 0) {
+                setFeedback('Tòa tháp chưa có khối vuông nào! Hãy kéo thả các khối vuông lên tháp trước rồi hãy đếm nhé.');
+                return;
+            }
+
+            const indices = direction === 'up'
+                ? Array.from({ length: total }, (_, i) => i)               // Từ dưới (0) lên trên (total - 1)
+                : Array.from({ length: total }, (_, i) => total - 1 - i); // Từ trên (total - 1) xuống dưới (0)
+
+            const dirText = direction === 'up' ? 'từ dưới lên trên' : 'từ trên xuống dưới';
+            setFeedback(`Cùng đếm tòa tháp ${dirText} nào! Tổng cộng có ${total} khối vuông!`);
+
+            indices.forEach((domIdx, stepIdx) => {
+                const countNumber = stepIdx + 1;
+                const t = setTimeout(() => {
+                    const el = document.getElementById(`tower-block-item-${domIdx}`);
+                    const badgeEl = document.getElementById(`tower-block-badge-${domIdx}`);
+                    if (el && badgeEl) {
+                        badgeEl.textContent = countNumber;
+                        el.classList.add('scale-115', 'ring-4', 'ring-yellow-300');
+                        SoundFX.playStackNote(stepIdx);
+                        setTimeout(() => {
+                            el.classList.remove('scale-115', 'ring-4', 'ring-yellow-300');
+                        }, 360);
+                    }
+                }, stepIdx * 400);
+                state.countTimers.push(t);
+            });
+        }
+
+        function checkTowerResult() {
+            const total = state.towerBlocks.length;
+            if (total === state.targetBlocks) {
+                SoundFX.playSuccess();
+                launchConfetti();
+                document.getElementById('victory-summary-msg').textContent =
+                    `Chính xác! Yêu cầu xây tòa tháp ${state.targetBlocks} khối vuông và bạn đã xếp đúng ${total} khối theo chiều dọc!`;
+                setFeedback(`Hoan hô! Tòa tháp có đúng ${state.targetBlocks} khối vuông như yêu cầu!`);
+                setTimeout(() => {
+                    document.getElementById('victory-modal').classList.remove('hidden');
+                    document.getElementById('victory-modal').classList.add('flex');
+                }, 700);
+            } else if (total < state.targetBlocks) {
+                SoundFX.playError();
+                setFeedback(`Chưa đủ khối! Yêu cầu xây tòa tháp ${state.targetBlocks} khối vuông, nhưng mới có ${total} khối. Hãy xếp thêm ${state.targetBlocks - total} khối nữa rồi kiểm tra nhé!`);
+            } else {
+                SoundFX.playError();
+                setFeedback(`Nhiều hơn yêu cầu rồi! Yêu cầu chỉ là ${state.targetBlocks} khối vuông, nhưng tháp đang có ${total} khối. Hãy chạm vào khối trên tháp để bớt bớt nhé!`);
+            }
+        }
+
+        function startNewTowerOrder(speakPrompt = true) {
+            clearCountTimers();
+            let nextTarget = Math.floor(Math.random() * 10) + 1; // 1..10
+            if (nextTarget === state.targetBlocks) {
+                nextTarget = (nextTarget % 10) + 1;
+            }
+
+            state.targetBlocks = nextTarget;
+            state.towerBlocks = [];
+            state.draggedColorId = null;
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderColorPalette();
+            renderVerticalTower();
+            setFeedback(
+                `Hãy chọn và kéo thả từng khối vuông để xây tòa tháp có ${nextTarget} khối theo chiều dọc, sau đó đếm từ dưới lên trên hoặc từ trên xuống dưới để kiểm tra nhé!`,
+                speakPrompt
+            );
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            startNewTowerOrder(false);
+        });
+    </script>
+</body>
+</html>
