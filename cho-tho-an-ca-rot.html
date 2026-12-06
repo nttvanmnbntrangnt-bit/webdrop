@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cho Thỏ Ăn Cà Rốt - Đếm Chính Xác & Tạo Nhóm Đối Tượng (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fef9c3 0%, #dcfce7 48%, #bae6fd 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(20, 83, 45, 0.16),
+                        0 4px 10px -2px rgba(20, 83, 45, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Sân vườn thỏ con & luống cà rốt 3D */
+        .rabbit-meadow-3d {
+            background: linear-gradient(180deg,
+                #7dd3fc 0%,
+                #bae6fd 32%,
+                #fef9c3 48%,
+                #bef264 52%,
+                #65a30d 84%,
+                #4d7c0f 100%);
+            box-shadow: 0 22px 44px rgba(20, 83, 45, 0.25),
+                        inset 0 4px 14px rgba(255, 255, 255, 0.85),
+                        inset 0 -10px 22px rgba(26, 46, 5, 0.45);
+            border: 4px solid #84cc16;
+        }
+
+        /* Luống đất trồng cà rốt 3D */
+        .carrot-soil-bed-3d {
+            background: linear-gradient(180deg, #92400e 0%, #78350f 55%, #451a03 100%);
+            box-shadow: 0 14px 26px rgba(69, 26, 3, 0.35),
+                        inset 0 3px 6px rgba(253, 230, 138, 0.35),
+                        inset 0 -6px 12px rgba(28, 12, 4, 0.7);
+            border: 3px solid #d97706;
+        }
+
+        /* Giỏ của chú thỏ 3D */
+        .rabbit-basket-3d {
+            background: repeating-linear-gradient(
+                45deg,
+                #d4a373,
+                #d4a373 8px,
+                #bc8a5f 8px,
+                #bc8a5f 16px
+            );
+            box-shadow: 0 18px 36px rgba(69, 26, 3, 0.32),
+                        inset 0 4px 10px rgba(254, 243, 199, 0.75),
+                        inset 0 -8px 16px rgba(69, 26, 3, 0.55);
+            border: 4px solid #9c6644;
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .rabbit-basket-3d.drag-over {
+            transform: scale(1.03);
+            box-shadow: 0 0 28px rgba(250, 204, 21, 0.95), 0 18px 36px rgba(69, 26, 3, 0.35);
+            border-color: #facc15;
+        }
+
+        .basket-straw-3d {
+            background: radial-gradient(circle at 50% 40%, #fef08a 0%, #eab308 65%, #b45309 100%);
+            box-shadow: inset 0 8px 18px rgba(120, 53, 15, 0.55);
+        }
+
+        /* Hiệu ứng nảy 3D khi chạm & kéo cà rốt */
+        .pop-3d {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+            cursor: grab;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.22));
+        }
+        .pop-3d:hover {
+            transform: translateY(-5px) scale(1.08);
+            filter: drop-shadow(0 13px 11px rgba(0, 0, 0, 0.28));
+        }
+        .pop-3d:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+
+        /* Hiệu ứng cà rốt rơi vào giỏ của thỏ */
+        @keyframes carrotDropIn {
+            0% { transform: scale(0.3) translateY(-26px); opacity: 0; }
+            70% { transform: scale(1.15) translateY(3px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .basket-carrot-anim {
+            animation: carrotDropIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Chú thỏ nhún nhảy vui vẻ */
+        @keyframes bunnyHop {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-6px) rotate(2deg); }
+        }
+        .bunny-mascot {
+            animation: bunnyHop 2.6s ease-in-out infinite;
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(20, 83, 45, 0.24), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(20, 83, 45, 0.24);
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-6xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-lime-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-400 via-amber-500 to-emerald-600 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-amber-200">
+                🐰
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-emerald-950 tracking-tight">CHO THỎ ĂN CÀ RỐT - ĐẾM CHÍNH XÁC & TẠO NHÓM</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Nghe yêu cầu của chú thỏ, kéo thả từng củ cà rốt vào giỏ của thỏ và đếm đến khi đủ số lượng</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-400 hover:to-amber-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe yêu cầu</span>
+            </button>
+
+            <button onclick="startNewCarrotRound(true)" title="Yêu cầu cà rốt mới" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-6xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- CHÚ THỎ 3D ĐƯA RA YÊU CẦU VỀ SỐ LƯỢNG CÀ RỐT -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-amber-300 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-amber-50 via-white to-emerald-50">
+            <div class="flex items-center gap-3.5 flex-1 min-w-[260px]">
+                <!-- Chú thỏ trắng 3D dễ thương -->
+                <div onclick="readCurrentInstruction()" class="bunny-mascot pop-3d shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-br from-pink-100 to-rose-200 border-3 border-white shadow-lg flex items-center justify-center">
+                    <svg class="w-14 h-16 sm:w-16 sm:h-18" viewBox="0 0 80 90">
+                        <ellipse cx="30" cy="20" rx="6" ry="17" transform="rotate(-12 30 20)" fill="#ffffff" stroke="#f43f5e" stroke-width="2"/>
+                        <ellipse cx="50" cy="20" rx="6" ry="17" transform="rotate(12 50 20)" fill="#ffffff" stroke="#f43f5e" stroke-width="2"/>
+                        <ellipse cx="40" cy="64" rx="17" ry="18" fill="#ffffff" stroke="#f43f5e" stroke-width="2"/>
+                        <circle cx="40" cy="40" r="16" fill="#ffffff" stroke="#f43f5e" stroke-width="2"/>
+                        <circle cx="34" cy="38" r="2.2" fill="#1e293b"/><circle cx="46" cy="38" r="2.2" fill="#1e293b"/>
+                        <circle cx="40" cy="43" r="2.5" fill="#f43f5e"/>
+                    </svg>
+                </div>
+
+                <div>
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-orange-800 bg-orange-100 border border-orange-300 px-2.5 py-0.5 rounded-full">
+                        🐰 Chú thỏ yêu cầu:
+                    </span>
+                    <p id="instruction-text" class="text-sm sm:text-base font-extrabold text-emerald-950 mt-1">
+                        Đang chuẩn bị yêu cầu cà rốt của chú thỏ...
+                    </p>
+                </div>
+            </div>
+
+            <!-- Huy hiệu số lượng cà rốt chú thỏ yêu cầu -->
+            <div class="flex items-center gap-3">
+                <div class="bg-orange-100 border-2 border-orange-400 rounded-2xl px-4 py-2 text-center shadow-inner">
+                    <span class="block text-[10px] font-extrabold text-orange-900 uppercase">Chú thỏ cần</span>
+                    <span id="target-carrot-num" class="text-2xl sm:text-3xl font-extrabold text-rose-600">4</span>
+                    <span class="text-xs font-extrabold text-orange-950">củ</span>
+                </div>
+
+                <div class="bg-emerald-100 border-2 border-emerald-400 rounded-2xl px-4 py-2 text-center shadow-inner">
+                    <span class="block text-[10px] font-extrabold text-emerald-900 uppercase">Trong giỏ thỏ</span>
+                    <span id="current-carrot-num" class="text-2xl sm:text-3xl font-extrabold text-emerald-700">0</span>
+                    <span class="text-xs font-extrabold text-emerald-950">củ</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- SÂN VƯỜN 3D: LUỐNG CÀ RỐT 10 CỦ (7 CỘT) & GIỎ CỦA CHÚ THỎ (5 CỘT) -->
+        <section class="rabbit-meadow-3d rounded-[38px] p-4 sm:p-6 min-h-[380px] grid grid-cols-1 lg:grid-cols-12 gap-5 items-center relative overflow-hidden">
+
+            <!-- BÊN TRÁI: LUỐNG ĐẤT TRỒNG 10 CỦ CÀ RỐT TƯƠI NGON 3D -->
+            <div class="lg:col-span-7 flex flex-col items-center justify-center z-20">
+                <span class="mb-2 text-xs sm:text-sm font-extrabold bg-white/95 text-orange-950 px-4 py-1 rounded-full shadow">
+                    🥕 Luống cà rốt tươi (Kéo thả từng củ vào giỏ của thỏ hoặc chạm để chọn)
+                </span>
+
+                <div class="carrot-soil-bed-3d w-full rounded-[34px] p-4 sm:p-5">
+                    <div id="carrot-patch-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-3 justify-items-center">
+                        <!-- Render 10 củ cà rốt 3D bằng JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- BÊN PHẢI: GIỎ CỦA CHÚ THỎ 3D (NHẬN KÉO THẢ & ĐẾM TỚI KHI ĐỦ SỐ LƯỢNG) -->
+            <div class="lg:col-span-5 flex flex-col items-center justify-center z-20">
+                <div id="rabbit-basket-zone"
+                     ondragover="onDragOverBasket(event)"
+                     ondragleave="onDragLeaveBasket(event)"
+                     ondrop="onDropOnBasket(event)"
+                     class="rabbit-basket-3d w-full rounded-[38px] p-4 sm:p-5 min-h-[290px] flex flex-col justify-between">
+
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-950 px-3.5 py-1 rounded-full shadow">
+                            🧺 Giỏ của chú thỏ
+                        </span>
+                        <span class="bg-orange-600 text-white px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold shadow">
+                            Đã cho: <span id="basket-carrot-count" class="text-yellow-200 text-base">0</span> / <span id="basket-target-count">4</span> củ
+                        </span>
+                    </div>
+
+                    <!-- Lòng giỏ chứa các củ cà rốt đã thả vào kèm số đếm 1..N -->
+                    <div id="basket-carrots-container"
+                         class="basket-straw-3d flex-1 rounded-3xl border-2 border-amber-200/80 p-3 flex flex-wrap items-center justify-center content-center gap-2 my-1">
+                        <div class="text-center text-amber-950 font-extrabold text-xs sm:text-sm py-6">
+                            Kéo thả từng củ cà rốt vào giỏ của thỏ hoặc chạm vào củ cà rốt để đếm!
+                        </div>
+                    </div>
+
+                    <div class="text-[11px] font-extrabold text-amber-950 bg-amber-100/90 px-3 py-1 rounded-xl text-center">
+                        💡 Chạm vào củ cà rốt trong giỏ nếu muốn đặt lại luống đất
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng tạo đủ nhóm cà rốt theo yêu cầu của chú thỏ -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-emerald-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🐰🥕🧺🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mb-2">CHÚ THỎ VUI LẮM!</h2>
+            <p id="victory-message" class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã đếm chính xác và cho chú thỏ đúng số lượng củ cà rốt theo yêu cầu!
+            </p>
+            <button onclick="startNewCarrotRound(true)" class="btn-3d w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Yêu cầu tiếp theo của chú thỏ ➔
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS + WEB AUDIO DỰ PHƯƠNG AN TOÀN)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.13, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playCountNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6'];
+                const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.13);
+            },
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            },
+            playError() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('E3', '8n', now);
+                        this.synth.triggerAttackRelease('C3', '4n', now + 0.15);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(196, 0.2);
+            }
+        };
+
+        // =========================================================================
+        // 3. TRẠNG THÁI TRÒ CHƠI (CHO THỎ ĂN CÀ RỐT 1 – 10)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
+
+        let state = {
+            targetCount: 4,
+            carrotsInPatch: Array(10).fill(true),
+            carrotsInBasket: [], // Lưu id các củ cà rốt đã đưa vào giỏ của thỏ theo thứ tự đếm
+            draggedCarrotId: null,
+            currentInstruction: ''
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY CHO CỦ CÀ RỐT CAM TƯƠI
+        // =========================================================================
+        function getCarrot3DSVG(uid, sizeClass = 'w-14 h-18 sm:w-15 sm:h-20') {
+            return `
+                <svg class="${sizeClass}" viewBox="0 0 70 92">
+                    <defs>
+                        <linearGradient id="carrotBody3D_${uid}" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#fed7aa"/>
+                            <stop offset="35%" stop-color="#f97316"/>
+                            <stop offset="80%" stop-color="#ea580c"/>
+                            <stop offset="100%" stop-color="#9a3412"/>
+                        </linearGradient>
+                    </defs>
+                    <!-- Ngọn lá xanh 3D trên đầu củ cà rốt -->
+                    <path d="M 35 24 Q 26 8 18 11 M 35 24 Q 35 5 35 4 M 35 24 Q 44 8 52 11"
+                          fill="none" stroke="#16a34a" stroke-width="4" stroke-linecap="round"/>
+                    <ellipse cx="24" cy="15" rx="6" ry="3.5" transform="rotate(-25 24 15)" fill="#4ade80"/>
+                    <ellipse cx="46" cy="15" rx="6" ry="3.5" transform="rotate(25 46 15)" fill="#22c55e"/>
+                    <!-- Thân củ cà rốt nhọn dần xuống dưới 3D -->
+                    <path d="M 19 26 Q 35 22 51 26 L 38 84 Q 35 89 32 84 Z"
+                          fill="url(#carrotBody3D_${uid})" stroke="#9a3412" stroke-width="2" stroke-linejoin="round"/>
+                    <!-- Các vạch khía ngang trên củ cà rốt -->
+                    <path d="M 24 38 L 33 41 M 27 52 L 36 55 M 29 66 L 37 68"
+                          stroke="#c2410c" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            `;
+        }
+
+        // =========================================================================
+        // 5. RENDER LUỐNG CÀ RỐT & GIỎ CỦA CHÚ THỎ
+        // =========================================================================
+        function renderPatchAndBasket() {
+            const patchGrid = document.getElementById('carrot-patch-grid');
+            const basketContainer = document.getElementById('basket-carrots-container');
+            const inBasketCount = state.carrotsInBasket.length;
+
+            document.getElementById('target-carrot-num').textContent = state.targetCount;
+            document.getElementById('current-carrot-num').textContent = inBasketCount;
+            document.getElementById('basket-carrot-count').textContent = inBasketCount;
+            document.getElementById('basket-target-count').textContent = state.targetCount;
+
+            // 1. Render 10 củ cà rốt trên luống đất
+            let patchHtml = '';
+            for (let i = 0; i < 10; i++) {
+                if (state.carrotsInPatch[i]) {
+                    patchHtml += `
+                        <div draggable="true"
+                             ondragstart="onDragStartCarrot(event, ${i})"
+                             onclick="giveCarrotToRabbit(${i})"
+                             title="Kéo thả hoặc chạm để cho thỏ ăn củ cà rốt này"
+                             class="pop-3d bg-amber-50/90 hover:bg-white rounded-2xl p-1.5 border border-amber-200 flex items-center justify-center">
+                            ${getCarrot3DSVG(`patch_${i}`)}
+                        </div>
+                    `;
+                } else {
+                    patchHtml += `<div class="w-14 h-18 sm:w-15 sm:h-20 rounded-2xl border-2 border-dashed border-amber-300/35"></div>`;
+                }
+            }
+            patchGrid.innerHTML = patchHtml;
+
+            // 2. Render các củ cà rốt trong giỏ của thỏ kèm số đếm 1..N
+            if (inBasketCount === 0) {
+                basketContainer.innerHTML = `
+                    <div class="text-center text-amber-950 font-extrabold text-xs sm:text-sm py-6">
+                        Kéo thả từng củ cà rốt vào giỏ của thỏ hoặc chạm vào củ cà rốt để đếm!
+                    </div>
+                `;
+            } else {
+                basketContainer.innerHTML = state.carrotsInBasket.map((cId, idx) => `
+                    <div onclick="returnCarrotToPatch(${cId})"
+                         title="Chạm để đặt lại luống đất"
+                         class="basket-carrot-anim pop-3d relative bg-white/95 p-1.5 rounded-2xl border-2 border-amber-300 shadow-md flex items-center justify-center">
+                        ${getCarrot3DSVG(`basket_${cId}`, 'w-11 h-14 sm:w-12 sm:h-15')}
+                        <span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-gradient-to-br from-orange-500 to-red-600 text-white text-xs font-extrabold flex items-center justify-center border-2 border-white shadow">
+                            ${idx + 1}
+                        </span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function launchConfetti() {
+            const icons = ['🐰', '🥕', '🧺', '⭐', '🎉', '✨'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ KÉO THẢ & ĐẾM CÀ RỐT VÀO GIỎ CHO ĐẾN KHI ĐỦ SỐ LƯỢNG
+        // =========================================================================
+        function onDragStartCarrot(event, carrotId) {
+            state.draggedCarrotId = carrotId;
+            if (event.dataTransfer) {
+                event.dataTransfer.setData('text/plain', String(carrotId));
+            }
+        }
+
+        function onDragOverBasket(event) {
+            event.preventDefault();
+            const zone = document.getElementById('rabbit-basket-zone');
+            if (zone) zone.classList.add('drag-over');
+        }
+
+        function onDragLeaveBasket(event) {
+            const zone = document.getElementById('rabbit-basket-zone');
+            if (zone) zone.classList.remove('drag-over');
+        }
+
+        function onDropOnBasket(event) {
+            event.preventDefault();
+            const zone = document.getElementById('rabbit-basket-zone');
+            if (zone) zone.classList.remove('drag-over');
+
+            const raw = state.draggedCarrotId !== null
+                ? state.draggedCarrotId
+                : (event.dataTransfer && event.dataTransfer.getData('text/plain'));
+            const carrotId = parseInt(raw, 10);
+            state.draggedCarrotId = null;
+
+            if (!isNaN(carrotId)) {
+                giveCarrotToRabbit(carrotId);
+            }
+        }
+
+        function giveCarrotToRabbit(carrotId) {
+            if (!state.carrotsInPatch[carrotId]) return;
+
+            if (state.carrotsInBasket.length >= state.targetCount) {
+                SoundFX.playError();
+                setFeedback(`Chú thỏ chỉ yêu cầu ${state.targetCount} củ cà rốt thôi! Trong giỏ đã đủ ${state.targetCount} củ rồi.`);
+                return;
+            }
+
+            state.carrotsInPatch[carrotId] = false;
+            state.carrotsInBasket.push(carrotId);
+
+            const countNow = state.carrotsInBasket.length;
+            renderPatchAndBasket();
+
+            if (countNow === state.targetCount) {
+                SoundFX.playSuccess();
+                launchConfetti();
+                document.getElementById('victory-message').textContent =
+                    `Hoan hô! Chú thỏ yêu cầu ${state.targetCount} củ cà rốt và bạn đã đếm chính xác, cho vào giỏ đủ ${countNow} củ cà rốt!`;
+                setFeedback(`${NUMBER_WORDS[countNow]} củ cà rốt! Tuyệt vời, đã đủ ${state.targetCount} củ cà rốt cho chú thỏ rồi!`);
+                setTimeout(() => {
+                    document.getElementById('victory-modal').classList.remove('hidden');
+                    document.getElementById('victory-modal').classList.add('flex');
+                }, 750);
+            } else {
+                SoundFX.playCountNote(countNow - 1);
+                VietnameseTTS.speak(`${NUMBER_WORDS[countNow]} củ cà rốt`);
+                document.getElementById('instruction-text').textContent =
+                    `Chú thỏ yêu cầu ${state.targetCount} củ cà rốt. Trong giỏ đã có ${countNow} củ, hãy đưa thêm ${state.targetCount - countNow} củ nữa nhé!`;
+            }
+        }
+
+        function returnCarrotToPatch(carrotId) {
+            if (state.carrotsInPatch[carrotId]) return;
+            state.carrotsInPatch[carrotId] = true;
+            state.carrotsInBasket = state.carrotsInBasket.filter(id => id !== carrotId);
+
+            SoundFX.playCountNote(0);
+            renderPatchAndBasket();
+            setFeedback(`Đã đặt lại 1 củ cà rốt xuống luống đất. Trong giỏ chú thỏ còn ${state.carrotsInBasket.length} củ cà rốt.`);
+        }
+
+        function startNewCarrotRound(speakPrompt = true) {
+            let nextTarget = Math.floor(Math.random() * 10) + 1; // 1 đến 10
+            if (nextTarget === state.targetCount) {
+                nextTarget = (nextTarget % 10) + 1;
+            }
+
+            state.targetCount = nextTarget;
+            state.carrotsInPatch = Array(10).fill(true);
+            state.carrotsInBasket = [];
+            state.draggedCarrotId = null;
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderPatchAndBasket();
+            setFeedback(
+                `Chú thỏ đưa ra yêu cầu: Hãy cho thỏ ${nextTarget} củ cà rốt! Bạn hãy kéo thả từng củ cà rốt vào giỏ của thỏ và đếm cho đến khi đủ ${nextTarget} củ nhé!`,
+                speakPrompt
+            );
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            startNewCarrotRound(false);
+        });
+    </script>
+</body>
+</html>
