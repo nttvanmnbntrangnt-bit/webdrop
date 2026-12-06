@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trò chơi 13: Trang trí cây thông</title>
+  <!-- Tải Tailwind CSS qua CDN để xây dựng giao diện thích ứng gọn đẹp trên điện thoại, máy tính bảng và máy tính -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tải phông chữ Fredoka & Nunito hỗ trợ tiếng Việt rõ ràng, thân thiện cho trẻ 4–5 tuổi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Thiết lập tổng thể ấm áp, tươi sáng, không áp lực cho trẻ 4–5 tuổi */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(254, 249, 195, 0.85) 0%, transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(224, 242, 254, 0.85) 0%, transparent 40%),
+        linear-gradient(180deg, #e0f2fe 0%, #f0fdf4 55%, #dcfce7 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Sân khấu cây thông 3D kiểu hoạt hình lễ hội ấm áp, có chiều sâu và bóng đổ */
+    .pine-stage {
+      position: relative;
+      width: 100%;
+      min-height: 390px;
+      height: 55vh;
+      max-height: 560px;
+      border-radius: 28px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 12%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 50%),
+        linear-gradient(180deg, #bae6fd 0%, #e0f2fe 42%, #bbf7d0 43%, #86efac 78%, #4ade80 100%);
+      box-shadow:
+        0 18px 34px -12px rgba(21, 128, 61, 0.24),
+        inset 0 0 0 3px rgba(255, 255, 255, 0.85);
+      touch-action: none;
+    }
+
+    @media (min-width: 768px) {
+      .pine-stage {
+        height: 57vh;
+        min-height: 430px;
+      }
+    }
+
+    /* Nút bấm nổi khối thân thiện với ngón tay nhỏ */
+    .btn-tree {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+    }
+
+    .btn-tree:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-2px);
+    }
+
+    .btn-tree:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    .btn-tree:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Điểm móc trang trí trên tán cây thông */
+    .tree-hook-spot {
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.16s ease, border-color 0.16s ease;
+    }
+
+    @keyframes hookPulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(0.95); opacity: 0.82; }
+      50% { transform: translate(-50%, -50%) scale(1.12); opacity: 1; }
+    }
+
+    .hook-active-guide {
+      animation: hookPulse 1.3s ease-in-out infinite;
+    }
+
+    /* Đồ trang trí trên cây: quả châu, ngôi sao, chiếc nơ */
+    .ornament-piece {
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.18s ease;
+      filter: drop-shadow(0 6px 8px rgba(15, 23, 42, 0.25));
+    }
+
+    @keyframes ornamentCountPop {
+      0% { transform: translate(-50%, -50%) scale(1); }
+      45% { transform: translate(-50%, -50%) scale(1.26) rotate(-4deg); }
+      100% { transform: translate(-50%, -50%) scale(1.08) rotate(0deg); }
+    }
+
+    .ornament-recounted {
+      animation: ornamentCountPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      filter: drop-shadow(0 10px 16px rgba(245, 158, 11, 0.72));
+    }
+
+    /* Kéo thả đồ trang trí từ khay lên cây thông */
+    .dragging-ornament-ghost {
+      position: fixed;
+      z-index: 95;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.18);
+      filter: drop-shadow(0 16px 24px rgba(15, 23, 42, 0.35));
+    }
+
+    @keyframes twinkleStar {
+      0% { transform: translateY(6px) scale(0.7); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-68px) scale(1.22); opacity: 0; }
+    }
+
+    .twinkle-item {
+      animation: twinkleStar 1.55s ease-out forwards;
+    }
+
+    @keyframes gentleNudge {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .gentle-nudge-anim {
+      animation: gentleNudge 0.35s ease-in-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2.5 sm:p-4 md:p-5">
+
+  <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG: TÊN TRÒ CHƠI, MỨC ĐỘ (1–4), TIẾN ĐỘ, ÂM THANH & NGHE LẠI -->
+  <header class="w-full max-w-6xl mx-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-md border-2 border-emerald-200 px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 via-green-500 to-teal-600 flex items-center justify-center text-2xl shadow-sm border-2 border-white">
+        🎄
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold text-emerald-950 leading-tight">
+          Trò chơi 13: Trang trí cây thông
+        </h1>
+        <p class="text-xs sm:text-sm font-extrabold text-rose-600">
+          Đếm các nhóm đồ vật ở nhiều vị trí trên cây thông (1–10)
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Chọn 4 mức độ tăng dần -->
+      <div id="level-pills" class="flex items-center gap-1 bg-emerald-100/90 p-1 rounded-2xl border border-emerald-200" role="group" aria-label="Chọn mức độ">
+        <button type="button" data-level="1" class="level-btn btn-tree px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-900 shadow-sm">
+          Mức 1 <span class="hidden md:inline">(2–3)</span>
+        </button>
+        <button type="button" data-level="2" class="level-btn btn-tree px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-emerald-900 hover:bg-emerald-50">
+          Mức 2 <span class="hidden md:inline">(4–6)</span>
+        </button>
+        <button type="button" data-level="3" class="level-btn btn-tree px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-emerald-900 hover:bg-emerald-50">
+          Mức 3 <span class="hidden md:inline">(2 nhóm)</span>
+        </button>
+        <button type="button" data-level="4" class="level-btn btn-tree px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-emerald-900 hover:bg-emerald-50">
+          Mức 4 <span class="hidden md:inline">(3 nhóm)</span>
+        </button>
+      </div>
+
+      <!-- Chỉ báo tiến độ màn chơi -->
+      <div class="bg-amber-50 border border-amber-300 rounded-2xl px-3 py-1.5 text-xs sm:text-sm font-black text-amber-950">
+        Vòng <span id="round-progress-text">1</span>
+      </div>
+
+      <!-- Nút bật/tắt âm thanh -->
+      <button id="btn-toggle-audio" type="button" class="btn-tree px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold text-xs sm:text-sm border border-sky-300 flex items-center gap-1.5" aria-label="Bật hoặc tắt âm thanh">
+        <span id="audio-icon" class="text-base sm:text-lg">🔊</span>
+        <span class="hidden sm:inline">Âm thanh</span>
+      </button>
+
+      <!-- Nút nghe lại câu hướng dẫn -->
+      <button id="btn-replay-prompt" type="button" class="btn-tree px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs sm:text-sm border border-amber-300 flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">👂</span>
+        <span class="hidden sm:inline">Nghe lại</span>
+      </button>
+
+      <!-- Nút màn mới -->
+      <button id="btn-new-round" type="button" class="btn-tree px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-base shadow-md flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">🔄</span>
+        <span>Màn mới</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- KHUNG NỘI DUNG CHÍNH -->
+  <main class="w-full max-w-6xl mx-auto my-2.5 sm:my-3.5 flex-1 flex flex-col gap-3">
+
+    <!-- THẺ NHIỆM VỤ & HƯỚNG DẪN "HÃY..." + DANH SÁCH SỐ LƯỢNG YÊU CẦU TỪNG NHÓM -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-emerald-200 px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col lg:flex-row items-center justify-between gap-3">
+      <div class="text-center lg:text-left">
+        <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black mb-1">
+          <span id="phase-pill-label">Bước 1: Trang trí cây thông</span>
+        </div>
+        <p id="prompt-banner-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-900 leading-snug">
+          Hãy chọn và kéo quả châu, ngôi sao hoặc chiếc nơ lên cây thông theo số lượng yêu cầu nhé!
+        </p>
+        <p id="sub-hint-text" class="text-xs sm:text-sm md:text-base font-bold text-emerald-800 mt-0.5">
+          Kéo đồ trang trí từ khay lên các vị trí trên cây thông (hoặc chạm chọn đồ rồi chạm vào vị trí trên cây).
+        </p>
+      </div>
+
+      <!-- Các thẻ yêu cầu từng nhóm đồ vật -->
+      <div id="group-targets-box" class="flex flex-wrap items-center justify-center gap-2 shrink-0">
+        <!-- Được render động theo từng mức độ -->
+      </div>
+    </section>
+
+    <!-- KHU VỰC CÂY THÔNG 3D + BẢNG ĐẾM LẠI TỪNG NHÓM Ở BÊN CẠNH / DƯỚI -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-stretch">
+      <!-- Sân khấu cây thông 3D -->
+      <section id="pine-stage" class="pine-stage lg:col-span-7 flex items-center justify-center" aria-label="Cây thông 3D nhiều vị trí trang trí">
+        <!-- Phong cảnh 3D: mặt trời, đồi xanh, chậu cây thông, các tầng cành lá xanh 3D & ngôi sao đỉnh cây -->
+        <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+          <defs>
+            <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fef9c3" />
+              <stop offset="65%" stop-color="#facc15" />
+              <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.85" />
+            </radialGradient>
+            <linearGradient id="foliageTier" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#4ade80" />
+              <stop offset="55%" stop-color="#16a34a" />
+              <stop offset="100%" stop-color="#14532d" />
+            </linearGradient>
+            <linearGradient id="potGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#fb923c" />
+              <stop offset="50%" stop-color="#ea580c" />
+              <stop offset="100%" stop-color="#9a3412" />
+            </linearGradient>
+          </defs>
+
+          <!-- Mặt trời & đồi xa -->
+          <circle cx="710" cy="76" r="38" fill="url(#sunGlow)" />
+          <path d="M -30 340 Q 220 280 450 330 T 830 305 L 830 580 L -30 580 Z" fill="#86efac" opacity="0.7" />
+          <!-- Bóng đổ mềm của cây thông trên nền cỏ -->
+          <ellipse cx="400" cy="512" rx="175" ry="22" fill="rgba(15, 23, 42, 0.2)" />
+
+          <!-- Thân cây & chậu gốm 3D -->
+          <rect x="374" y="425" width="52" height="44" rx="6" fill="#78350f" />
+          <path d="M 332 464 L 468 464 L 450 512 L 350 512 Z" fill="url(#potGrad)" stroke="#7c2d12" stroke-width="2.5" />
+          <rect x="324" y="456" width="152" height="14" rx="6" fill="#fdba74" stroke="#9a3412" stroke-width="2" />
+
+          <!-- 4 tầng tán lá thông 3D xếp lớp có chiều sâu -->
+          <path d="M 400 232 L 215 436 Q 400 456 585 436 Z" fill="url(#foliageTier)" stroke="#14532d" stroke-width="2.5" />
+          <path d="M 400 172 L 242 356 Q 400 374 558 356 Z" fill="url(#foliageTier)" stroke="#14532d" stroke-width="2.5" />
+          <path d="M 400 116 L 272 282 Q 400 298 528 282 Z" fill="url(#foliageTier)" stroke="#14532d" stroke-width="2.5" />
+          <path d="M 400 72 L 304 206 Q 400 220 496 206 Z" fill="url(#foliageTier)" stroke="#14532d" stroke-width="2.5" />
+
+          <!-- Ngôi sao vàng lấp lánh trên đỉnh cây thông -->
+          <polygon points="400,20 415,50 448,55 424,78 430,111 400,95 370,111 376,78 352,55 385,50"
+                   fill="#facc15" stroke="#ffffff" stroke-width="3" />
+        </svg>
+
+        <!-- Lớp các điểm móc / vị trí sắp xếp đa dạng trên cây thông (rải rác, chéo, so le trên-dưới) -->
+        <div id="tree-spots-layer" class="absolute inset-0 z-10"></div>
+
+        <!-- Lớp các đồ trang trí đã đặt lên cây thông -->
+        <div id="tree-ornaments-layer" class="absolute inset-0 z-20"></div>
+
+        <!-- Lớp sao chúc mừng khi hoàn thành -->
+        <div id="tree-celebration-layer" class="pointer-events-none absolute inset-0 z-30 overflow-hidden"></div>
+      </section>
+
+      <!-- Bảng điều khiển tương tác bên phải: Khay đồ trang trí (Bước 1) & Đếm lại từng nhóm (Bước 2) -->
+      <section class="lg:col-span-5 bg-white/95 rounded-3xl shadow-md border-2 border-emerald-200 p-4 sm:p-5 flex flex-col justify-between gap-4">
+
+        <!-- GIAI ĐOẠN 1: KHAY ĐỒ TRANG TRÍ + NÚT KIỂM TRA / LÀM LẠI -->
+        <div id="phase-decorate-panel" class="flex flex-col gap-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base sm:text-xl font-black text-slate-800 flex items-center gap-2">
+              <span>🎀</span>
+              <span>Khay đồ trang trí</span>
+            </h2>
+            <span class="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+              Kéo hoặc chạm
+            </span>
+          </div>
+
+          <div id="ornament-tray-grid" class="grid grid-cols-3 gap-2.5 sm:gap-3">
+            <!-- Các loại đồ trang trí được hiển thị theo mức độ -->
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 pt-1">
+            <button id="btn-clear-tree" type="button" class="btn-tree px-4 py-3 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-800 font-extrabold text-sm sm:text-base border-2 border-rose-200 flex items-center gap-1.5">
+              <span>🧹</span>
+              <span>Gỡ bớt / Làm lại</span>
+            </button>
+
+            <button id="btn-check-tree" type="button" class="btn-tree flex-1 py-3.5 px-5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-base sm:text-xl shadow-lg border-b-4 border-emerald-800 flex items-center justify-center gap-2">
+              <span>✅</span>
+              <span>Kiểm tra</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- GIAI ĐOẠN 2: ĐẾM LẠI TỪNG NHÓM ĐỒ VẬT TRÊN CÂY THÔNG -->
+        <div id="phase-recount-panel" class="hidden flex-col gap-3.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base sm:text-xl font-black text-amber-950 flex items-center gap-2">
+              <span>🔢</span>
+              <span>Đếm lại từng nhóm</span>
+            </h2>
+            <span id="recount-group-badge" class="px-3 py-1 rounded-full bg-amber-300 text-slate-950 font-black text-xs sm:text-sm">
+              Nhóm: Quả châu
+            </span>
+          </div>
+
+          <p id="recount-instruction-note" class="text-xs sm:text-sm font-bold text-slate-700 bg-amber-50 border border-amber-200 rounded-2xl p-3">
+            Hãy chạm vào từng món trên cây thông để đếm lần lượt 1, 2, 3... rồi chọn số lượng đúng của nhóm nhé!
+          </p>
+
+          <!-- Dải số đếm tuần tự trẻ vừa chạm trên cây -->
+          <div id="recount-sequence-bar" class="flex flex-wrap items-center gap-1.5 min-h-[38px] px-2 py-1 rounded-2xl bg-slate-50 border border-slate-200">
+            <span class="text-xs font-bold text-slate-400">Chạm từng món trên cây để đếm...</span>
+          </div>
+
+          <!-- Nút hỗ trợ đếm bước tiếp theo trên cây & bảng số chọn kết quả nhóm -->
+          <div class="flex items-center gap-2">
+            <button id="btn-step-count-tree" type="button" class="btn-tree flex-1 py-2.5 px-4 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-sm border-2 border-amber-300 flex items-center justify-center gap-1.5">
+              <span>👆</span>
+              <span>Đếm món tiếp theo</span>
+            </button>
+            <button id="btn-reset-recount-step" type="button" class="btn-tree py-2.5 px-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-sm border border-slate-300">
+              <span>🔁</span>
+            </button>
+          </div>
+
+          <div>
+            <div class="text-xs sm:text-sm font-black text-slate-800 mb-2">
+              Hãy chọn số lượng của nhóm đang đếm:
+            </div>
+            <div id="recount-number-buttons" class="grid grid-cols-5 gap-2">
+              <!-- Các nút số 1..10 được render động -->
+            </div>
+          </div>
+        </div>
+
+        <!-- THANH CHÚC MỪNG KHI HOÀN THÀNH MÀN CHƠI -->
+        <div id="phase-complete-panel" class="hidden flex-col items-center text-center gap-3 py-2">
+          <div class="text-4xl">🌟🎄✨</div>
+          <h2 class="text-xl sm:text-2xl font-black text-emerald-700">
+            Rất tốt! Cây thông thật đẹp!
+          </h2>
+          <p id="complete-summary-text" class="text-sm font-bold text-slate-700">
+            Hãy cùng sang màn mới hoặc chơi lại màn này nhé!
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2.5 w-full pt-1">
+            <button id="btn-replay-same-level" type="button" class="btn-tree px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-sm sm:text-base border-2 border-amber-300">
+              <span>Chơi lại mức này</span>
+            </button>
+            <button id="btn-next-level-or-round" type="button" class="btn-tree flex-1 py-3 px-5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-base sm:text-lg shadow-lg">
+              <span>Màn tiếp theo ➡️</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * ĐỊNH NGHĨA CÁC LOẠI ĐỒ TRANG TRÍ 3D: QUẢ CHÂU, NGÔI SAO, CHIẾC NƠ
+     * =========================================================================
+     */
+    const ORNAMENT_TYPES = {
+      bauble: {
+        id: 'bauble',
+        label: 'Quả châu',
+        shortName: 'quả châu',
+        accentBg: 'from-rose-100 to-red-100 border-rose-300 text-rose-950',
+        badgeBg: 'bg-rose-500 text-white'
+      },
+      star: {
+        id: 'star',
+        label: 'Ngôi sao',
+        shortName: 'ngôi sao',
+        accentBg: 'from-amber-100 to-yellow-100 border-amber-300 text-amber-950',
+        badgeBg: 'bg-amber-400 text-slate-950'
+      },
+      bow: {
+        id: 'bow',
+        label: 'Chiếc nơ',
+        shortName: 'chiếc nơ',
+        accentBg: 'from-sky-100 to-indigo-100 border-sky-300 text-sky-950',
+        badgeBg: 'bg-sky-500 text-white'
+      }
+    };
+
+    const VI_NUM_WORDS = {
+      1: 'Một',
+      2: 'Hai',
+      3: 'Ba',
+      4: 'Bốn',
+      5: 'Năm',
+      6: 'Sáu',
+      7: 'Bảy',
+      8: 'Tám',
+      9: 'Chín',
+      10: 'Mười'
+    };
+
+    /**
+     * =========================================================================
+     * CÁC VỊ TRÍ ĐẶT ĐỒ TRANG TRÍ TRÊN CÂY THÔNG THEO NHIỀU CÁCH SẮP XẾP KHÁC NHAU
+     * (rải rác, đường chéo, so le trên-dưới, xa nhau — không xếp thành 1 hàng thẳng)
+     * =========================================================================
+     */
+    const TREE_SPOTS_LAYOUT = [
+      { id: 0,  xPct: 44, yPct: 33, layoutTag: 'tán trên' },
+      { id: 1,  xPct: 57, yPct: 37, layoutTag: 'phải cao' },
+      { id: 2,  xPct: 36, yPct: 45, layoutTag: 'trái giữa' },
+      { id: 3,  xPct: 62, yPct: 49, layoutTag: 'phải giữa' },
+      { id: 4,  xPct: 48, yPct: 55, layoutTag: 'giữa cây' },
+      { id: 5,  xPct: 30, yPct: 62, layoutTag: 'trái thấp' },
+      { id: 6,  xPct: 69, yPct: 64, layoutTag: 'phải thấp' },
+      { id: 7,  xPct: 41, yPct: 71, layoutTag: 'dưới trái' },
+      { id: 8,  xPct: 56, yPct: 75, layoutTag: 'dưới phải' },
+      { id: 9,  xPct: 25, yPct: 77, layoutTag: 'góc trái' },
+      { id: 10, xPct: 74, yPct: 77, layoutTag: 'góc phải' },
+      { id: 11, xPct: 50, yPct: 42, layoutTag: 'cao giữa' }
+    ];
+
+    /**
+     * =========================================================================
+     * CẤU HÌNH 4 MỨC ĐỘ TĂNG DẦN (PHẠM VI 1–10)
+     * - Mức 1: 1 nhóm (2–3 món)
+     * - Mức 2: 1 nhóm (4–6 món)
+     * - Mức 3: 2 nhóm (quả châu & ngôi sao, mỗi nhóm 2–4 món, tổng tối đa 8)
+     * - Mức 4: 3 nhóm (quả châu, ngôi sao, chiếc nơ, mỗi nhóm 2–4 món, tổng tối đa 10)
+     * =========================================================================
+     */
+    const LEVEL_SPECS = {
+      1: { groupKeys: ['bauble'], minPerGroup: 2, maxPerGroup: 3, maxTotal: 3 },
+      2: { groupKeys: ['star'], minPerGroup: 4, maxPerGroup: 6, maxTotal: 6 },
+      3: { groupKeys: ['bauble', 'star'], minPerGroup: 2, maxPerGroup: 4, maxTotal: 8 },
+      4: { groupKeys: ['bauble', 'star', 'bow'], minPerGroup: 2, maxPerGroup: 4, maxTotal: 10 }
+    };
+
+    /**
+     * =========================================================================
+     * BỘ ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT (vi-VN + FALLBACK TTS + WEB AUDIO)
+     * - Mọi lời hướng dẫn và câu hỏi đều bắt đầu bằng "Hãy"
+     * - Tuyệt đối không dùng từ "Bé"
+     * =========================================================================
+     */
+    const TreeAudio = (() => {
+      let audioOn = true;
+      let audioCtx = null;
+      let fallbackAudioEl = null;
+      let viVoice = null;
+
+      function cleanVietnamese(text) {
+        return String(text || '').replace(/\bbé\b/gi, 'con').trim();
+      }
+
+      function ensureCtx() {
+        if (!audioOn) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function locateViVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return null;
+        return (
+          voices.find(v => v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+          voices.find(v => v.lang && v.lang.toLowerCase().startsWith('vi')) ||
+          null
+        );
+      }
+
+      if ('speechSynthesis' in window) {
+        viVoice = locateViVoice();
+        window.speechSynthesis.onvoiceschanged = () => {
+          viVoice = locateViVoice();
+        };
+      }
+
+      function stopSpeech() {
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (e) {}
+        if (fallbackAudioEl) {
+          try {
+            fallbackAudioEl.pause();
+            fallbackAudioEl.currentTime = 0;
+          } catch (e) {}
+          fallbackAudioEl = null;
+        }
+      }
+
+      function tone(freq, duration = 0.15, type = 'sine', gainVal = 0.14, delay = 0) {
+        const ctx = ensureCtx();
+        if (!ctx) return;
+        const t = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(gainVal, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+      }
+
+      function playPlaceOrnamentSfx(countStep) {
+        const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5];
+        const f = scale[(countStep - 1) % scale.length] || 659.25;
+        tone(f, 0.16, 'sine', 0.15, 0);
+        tone(f * 1.5, 0.12, 'triangle', 0.08, 0.05);
+      }
+
+      function playRemoveSfx() {
+        tone(440, 0.11, 'triangle', 0.1, 0);
+        tone(349.23, 0.13, 'triangle', 0.1, 0.06);
+      }
+
+      function playGentleGuidance() {
+        tone(392.0, 0.16, 'triangle', 0.11, 0);
+        tone(349.23, 0.2, 'triangle', 0.11, 0.13);
+      }
+
+      function playCelebrationChime() {
+        const chord = [523.25, 659.25, 783.99, 1046.5];
+        chord.forEach((n, idx) => tone(n, 0.22, 'triangle', 0.16, idx * 0.11));
+      }
+
+      function fallbackOnlineTTS(cleanText) {
+        if (!audioOn) return;
+        try {
+          const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
+          const audio = new Audio(url);
+          fallbackAudioEl = audio;
+          audio.onended = () => {
+            if (fallbackAudioEl === audio) fallbackAudioEl = null;
+          };
+          audio.onerror = () => {
+            if (fallbackAudioEl === audio) fallbackAudioEl = null;
+            tone(587.33, 0.14, 'sine', 0.08);
+          };
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => tone(587.33, 0.14, 'sine', 0.08));
+          }
+        } catch (err) {
+          tone(587.33, 0.14, 'sine', 0.08);
+        }
+      }
+
+      function speak(text, opts = {}) {
+        if (!audioOn) return;
+        const cleaned = cleanVietnamese(text);
+        if (!cleaned) return;
+        const { rate = 0.94, pitch = 1.08, interrupt = true } = opts;
+
+        if (interrupt) stopSpeech();
+        viVoice = viVoice || locateViVoice();
+
+        if ('speechSynthesis' in window && viVoice) {
+          try {
+            const utter = new SpeechSynthesisUtterance(cleaned);
+            utter.voice = viVoice;
+            utter.lang = 'vi-VN';
+            utter.rate = rate;
+            utter.pitch = pitch;
+            let fellBack = false;
+            utter.onerror = () => {
+              if (!fellBack) {
+                fellBack = true;
+                fallbackOnlineTTS(cleaned);
+              }
+            };
+            window.speechSynthesis.speak(utter);
+            return;
+          } catch (e) {
+            fallbackOnlineTTS(cleaned);
+            return;
+          }
+        }
+
+        fallbackOnlineTTS(cleaned);
+      }
+
+      function setAudioOn(val) {
+        audioOn = Boolean(val);
+        if (!audioOn) stopSpeech();
+      }
+
+      function isAudioOn() {
+        return audioOn;
+      }
+
+      return {
+        cleanVietnamese,
+        speak,
+        stopSpeech,
+        playPlaceOrnamentSfx,
+        playRemoveSfx,
+        playGentleGuidance,
+        playCelebrationChime,
+        setAudioOn,
+        isAudioOn
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * ĐỒ HỌA SVG 3D CHO QUẢ CHÂU, NGÔI SAO VÀ CHIẾC NƠ
+     * =========================================================================
+     */
+    function renderOrnamentSVG(typeId, sizeClass = 'w-12 h-12 sm:w-14 sm:h-14') {
+      if (typeId === 'bauble') {
+        return `
+          <svg viewBox="0 0 100 110" class="${sizeClass} overflow-visible pointer-events-none" aria-hidden="true">
+            <defs>
+              <radialGradient id="bauble3d" cx="35%" cy="30%" r="68%">
+                <stop offset="0%" stop-color="#fda4af" />
+                <stop offset="55%" stop-color="#ef4444" />
+                <stop offset="100%" stop-color="#991b1b" />
+              </radialGradient>
+            </defs>
+            <rect x="44" y="10" width="12" height="12" rx="3" fill="#facc15" stroke="#b45309" stroke-width="2" />
+            <circle cx="50" cy="60" r="36" fill="url(#bauble3d)" stroke="#ffffff" stroke-width="2" />
+            <ellipse cx="36" cy="44" rx="8" ry="13" transform="rotate(-25 36 44)" fill="#ffffff" opacity="0.65" />
+          </svg>
+        `;
+      }
+
+      if (typeId === 'star') {
+        return `
+          <svg viewBox="0 0 100 100" class="${sizeClass} overflow-visible pointer-events-none" aria-hidden="true">
+            <defs>
+              <radialGradient id="star3d" cx="40%" cy="32%" r="65%">
+                <stop offset="0%" stop-color="#fef9c3" />
+                <stop offset="60%" stop-color="#facc15" />
+                <stop offset="100%" stop-color="#d97706" />
+              </radialGradient>
+            </defs>
+            <polygon points="50,8 63,35 93,39 71,60 77,90 50,75 23,90 29,60 7,39 37,35"
+                     fill="url(#star3d)" stroke="#ffffff" stroke-width="2.5" />
+            <circle cx="44" cy="38" r="6" fill="#ffffff" opacity="0.6" />
+          </svg>
+        `;
+      }
+
+      // Chiếc nơ lụa 3D
+      return `
+        <svg viewBox="0 0 110 90" class="${sizeClass} overflow-visible pointer-events-none" aria-hidden="true">
+          <defs>
+            <linearGradient id="bow3d" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#93c5fd" />
+              <stop offset="60%" stop-color="#3b82f6" />
+              <stop offset="100%" stop-color="#1e40af" />
+            </linearGradient>
+          </defs>
+          <!-- Dải nơ rủ xuống -->
+          <path d="M 46 48 L 28 80 L 42 78 L 53 52 Z" fill="#2563eb" />
+          <path d="M 64 48 L 82 80 L 68 78 L 57 52 Z" fill="#1d4ed8" />
+          <!-- Hai cánh nơ 3D -->
+          <path d="M 52 44 C 24 14 10 34 14 50 C 18 66 36 60 52 48 Z" fill="url(#bow3d)" stroke="#ffffff" stroke-width="2" />
+          <path d="M 58 44 C 86 14 100 34 96 50 C 92 66 74 60 58 48 Z" fill="url(#bow3d)" stroke="#ffffff" stroke-width="2" />
+          <!-- Nút thắt giữa nơ -->
+          <rect x="46" y="36" width="18" height="20" rx="6" fill="#facc15" stroke="#ffffff" stroke-width="2" />
+        </svg>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * TRẠNG THÁI TRÒ CHƠI & ĐIỀU PHỐI 2 GIAI ĐOẠN (TRANG TRÍ + ĐẾM LẠI TỪNG NHÓM)
+     * =========================================================================
+     */
+    const TreeGameState = {
+      level: 1,
+      roundNumber: 1,
+      phase: 'decorate',          // 'decorate' | 'recount' | 'completed'
+      targets: {},                // VD: { bauble: 3, star: 2 }
+      activeGroupKeys: [],        // Danh sách key nhóm của màn hiện tại
+      selectedTrayType: null,     // Hỗ trợ chạm chọn loại đồ ở khay rồi chạm điểm trên cây
+      placedOrnaments: [],        // { id, typeId, spotId, xPct, yPct, recountNum }
+      recountQueue: [],           // Danh sách các key nhóm cần đếm lại lần lượt
+      recountCurrentKey: null,    // Nhóm đang đếm lại
+      recountedCountInGroup: 0,   // Số lượng trẻ đã chạm/đếm trong nhóm hiện tại
+      recountedGroupsDone: {},    // VD: { bauble: 3 }
+      lastPrompt: ''
+    };
+
+    let dragOrnamentSession = null;
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function ensureHayCommand(text) {
+      const cleaned = TreeAudio.cleanVietnamese(text);
+      if (!cleaned) return '';
+      if (/^hãy\b/i.test(cleaned)) return cleaned;
+      return 'Hãy ' + cleaned.charAt(0).toLowerCase() + cleaned.slice(1);
+    }
+
+    function setPrompt(text, shouldSpeak = true) {
+      const formatted = ensureHayCommand(text);
+      TreeGameState.lastPrompt = formatted;
+      const el = document.getElementById('prompt-banner-text');
+      if (el) el.textContent = formatted;
+      if (shouldSpeak) {
+        TreeAudio.speak(formatted, { interrupt: true });
+      }
+    }
+
+    function setSubHint(text) {
+      const el = document.getElementById('sub-hint-text');
+      if (el) el.textContent = TreeAudio.cleanVietnamese(text);
+    }
+
+    function countPlacedByType(typeId) {
+      return TreeGameState.placedOrnaments.filter(o => o.typeId === typeId).length;
+    }
+
+    /**
+     * Render các huy hiệu mục tiêu từng nhóm đồ vật trên thanh nhiệm vụ
+     */
+    function renderGroupTargetsBox() {
+      const box = document.getElementById('group-targets-box');
+      if (!box) return;
+      box.innerHTML = '';
+
+      TreeGameState.activeGroupKeys.forEach((key) => {
+        const meta = ORNAMENT_TYPES[key];
+        const target = TreeGameState.targets[key];
+        const current = countPlacedByType(key);
+
+        const chip = document.createElement('div');
+        chip.className = `px-3 py-2 rounded-2xl border-2 bg-gradient-to-b ${meta.accentBg} flex items-center gap-2 shadow-sm`;
+        chip.innerHTML = `
+          ${renderOrnamentSVG(key, 'w-7 h-7')}
+          <div class="text-left leading-tight">
+            <div class="text-xs font-black">${meta.label}</div>
+            <div class="text-xs sm:text-sm font-extrabold">
+              Cần: <span class="font-black">${target}</span> • Đã đặt: <span class="font-black">${current}</span>
+            </div>
+          </div>
+        `;
+        box.appendChild(chip);
+      });
+    }
+
+    /**
+     * Render các điểm móc trang trí rải rác, so le trên cây thông 3D
+     */
+    function renderTreeSpots() {
+      const layer = document.getElementById('tree-spots-layer');
+      if (!layer) return;
+      layer.innerHTML = '';
+
+      const canPlaceHere = TreeGameState.phase === 'decorate' &&
+        (Boolean(dragOrnamentSession) || TreeGameState.selectedTrayType !== null);
+
+      TREE_SPOTS_LAYOUT.forEach((spot) => {
+        const occupied = TreeGameState.placedOrnaments.some(o => o.spotId === spot.id);
+        if (occupied) return;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.spotId = String(spot.id);
+        btn.title = `Vị trí ${spot.layoutTag}`;
+        btn.className = [
+          'tree-hook-spot absolute -translate-x-1/2 -translate-y-1/2 w-8 h-8 sm:w-9 sm:h-9 rounded-full border-2 flex items-center justify-center focus:outline-none',
+          canPlaceHere
+            ? 'hook-active-guide bg-amber-200/90 border-amber-500 shadow-md cursor-pointer'
+            : 'bg-white/45 border-white/80 hover:bg-amber-100/80 cursor-pointer'
+        ].join(' ');
+        btn.style.left = `${spot.xPct}%`;
+        btn.style.top = `${spot.yPct}%`;
+        btn.innerHTML = '<span class="w-2.5 h-2.5 rounded-full bg-amber-500/80"></span>';
+
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (TreeGameState.phase !== 'decorate') return;
+          const chosenType = TreeGameState.selectedTrayType || TreeGameState.activeGroupKeys[0];
+          if (chosenType) {
+            placeOrnamentAtSpot(chosenType, spot);
+          }
+        });
+
+        layer.appendChild(btn);
+      });
+    }
+
+    /**
+     * Render các đồ trang trí đã đặt lên cây thông
+     * - Trong giai đoạn Trang trí: chạm vào đồ trên cây để gỡ bớt nếu muốn đổi
+     * - Trong giai đoạn Đếm lại từng nhóm: chạm vào đồ thuộc nhóm đang đếm để đếm lần lượt 1, 2, 3...
+     */
+    function renderPlacedOrnamentsOnTree() {
+      const layer = document.getElementById('tree-ornaments-layer');
+      if (!layer) return;
+      layer.innerHTML = '';
+
+      TreeGameState.placedOrnaments.forEach((orn) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.dataset.ornId = orn.id;
+
+        const isActiveRecountGroup =
+          TreeGameState.phase === 'recount' && orn.typeId === TreeGameState.recountCurrentKey;
+
+        el.className = [
+          'ornament-piece absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center focus:outline-none',
+          orn.recountNum !== null ? 'ornament-recounted z-20' : 'z-10',
+          isActiveRecountGroup && orn.recountNum === null ? 'ring-4 ring-amber-300 rounded-full cursor-pointer' : 'cursor-pointer'
+        ].join(' ');
+
+        el.style.left = `${orn.xPct}%`;
+        el.style.top = `${orn.yPct}%`;
+
+        const badgeHtml = orn.recountNum !== null
+          ? `<span class="absolute -top-2 -right-2 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-amber-400 text-slate-950 font-black text-xs sm:text-sm flex items-center justify-center shadow border-2 border-white">${orn.recountNum}</span>`
+          : '';
+
+        el.innerHTML = `${renderOrnamentSVG(orn.typeId, 'w-12 h-12 sm:w-14 sm:h-14')}${badgeHtml}`;
+
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (TreeGameState.phase === 'decorate') {
+            removeOrnamentById(orn.id);
+          } else if (TreeGameState.phase === 'recount') {
+            handleTapOrnamentDuringRecount(orn);
+          }
+        });
+
+        layer.appendChild(el);
+      });
+    }
+
+    /**
+     * Render khay đồ trang trí ở Bước 1
+     */
+    function renderOrnamentTray() {
+      const grid = document.getElementById('ornament-tray-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      TreeGameState.activeGroupKeys.forEach((key) => {
+        const meta = ORNAMENT_TYPES[key];
+        const target = TreeGameState.targets[key];
+        const placed = countPlacedByType(key);
+        const isSelected = TreeGameState.selectedTrayType === key;
+
+        const card = document.createElement('div');
+        card.className = [
+          'rounded-2xl border-2 p-2.5 flex flex-col items-center gap-1.5 bg-gradient-to-b transition-all',
+          meta.accentBg,
+          isSelected ? 'ring-4 ring-amber-400 scale-[1.03]' : ''
+        ].join(' ');
+
+        const pieceBtn = document.createElement('button');
+        pieceBtn.type = 'button';
+        pieceBtn.className = 'ornament-piece p-1 focus:outline-none cursor-grab active:cursor-grabbing';
+        pieceBtn.innerHTML = renderOrnamentSVG(key, 'w-13 h-13 sm:w-15 sm:h-15');
+
+        pieceBtn.addEventListener('pointerdown', (e) => {
+          if (TreeGameState.phase !== 'decorate') return;
+          e.preventDefault();
+
+          const ghost = document.createElement('div');
+          ghost.className = 'dragging-ornament-ghost';
+          ghost.style.left = `${e.clientX}px`;
+          ghost.style.top = `${e.clientY}px`;
+          ghost.innerHTML = renderOrnamentSVG(key, 'w-16 h-16 sm:w-20 sm:h-20');
+          document.body.appendChild(ghost);
+
+          dragOrnamentSession = {
+            typeId: key,
+            startX: e.clientX,
+            startY: e.clientY,
+            moved: false,
+            ghostEl: ghost
+          };
+          renderTreeSpots();
+        });
+
+        const titleEl = document.createElement('div');
+        titleEl.className = 'text-xs sm:text-sm font-black';
+        titleEl.textContent = meta.label;
+
+        const countEl = document.createElement('div');
+        countEl.className = 'text-xs font-extrabold opacity-90';
+        countEl.textContent = `${placed} / ${target}`;
+
+        card.appendChild(pieceBtn);
+        card.appendChild(titleEl);
+        card.appendChild(countEl);
+        grid.appendChild(card);
+      });
+    }
+
+    function syncPanelsByPhase() {
+      const decPanel = document.getElementById('phase-decorate-panel');
+      const recPanel = document.getElementById('phase-recount-panel');
+      const compPanel = document.getElementById('phase-complete-panel');
+      const pill = document.getElementById('phase-pill-label');
+
+      decPanel.classList.add('hidden');
+      recPanel.classList.add('hidden');
+      compPanel.classList.add('hidden');
+
+      if (TreeGameState.phase === 'decorate') {
+        decPanel.classList.remove('hidden');
+        pill.textContent = 'Bước 1: Trang trí cây thông';
+        document.getElementById('btn-clear-tree').disabled = TreeGameState.placedOrnaments.length === 0;
+      } else if (TreeGameState.phase === 'recount') {
+        recPanel.classList.remove('hidden');
+        pill.textContent = 'Bước 2: Đếm lại từng nhóm';
+        renderRecountPanel();
+      } else {
+        compPanel.classList.remove('hidden');
+        pill.textContent = 'Hoàn thành xuất sắc!';
+      }
+    }
+
+    /**
+     * Đặt 1 món đồ trang trí lên vị trí trên cây thông và đọc số đếm tuần tự ("Một", "Hai", "Ba"...)
+     */
+    function placeOrnamentAtSpot(typeId, spot) {
+      if (TreeGameState.phase !== 'decorate') return;
+      if (TreeGameState.placedOrnaments.some(o => o.spotId === spot.id)) return;
+
+      const meta = ORNAMENT_TYPES[typeId];
+      const newOrn = {
+        id: `${typeId}-${spot.id}-${Date.now()}`,
+        typeId,
+        spotId: spot.id,
+        xPct: spot.xPct,
+        yPct: spot.yPct,
+        recountNum: null
+      };
+
+      TreeGameState.placedOrnaments.push(newOrn);
+      TreeGameState.selectedTrayType = null;
+
+      const groupCount = countPlacedByType(typeId);
+      const numWord = VI_NUM_WORDS[groupCount] || String(groupCount);
+
+      renderGroupTargetsBox();
+      renderTreeSpots();
+      renderPlacedOrnamentsOnTree();
+      renderOrnamentTray();
+      syncPanelsByPhase();
+
+      TreeAudio.playPlaceOrnamentSfx(groupCount);
+      TreeAudio.speak(`${numWord} ${meta.shortName}`, { rate: 0.95, pitch: 1.13, interrupt: true });
+
+      setSubHint(`Đã đặt ${groupCount} ${meta.shortName} ở vị trí ${spot.layoutTag}. Hãy tiếp tục hoặc bấm "Kiểm tra"!`);
+    }
+
+    function removeOrnamentById(ornId) {
+      if (TreeGameState.phase !== 'decorate') return;
+      const idx = TreeGameState.placedOrnaments.findIndex(o => o.id === ornId);
+      if (idx === -1) return;
+
+      const removed = TreeGameState.placedOrnaments.splice(idx, 1)[0];
+      const meta = ORNAMENT_TYPES[removed.typeId];
+      renderGroupTargetsBox();
+      renderTreeSpots();
+      renderPlacedOrnamentsOnTree();
+      renderOrnamentTray();
+      syncPanelsByPhase();
+
+      TreeAudio.playRemoveSfx();
+      setSubHint(`Đã gỡ bớt một ${meta.shortName} khỏi cây thông.`);
+    }
+
+    function clearTreeOrnaments() {
+      if (TreeGameState.phase !== 'decorate') return;
+      TreeGameState.placedOrnaments = [];
+      TreeGameState.selectedTrayType = null;
+      renderGroupTargetsBox();
+      renderTreeSpots();
+      renderPlacedOrnamentsOnTree();
+      renderOrnamentTray();
+      syncPanelsByPhase();
+      TreeAudio.playRemoveSfx();
+      setSubHint('Cây thông đã gọn gàng! Hãy chọn và đặt đồ trang trí theo số lượng yêu cầu nhé.');
+    }
+
+    /**
+     * Bước 1 -> Kiểm tra số lượng từng nhóm đã đặt trên cây thông rồi chuyển sang Bước 2 (Đếm lại từng nhóm)
+     */
+    function handleCheckDecoratedGroups() {
+      if (TreeGameState.phase !== 'decorate') return;
+
+      for (const key of TreeGameState.activeGroupKeys) {
+        const meta = ORNAMENT_TYPES[key];
+        const target = TreeGameState.targets[key];
+        const actual = countPlacedByType(key);
+
+        if (actual < target) {
+          TreeAudio.playGentleGuidance();
+          const diff = target - actual;
+          setSubHint(`Nhóm ${meta.label.toLowerCase()} mới có ${actual} món, còn thiếu ${diff} món so với yêu cầu ${target}.`);
+          setPrompt(`Hãy đặt thêm ${diff} ${meta.shortName} lên cây thông cho đủ ${target} món nhé!`, true);
+          return;
+        }
+
+        if (actual > target) {
+          TreeAudio.playGentleGuidance();
+          const diff = actual - target;
+          setSubHint(`Nhóm ${meta.label.toLowerCase()} có ${actual} món, nhiều hơn yêu cầu ${target} món.`);
+          setPrompt(`Hãy chạm vào ${meta.label.toLowerCase()} trên cây để bớt ${diff} món cho còn ${target} món nhé!`, true);
+          return;
+        }
+      }
+
+      // Tất cả các nhóm đã đủ số lượng yêu cầu -> chuyển sang Bước 2: Đếm lại từng nhóm ở các vị trí khác nhau
+      TreeGameState.phase = 'recount';
+      TreeGameState.recountQueue = [...TreeGameState.activeGroupKeys];
+      TreeGameState.recountedGroupsDone = {};
+      startRecountForGroup(TreeGameState.recountQueue[0], true);
+    }
+
+    function startRecountForGroup(groupKey, shouldSpeak = true) {
+      TreeGameState.recountCurrentKey = groupKey;
+      TreeGameState.recountedCountInGroup = 0;
+
+      // Xóa đánh dấu số đếm cũ trên mọi đồ vật để bắt đầu đếm lại sạch sẽ cho nhóm hiện tại
+      TreeGameState.placedOrnaments.forEach((o) => {
+        o.recountNum = null;
+      });
+
+      renderTreeSpots();
+      renderPlacedOrnamentsOnTree();
+      syncPanelsByPhase();
+
+      const meta = ORNAMENT_TYPES[groupKey];
+      setSubHint(`Hãy chạm lần lượt vào từng ${meta.shortName} trên cây thông để đếm, rồi chọn số lượng đúng của nhóm!`);
+      setPrompt(`Hãy đếm lại tất cả ${meta.shortName} trên cây thông và chọn số lượng nhé!`, shouldSpeak);
+    }
+
+    function renderRecountPanel() {
+      const key = TreeGameState.recountCurrentKey;
+      if (!key) return;
+      const meta = ORNAMENT_TYPES[key];
+
+      document.getElementById('recount-group-badge').textContent = `Nhóm: ${meta.label}`;
+
+      const seqBar = document.getElementById('recount-sequence-bar');
+      if (TreeGameState.recountedCountInGroup === 0) {
+        seqBar.innerHTML = `<span class="text-xs font-bold text-slate-500">Chạm từng ${meta.shortName} trên cây để đếm 1, 2, 3...</span>`;
+      } else {
+        const pills = [];
+        for (let i = 1; i <= TreeGameState.recountedCountInGroup; i++) {
+          pills.push(`<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-sm">${i}</span>`);
+        }
+        seqBar.innerHTML = pills.join('');
+      }
+
+      const groupItems = TreeGameState.placedOrnaments.filter(o => o.typeId === key);
+      document.getElementById('btn-step-count-tree').disabled = TreeGameState.recountedCountInGroup >= groupItems.length;
+
+      // Các nút số 1..10 để trẻ xác nhận số lượng nhóm đã đếm lại
+      const numGrid = document.getElementById('recount-number-buttons');
+      numGrid.innerHTML = '';
+      for (let n = 1; n <= 10; n++) {
+        const nBtn = document.createElement('button');
+        nBtn.type = 'button';
+        nBtn.className = 'btn-tree py-2 rounded-xl bg-amber-50 hover:bg-amber-200 text-slate-900 font-black text-base border-2 border-amber-300 shadow-sm';
+        nBtn.textContent = String(n);
+        nBtn.addEventListener('click', () => handleConfirmGroupRecount(n, nBtn));
+        numGrid.appendChild(nBtn);
+      }
+    }
+
+    function handleTapOrnamentDuringRecount(orn) {
+      if (TreeGameState.phase !== 'recount') return;
+      const currentKey = TreeGameState.recountCurrentKey;
+      const meta = ORNAMENT_TYPES[currentKey];
+
+      if (orn.typeId !== currentKey) {
+        TreeAudio.playGentleGuidance();
+        setSubHint(`Hãy chạm vào ${meta.shortName} để đếm nhóm ${meta.label.toLowerCase()} trước nhé!`);
+        return;
+      }
+
+      if (orn.recountNum !== null) return;
+
+      const nextNum = TreeGameState.recountedCountInGroup + 1;
+      TreeGameState.recountedCountInGroup = nextNum;
+      orn.recountNum = nextNum;
+
+      renderPlacedOrnamentsOnTree();
+      renderRecountPanel();
+
+      TreeAudio.playPlaceOrnamentSfx(nextNum);
+      TreeAudio.speak(String(nextNum), { rate: 0.94, pitch: 1.15, interrupt: true });
+
+      const totalInGroup = TreeGameState.placedOrnaments.filter(o => o.typeId === currentKey).length;
+      if (nextNum === totalInGroup) {
+        setSubHint(`Đã đếm hết ${nextNum} ${meta.shortName} trên cây! Hãy bấm số ${nextNum} bên dưới nhé.`);
+      } else {
+        setSubHint(`Đã đếm tới số ${nextNum}. Hãy chạm tiếp vào ${meta.shortName} khác trên cây!`);
+      }
+    }
+
+    function stepCountNextInCurrentGroup() {
+      if (TreeGameState.phase !== 'recount') return;
+      const currentKey = TreeGameState.recountCurrentKey;
+      const nextUnvisited = TreeGameState.placedOrnaments.find(
+        o => o.typeId === currentKey && o.recountNum === null
+      );
+      if (nextUnvisited) {
+        handleTapOrnamentDuringRecount(nextUnvisited);
+      }
+    }
+
+    function resetCurrentGroupRecount() {
+      if (TreeGameState.phase !== 'recount' || !TreeGameState.recountCurrentKey) return;
+      startRecountForGroup(TreeGameState.recountCurrentKey, true);
+    }
+
+    function spawnTreeTwinkles() {
+      const layer = document.getElementById('tree-celebration-layer');
+      if (!layer) return;
+      const icons = ['⭐', '🎄', '✨', '🎁', '💛'];
+      for (let i = 0; i < 18; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'twinkle-item absolute text-2xl sm:text-3xl';
+        sp.textContent = icons[i % icons.length];
+        sp.style.left = `${14 + Math.random() * 72}%`;
+        sp.style.top = `${22 + Math.random() * 55}%`;
+        sp.style.animationDelay = `${(i % 5) * 0.08}s`;
+        layer.appendChild(sp);
+        setTimeout(() => sp.remove(), 1650);
+      }
+    }
+
+    /**
+     * Xác nhận số lượng nhóm đồ vật trẻ vừa đếm lại trên cây thông
+     */
+    function handleConfirmGroupRecount(chosenNum, btnEl) {
+      if (TreeGameState.phase !== 'recount') return;
+      const key = TreeGameState.recountCurrentKey;
+      const meta = ORNAMENT_TYPES[key];
+      const expected = TreeGameState.targets[key];
+
+      if (chosenNum === expected) {
+        TreeGameState.recountedGroupsDone[key] = expected;
+        const nextIdx = TreeGameState.recountQueue.indexOf(key) + 1;
+
+        if (nextIdx < TreeGameState.recountQueue.length) {
+          const nextKey = TreeGameState.recountQueue[nextIdx];
+          const nextMeta = ORNAMENT_TYPES[nextKey];
+          TreeAudio.playPlaceOrnamentSfx(expected);
+          setSubHint(`Chính xác! Có ${expected} ${meta.shortName}. Bây giờ hãy đếm lại nhóm ${nextMeta.label.toLowerCase()} nhé!`);
+          startRecountForGroup(nextKey, true);
+        } else {
+          // Hoàn thành tất cả nhóm của màn chơi
+          TreeGameState.phase = 'completed';
+          syncPanelsByPhase();
+          spawnTreeTwinkles();
+          TreeAudio.playCelebrationChime();
+
+          const summaryParts = TreeGameState.activeGroupKeys.map(
+            k => `${TreeGameState.targets[k]} ${ORNAMENT_TYPES[k].shortName}`
+          );
+          document.getElementById('complete-summary-text').textContent =
+            `Đã đếm đúng các nhóm trên cây thông: ${summaryParts.join(', ')}.`;
+          setSubHint(`Tuyệt vời! Đã đếm đúng ${summaryParts.join(', ')}.`);
+          setPrompt(`Hãy chúc mừng vì đã đếm đúng các nhóm đồ vật trên cây thông nhé!`, true);
+        }
+      } else {
+        TreeAudio.playGentleGuidance();
+        btnEl.classList.remove('gentle-nudge-anim');
+        void btnEl.offsetWidth;
+        btnEl.classList.add('gentle-nudge-anim');
+        setSubHint(`Hãy chạm lại từng ${meta.shortName} trên cây thông để đếm từ 1 rồi chọn số đúng nhé!`);
+        setPrompt(`Hãy đếm lại từng món trên cây thông nhé!`, true);
+      }
+    }
+
+    /**
+     * Khởi tạo màn chơi mới theo mức độ hiện tại
+     */
+    function startRoundForLevel(shouldSpeak = true) {
+      TreeAudio.stopSpeech();
+      document.getElementById('tree-celebration-layer').innerHTML = '';
+
+      const spec = LEVEL_SPECS[TreeGameState.level] || LEVEL_SPECS[1];
+      TreeGameState.phase = 'decorate';
+      TreeGameState.activeGroupKeys = [...spec.groupKeys];
+      TreeGameState.selectedTrayType = spec.groupKeys[0] || null;
+      TreeGameState.placedOrnaments = [];
+      TreeGameState.recountQueue = [];
+      TreeGameState.recountCurrentKey = null;
+      TreeGameState.recountedCountInGroup = 0;
+      TreeGameState.recountedGroupsDone = {};
+
+      const targets = {};
+      let runningTotal = 0;
+
+      spec.groupKeys.forEach((key, idx) => {
+        const remainingGroups = spec.groupKeys.length - idx - 1;
+        const maxAllowedByTotal = spec.maxTotal - runningTotal - remainingGroups;
+        const hi = Math.max(spec.minPerGroup, Math.min(spec.maxPerGroup, maxAllowedByTotal));
+        const lo = Math.min(spec.minPerGroup, hi);
+        const val = randomInt(lo, hi);
+        targets[key] = val;
+        runningTotal += val;
+      });
+
+      TreeGameState.targets = targets;
+      document.getElementById('round-progress-text').textContent = String(TreeGameState.roundNumber);
+
+      renderGroupTargetsBox();
+      renderTreeSpots();
+      renderPlacedOrnamentsOnTree();
+      renderOrnamentTray();
+      syncPanelsByPhase();
+
+      const descParts = spec.groupKeys.map(
+        key => `${targets[key]} ${ORNAMENT_TYPES[key].shortName}`
+      );
+      setSubHint('Kéo đồ trang trí từ khay lên các vị trí trên cây thông (hoặc chạm chọn đồ rồi chạm vào vị trí trên cây).');
+      setPrompt(
+        `Hãy chọn và kéo ${descParts.join(', ')} lên cây thông theo số lượng yêu cầu nhé!`,
+        shouldSpeak
+      );
+    }
+
+    function selectLevel(lvl) {
+      if (!LEVEL_SPECS[lvl]) return;
+      TreeGameState.level = lvl;
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        const val = Number(btn.getAttribute('data-level'));
+        if (val === lvl) {
+          btn.classList.remove('bg-white', 'text-emerald-900', 'hover:bg-emerald-50');
+          btn.classList.add('bg-amber-400', 'text-slate-900', 'shadow-sm');
+        } else {
+          btn.classList.remove('bg-amber-400', 'text-slate-900', 'shadow-sm');
+          btn.classList.add('bg-white', 'text-emerald-900', 'hover:bg-emerald-50');
+        }
+      });
+      startRoundForLevel(true);
+    }
+
+    function bindDragPointerEvents() {
+      window.addEventListener('pointermove', (e) => {
+        if (!dragOrnamentSession) return;
+        const dx = e.clientX - dragOrnamentSession.startX;
+        const dy = e.clientY - dragOrnamentSession.startY;
+        if (Math.hypot(dx, dy) > 7) {
+          dragOrnamentSession.moved = true;
+        }
+        dragOrnamentSession.ghostEl.style.left = `${e.clientX}px`;
+        dragOrnamentSession.ghostEl.style.top = `${e.clientY}px`;
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!dragOrnamentSession) return;
+        const session = dragOrnamentSession;
+        dragOrnamentSession = null;
+
+        if (session.ghostEl && session.ghostEl.parentNode) {
+          session.ghostEl.parentNode.removeChild(session.ghostEl);
+        }
+
+        if (!session.moved) {
+          // Chạm chọn loại đồ ở khay để chạm vào vị trí mong muốn trên cây thông
+          TreeGameState.selectedTrayType =
+            TreeGameState.selectedTrayType === session.typeId ? null : session.typeId;
+          renderOrnamentTray();
+          renderTreeSpots();
+          const meta = ORNAMENT_TYPES[session.typeId];
+          setSubHint(`Hãy chạm vào một điểm trên cây thông để đặt ${meta.shortName} nhé.`);
+          return;
+        }
+
+        // Tìm điểm móc trên cây thông gần vị trí thả nhất
+        const spotEls = document.querySelectorAll('.tree-hook-spot');
+        let bestSpot = null;
+        let bestDist = 56;
+
+        spotEls.forEach((spEl) => {
+          const r = spEl.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          const dist = Math.hypot(e.clientX - cx, e.clientY - cy);
+          if (dist < bestDist) {
+            bestDist = dist;
+            const sId = Number(spEl.dataset.spotId);
+            bestSpot = TREE_SPOTS_LAYOUT.find(s => s.id === sId) || null;
+          }
+        });
+
+        renderTreeSpots();
+
+        if (bestSpot) {
+          placeOrnamentAtSpot(session.typeId, bestSpot);
+        } else {
+          TreeAudio.playRemoveSfx();
+          setSubHint('Hãy kéo đồ trang trí vào đúng điểm móc trên tán cây thông nhé!');
+        }
+      });
+    }
+
+    function bindUIEvents() {
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        btn.addEventListener('click', () => selectLevel(Number(btn.getAttribute('data-level'))));
+      });
+
+      document.getElementById('btn-toggle-audio').addEventListener('click', () => {
+        const next = !TreeAudio.isAudioOn();
+        TreeAudio.setAudioOn(next);
+        document.getElementById('audio-icon').textContent = next ? '🔊' : '🔇';
+        if (next) {
+          TreeAudio.speak(TreeGameState.lastPrompt, { interrupt: true });
+        }
+      });
+
+      document.getElementById('btn-replay-prompt').addEventListener('click', () => {
+        if (!TreeAudio.isAudioOn()) {
+          TreeAudio.setAudioOn(true);
+          document.getElementById('audio-icon').textContent = '🔊';
+        }
+        TreeAudio.speak(TreeGameState.lastPrompt, { interrupt: true });
+      });
+
+      document.getElementById('btn-new-round').addEventListener('click', () => {
+        TreeGameState.roundNumber += 1;
+        startRoundForLevel(true);
+      });
+
+      document.getElementById('btn-clear-tree').addEventListener('click', clearTreeOrnaments);
+      document.getElementById('btn-check-tree').addEventListener('click', handleCheckDecoratedGroups);
+      document.getElementById('btn-step-count-tree').addEventListener('click', stepCountNextInCurrentGroup);
+      document.getElementById('btn-reset-recount-step').addEventListener('click', resetCurrentGroupRecount);
+
+      document.getElementById('btn-replay-same-level').addEventListener('click', () => {
+        TreeGameState.roundNumber += 1;
+        startRoundForLevel(true);
+      });
+
+      document.getElementById('btn-next-level-or-round').addEventListener('click', () => {
+        TreeGameState.roundNumber += 1;
+        if (TreeGameState.level < 4) {
+          selectLevel(TreeGameState.level + 1);
+        } else {
+          startRoundForLevel(true);
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindUIEvents();
+      bindDragPointerEvents();
+      startRoundForLevel(false);
+    });
+  </script>
+</body>
+</html>
