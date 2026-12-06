@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trò chơi 12: Đoàn tàu chở hàng</title>
+  <!-- Tải Tailwind CSS qua CDN cho bố cục đáp ứng mượt mà trên mọi thiết bị -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tải phông chữ Fredoka & Nunito hỗ trợ tiếng Việt rõ ràng, thân thiện với trẻ 4–5 tuổi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Thiết lập tổng thể ấm áp, tươi sáng, không áp lực cho trẻ 4–5 tuổi */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 14% 10%, rgba(254, 249, 195, 0.85) 0%, transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(186, 230, 253, 0.85) 0%, transparent 40%),
+        linear-gradient(180deg, #e0f2fe 0%, #f0f9ff 45%, #dcfce7 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Sân ga đường sắt 3D phong cách đồ chơi hoạt hình ban ngày */
+    .railway-stage {
+      position: relative;
+      width: 100%;
+      min-height: 310px;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.75) 0%, rgba(255, 255, 255, 0) 52%),
+        linear-gradient(180deg, #bae6fd 0%, #e0f2fe 38%, #bbf7d0 39%, #86efac 74%, #4ade80 100%);
+      box-shadow:
+        0 18px 34px -12px rgba(15, 118, 110, 0.22),
+        inset 0 0 0 3px rgba(255, 255, 255, 0.85);
+      overflow: hidden;
+    }
+
+    /* Nút bấm nổi khối thân thiện với ngón tay nhỏ */
+    .btn-train {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+    }
+
+    .btn-train:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-2px);
+    }
+
+    .btn-train:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    .btn-train:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Kiện hàng 3D bóng đẹp có chiều sâu, viền sáng và bóng đổ */
+    .cargo-3d-box {
+      position: relative;
+      border-radius: 16px;
+      cursor: grab;
+      touch-action: none;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease;
+      box-shadow:
+        inset -5px -6px 10px rgba(15, 23, 42, 0.26),
+        inset 5px 5px 10px rgba(255, 255, 255, 0.68),
+        0 8px 14px -4px rgba(15, 23, 42, 0.28);
+    }
+
+    .cargo-3d-box:hover:not(:disabled) {
+      transform: translateY(-4px) scale(1.05);
+      box-shadow:
+        inset -5px -6px 10px rgba(15, 23, 42, 0.24),
+        inset 5px 5px 12px rgba(255, 255, 255, 0.78),
+        0 13px 20px -4px rgba(15, 23, 42, 0.34);
+    }
+
+    .cargo-3d-box:active:not(:disabled) {
+      cursor: grabbing;
+      transform: scale(0.97);
+    }
+
+    /* Hạt/kiện hàng đang kéo bay trên màn hình */
+    .dragging-cargo-ghost {
+      position: fixed;
+      z-index: 95;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.16) rotate(-3deg);
+      filter: drop-shadow(0 16px 24px rgba(15, 23, 42, 0.35));
+    }
+
+    /* Vùng thả kiện hàng trên toa tàu sáng rõ khi kéo tới */
+    .wagon-drop-zone.drag-over {
+      box-shadow: 0 0 0 5px #facc15, 0 16px 26px rgba(15, 23, 42, 0.25);
+      transform: translateY(-4px) scale(1.02);
+    }
+
+    /* Chuyển động bánh xe tàu khi khởi hành */
+    @keyframes wheelSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .train-departing .train-wheel {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: wheelSpin 0.48s linear infinite;
+    }
+
+    /* Khói đoàn tàu bay lên vui nhộn khi khởi hành */
+    @keyframes puffRise {
+      0% { transform: translate(0, 0) scale(0.55); opacity: 0.9; }
+      100% { transform: translate(-34px, -46px) scale(1.45); opacity: 0; }
+    }
+
+    .smoke-puff {
+      animation: puffRise 0.95s ease-out infinite;
+    }
+
+    /* Hiệu ứng nhún nhẹ khi xếp kiện hàng lên toa */
+    @keyframes cargoPopIn {
+      0% { transform: scale(0.75) translateY(-8px); opacity: 0.4; }
+      65% { transform: scale(1.08) translateY(0); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+
+    .cargo-pop-in {
+      animation: cargoPopIn 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes softBounceShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .gentle-check-shake {
+      animation: softBounceShake 0.36s ease-in-out;
+    }
+
+    @keyframes starCelebration {
+      0% { transform: translateY(6px) scale(0.7); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-68px) scale(1.22); opacity: 0; }
+    }
+
+    .star-celebration {
+      animation: starCelebration 1.55s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2.5 sm:p-4 md:p-5">
+
+  <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG: TÊN TRÒ CHƠI, MỨC ĐỘ (1–4), ÂM THANH & CHƠI LẠI / MÀN MỚI -->
+  <header class="w-full max-w-6xl mx-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-md border-2 border-sky-200 px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-600 flex items-center justify-center text-2xl shadow-sm border-2 border-white">
+        🚂
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold text-sky-950 leading-tight">
+          Trò chơi 12: Đoàn tàu chở hàng
+        </h1>
+        <p class="text-xs sm:text-sm font-extrabold text-emerald-700">
+          Đếm chính xác • Tạo nhóm • Kiểm tra kết quả (1–10)
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Chọn 4 mức độ tăng dần -->
+      <div id="level-pills" class="flex items-center gap-1 bg-sky-100/90 p-1 rounded-2xl border border-sky-200" role="group" aria-label="Chọn mức độ">
+        <button type="button" data-level="1" class="level-btn btn-train px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-900 shadow-sm">
+          Mức 1 <span class="hidden md:inline">(1–3)</span>
+        </button>
+        <button type="button" data-level="2" class="level-btn btn-train px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-900 hover:bg-sky-50">
+          Mức 2 <span class="hidden md:inline">(3–5)</span>
+        </button>
+        <button type="button" data-level="3" class="level-btn btn-train px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-900 hover:bg-sky-50">
+          Mức 3 <span class="hidden md:inline">(4–7)</span>
+        </button>
+        <button type="button" data-level="4" class="level-btn btn-train px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-900 hover:bg-sky-50">
+          Mức 4 <span class="hidden md:inline">(6–10)</span>
+        </button>
+      </div>
+
+      <!-- Nút bật/tắt giọng nói & âm thanh -->
+      <button id="btn-toggle-audio" type="button" class="btn-train px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs sm:text-sm border border-amber-300 flex items-center gap-1.5" aria-label="Bật hoặc tắt âm thanh">
+        <span id="audio-icon" class="text-base sm:text-lg">🔊</span>
+        <span class="hidden sm:inline">Âm thanh</span>
+      </button>
+
+      <!-- Nút chơi lại / màn mới -->
+      <button id="btn-reset-or-next" type="button" class="btn-train px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-base shadow-md flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">🔄</span>
+        <span>Màn mới</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- KHUNG NỘI DUNG CHÍNH -->
+  <main class="w-full max-w-6xl mx-auto my-2.5 sm:my-3.5 flex-1 flex flex-col gap-3">
+
+    <!-- BANNER HƯỚNG DẪN BẮT ĐẦU BẰNG "HÃY..." + HUY HIỆU SỐ LƯỢNG CẦN XẾP + NÚT PHÁT LẠI -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-sky-200 px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col lg:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5 text-center lg:text-left">
+        <div class="shrink-0 px-3.5 py-2.5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 border-4 border-white shadow-md flex flex-col items-center justify-center text-slate-950 min-w-[118px]">
+          <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wide">Cần xếp</span>
+          <span id="target-badge-text" class="text-lg sm:text-xl font-black leading-tight">3 kiện hàng</span>
+        </div>
+
+        <div>
+          <p id="instruction-banner-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-900 leading-snug">
+            Hãy kéo từng kiện hàng lên toa và đếm thật chính xác nhé!
+          </p>
+          <p id="status-subtext" class="text-xs sm:text-sm md:text-base font-bold text-sky-800 mt-0.5">
+            Kéo kiện hàng từ kho vào toa tàu (hoặc chạm vào kiện hàng để xếp lên toa).
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="bg-sky-50 border-2 border-sky-200 rounded-2xl px-3.5 py-2 text-center min-w-[104px]">
+          <div class="text-[11px] sm:text-xs font-extrabold text-sky-700">Đã xếp lên toa</div>
+          <div id="loaded-count-display" class="text-2xl sm:text-3xl font-black text-sky-950 leading-tight cargo-pop-in">0</div>
+        </div>
+
+        <button id="btn-replay-prompt" type="button" class="btn-train px-3.5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm sm:text-base shadow-md flex items-center gap-1.5" title="Nghe lại hướng dẫn">
+          <span class="text-lg">🔊</span>
+          <span class="hidden sm:inline">Nghe lại</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- KHU VỰC ĐƯỜNG RAY & ĐOÀN TÀU 3D (ĐẦU MÁY + CÁC TOA CHỞ HÀNG + ĐƯỜNG RAY) -->
+    <section id="railway-stage" class="railway-stage rounded-3xl p-3 sm:p-5 flex flex-col justify-between" aria-label="Đoàn tàu trên đường ray">
+      <!-- Bầu trời, mây nhẹ, mặt trời & đồi xanh 3D -->
+      <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1200 420" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="daySun" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fef9c3" />
+            <stop offset="65%" stop-color="#facc15" />
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.85" />
+          </radialGradient>
+          <linearGradient id="distantHill" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#86efac" />
+            <stop offset="100%" stop-color="#4ade80" />
+          </linearGradient>
+        </defs>
+        <circle cx="1085" cy="68" r="38" fill="url(#daySun)" />
+        <g fill="#ffffff" opacity="0.88">
+          <ellipse cx="170" cy="62" rx="50" ry="18" />
+          <ellipse cx="148" cy="57" rx="30" ry="15" />
+          <ellipse cx="195" cy="58" rx="30" ry="15" />
+          <ellipse cx="560" cy="50" rx="44" ry="15" />
+        </g>
+        <path d="M -40 165 Q 310 115 650 158 T 1240 135 L 1240 440 L -40 440 Z" fill="url(#distantHill)" />
+      </svg>
+
+      <!-- Khối đoàn tàu chuyển động ngang khi khởi hành -->
+      <div id="train-consist" class="relative z-10 flex flex-nowrap items-end justify-center gap-2 sm:gap-4 pt-6 sm:pt-8 pb-3 px-1 transition-transform duration-1000 ease-in">
+        <!-- Đầu máy xe lửa 3D ở phía trước -->
+        <div id="locomotive-unit" class="shrink-0 relative flex flex-col items-center">
+          <!-- Cụm khói trắng bay lên khi khởi hành -->
+          <div id="locomotive-smoke" class="hidden absolute -top-9 left-3 pointer-events-none flex gap-1">
+            <span class="smoke-puff inline-block w-4 h-4 rounded-full bg-white/90 shadow"></span>
+            <span class="smoke-puff inline-block w-5 h-5 rounded-full bg-white/80 shadow" style="animation-delay: 0.3s"></span>
+          </div>
+
+          <svg viewBox="0 0 150 120" class="w-24 h-20 sm:w-32 sm:h-24 overflow-visible drop-shadow-lg" aria-hidden="true">
+            <defs>
+              <linearGradient id="locoBody" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#38bdf8" />
+                <stop offset="65%" stop-color="#0284c7" />
+                <stop offset="100%" stop-color="#0369a1" />
+              </linearGradient>
+            </defs>
+            <!-- Ống khói -->
+            <rect x="96" y="14" width="18" height="26" rx="5" fill="#334155" />
+            <ellipse cx="105" cy="14" rx="12" ry="4" fill="#64748b" />
+            <!-- Cabin lái tàu -->
+            <rect x="18" y="24" width="52" height="64" rx="10" fill="url(#locoBody)" stroke="#0c4a6e" stroke-width="2.5" />
+            <rect x="26" y="34" width="36" height="24" rx="5" fill="#e0f2fe" stroke="#0284c7" stroke-width="2" />
+            <!-- Thân đầu máy phía trước -->
+            <rect x="66" y="42" width="66" height="46" rx="10" fill="url(#locoBody)" stroke="#0c4a6e" stroke-width="2.5" />
+            <!-- Đèn pha sáng -->
+            <circle cx="134" cy="58" r="7" fill="#fef08a" stroke="#f59e0b" stroke-width="2.5" />
+            <!-- Chắn đầu tàu màu vàng nổi bật -->
+            <path d="M 122 88 L 146 88 L 138 98 L 122 98 Z" fill="#facc15" stroke="#b45309" stroke-width="2" />
+            <!-- Các bánh xe đầu máy -->
+            <circle cx="38" cy="96" r="14" fill="#1e293b" stroke="#cbd5e1" stroke-width="3.5" class="train-wheel" />
+            <circle cx="82" cy="96" r="14" fill="#1e293b" stroke="#cbd5e1" stroke-width="3.5" class="train-wheel" />
+            <circle cx="116" cy="98" r="11" fill="#1e293b" stroke="#cbd5e1" stroke-width="3" class="train-wheel" />
+          </svg>
+        </div>
+
+        <!-- Móc nối giữa đầu máy và toa hàng -->
+        <div class="w-3 sm:w-5 h-2.5 bg-slate-600 rounded-full mb-5 shrink-0 shadow"></div>
+
+        <!-- Khu vực chứa các toa chở hàng (1 toa ở Mức 1–2 & 4, 2 toa ở Mức 3) -->
+        <div id="wagons-container" class="flex flex-nowrap items-end gap-2 sm:gap-3">
+          <!-- Các toa hàng được tạo động -->
+        </div>
+      </div>
+
+      <!-- Đường ray 3D chạy ngang dưới đoàn tàu: tà vẹt gỗ và thanh ray sáng bóng -->
+      <div class="relative z-0 w-full h-11 sm:h-12 mt-1 flex flex-col justify-end">
+        <!-- Các thanh tà vẹt gỗ -->
+        <div id="rail-sleepers" class="w-full h-3.5 flex justify-between items-center px-1 opacity-90"></div>
+        <!-- Hai thanh ray kim loại bóng mờ -->
+        <div class="w-full h-2 bg-gradient-to-r from-slate-400 via-slate-200 to-slate-400 rounded-full shadow-inner border-y border-slate-500/40"></div>
+        <div class="w-full h-1.5 bg-slate-600/35 mt-0.5 rounded-full"></div>
+      </div>
+
+      <!-- Lớp sao chúc mừng khi đoàn tàu khởi hành thành công -->
+      <div id="train-celebration-stars" class="pointer-events-none absolute inset-0 z-30 overflow-hidden"></div>
+    </section>
+
+    <!-- KHU VỰC KHO KIỆN HÀNG 3D & BẢNG NÚT KIỂM TRA / KHỞI HÀNH -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-amber-200 p-3.5 sm:p-5 flex flex-col gap-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xl sm:text-2xl">📦</span>
+          <h2 class="text-base sm:text-xl font-black text-slate-800">
+            Kho kiện hàng 3D
+          </h2>
+        </div>
+        <span class="text-xs sm:text-sm font-bold text-slate-500">
+          Kéo kiện hàng lên toa hoặc chạm để xếp • Chạm kiện hàng trên toa để bỏ bớt
+        </span>
+      </div>
+
+      <!-- Khay các kiện hàng 3D đa dạng: hộp quà, thùng gỗ, kiện hàng, bao hàng -->
+      <div id="cargo-depot-grid" class="grid grid-cols-5 sm:grid-cols-6 md:grid-cols-10 gap-2.5 sm:gap-3 justify-items-center py-1 min-h-[82px]">
+        <!-- Các kiện hàng 3D được render động -->
+      </div>
+
+      <!-- Hàng nút thao tác & kiểm tra kết quả -->
+      <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 pt-1 border-t border-slate-100">
+        <button id="btn-clear-wagon" type="button" class="btn-train px-4 py-3 sm:py-3.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-black text-sm sm:text-lg border-2 border-amber-300 shadow-sm flex items-center gap-2">
+          <span class="text-xl">↩️</span>
+          <span>Đếm lại từ đầu</span>
+        </button>
+
+        <button id="btn-check-depart" type="button" class="btn-train px-6 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-base sm:text-xl shadow-lg border-b-4 border-emerald-800 flex items-center gap-2">
+          <span class="text-2xl">🚦</span>
+          <span>Kiểm tra &amp; Khởi hành</span>
+        </button>
+
+        <button id="btn-next-trip" type="button" class="btn-train hidden px-6 py-3.5 sm:py-4 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 text-slate-950 font-black text-base sm:text-xl shadow-lg border-b-4 border-orange-700 flex items-center gap-2">
+          <span>Chuyến tiếp theo</span>
+          <span class="text-2xl">➡️</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * CẤU HÌNH 4 MỨC ĐỘ TĂNG DẦN CHO TRÒ CHƠI 12: ĐOÀN TÀU CHỞ HÀNG
+     * - Mức 1: 1–3 kiện hàng trên 1 toa ("Toa số 1")
+     * - Mức 2: 3–5 kiện hàng trên 1 toa, có thêm kiện dư trong kho để chọn đúng nhóm
+     * - Mức 3: 4–7 kiện hàng (có thể chia 2 toa cộng lại hoặc 1 toa chính 4–7 kiện)
+     * - Mức 4: 6–10 kiện hàng với nhiều loại kiện 3D đa dạng, rèn đếm chính xác
+     * =========================================================================
+     */
+    const TRAIN_LEVELS = {
+      1: { minTarget: 1, maxTarget: 3, totalDepot: 5, twoWagons: false },
+      2: { minTarget: 3, maxTarget: 5, totalDepot: 7, twoWagons: false },
+      3: { minTarget: 4, maxTarget: 7, totalDepot: 9, twoWagons: true  },
+      4: { minTarget: 6, maxTarget: 10, totalDepot: 10, twoWagons: false }
+    };
+
+    const VI_COUNTS = {
+      1: 'Một',
+      2: 'Hai',
+      3: 'Ba',
+      4: 'Bốn',
+      5: 'Năm',
+      6: 'Sáu',
+      7: 'Bảy',
+      8: 'Tám',
+      9: 'Chín',
+      10: 'Mười'
+    };
+
+    // Các mẫu kiện hàng 3D đa dạng: hộp quà, thùng gỗ, kiện hàng, bao hàng
+    const CARGO_TYPES = [
+      { kind: 'Hộp quà',   bg: 'linear-gradient(145deg, #fda4af, #f43f5e 65%, #be123c)', ribbon: '#fde047', icon: '🎁' },
+      { kind: 'Thùng gỗ',  bg: 'linear-gradient(145deg, #fcd34d, #d97706 68%, #92400e)', ribbon: '#fef3c7', icon: '🪵' },
+      { kind: 'Kiện hàng', bg: 'linear-gradient(145deg, #93c5fd, #3b82f6 65%, #1d4ed8)', ribbon: '#bae6fd', icon: '📦' },
+      { kind: 'Bao hàng',  bg: 'linear-gradient(145deg, #86efac, #16a34a 68%, #166534)', ribbon: '#dcfce7', icon: '🎒' },
+      { kind: 'Hộp quà',   bg: 'linear-gradient(145deg, #d8b4fe, #9333ea 65%, #6b21a8)', ribbon: '#f3e8ff', icon: '🎀' }
+    ];
+
+    /**
+     * =========================================================================
+     * HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT (vi-VN + FALLBACK TTS + WEB AUDIO)
+     * - Mọi câu hướng dẫn/nhiệm vụ bắt đầu bằng "Hãy"
+     * - Tuyệt đối không dùng từ "Bé"
+     * =========================================================================
+     */
+    const TrainAudio = (() => {
+      let enabled = true;
+      let ctx = null;
+      let fallbackAudio = null;
+      let viVoice = null;
+
+      function cleanVietnamese(text) {
+        return String(text || '').replace(/\bbé\b/gi, 'con').trim();
+      }
+
+      function ensureCtx() {
+        if (!enabled) return null;
+        if (!ctx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) ctx = new Ctx();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function pickViVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return null;
+        return (
+          voices.find(v => v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+          voices.find(v => v.lang && v.lang.toLowerCase().startsWith('vi')) ||
+          null
+        );
+      }
+
+      if ('speechSynthesis' in window) {
+        viVoice = pickViVoice();
+        window.speechSynthesis.onvoiceschanged = () => {
+          viVoice = pickViVoice();
+        };
+      }
+
+      function stopSpeech() {
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (e) {}
+        if (fallbackAudio) {
+          try {
+            fallbackAudio.pause();
+            fallbackAudio.currentTime = 0;
+          } catch (e) {}
+          fallbackAudio = null;
+        }
+      }
+
+      function playNote(freq, duration = 0.15, type = 'sine', gainVal = 0.14, delay = 0) {
+        const audioCtx = ensureCtx();
+        if (!audioCtx) return;
+        const t = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(gainVal, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+      }
+
+      // Tiếng nhấc kiện hàng nhẹ nhàng
+      function playPickupClack() {
+        playNote(360, 0.09, 'triangle', 0.11, 0);
+        playNote(480, 0.1, 'sine', 0.1, 0.05);
+      }
+
+      // Tiếng đếm khi kiện hàng đặt lên toa tàu
+      function playLoadCountChime(stepNumber) {
+        const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5];
+        const f = scale[(stepNumber - 1) % scale.length] || 659.25;
+        playNote(f, 0.17, 'sine', 0.15, 0);
+        playNote(f * 1.5, 0.12, 'triangle', 0.08, 0.05);
+      }
+
+      // Tiếng bỏ bớt kiện hàng về kho
+      function playReturnSoft() {
+        playNote(440, 0.11, 'triangle', 0.1, 0);
+        playNote(330, 0.13, 'triangle', 0.1, 0.06);
+      }
+
+      // Giai điệu khích lệ nhẹ nhàng khi số lượng chưa khớp
+      function playGentleEncourage() {
+        playNote(392.0, 0.17, 'triangle', 0.12, 0);
+        playNote(349.23, 0.2, 'triangle', 0.11, 0.13);
+      }
+
+      // Tiếng còi tàu vui nhộn và nhịp "xình xịch" khi đoàn tàu khởi hành
+      function playTrainWhistleAndChug() {
+        playNote(659.25, 0.18, 'triangle', 0.15, 0);
+        playNote(880.0, 0.28, 'triangle', 0.16, 0.12);
+        // Nhịp xình xịch nhẹ nhàng
+        [0.42, 0.62, 0.82, 1.02].forEach((d, idx) => {
+          playNote(idx % 2 === 0 ? 190 : 230, 0.09, 'square', 0.05, d);
+        });
+      }
+
+      function fallbackTTS(text) {
+        if (!enabled) return;
+        try {
+          const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(text)}`;
+          const audio = new Audio(url);
+          fallbackAudio = audio;
+          audio.onended = () => {
+            if (fallbackAudio === audio) fallbackAudio = null;
+          };
+          audio.onerror = () => {
+            if (fallbackAudio === audio) fallbackAudio = null;
+            playNote(587.33, 0.14, 'sine', 0.08);
+          };
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => playNote(587.33, 0.14, 'sine', 0.08));
+          }
+        } catch (err) {
+          playNote(587.33, 0.14, 'sine', 0.08);
+        }
+      }
+
+      function speak(text, opts = {}) {
+        if (!enabled) return;
+        const cleaned = cleanVietnamese(text);
+        if (!cleaned) return;
+        const { rate = 0.94, pitch = 1.08, interrupt = true } = opts;
+
+        if (interrupt) stopSpeech();
+        viVoice = viVoice || pickViVoice();
+
+        if ('speechSynthesis' in window && viVoice) {
+          try {
+            const utter = new SpeechSynthesisUtterance(cleaned);
+            utter.voice = viVoice;
+            utter.lang = 'vi-VN';
+            utter.rate = rate;
+            utter.pitch = pitch;
+            let fellBack = false;
+            utter.onerror = () => {
+              if (!fellBack) {
+                fellBack = true;
+                fallbackTTS(cleaned);
+              }
+            };
+            window.speechSynthesis.speak(utter);
+            return;
+          } catch (e) {
+            fallbackTTS(cleaned);
+            return;
+          }
+        }
+
+        fallbackTTS(cleaned);
+      }
+
+      function setEnabled(val) {
+        enabled = Boolean(val);
+        if (!enabled) stopSpeech();
+      }
+
+      function isEnabled() {
+        return enabled;
+      }
+
+      return {
+        cleanVietnamese,
+        speak,
+        stopSpeech,
+        playPickupClack,
+        playLoadCountChime,
+        playReturnSoft,
+        playGentleEncourage,
+        playTrainWhistleAndChug,
+        setEnabled,
+        isEnabled
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * TRẠNG THÁI TRÒ CHƠI & QUẢN LÝ TOA TÀU + KHO KIỆN HÀNG 3D
+     * =========================================================================
+     */
+    const TrainGameState = {
+      level: 1,
+      targetTotal: 3,     // Tổng số kiện hàng cần xếp lên đoàn tàu
+      wagons: [],          // Mảng các toa: { id, title, targetCount, loadedIds: [] }
+      depotItems: [],      // Mảng kiện hàng 3D trong kho: { id, typeObj, onWagonId }
+      departed: false,
+      lastInstruction: ''
+    };
+
+    let activeCargoDrag = null;
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function forceStartsWithHay(sentence) {
+      const cleaned = TrainAudio.cleanVietnamese(sentence);
+      if (!cleaned) return '';
+      if (/^hãy\b/i.test(cleaned)) return cleaned;
+      return 'Hãy ' + cleaned.charAt(0).toLowerCase() + cleaned.slice(1);
+    }
+
+    function setInstructionBanner(text, shouldSpeak = true) {
+      const formatted = forceStartsWithHay(text);
+      TrainGameState.lastInstruction = formatted;
+      const el = document.getElementById('instruction-banner-text');
+      if (el) el.textContent = formatted;
+      if (shouldSpeak) {
+        TrainAudio.speak(formatted, { interrupt: true });
+      }
+    }
+
+    function setStatusSubtext(msg) {
+      const el = document.getElementById('status-subtext');
+      if (el) el.textContent = TrainAudio.cleanVietnamese(msg);
+    }
+
+    function renderSleepers() {
+      const container = document.getElementById('rail-sleepers');
+      if (!container) return;
+      const count = 26;
+      const items = [];
+      for (let i = 0; i < count; i++) {
+        items.push('<span class="w-4 sm:w-5 h-full rounded-sm bg-amber-800/85 border-t border-amber-500/50 inline-block"></span>');
+      }
+      container.innerHTML = items.join('');
+    }
+
+    function getTotalLoadedCount() {
+      return TrainGameState.wagons.reduce((sum, w) => sum + w.loadedIds.length, 0);
+    }
+
+    /**
+     * Render các toa tàu 3D, số lượng yêu cầu trên từng toa và các kiện hàng đã xếp kèm nhãn số 1, 2, 3...
+     */
+    function renderWagons() {
+      const container = document.getElementById('wagons-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      let runningSeq = 0;
+
+      TrainGameState.wagons.forEach((wagon, wIdx) => {
+        const wagonEl = document.createElement('div');
+        wagonEl.dataset.wagonId = String(wagon.id);
+        wagonEl.className = [
+          'wagon-drop-zone relative shrink-0 w-44 sm:w-60 md:w-72 rounded-2xl bg-gradient-to-b from-amber-200 via-amber-300 to-amber-500 border-3 border-amber-800 shadow-lg p-2 sm:p-2.5 flex flex-col justify-between transition-all',
+          wIdx > 0 ? 'ml-1' : ''
+        ].join(' ');
+
+        // Thanh nhãn đầu toa hiển thị tên toa và yêu cầu số lượng
+        const headerRow = document.createElement('div');
+        headerRow.className = 'flex items-center justify-between gap-1 bg-white/90 rounded-xl px-2 py-1 border border-amber-700/30 mb-1.5';
+        headerRow.innerHTML = `
+          <span class="text-xs sm:text-sm font-black text-amber-950">${wagon.title}</span>
+          <span class="px-2 py-0.5 rounded-lg bg-amber-400 text-slate-950 font-black text-xs">
+            Cần: ${wagon.targetCount}
+          </span>
+        `;
+        wagonEl.appendChild(headerRow);
+
+        // Sàn chứa kiện hàng trên toa (hiển thị số thứ tự 1, 2, 3... khi từng kiện đặt lên)
+        const deckEl = document.createElement('div');
+        deckEl.className = 'min-h-[68px] sm:min-h-[78px] rounded-xl bg-amber-950/15 border-2 border-dashed border-amber-900/35 p-1.5 flex flex-wrap items-center justify-center gap-1.5';
+
+        if (wagon.loadedIds.length === 0) {
+          deckEl.innerHTML = '<span class="text-[11px] sm:text-xs font-extrabold text-amber-950/70 text-center">Kéo hoặc chạm kiện hàng vào đây</span>';
+        } else {
+          wagon.loadedIds.forEach((itemId) => {
+            runningSeq += 1;
+            const seqNumber = runningSeq;
+            const cargoItem = TrainGameState.depotItems.find(d => d.id === itemId);
+            if (!cargoItem) return;
+
+            const loadedChip = document.createElement('button');
+            loadedChip.type = 'button';
+            loadedChip.disabled = TrainGameState.departed;
+            loadedChip.className = 'cargo-pop-in relative w-11 h-11 sm:w-13 sm:h-13 rounded-xl flex flex-col items-center justify-center shadow border-2 border-white focus:outline-none';
+            loadedChip.style.background = cargoItem.typeObj.bg;
+            loadedChip.title = `Kiện số ${seqNumber} - chạm để bỏ bớt về kho`;
+            loadedChip.innerHTML = `
+              <span class="text-base sm:text-lg leading-none">${cargoItem.typeObj.icon}</span>
+              <span class="mt-0.5 px-1.5 rounded-full bg-slate-950/85 text-amber-300 font-black text-[10px] sm:text-xs leading-tight">${seqNumber}</span>
+            `;
+
+            // Chạm vào kiện hàng trên toa để trả về kho nếu trẻ muốn bỏ bớt
+            loadedChip.addEventListener('click', (e) => {
+              e.stopPropagation();
+              if (TrainGameState.departed) return;
+              removeCargoFromWagon(wagon.id, itemId);
+            });
+
+            deckEl.appendChild(loadedChip);
+          });
+        }
+
+        wagonEl.appendChild(deckEl);
+
+        // Bánh xe toa tàu phía dưới
+        const wheelStrip = document.createElement('div');
+        wheelStrip.className = 'flex items-center justify-around px-3 mt-1';
+        wheelStrip.innerHTML = `
+          <span class="train-wheel w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-slate-800 border-2 border-slate-200 inline-block shadow"></span>
+          <span class="train-wheel w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-slate-800 border-2 border-slate-200 inline-block shadow"></span>
+        `;
+        wagonEl.appendChild(wheelStrip);
+
+        container.appendChild(wagonEl);
+      });
+
+      const totalLoaded = getTotalLoadedCount();
+      const loadedDisplay = document.getElementById('loaded-count-display');
+      loadedDisplay.textContent = String(totalLoaded);
+      loadedDisplay.classList.remove('cargo-pop-in');
+      void loadedDisplay.offsetWidth;
+      loadedDisplay.classList.add('cargo-pop-in');
+
+      const btnClear = document.getElementById('btn-clear-wagon');
+      const btnCheck = document.getElementById('btn-check-depart');
+      const btnNext = document.getElementById('btn-next-trip');
+
+      if (TrainGameState.departed) {
+        btnClear.disabled = true;
+        btnCheck.classList.add('hidden');
+        btnNext.classList.remove('hidden');
+      } else {
+        btnClear.disabled = totalLoaded === 0;
+        btnCheck.classList.remove('hidden');
+        btnNext.classList.add('hidden');
+        btnCheck.disabled = false;
+      }
+    }
+
+    /**
+     * Render các kiện hàng 3D có thể kéo thả hoặc chạm vào trong kho
+     */
+    function renderCargoDepot() {
+      const grid = document.getElementById('cargo-depot-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      TrainGameState.depotItems.forEach((item, idx) => {
+        const slot = document.createElement('div');
+        slot.className = 'flex flex-col items-center gap-1 min-h-[74px] justify-center';
+
+        if (item.onWagonId !== null) {
+          // Ô trống mờ nhẹ báo kiện hàng đã được đưa lên toa
+          slot.innerHTML = `
+            <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 flex items-center justify-center text-slate-300 text-xs font-extrabold">
+              ✓
+            </div>
+          `;
+          grid.appendChild(slot);
+          return;
+        }
+
+        const boxBtn = document.createElement('button');
+        boxBtn.type = 'button';
+        boxBtn.disabled = TrainGameState.departed;
+        boxBtn.className = 'cargo-3d-box w-13 h-13 sm:w-15 sm:h-15 flex flex-col items-center justify-center border-2 border-white focus:outline-none focus:ring-4 focus:ring-amber-300';
+        boxBtn.style.background = item.typeObj.bg;
+        boxBtn.setAttribute('aria-label', `${item.typeObj.kind} số ${idx + 1}`);
+        boxBtn.innerHTML = `
+          <span class="text-xl sm:text-2xl leading-none drop-shadow">${item.typeObj.icon}</span>
+          <span class="mt-0.5 text-[10px] font-black text-white/95 drop-shadow">${item.typeObj.kind}</span>
+        `;
+
+        // Hỗ trợ kéo thả mượt mà cả chuột và cảm ứng
+        boxBtn.addEventListener('pointerdown', (e) => {
+          if (TrainGameState.departed || item.onWagonId !== null) return;
+          e.preventDefault();
+          TrainAudio.playPickupClack();
+
+          const ghost = document.createElement('div');
+          ghost.className = 'cargo-3d-box dragging-cargo-ghost w-16 h-16 sm:w-18 sm:h-18 flex flex-col items-center justify-center border-2 border-white';
+          ghost.style.background = item.typeObj.bg;
+          ghost.style.left = `${e.clientX}px`;
+          ghost.style.top = `${e.clientY}px`;
+          ghost.innerHTML = `<span class="text-2xl sm:text-3xl">${item.typeObj.icon}</span>`;
+          document.body.appendChild(ghost);
+
+          activeCargoDrag = {
+            item,
+            startX: e.clientX,
+            startY: e.clientY,
+            moved: false,
+            ghostEl: ghost
+          };
+        });
+
+        slot.appendChild(boxBtn);
+        grid.appendChild(slot);
+      });
+    }
+
+    /**
+     * Xác định toa tàu đích: ưu tiên toa đang được kéo đè lên, hoặc toa đầu tiên còn trống so với yêu cầu toa đó
+     */
+    function pickTargetWagon(clientX = null, clientY = null) {
+      if (clientX !== null && clientY !== null) {
+        const wagonEls = document.querySelectorAll('.wagon-drop-zone');
+        for (const el of wagonEls) {
+          const r = el.getBoundingClientRect();
+          const pad = 16;
+          if (clientX >= r.left - pad && clientX <= r.right + pad && clientY >= r.top - pad && clientY <= r.bottom + pad) {
+            const wId = Number(el.dataset.wagonId);
+            const found = TrainGameState.wagons.find(w => w.id === wId);
+            if (found) return found;
+          }
+        }
+      }
+
+      // Khi trẻ chạm nhanh vào kiện hàng: xếp vào toa chưa đủ chỉ tiêu trước, nếu các toa đều đã đủ thì xếp vào toa cuối
+      const incomplete = TrainGameState.wagons.find(w => w.loadedIds.length < w.targetCount);
+      return incomplete || TrainGameState.wagons[TrainGameState.wagons.length - 1] || null;
+    }
+
+    /**
+     * Xếp kiện hàng lên toa, đếm nối tiếp ("Một", "Hai", "Ba"...) và đọc tiếng Việt rõ ràng
+     */
+    function loadCargoToWagon(cargoItem, preferredWagon = null) {
+      if (TrainGameState.departed || cargoItem.onWagonId !== null) return;
+
+      const totalLoadedBefore = getTotalLoadedCount();
+      // Cho phép tối đa 10 kiện hàng trên đoàn tàu
+      if (totalLoadedBefore >= 10) {
+        TrainAudio.playGentleEncourage();
+        setStatusSubtext('Đã có 10 kiện hàng trên tàu rồi! Hãy bấm "Kiểm tra & Khởi hành" hoặc bỏ bớt kiện hàng nhé.');
+        return;
+      }
+
+      const targetWagon = preferredWagon || pickTargetWagon();
+      if (!targetWagon) return;
+
+      targetWagon.loadedIds.push(cargoItem.id);
+      cargoItem.onWagonId = targetWagon.id;
+
+      const newTotal = getTotalLoadedCount();
+      const countWord = VI_COUNTS[newTotal] || String(newTotal);
+
+      renderWagons();
+      renderCargoDepot();
+
+      TrainAudio.playLoadCountChime(newTotal);
+      TrainAudio.speak(`${countWord}!`, { rate: 0.95, pitch: 1.14, interrupt: true });
+
+      if (newTotal === TrainGameState.targetTotal) {
+        setStatusSubtext(`Đã xếp ${newTotal} kiện hàng (${countWord}) đúng số lượng cần xếp! Hãy bấm "Kiểm tra & Khởi hành" nhé.`);
+      } else if (newTotal < TrainGameState.targetTotal) {
+        setStatusSubtext(`Đã xếp ${newTotal} kiện hàng (${countWord}). Hãy xếp tiếp cho đủ ${TrainGameState.targetTotal} kiện hàng nhé!`);
+      } else {
+        setStatusSubtext(`Đang có ${newTotal} kiện hàng (nhiều hơn ${TrainGameState.targetTotal}). Hãy chạm kiện trên toa để bỏ bớt nhé.`);
+      }
+    }
+
+    function removeCargoFromWagon(wagonId, cargoItemId) {
+      if (TrainGameState.departed) return;
+      const wagon = TrainGameState.wagons.find(w => w.id === wagonId);
+      const item = TrainGameState.depotItems.find(d => d.id === cargoItemId);
+      if (!wagon || !item) return;
+
+      wagon.loadedIds = wagon.loadedIds.filter(id => id !== cargoItemId);
+      item.onWagonId = null;
+
+      renderWagons();
+      renderCargoDepot();
+      TrainAudio.playReturnSoft();
+
+      const nowCount = getTotalLoadedCount();
+      if (nowCount === 0) {
+        setStatusSubtext('Đã bỏ hết kiện hàng về kho. Hãy bắt đầu đếm từ một khi xếp kiện đầu tiên nhé!');
+      } else {
+        setStatusSubtext(`Còn ${nowCount} kiện hàng trên toa. Hãy đếm lại và chỉnh sửa nhé.`);
+      }
+    }
+
+    function clearAllLoadedCargo() {
+      if (TrainGameState.departed) return;
+      TrainGameState.wagons.forEach((w) => {
+        w.loadedIds = [];
+      });
+      TrainGameState.depotItems.forEach((item) => {
+        item.onWagonId = null;
+      });
+      renderWagons();
+      renderCargoDepot();
+      TrainAudio.playReturnSoft();
+      setStatusSubtext('Đã đưa các kiện hàng về kho. Hãy bắt đầu đếm lại từ đầu nhé!');
+      setInstructionBanner(`Hãy xếp ${TrainGameState.targetTotal} kiện hàng lên toa và đếm thật chính xác nhé!`, true);
+    }
+
+    function spawnTrainStars() {
+      const layer = document.getElementById('train-celebration-stars');
+      if (!layer) return;
+      const icons = ['⭐', '🚂', '🎉', '🌟', '💛'];
+      for (let i = 0; i < 16; i++) {
+        const star = document.createElement('span');
+        star.className = 'star-celebration absolute text-2xl sm:text-3xl';
+        star.textContent = icons[i % icons.length];
+        star.style.left = `${10 + Math.random() * 80}%`;
+        star.style.top = `${28 + Math.random() * 45}%`;
+        star.style.animationDelay = `${(i % 4) * 0.09}s`;
+        layer.appendChild(star);
+        setTimeout(() => star.remove(), 1650);
+      }
+    }
+
+    /**
+     * Kiểm tra kết quả số lượng kiện hàng trước khi đoàn tàu khởi hành
+     */
+    function checkAndDepartTrain() {
+      if (TrainGameState.departed) return;
+      const loadedCount = getTotalLoadedCount();
+      const target = TrainGameState.targetTotal;
+
+      if (loadedCount === target) {
+        TrainGameState.departed = true;
+        renderWagons();
+        renderCargoDepot();
+
+        const consistEl = document.getElementById('train-consist');
+        const smokeEl = document.getElementById('locomotive-smoke');
+        consistEl.classList.add('train-departing');
+        smokeEl.classList.remove('hidden');
+
+        // Cho đoàn tàu chạy dọc đường ray mượt mà rồi dừng gọn ở cuối sân ga
+        consistEl.style.transform = 'translateX(120px)';
+        setTimeout(() => {
+          consistEl.style.transition = 'transform 1.1s ease-in-out';
+          consistEl.style.transform = 'translateX(-40px)';
+        }, 1050);
+
+        spawnTrainStars();
+        TrainAudio.playTrainWhistleAndChug();
+
+        const countList = Array.from({ length: target }, (_, i) => VI_COUNTS[i + 1] || (i + 1)).join(', ');
+        setStatusSubtext(`Đếm cùng nhau: ${countList}. Đủ ${target} kiện hàng rồi, đoàn tàu khởi hành!`);
+        setInstructionBanner(`Hãy reo vui vì có đúng ${target} kiện hàng, đoàn tàu khởi hành rồi!`, true);
+      } else if (loadedCount < target) {
+        TrainAudio.playGentleEncourage();
+        const loadedDisplay = document.getElementById('loaded-count-display');
+        loadedDisplay.classList.remove('gentle-check-shake');
+        void loadedDisplay.offsetWidth;
+        loadedDisplay.classList.add('gentle-check-shake');
+
+        setStatusSubtext(`Hiện có ${loadedCount} kiện hàng, cần ${target} kiện hàng. Hãy đếm lại và xếp thêm nhé!`);
+        setInstructionBanner(`Hãy xếp thêm kiện hàng cho đủ ${target} kiện hàng trước khi khởi hành nhé!`, true);
+      } else {
+        TrainAudio.playGentleEncourage();
+        const loadedDisplay = document.getElementById('loaded-count-display');
+        loadedDisplay.classList.remove('gentle-check-shake');
+        void loadedDisplay.offsetWidth;
+        loadedDisplay.classList.add('gentle-check-shake');
+
+        const extra = loadedCount - target;
+        setStatusSubtext(`Hiện có ${loadedCount} kiện hàng, cần ${target} kiện hàng. Hãy chạm kiện trên toa để bớt ${extra} kiện nhé!`);
+        setInstructionBanner(`Hãy bớt ${extra} kiện hàng để còn đúng ${target} kiện hàng nhé!`, true);
+      }
+    }
+
+    /**
+     * Khởi tạo màn chơi mới theo mức độ hiện tại
+     */
+    function startNewTrip(shouldSpeak = true) {
+      TrainAudio.stopSpeech();
+      const consistEl = document.getElementById('train-consist');
+      const smokeEl = document.getElementById('locomotive-smoke');
+      consistEl.classList.remove('train-departing');
+      smokeEl.classList.add('hidden');
+      consistEl.style.transition = 'none';
+      consistEl.style.transform = 'translateX(0px)';
+      document.getElementById('train-celebration-stars').innerHTML = '';
+
+      const cfg = TRAIN_LEVELS[TrainGameState.level] || TRAIN_LEVELS[1];
+      const target = randomInt(cfg.minTarget, cfg.maxTarget);
+      TrainGameState.targetTotal = target;
+      TrainGameState.departed = false;
+
+      // Thiết lập 1 toa hoặc 2 toa (ở Mức 3) sao cho tổng chỉ tiêu bằng target
+      if (cfg.twoWagons && target >= 4) {
+        const w1Target = randomInt(1, target - 2);
+        const w2Target = target - w1Target;
+        TrainGameState.wagons = [
+          { id: 1, title: 'Toa số 1', targetCount: w1Target, loadedIds: [] },
+          { id: 2, title: 'Toa số 2', targetCount: w2Target, loadedIds: [] }
+        ];
+      } else {
+        TrainGameState.wagons = [
+          { id: 1, title: 'Toa số 1', targetCount: target, loadedIds: [] }
+        ];
+      }
+
+      const depotSize = Math.max(target + 2, cfg.totalDepot);
+      TrainGameState.depotItems = [];
+      for (let i = 0; i < Math.min(10, depotSize); i++) {
+        TrainGameState.depotItems.push({
+          id: i,
+          typeObj: CARGO_TYPES[i % CARGO_TYPES.length],
+          onWagonId: null
+        });
+      }
+
+      const badgeLabel = cfg.twoWagons && TrainGameState.wagons.length === 2
+        ? `${target} kiện (${TrainGameState.wagons[0].targetCount} + ${TrainGameState.wagons[1].targetCount})`
+        : `${target} kiện hàng`;
+      document.getElementById('target-badge-text').textContent = badgeLabel;
+
+      renderWagons();
+      renderCargoDepot();
+
+      if (cfg.twoWagons && TrainGameState.wagons.length === 2) {
+        setStatusSubtext(`Toa số 1 cần ${TrainGameState.wagons[0].targetCount} kiện, Toa số 2 cần ${TrainGameState.wagons[1].targetCount} kiện (tổng ${target} kiện).`);
+      } else {
+        setStatusSubtext('Kéo kiện hàng từ kho vào toa tàu (hoặc chạm vào kiện hàng để xếp lên toa).');
+      }
+
+      setInstructionBanner(`Hãy kéo từng kiện hàng lên toa và đếm thật chính xác cho đủ ${target} kiện nhé!`, shouldSpeak);
+    }
+
+    function bindDragPointerEvents() {
+      window.addEventListener('pointermove', (e) => {
+        if (!activeCargoDrag) return;
+        const dx = e.clientX - activeCargoDrag.startX;
+        const dy = e.clientY - activeCargoDrag.startY;
+        if (Math.hypot(dx, dy) > 7) {
+          activeCargoDrag.moved = true;
+        }
+
+        activeCargoDrag.ghostEl.style.left = `${e.clientX}px`;
+        activeCargoDrag.ghostEl.style.top = `${e.clientY}px`;
+
+        const wagonEls = document.querySelectorAll('.wagon-drop-zone');
+        wagonEls.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const pad = 16;
+          const over =
+            e.clientX >= r.left - pad &&
+            e.clientX <= r.right + pad &&
+            e.clientY >= r.top - pad &&
+            e.clientY <= r.bottom + pad;
+          el.classList.toggle('drag-over', over && activeCargoDrag.moved);
+        });
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!activeCargoDrag) return;
+        const session = activeCargoDrag;
+        activeCargoDrag = null;
+
+        if (session.ghostEl && session.ghostEl.parentNode) {
+          session.ghostEl.parentNode.removeChild(session.ghostEl);
+        }
+        document.querySelectorAll('.wagon-drop-zone').forEach((el) => el.classList.remove('drag-over'));
+
+        // Hỗ trợ cả kéo thả lên toa và chạm/nhấp nhanh vào kiện hàng để xếp lên toa
+        if (!session.moved) {
+          loadCargoToWagon(session.item, null);
+          return;
+        }
+
+        const wagonEls = document.querySelectorAll('.wagon-drop-zone');
+        let droppedWagon = null;
+        wagonEls.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          const pad = 22;
+          if (e.clientX >= r.left - pad && e.clientX <= r.right + pad && e.clientY >= r.top - pad && e.clientY <= r.bottom + pad) {
+            const wId = Number(el.dataset.wagonId);
+            droppedWagon = TrainGameState.wagons.find(w => w.id === wId) || null;
+          }
+        });
+
+        if (droppedWagon) {
+          loadCargoToWagon(session.item, droppedWagon);
+        } else {
+          TrainAudio.playReturnSoft();
+          setStatusSubtext('Hãy kéo kiện hàng lên đúng toa tàu (hoặc chạm vào kiện hàng để xếp lên toa).');
+        }
+      });
+    }
+
+    function selectLevel(lvl) {
+      if (!TRAIN_LEVELS[lvl]) return;
+      TrainGameState.level = lvl;
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        const val = Number(btn.getAttribute('data-level'));
+        if (val === lvl) {
+          btn.classList.remove('bg-white', 'text-sky-900', 'hover:bg-sky-50');
+          btn.classList.add('bg-amber-400', 'text-slate-900', 'shadow-sm');
+        } else {
+          btn.classList.remove('bg-amber-400', 'text-slate-900', 'shadow-sm');
+          btn.classList.add('bg-white', 'text-sky-900', 'hover:bg-sky-50');
+        }
+      });
+      startNewTrip(true);
+    }
+
+    function bindUIControls() {
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        btn.addEventListener('click', () => selectLevel(Number(btn.getAttribute('data-level'))));
+      });
+
+      document.getElementById('btn-toggle-audio').addEventListener('click', () => {
+        const next = !TrainAudio.isEnabled();
+        TrainAudio.setEnabled(next);
+        document.getElementById('audio-icon').textContent = next ? '🔊' : '🔇';
+        if (next) {
+          TrainAudio.speak(TrainGameState.lastInstruction, { interrupt: true });
+        }
+      });
+
+      document.getElementById('btn-replay-prompt').addEventListener('click', () => {
+        if (!TrainAudio.isEnabled()) {
+          TrainAudio.setEnabled(true);
+          document.getElementById('audio-icon').textContent = '🔊';
+        }
+        TrainAudio.speak(TrainGameState.lastInstruction, { interrupt: true });
+      });
+
+      document.getElementById('btn-reset-or-next').addEventListener('click', () => startNewTrip(true));
+      document.getElementById('btn-clear-wagon').addEventListener('click', clearAllLoadedCargo);
+      document.getElementById('btn-check-depart').addEventListener('click', checkAndDepartTrain);
+      document.getElementById('btn-next-trip').addEventListener('click', () => startNewTrip(true));
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSleepers();
+      bindUIControls();
+      bindDragPointerEvents();
+      startNewTrip(false);
+    });
+  </script>
+</body>
+</html>
