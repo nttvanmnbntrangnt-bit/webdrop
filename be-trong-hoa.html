@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trồng Hoa Xinh Đẹp - Gieo Hạt, Tưới Nước & Đếm Hoa Nở (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fef9c3 0%, #dcfce7 45%, #bae6fd 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(20, 83, 45, 0.16),
+                        0 4px 10px -2px rgba(20, 83, 45, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Sân vườn trồng hoa 3D tràn ngập ánh nắng */
+        .garden-bench-stage-3d {
+            background: linear-gradient(180deg,
+                #7dd3fc 0%,
+                #bae6fd 36%,
+                #fef08a 54%,
+                #a3e635 57%,
+                #65a30d 84%,
+                #4d7c0f 100%);
+            box-shadow: 0 22px 44px rgba(20, 83, 45, 0.25),
+                        inset 0 4px 14px rgba(255, 255, 255, 0.85),
+                        inset 0 -10px 22px rgba(26, 46, 5, 0.45);
+            border: 4px solid #84cc16;
+        }
+
+        /* Chậu đất nung 3D */
+        .terracotta-pot-3d {
+            background: linear-gradient(90deg, #c2410c 0%, #ea580c 35%, #f97316 65%, #9a3412 100%);
+            box-shadow: 0 10px 18px rgba(67, 20, 7, 0.35),
+                        inset 0 2px 4px rgba(254, 215, 170, 0.6),
+                        inset 0 -5px 10px rgba(67, 20, 7, 0.55);
+            border: 2px solid #7c2d12;
+        }
+
+        .pot-rim-3d {
+            background: linear-gradient(90deg, #9a3412 0%, #ea580c 40%, #fb923c 70%, #7c2d12 100%);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.25);
+            border: 2px solid #7c2d12;
+        }
+
+        /* Hiệu ứng bung nở bông hoa 3D khi tưới nước */
+        @keyframes flowerBloom3D {
+            0% { transform: scale(0.15) translateY(22px) rotate(-15deg); opacity: 0; }
+            65% { transform: scale(1.2) translateY(-6px) rotate(4deg); opacity: 1; }
+            100% { transform: scale(1) translateY(0) rotate(0deg); opacity: 1; }
+        }
+        .flower-bloom-pop {
+            transform-origin: bottom center;
+            animation: flowerBloom3D 0.65s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Hiệu ứng nghiêng bình tưới nước & giọt nước rơi */
+        @keyframes wateringTilt {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            35% { transform: rotate(-28deg) scale(1.08); }
+            70% { transform: rotate(-22deg) scale(1.06); }
+        }
+        .watering-can-pouring {
+            animation: wateringTilt 0.8s ease-in-out;
+        }
+
+        .pop-3d {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 7px 7px rgba(0, 0, 0, 0.22));
+        }
+        .pop-3d:hover {
+            transform: translateY(-4px) scale(1.07);
+            filter: drop-shadow(0 12px 10px rgba(0, 0, 0, 0.28));
+        }
+        .pop-3d:active {
+            transform: translateY(2px) scale(0.95);
+        }
+
+        .pot-slot-wrapper.drag-over {
+            transform: scale(1.08);
+            filter: drop-shadow(0 0 16px rgba(250, 204, 21, 0.95));
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(20, 83, 45, 0.24), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(20, 83, 45, 0.24);
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-6xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-lime-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-400 via-amber-500 to-emerald-600 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-yellow-200">
+                🌻
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-emerald-950 tracking-tight">TRỒNG HOA XINH ĐẸP - GIEO HẠT, TƯỚI NƯỚC & ĐẾM HOA NỞ</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Kéo hạt giống vào các chậu đất, chạm bình tưới nước để hoa nở rồi quan sát và đếm hoa</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetGardenPots()" title="Trồng lứa hoa mới" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-6xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-amber-50 via-lime-50 to-rose-50 border-2 border-lime-400 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🌱🪴🚿🌻🌷</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-emerald-950">
+                Chào mừng bạn đến với Vườn Ươm Kỳ Diệu! Bước 1: Hãy kéo thả (hoặc chạm) hạt giống vào các chậu đất. Bước 2: Chạm vào Bình tưới nước để hoa bung nở rồi đếm nhé!
+            </p>
+        </div>
+
+        <!-- THANH DỤNG CỤ LÀM VƯỜN 3D: 4 TÚI HẠT GIỐNG & CHIẾC BÌNH TƯỚI NƯỚC 3D -->
+        <section class="card-3d rounded-3xl p-4 border-2 border-amber-300">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+
+                <!-- Cột trái: 4 Túi hạt giống hoa 3D (7 cột) -->
+                <div class="lg:col-span-7">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs sm:text-sm font-extrabold text-amber-950">
+                            🌱 1. Chọn hoặc kéo thả Hạt giống vào chậu đất:
+                        </span>
+                        <span class="text-xs font-extrabold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+                            Đã gieo: <span id="seeded-pots-count">0</span> / 10 chậu
+                        </span>
+                    </div>
+
+                    <div id="seed-packets-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        <!-- Render 4 túi hạt giống hoa bằng JS -->
+                    </div>
+                </div>
+
+                <!-- Cột phải: Bình tưới nước 3D & Nút Đếm hoa nở (5 cột) -->
+                <div class="lg:col-span-5 flex flex-col sm:flex-row items-center justify-around gap-3 bg-sky-50/90 border-2 border-sky-300 rounded-3xl p-3">
+                    <!-- Bình tưới nước 3D tương tác -->
+                    <div id="watering-can-btn" onclick="waterAllSeededPots()"
+                         class="pop-3d flex items-center gap-3 bg-gradient-to-r from-sky-400 to-blue-600 hover:from-sky-300 hover:to-blue-500 text-white px-4 py-2.5 rounded-2xl shadow-lg border-2 border-sky-200 cursor-pointer">
+                        <span class="text-3xl sm:text-4xl">🚿</span>
+                        <div class="text-left">
+                            <div class="text-xs sm:text-sm font-extrabold">2. Bình tưới nước</div>
+                            <div class="text-[11px] text-sky-100 font-semibold">Chạm để tưới hoa nở!</div>
+                        </div>
+                    </div>
+
+                    <!-- Bộ đếm hoa đã nở & Nút đếm lại -->
+                    <div class="flex flex-col items-center gap-1.5">
+                        <span class="text-xs font-extrabold text-rose-900 bg-rose-100 border border-rose-300 px-3 py-0.5 rounded-full">
+                            🌸 Hoa nở: <span id="bloomed-flowers-count" class="text-base text-rose-600">0</span> bông
+                        </span>
+                        <button onclick="recountBloomedFlowers()"
+                                class="btn-3d bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-extrabold text-xs px-3.5 py-2 rounded-xl cursor-pointer">
+                            🔊 3. Đếm số hoa nở
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SÂN VƯỜN 10 CHẬU ĐẤT NUNG 3D TRÊN KỆ GỖ -->
+        <section class="garden-bench-stage-3d rounded-[38px] p-4 sm:p-6 min-h-[380px] flex flex-col justify-between relative overflow-hidden">
+
+            <!-- Bầu trời nắng ấm & Mây trắng trang trí -->
+            <div class="flex items-center justify-between px-2 pointer-events-none z-10">
+                <span class="text-3xl drop-shadow">☀️</span>
+                <span class="text-xs sm:text-sm font-extrabold text-emerald-950 bg-white/90 px-3.5 py-1 rounded-full shadow-xs">
+                    🪴 Kệ 10 Chậu Đất Trồng Hoa (Chạm vào chậu để gieo hạt hoặc chạm vào hoa nở để đếm)
+                </span>
+                <span class="text-2xl">🦋 🐝</span>
+            </div>
+
+            <!-- Lưới 10 chậu đất nung 3D (2 hàng x 5 chậu) -->
+            <div id="flower-pots-grid" class="my-auto py-3 grid grid-cols-2 sm:grid-cols-5 gap-3 sm:gap-4 items-end z-20">
+                <!-- Render 10 chậu đất nung 3D bằng JS -->
+            </div>
+
+            <!-- Thảm cỏ hoa lá trang trí phía dưới -->
+            <div class="flex items-center justify-between px-4 text-xl sm:text-2xl pointer-events-none z-10">
+                <span>🌿🌼🐞</span>
+                <span class="text-xs font-extrabold text-white bg-emerald-950/65 px-3 py-0.5 rounded-full">
+                    💡 Bạn có thể trồng bao nhiêu chậu hoa tùy thích rồi tưới nước và đếm nhé!
+                </span>
+                <span>🐞🌼🌿</span>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN & TIẾNG TƯỚI NƯỚC RÀO RÀO (TONE.JS + WEB AUDIO)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.13, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playWateringShower() {
+                const drops = [659.25, 783.99, 880, 1046.5, 1174.66];
+                drops.forEach((f, idx) => {
+                    setTimeout(() => this.playFallbackBeep(f, 0.09), idx * 65);
+                });
+            },
+            playCountNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6'];
+                const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.13);
+            }
+        };
+
+        // =========================================================================
+        // 3. DỮ LIỆU 4 LOẠI HẠT GIỐNG HOA & 10 CHẬU ĐẤT TRỒNG HOA (1 – 10)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
+
+        const FLOWER_SEEDS = {
+            sunflower: { id: 'sunflower', label: 'Hướng Dương', singular: 'bông hoa hướng dương', emoji: '🌻', bg: 'from-yellow-100 to-amber-200 border-amber-400' },
+            rose: { id: 'rose', label: 'Hoa Hồng Đỏ', singular: 'bông hoa hồng đỏ', emoji: '🌹', bg: 'from-rose-100 to-pink-200 border-rose-400' },
+            tulip: { id: 'tulip', label: 'Tulip Tím', singular: 'bông hoa tulip tím', emoji: '🌷', bg: 'from-purple-100 to-fuchsia-200 border-purple-400' },
+            daisy: { id: 'daisy', label: 'Cúc Xanh Ngọc', singular: 'bông hoa cúc xanh', emoji: '🌼', bg: 'from-sky-100 to-cyan-200 border-sky-400' }
+        };
+
+        // Trạng thái từng chậu: 'empty' | 'seeded' | 'bloomed'
+        function createInitialPots() {
+            return Array.from({ length: 10 }, (_, idx) => ({
+                id: idx,
+                stage: 'empty',
+                seedType: null
+            }));
+        }
+
+        let state = {
+            selectedSeed: 'sunflower',
+            draggedSeed: null,
+            pots: createInitialPots(),
+            recountTimers: [],
+            currentInstruction: 'Chào mừng bạn đến với Vườn Ươm Kỳ Diệu! Bước 1: Hãy kéo thả (hoặc chạm) hạt giống vào các chậu đất. Bước 2: Chạm vào Bình tưới nước để hoa bung nở rồi đếm nhé!'
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY CHO TỪNG BÔNG HOA NỞ RỰC RỠ
+        // =========================================================================
+        function getBloomedFlower3DSVG(seedType) {
+            if (seedType === 'sunflower') {
+                return `
+                    <svg class="w-16 h-20 sm:w-18 sm:h-22" viewBox="0 0 80 95">
+                        <path d="M 40 44 V 92" stroke="#15803d" stroke-width="5" stroke-linecap="round"/>
+                        <ellipse cx="29" cy="68" rx="11" ry="5" transform="rotate(-25 29 68)" fill="#22c55e"/>
+                        <ellipse cx="51" cy="64" rx="11" ry="5" transform="rotate(25 51 64)" fill="#22c55e"/>
+                        <circle cx="40" cy="30" r="22" fill="#facc15" stroke="#eab308" stroke-width="2" stroke-dasharray="7 3"/>
+                        <circle cx="40" cy="30" r="11" fill="#78350f" stroke="#451a03" stroke-width="2"/>
+                        <circle cx="37" cy="27" r="3" fill="#b45309"/>
+                    </svg>
+                `;
+            } else if (seedType === 'rose') {
+                return `
+                    <svg class="w-16 h-20 sm:w-18 sm:h-22" viewBox="0 0 80 95">
+                        <path d="M 40 44 V 92" stroke="#15803d" stroke-width="5" stroke-linecap="round"/>
+                        <ellipse cx="29" cy="68" rx="11" ry="5" transform="rotate(-25 29 68)" fill="#22c55e"/>
+                        <ellipse cx="51" cy="64" rx="11" ry="5" transform="rotate(25 51 64)" fill="#22c55e"/>
+                        <circle cx="40" cy="28" r="19" fill="#e11d48" stroke="#9f1239" stroke-width="2"/>
+                        <path d="M 30 28 A 10 10 0 1 1 50 28 A 6 6 0 1 1 35 28" fill="none" stroke="#fda4af" stroke-width="3" stroke-linecap="round"/>
+                    </svg>
+                `;
+            } else if (seedType === 'tulip') {
+                return `
+                    <svg class="w-16 h-20 sm:w-18 sm:h-22" viewBox="0 0 80 95">
+                        <path d="M 40 46 V 92" stroke="#15803d" stroke-width="5" stroke-linecap="round"/>
+                        <path d="M 40 82 Q 20 62 24 46 Q 35 64 40 82 Z" fill="#22c55e"/>
+                        <path d="M 40 82 Q 60 62 56 46 Q 45 64 40 82 Z" fill="#16a34a"/>
+                        <path d="M 24 22 L 32 30 L 40 18 L 48 30 L 56 22 V 36 A 16 14 0 0 1 24 36 Z" fill="#a855f7" stroke="#6b21a8" stroke-width="2" stroke-linejoin="round"/>
+                    </svg>
+                `;
+            } else {
+                // Hoa cúc xanh ngọc 3D
+                return `
+                    <svg class="w-16 h-20 sm:w-18 sm:h-22" viewBox="0 0 80 95">
+                        <path d="M 40 44 V 92" stroke="#15803d" stroke-width="5" stroke-linecap="round"/>
+                        <ellipse cx="29" cy="68" rx="11" ry="5" transform="rotate(-25 29 68)" fill="#22c55e"/>
+                        <circle cx="40" cy="16" r="10" fill="#38bdf8"/><circle cx="54" cy="26" r="10" fill="#7dd3fc"/>
+                        <circle cx="49" cy="42" r="10" fill="#38bdf8"/><circle cx="31" cy="42" r="10" fill="#7dd3fc"/>
+                        <circle cx="26" cy="26" r="10" fill="#38bdf8"/>
+                        <circle cx="40" cy="30" r="9" fill="#fde047" stroke="#ca8a04" stroke-width="1.8"/>
+                    </svg>
+                `;
+            }
+        }
+
+        // =========================================================================
+        // 5. RENDER TÚI HẠT GIỐNG & 10 CHẬU ĐẤT TRỒNG HOA 3D
+        // =========================================================================
+        function renderSeedPackets() {
+            const grid = document.getElementById('seed-packets-grid');
+            grid.innerHTML = Object.values(FLOWER_SEEDS).map(seed => {
+                const isSelected = state.selectedSeed === seed.id;
+                return `
+                    <div draggable="true"
+                         ondragstart="onDragStartSeed(event, '${seed.id}')"
+                         onclick="selectSeedType('${seed.id}')"
+                         class="pop-3d rounded-2xl p-2 bg-gradient-to-b ${seed.bg} border-2 flex flex-col items-center justify-center cursor-grab ${
+                             isSelected ? 'ring-4 ring-rose-500 scale-105 shadow-md' : ''
+                         }">
+                        <span class="text-2xl sm:text-3xl pointer-events-none">${seed.emoji}</span>
+                        <span class="mt-0.5 text-[11px] font-extrabold text-slate-900 bg-white/85 px-2 py-0.5 rounded-full pointer-events-none">
+                            ${seed.label}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderFlowerPots() {
+            const grid = document.getElementById('flower-pots-grid');
+            const seededCount = state.pots.filter(p => p.stage !== 'empty').length;
+            const bloomedPots = state.pots.filter(p => p.stage === 'bloomed');
+
+            document.getElementById('seeded-pots-count').textContent = seededCount;
+            document.getElementById('bloomed-flowers-count').textContent = bloomedPots.length;
+
+            grid.innerHTML = state.pots.map(pot => {
+                let topPlantHtml = '<div class="h-16 sm:h-20"></div>';
+
+                if (pot.stage === 'seeded') {
+                    // Đã gieo hạt giống -> hiển thị mầm xanh nhú lên từ đất
+                    topPlantHtml = `
+                        <div class="h-16 sm:h-20 flex flex-col items-center justify-end -mb-1 z-20">
+                            <span class="text-2xl sm:text-3xl animate-bounce">🌱</span>
+                            <span class="text-[10px] font-extrabold bg-amber-100 text-amber-950 px-2 py-0.2 rounded-full border border-amber-400">Chờ tưới nước</span>
+                        </div>
+                    `;
+                } else if (pot.stage === 'bloomed') {
+                    // Đã tưới nước -> bông hoa 3D nở rực rỡ kèm số thứ tự đếm
+                    const bloomIndex = bloomedPots.findIndex(b => b.id === pot.id);
+                    topPlantHtml = `
+                        <div id="bloomed-flower-${bloomIndex}"
+                             onclick="speakSingleFlower(${bloomIndex})"
+                             class="flower-bloom-pop pop-3d h-20 sm:h-24 flex flex-col items-center justify-end -mb-2 z-20 relative">
+                            ${getBloomedFlower3DSVG(pot.seedType)}
+                            <span class="absolute top-0 right-0 w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-extrabold flex items-center justify-center border-2 border-white shadow">
+                                ${bloomIndex + 1}
+                            </span>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div id="pot-wrapper-${pot.id}"
+                         ondragover="onDragOverPot(event, ${pot.id})"
+                         ondragleave="onDragLeavePot(event, ${pot.id})"
+                         ondrop="onDropOnPot(event, ${pot.id})"
+                         onclick="handlePotClick(${pot.id})"
+                         class="pot-slot-wrapper flex flex-col items-center justify-end cursor-pointer">
+                        ${topPlantHtml}
+                        <!-- Miệng chậu đất nung 3D -->
+                        <div class="pot-rim-3d w-24 sm:w-28 h-4 rounded-xl z-10 flex items-center justify-center overflow-hidden">
+                            <div class="w-20 h-1.5 rounded-full bg-amber-950"></div>
+                        </div>
+                        <!-- Thân chậu đất nung 3D -->
+                        <div class="terracotta-pot-3d w-20 sm:w-24 h-14 sm:h-16 rounded-b-2xl flex items-center justify-center">
+                            <span class="text-xs font-extrabold text-amber-100/90">Chậu ${pot.id + 1}</span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function clearRecountTimers() {
+            state.recountTimers.forEach(t => clearTimeout(t));
+            state.recountTimers = [];
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ GIEO HẠT, TƯỚI NƯỚC NỞ HOA & ĐẾM SỐ HOA VỪA TRỒNG
+        // =========================================================================
+        function selectSeedType(seedId) {
+            state.selectedSeed = seedId;
+            SoundFX.playCountNote(1);
+            renderSeedPackets();
+            const info = FLOWER_SEEDS[seedId];
+            setFeedback(`Đã chọn hạt giống ${info.label}. Hãy kéo thả hoặc chạm vào các chậu đất để gieo hạt nhé!`);
+        }
+
+        function onDragStartSeed(event, seedId) {
+            state.draggedSeed = seedId;
+            state.selectedSeed = seedId;
+            renderSeedPackets();
+            if (event.dataTransfer) {
+                event.dataTransfer.setData('text/plain', seedId);
+            }
+        }
+
+        function onDragOverPot(event, potId) {
+            event.preventDefault();
+            const el = document.getElementById(`pot-wrapper-${potId}`);
+            if (el) el.classList.add('drag-over');
+        }
+
+        function onDragLeavePot(event, potId) {
+            const el = document.getElementById(`pot-wrapper-${potId}`);
+            if (el) el.classList.remove('drag-over');
+        }
+
+        function onDropOnPot(event, potId) {
+            event.preventDefault();
+            const el = document.getElementById(`pot-wrapper-${potId}`);
+            if (el) el.classList.remove('drag-over');
+
+            const seedId = state.draggedSeed || (event.dataTransfer && event.dataTransfer.getData('text/plain')) || state.selectedSeed;
+            state.draggedSeed = null;
+            plantSeedInPot(potId, seedId);
+        }
+
+        function handlePotClick(potId) {
+            const pot = state.pots[potId];
+            if (pot.stage === 'empty') {
+                plantSeedInPot(potId, state.selectedSeed);
+            } else if (pot.stage === 'seeded') {
+                // Nếu chậu đã gieo hạt, chạm vào chậu cũng có thể tưới nước làm nở hoa ngay hoặc bấm bình tưới nước
+                waterSinglePot(potId);
+            }
+        }
+
+        function plantSeedInPot(potId, seedId) {
+            clearRecountTimers();
+            const pot = state.pots[potId];
+            if (pot.stage !== 'empty') return;
+
+            pot.stage = 'seeded';
+            pot.seedType = seedId;
+
+            const seededTotal = state.pots.filter(p => p.stage !== 'empty').length;
+            const info = FLOWER_SEEDS[seedId];
+            SoundFX.playCountNote(seededTotal - 1);
+            renderFlowerPots();
+
+            setFeedback(`Đã gieo hạt giống ${info.label} vào chậu số ${potId + 1}! Hiện có ${seededTotal} chậu đã gieo hạt. Hãy chạm vào Bình tưới nước để hoa nở nhé!`);
+        }
+
+        function waterSinglePot(potId) {
+            const pot = state.pots[potId];
+            if (pot.stage !== 'seeded') return;
+
+            pot.stage = 'bloomed';
+            SoundFX.playWateringShower();
+            renderFlowerPots();
+
+            const bloomedTotal = state.pots.filter(p => p.stage === 'bloomed').length;
+            const info = FLOWER_SEEDS[pot.seedType];
+            setFeedback(`Rào rào! Nước mát làm một ${info.singular} bung nở rực rỡ! Hiện có ${bloomedTotal} bông hoa đã nở.`);
+        }
+
+        // Chạm vào bình tưới nước -> tưới mát toàn bộ các chậu đã gieo hạt để hoa bung nở rực rỡ
+        function waterAllSeededPots() {
+            clearRecountTimers();
+            const seededPots = state.pots.filter(p => p.stage === 'seeded');
+
+            const canBtn = document.getElementById('watering-can-btn');
+            canBtn.classList.remove('watering-can-pouring');
+            void canBtn.offsetWidth;
+            canBtn.classList.add('watering-can-pouring');
+
+            if (seededPots.length === 0) {
+                const alreadyBloomed = state.pots.filter(p => p.stage === 'bloomed').length;
+                if (alreadyBloomed > 0) {
+                    recountBloomedFlowers();
+                } else {
+                    setFeedback('Chưa có chậu nào được gieo hạt! Hãy kéo thả hạt giống vào các chậu đất trước khi tưới nước nhé.');
+                }
+                return;
+            }
+
+            SoundFX.playWateringShower();
+            seededPots.forEach(p => {
+                p.stage = 'bloomed';
+            });
+
+            renderFlowerPots();
+            const totalBloomed = state.pots.filter(p => p.stage === 'bloomed').length;
+            setFeedback(`Rào rào! Những hạt giống đã nở thành ${totalBloomed} bông hoa xinh đẹp! Hãy chạm vào từng bông hoa hoặc bấm Đếm số hoa nở nhé!`);
+        }
+
+        function speakSingleFlower(bloomIdx) {
+            clearRecountTimers();
+            const bloomedPots = state.pots.filter(p => p.stage === 'bloomed');
+            const pot = bloomedPots[bloomIdx];
+            if (!pot) return;
+
+            const info = FLOWER_SEEDS[pot.seedType];
+            SoundFX.playCountNote(bloomIdx);
+            VietnameseTTS.speak(`${NUMBER_WORDS[bloomIdx + 1]} ${info.singular}`);
+        }
+
+        function recountBloomedFlowers() {
+            clearRecountTimers();
+            const bloomedPots = state.pots.filter(p => p.stage === 'bloomed');
+            const total = bloomedPots.length;
+
+            if (total === 0) {
+                setFeedback('Chưa có bông hoa nào nở! Hãy gieo hạt giống vào chậu đất và chạm Bình tưới nước nhé.');
+                return;
+            }
+
+            setFeedback(`Cùng quan sát và đếm những bông hoa vừa trồng nào! Bạn đã trồng nở được tất cả ${total} bông hoa xinh đẹp!`);
+
+            bloomedPots.forEach((_, idx) => {
+                const t = setTimeout(() => {
+                    const el = document.getElementById(`bloomed-flower-${idx}`);
+                    if (el) {
+                        el.classList.add('scale-125');
+                        SoundFX.playCountNote(idx);
+                        setTimeout(() => {
+                            el.classList.remove('scale-125');
+                        }, 360);
+                    }
+                }, idx * 380);
+                state.recountTimers.push(t);
+            });
+        }
+
+        function resetGardenPots() {
+            clearRecountTimers();
+            state.pots = createInitialPots();
+            renderFlowerPots();
+            setFeedback('Các chậu đất mới đã sẵn sàng! Hãy kéo thả hạt giống vào chậu đất rồi chạm Bình tưới nước để hoa nở nhé!');
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderSeedPackets();
+            renderFlowerPots();
+        });
+    </script>
+</body>
+</html>
