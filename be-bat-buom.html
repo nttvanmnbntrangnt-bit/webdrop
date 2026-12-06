@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bắt Bướm Trong Vườn Hoa - Đếm Đối Tượng Sắp Xếp Không Theo Hàng (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fef9c3 0%, #dcfce7 46%, #bae6fd 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(20, 83, 45, 0.16),
+                        0 4px 10px -2px rgba(20, 83, 45, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Sân khấu vườn hoa 3D rộng thoáng, bướm bay tự do ở nhiều vị trí không theo hàng */
+        .flower-garden-3d {
+            background:
+                radial-gradient(circle at 18% 20%, rgba(254, 249, 195, 0.65) 0%, transparent 38%),
+                radial-gradient(circle at 82% 24%, rgba(251, 207, 232, 0.45) 0%, transparent 42%),
+                linear-gradient(180deg,
+                    #7dd3fc 0%,
+                    #bae6fd 34%,
+                    #fef08a 52%,
+                    #bef264 56%,
+                    #65a30d 84%,
+                    #4d7c0f 100%);
+            box-shadow: 0 22px 44px rgba(20, 83, 45, 0.25),
+                        inset 0 4px 14px rgba(255, 255, 255, 0.85),
+                        inset 0 -10px 22px rgba(26, 46, 5, 0.45);
+            border: 4px solid #84cc16;
+        }
+
+        /* Hiệu ứng vỗ cánh bay lượn nhẹ nhàng cho bướm trong vườn hoa */
+        @keyframes butterflyFlutterIdle {
+            0%, 100% { transform: translate(-50%, -50%) translateY(0px) rotate(-3deg); }
+            50% { transform: translate(-50%, -50%) translateY(-7px) rotate(3deg); }
+        }
+        .garden-butterfly-3d {
+            animation: butterflyFlutterIdle 2.7s ease-in-out infinite;
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.22s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 8px 9px rgba(0, 0, 0, 0.24));
+        }
+        .garden-butterfly-3d:hover {
+            transform: translate(-50%, -50%) translateY(-5px) scale(1.14) !important;
+            filter: drop-shadow(0 0 15px rgba(250, 204, 21, 0.95));
+        }
+        .garden-butterfly-3d.counted-marked {
+            filter: drop-shadow(0 0 18px rgba(16, 185, 129, 0.95));
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(20, 83, 45, 0.24), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(20, 83, 45, 0.24);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .wrong-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-6xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-lime-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-fuchsia-500 via-pink-500 to-amber-500 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-pink-200">
+                🦋
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-emerald-950 tracking-tight">BẮT BƯỚM TRONG VƯỜN HOA - ĐẾM ĐỐI TƯỢNG KHÔNG THEO HÀNG</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Chạm vào từng chú bướm ở các vị trí khác nhau để đánh dấu đã đếm, sau đó chọn số lượng tương ứng</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="startButterflyRound(state.butterflyCount, true)" title="Thả đàn bướm mới vào vườn hoa" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-6xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-amber-50 via-lime-50 to-pink-50 border-2 border-lime-400 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🌸🦋🌼🔢✨</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-emerald-950">
+                Chào mừng bạn vào vườn hoa! Hãy chạm vào từng chú bướm ở các vị trí khác nhau để đánh dấu đã đếm, sau khi đếm hết hãy chọn số lượng tương ứng nhé!
+            </p>
+        </div>
+
+        <!-- THANH CHỌN SỐ LƯỢNG BƯỚM TRONG VƯỜN HOA (3 – 10 CON) & TIẾN ĐỘ ĐẾM -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-lime-300 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <span class="text-xs sm:text-sm font-extrabold text-emerald-950 mr-1">🦋 Số bướm trong vườn:</span>
+                <button onclick="startButterflyRound(3, true)" id="bcount-btn-3" class="bcount-btn btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl cursor-pointer">3</button>
+                <button onclick="startButterflyRound(4, true)" id="bcount-btn-4" class="bcount-btn btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl cursor-pointer">4</button>
+                <button onclick="startButterflyRound(5, true)" id="bcount-btn-5" class="bcount-btn btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl cursor-pointer">5</button>
+                <button onclick="startButterflyRound(6, true)" id="bcount-btn-6" class="bcount-btn btn-3d bg-gradient-to-r from-pink-400 to-rose-500 text-white font-extrabold text-xs px-2.5 py-1.5 rounded-xl ring-4 ring-amber-300 cursor-pointer">6</button>
+                <button onclick="startButterflyRound(7, true)" id="bcount-btn-7" class="bcount-btn btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl cursor-pointer">7</button>
+                <button onclick="startButterflyRound(8, true)" id="bcount-btn-8" class="bcount-btn btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl cursor-pointer">8</button>
+                <button onclick="startButterflyRound(9, true)" id="bcount-btn-9" class="bcount-btn btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl cursor-pointer">9</button>
+                <button onclick="startButterflyRound(10, true)" id="bcount-btn-10" class="bcount-btn btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl cursor-pointer">10</button>
+                <button onclick="startRandomButterflyRound()" class="btn-3d bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-300 font-extrabold text-xs px-3 py-1.5 rounded-xl cursor-pointer">
+                    🎲 Ngẫu nhiên
+                </button>
+            </div>
+
+            <div class="bg-pink-100 text-rose-950 border border-pink-300 px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold">
+                Đã đánh dấu đếm: <span id="counted-butterflies-badge" class="text-rose-600 text-base">0</span> / <span id="total-butterflies-badge">6</span> chú bướm
+            </div>
+        </section>
+
+        <!-- KHU VỰC CHÍNH: VƯỜN HOA 3D CÓ BƯỚM Ở CÁC VỊ TRÍ KHÔNG THEO HÀNG (8 CỘT) & LỰA CHỌN SỐ LƯỢNG TƯƠNG ỨNG (4 CỘT) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+            <!-- BÊN TRÁI: VƯỜN HOA 3D VỚI CÁC CHÚ BƯỚM RẢI ĐỀU KHÔNG THEO HÀNG -->
+            <div class="lg:col-span-8 flower-garden-3d rounded-[38px] p-4 sm:p-5 min-h-[410px] relative overflow-hidden flex flex-col justify-between">
+                <div class="flex items-center justify-between px-2 z-10 pointer-events-none">
+                    <span class="text-3xl drop-shadow">☀️</span>
+                    <span class="bg-white/90 text-emerald-950 border border-lime-300 px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold shadow">
+                        🌸 Vườn hoa (Còn <span id="uncounted-butterflies-num" class="text-rose-600">6</span> chú bướm chưa đánh dấu đếm)
+                    </span>
+                    <span class="text-2xl">🌷</span>
+                </div>
+
+                <!-- Các khóm hoa trang trí rải rác trong vườn hoa -->
+                <div class="absolute inset-0 pointer-events-none z-10">
+                    <span class="absolute left-[12%] top-[34%] text-3xl drop-shadow">🌸</span>
+                    <span class="absolute left-[66%] top-[28%] text-3xl drop-shadow">🌺</span>
+                    <span class="absolute left-[28%] top-[68%] text-3xl drop-shadow">🌻</span>
+                    <span class="absolute left-[82%] top-[64%] text-3xl drop-shadow">🌷</span>
+                    <span class="absolute left-[50%] top-[78%] text-3xl drop-shadow">🌼</span>
+                </div>
+
+                <!-- Vùng các chú bướm xuất hiện ở các vị trí khác nhau (không xếp theo hàng) -->
+                <div id="garden-butterflies-layer" class="relative flex-1 w-full my-2 z-20">
+                    <!-- Render các chú bướm 3D bằng JS -->
+                </div>
+
+                <div class="flex items-center justify-between px-4 text-xl sm:text-2xl pointer-events-none z-10">
+                    <span>🌿🌼</span>
+                    <span class="text-xs font-extrabold text-white bg-emerald-950/65 px-3 py-0.5 rounded-full">
+                        Chạm vào từng chú bướm để đánh dấu đối tượng đã đếm!
+                    </span>
+                    <span>🌼🌿</span>
+                </div>
+            </div>
+
+            <!-- BÊN PHẢI: BẢNG LỰA CHỌN SỐ LƯỢNG TƯƠNG ỨNG SAU KHI ĐẾM HẾT BƯỚM -->
+            <div class="lg:col-span-4 card-3d rounded-[38px] p-4 sm:p-5 border-2 border-amber-300 flex flex-col justify-between">
+                <div>
+                    <div class="text-center mb-3">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-rose-800 bg-rose-100 border border-rose-300 px-3 py-1 rounded-full">
+                            🔢 Lựa chọn số lượng tương ứng
+                        </span>
+                        <p id="choice-panel-hint" class="text-xs text-slate-600 font-bold mt-2">
+                            Hãy chạm vào tất cả các chú bướm trong vườn hoa để đánh dấu đã đếm trước nhé!
+                        </p>
+                    </div>
+
+                    <div id="choice-numbers-grid" class="grid grid-cols-5 lg:grid-cols-2 gap-2.5 my-2">
+                        <!-- Render các nút số 1..10 bằng JS -->
+                    </div>
+                </div>
+
+                <div class="mt-3 bg-emerald-50 border border-emerald-200 rounded-2xl p-2.5 text-center text-xs font-extrabold text-emerald-950">
+                    💡 Mẹo: Đếm lần lượt từng chú bướm và nhớ dấu đánh số trên cánh bướm nhé!
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng đếm hết bướm và chọn đúng số lượng tương ứng -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-emerald-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🦋🌸🔢🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mb-2">TUYỆT VỜI QUÁ!</h2>
+            <p id="victory-summary-msg" class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã chạm đánh dấu đếm hết tất cả các chú bướm không theo hàng trong vườn hoa và chọn đúng số lượng tương ứng!
+            </p>
+            <button onclick="startRandomButterflyRound()" class="btn-3d w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Vườn bướm tiếp theo ➔
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS + WEB AUDIO DỰ PHƯƠNG AN TOÀN)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.13, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playButterflyNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6'];
+                const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.13);
+            },
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            },
+            playError() {
+                this.playFallbackBeep(196, 0.2);
+            }
+        };
+
+        // =========================================================================
+        // 3. DỮ LIỆU BƯỚM SẮP XẾP KHÔNG THEO HÀNG TRONG VƯỜN HOA (3 – 10 CON)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
+
+        const BUTTERFLY_SCATTER_SPOTS = [
+            { x: 14, y: 20 },
+            { x: 42, y: 15 },
+            { x: 75, y: 20 },
+            { x: 88, y: 42 },
+            { x: 22, y: 48 },
+            { x: 54, y: 44 },
+            { x: 76, y: 72 },
+            { x: 15, y: 78 },
+            { x: 43, y: 82 },
+            { x: 64, y: 62 }
+        ];
+
+        const WING_THEMES = [
+            { top: '#f472b6', bottom: '#db2777', dot: '#fef08a' },
+            { top: '#38bdf8', bottom: '#0284c7', dot: '#ffffff' },
+            { top: '#c084fc', bottom: '#7e22ce', dot: '#fde047' },
+            { top: '#fb923c', bottom: '#ea580c', dot: '#fef9c3' },
+            { top: '#4ade80', bottom: '#16a34a', dot: '#ffffff' }
+        ];
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        function createScatteredButterflies(count) {
+            const spots = shuffleArray(BUTTERFLY_SCATTER_SPOTS).slice(0, count);
+            return spots.map((pos, idx) => ({
+                id: idx,
+                xPct: pos.x,
+                yPct: pos.y,
+                theme: WING_THEMES[idx % WING_THEMES.length],
+                counted: false,
+                orderNum: null,
+                delay: (idx % 4) * 0.32
+            }));
+        }
+
+        let state = {
+            butterflyCount: 6,
+            butterflies: createScatteredButterflies(6),
+            countedSequence: [],
+            currentInstruction: ''
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY CHO CHÚ BƯỚM TRONG VƯỜN HOA
+        // =========================================================================
+        function getButterfly3DSVG(theme, uid) {
+            return `
+                <svg class="w-15 h-15 sm:w-17 sm:h-17" viewBox="0 0 80 80">
+                    <defs>
+                        <radialGradient id="bfTop3D_${uid}" cx="35%" cy="30%" r="70%">
+                            <stop offset="0%" stop-color="#ffffff"/>
+                            <stop offset="45%" stop-color="${theme.top}"/>
+                            <stop offset="100%" stop-color="${theme.bottom}"/>
+                        </radialGradient>
+                    </defs>
+                    <!-- Râu bướm -->
+                    <path d="M 38 22 Q 28 8 20 12 M 42 22 Q 52 8 60 12" fill="none" stroke="#311042" stroke-width="2.2" stroke-linecap="round"/>
+                    <!-- Cánh trên trái & phải 3D -->
+                    <ellipse cx="22" cy="32" rx="17" ry="13" transform="rotate(-22 22 32)" fill="url(#bfTop3D_${uid})" stroke="#311042" stroke-width="1.6"/>
+                    <ellipse cx="58" cy="32" rx="17" ry="13" transform="rotate(22 58 32)" fill="url(#bfTop3D_${uid})" stroke="#311042" stroke-width="1.6"/>
+                    <!-- Cánh dưới trái & phải -->
+                    <ellipse cx="25" cy="50" rx="13" ry="10" transform="rotate(18 25 50)" fill="${theme.bottom}" stroke="#311042" stroke-width="1.5"/>
+                    <ellipse cx="55" cy="50" rx="13" ry="10" transform="rotate(-18 55 50)" fill="${theme.bottom}" stroke="#311042" stroke-width="1.5"/>
+                    <!-- Chấm bi trang trí trên cánh -->
+                    <circle cx="21" cy="31" r="3.5" fill="${theme.dot}"/>
+                    <circle cx="59" cy="31" r="3.5" fill="${theme.dot}"/>
+                    <!-- Thân bướm -->
+                    <rect x="37" y="22" width="6" height="38" rx="3" fill="#1e1b4b"/>
+                </svg>
+            `;
+        }
+
+        // =========================================================================
+        // 5. RENDER VƯỜN HOA & BẢNG LỰA CHỌN SỐ LƯỢNG TƯƠNG ỨNG
+        // =========================================================================
+        function renderGardenAndChoices() {
+            const layer = document.getElementById('garden-butterflies-layer');
+            const countedTotal = state.countedSequence.length;
+            const uncountedTotal = state.butterflyCount - countedTotal;
+
+            document.getElementById('counted-butterflies-badge').textContent = countedTotal;
+            document.getElementById('total-butterflies-badge').textContent = state.butterflyCount;
+            document.getElementById('uncounted-butterflies-num').textContent = uncountedTotal;
+
+            layer.innerHTML = state.butterflies.map(bf => `
+                <div onclick="handleButterflyTap(${bf.id})"
+                     style="left: ${bf.xPct}%; top: ${bf.yPct}%; animation-delay: ${bf.delay}s;"
+                     class="garden-butterfly-3d ${bf.counted ? 'counted-marked' : ''} absolute p-1 rounded-2xl ${bf.counted ? 'bg-white/85' : ''}"
+                     title="Chạm để đánh dấu đã đếm">
+                    ${getButterfly3DSVG(bf.theme, bf.id)}
+                    ${bf.counted
+                        ? `<span class="absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white text-xs font-extrabold flex items-center justify-center border-2 border-white shadow">
+                            ${bf.orderNum}
+                           </span>`
+                        : ''
+                    }
+                </div>
+            `).join('');
+
+            const allCounted = countedTotal === state.butterflyCount;
+            document.getElementById('choice-panel-hint').textContent = allCounted
+                ? `Đã đánh dấu đếm hết ${state.butterflyCount} chú bướm! Hãy chạm vào số ${state.butterflyCount} nhé!`
+                : `Còn ${uncountedTotal} chú bướm chưa đánh dấu đếm. Hãy chạm vào từng chú bướm trước nhé!`;
+
+            const choiceGrid = document.getElementById('choice-numbers-grid');
+            let choiceHtml = '';
+            for (let n = 1; n <= 10; n++) {
+                choiceHtml += `
+                    <button id="choice-num-${n}" onclick="chooseButterflyQuantity(${n})"
+                            class="btn-3d py-2.5 rounded-2xl font-extrabold text-base sm:text-lg border-2 cursor-pointer ${
+                                allCounted
+                                    ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-stone-950 border-amber-600 hover:scale-105'
+                                    : 'bg-slate-100 text-slate-400 border-slate-200'
+                            }">
+                        ${n}
+                    </button>
+                `;
+            }
+            choiceGrid.innerHTML = choiceHtml;
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function launchConfetti() {
+            const icons = ['🦋', '🌸', '🌼', '⭐', '🎉', '✨'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ CHẠM ĐÁNH DẤU ĐẾM TỪNG CHÚ BƯỚM & CHỌN SỐ LƯỢNG TƯƠNG ỨNG
+        // =========================================================================
+        function handleButterflyTap(bfId) {
+            const bf = state.butterflies.find(item => item.id === bfId);
+            if (!bf) return;
+
+            if (!bf.counted) {
+                bf.counted = true;
+                state.countedSequence.push(bfId);
+                const countNow = state.countedSequence.length;
+                bf.orderNum = countNow;
+
+                SoundFX.playButterflyNote(countNow - 1);
+                renderGardenAndChoices();
+
+                if (countNow === state.butterflyCount) {
+                    SoundFX.playSuccess();
+                    setFeedback(`${NUMBER_WORDS[countNow]}! Bạn đã chạm đánh dấu đếm hết các chú bướm trong vườn hoa rồi! Bây giờ hãy chọn số lượng tương ứng nhé!`);
+                } else {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[countNow]} chú bướm`);
+                }
+            } else {
+                // Chạm lại vào chú bướm đã đánh dấu -> đọc lại số thứ tự đếm của chú bướm đó
+                SoundFX.playButterflyNote((bf.orderNum || 1) - 1);
+                VietnameseTTS.speak(`Chú bướm thứ ${NUMBER_WORDS[bf.orderNum].toLowerCase()}`);
+            }
+        }
+
+        function chooseButterflyQuantity(chosenNum) {
+            const countedTotal = state.countedSequence.length;
+            const btnEl = document.getElementById(`choice-num-${chosenNum}`);
+
+            if (countedTotal < state.butterflyCount) {
+                SoundFX.playError();
+                const remain = state.butterflyCount - countedTotal;
+                setFeedback(`Chưa đếm hết các chú bướm trong vườn hoa! Còn ${remain} chú bướm chưa được chạm đánh dấu đếm.`);
+                return;
+            }
+
+            if (chosenNum === state.butterflyCount) {
+                SoundFX.playSuccess();
+                launchConfetti();
+                document.getElementById('victory-summary-msg').textContent =
+                    `Chính xác! Trong vườn hoa có tất cả ${state.butterflyCount} chú bướm sắp xếp không theo hàng!`;
+                setFeedback(`Hoan hô! Chính xác rồi, có tất cả ${state.butterflyCount} chú bướm trong vườn hoa!`);
+                setTimeout(() => {
+                    document.getElementById('victory-modal').classList.remove('hidden');
+                    document.getElementById('victory-modal').classList.add('flex');
+                }, 700);
+            } else {
+                SoundFX.playError();
+                if (btnEl) {
+                    btnEl.classList.add('wrong-shake');
+                    setTimeout(() => btnEl.classList.remove('wrong-shake'), 500);
+                }
+                setFeedback(`Chưa đúng rồi! Hãy nhìn các dấu số đã đánh dấu trên những chú bướm trong vườn hoa và chọn số lượng tương ứng nhé!`);
+            }
+        }
+
+        function startButterflyRound(count, speakPrompt = true) {
+            state.butterflyCount = count;
+            state.butterflies = createScatteredButterflies(count);
+            state.countedSequence = [];
+
+            [3, 4, 5, 6, 7, 8, 9, 10].forEach(n => {
+                const btn = document.getElementById(`bcount-btn-${n}`);
+                if (!btn) return;
+                const isThis = n === count;
+                btn.className = isThis
+                    ? 'bcount-btn btn-3d bg-gradient-to-r from-pink-400 to-rose-500 text-white font-extrabold text-xs px-2.5 py-1.5 rounded-xl ring-4 ring-amber-300 cursor-pointer'
+                    : 'bcount-btn btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs px-2.5 py-1.5 rounded-xl cursor-pointer';
+            });
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderGardenAndChoices();
+            setFeedback(
+                `Những chú bướm đang bay ở các vị trí khác nhau trong vườn hoa! Hãy chạm vào từng chú bướm để đánh dấu đã đếm, sau đó chọn số lượng tương ứng nhé!`,
+                speakPrompt
+            );
+        }
+
+        function startRandomButterflyRound() {
+            let nextCount = Math.floor(Math.random() * 8) + 3; // 3..10
+            if (nextCount === state.butterflyCount) {
+                nextCount = (nextCount % 8) + 3;
+            }
+            startButterflyRound(nextCount, true);
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            startButterflyRound(6, false);
+        });
+    </script>
+</body>
+</html>
