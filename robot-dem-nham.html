@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trò chơi 16: Robot đếm nhầm</title>
+  <!-- Tải Tailwind CSS qua CDN để xây dựng giao diện đáp ứng gọn đẹp trên mọi thiết bị -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tải phông chữ Fredoka & Nunito hỗ trợ tiếng Việt rõ ràng, thân thiện cho trẻ 4–5 tuổi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Thiết lập tổng thể ấm áp, tươi sáng, thân thiện và không áp lực cho trẻ 4–5 tuổi */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(254, 249, 195, 0.85) 0%, transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(224, 242, 254, 0.9) 0%, transparent 42%),
+        linear-gradient(180deg, #e0f2fe 0%, #f0fdf4 52%, #fef9c3 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Sân khấu xưởng đồ chơi / bàn học 3D với chiều sâu, ánh sáng dịu và bóng đổ mềm */
+    .workshop-stage {
+      position: relative;
+      width: 100%;
+      min-height: 360px;
+      height: 52vh;
+      max-height: 530px;
+      border-radius: 28px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 15%, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0) 56%),
+        linear-gradient(180deg, #e0f2fe 0%, #f0f9ff 45%, #fde68a 46%, #fcd34d 84%, #f59e0b 100%);
+      box-shadow:
+        0 18px 34px -12px rgba(146, 64, 14, 0.22),
+        inset 0 0 0 3px rgba(255, 255, 255, 0.92);
+      touch-action: manipulation;
+    }
+
+    @media (min-width: 768px) {
+      .workshop-stage {
+        height: 54vh;
+        min-height: 400px;
+      }
+    }
+
+    /* Nút bấm nổi khối thân thiện với ngón tay nhỏ */
+    .btn-toy3d {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+    }
+
+    .btn-toy3d:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-2px);
+    }
+
+    .btn-toy3d:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    .btn-toy3d:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Chuyển động nhún nhẹ và ăng-ten vui nhộn của Robot */
+    @keyframes robotBob {
+      0%, 100% { transform: translateY(0px) rotate(-1deg); }
+      50% { transform: translateY(-5px) rotate(1deg); }
+    }
+
+    .robot-idle-bob {
+      animation: robotBob 2.3s ease-in-out infinite;
+    }
+
+    @keyframes antennaBlink {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px #facc15); }
+      50% { transform: scale(1.22); filter: drop-shadow(0 0 10px #fde047); }
+    }
+
+    .antenna-tip-glow {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: antennaBlink 1.5s ease-in-out infinite;
+    }
+
+    /* Đồ vật 3D trên bàn học */
+    .table-item-btn {
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.16s ease;
+      filter: drop-shadow(0 8px 12px rgba(15, 23, 42, 0.22));
+    }
+
+    .table-item-btn:hover:not(:disabled) {
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+
+    @keyframes robotPointPop {
+      0% { transform: translate(-50%, -50%) scale(0.95); }
+      45% { transform: translate(-50%, -50%) scale(1.24); }
+      100% { transform: translate(-50%, -50%) scale(1.1); }
+    }
+
+    .robot-pointing-item {
+      animation: robotPointPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      filter: drop-shadow(0 12px 18px rgba(59, 130, 246, 0.72));
+    }
+
+    @keyframes childCountPop {
+      0% { transform: translate(-50%, -50%) scale(0.94); }
+      45% { transform: translate(-50%, -50%) scale(1.22); }
+      100% { transform: translate(-50%, -50%) scale(1.06); }
+    }
+
+    .child-recounted-item {
+      animation: childCountPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      filter: drop-shadow(0 10px 16px rgba(16, 185, 129, 0.68));
+    }
+
+    /* Thẻ chọn tổng số */
+    .total-card-btn {
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    .total-card-btn:hover:not(:disabled) {
+      transform: translateY(-3px) scale(1.04);
+    }
+
+    .total-card-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.97);
+    }
+
+    @keyframes gentleNudge {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .gentle-nudge-shake {
+      animation: gentleNudge 0.36s ease-in-out;
+    }
+
+    @keyframes starCelebration {
+      0% { transform: translateY(8px) scale(0.65) rotate(0deg); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-74px) scale(1.24) rotate(18deg); opacity: 0; }
+    }
+
+    .star-celebration {
+      animation: starCelebration 1.6s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2.5 sm:p-4 md:p-5">
+
+  <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG: TÊN TRÒ CHƠI, CẤP 1–4, TIẾN ĐỘ VÒNG, ÂM THANH & NGHE LẠI / VÒNG MỚI -->
+  <header class="w-full max-w-6xl mx-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-md border-2 border-sky-200 px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 via-blue-500 to-indigo-600 flex items-center justify-center text-2xl shadow-sm border-2 border-white">
+        🤖
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold text-slate-900 leading-tight">
+          Trò chơi 16: Robot đếm nhầm
+        </h1>
+        <p class="text-xs sm:text-sm font-extrabold text-emerald-700">
+          Phát hiện sai sót • Kiểm tra • Giúp Robot đếm lại chính xác (1–10)
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Chọn 4 cấp độ tăng dần -->
+      <div id="level-tabs" class="flex items-center gap-1 bg-sky-100/90 p-1 rounded-2xl border border-sky-200" role="group" aria-label="Chọn cấp độ">
+        <button type="button" data-level="1" class="level-tab btn-toy3d px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-950 shadow-sm">
+          Cấp 1 <span class="hidden md:inline">(2–4)</span>
+        </button>
+        <button type="button" data-level="2" class="level-tab btn-toy3d px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-950 hover:bg-sky-50">
+          Cấp 2 <span class="hidden md:inline">(4–6)</span>
+        </button>
+        <button type="button" data-level="3" class="level-tab btn-toy3d px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-950 hover:bg-sky-50">
+          Cấp 3 <span class="hidden md:inline">(5–8)</span>
+        </button>
+        <button type="button" data-level="4" class="level-tab btn-toy3d px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-sky-950 hover:bg-sky-50">
+          Cấp 4 <span class="hidden md:inline">(7–10)</span>
+        </button>
+      </div>
+
+      <!-- Tiến độ vòng chơi -->
+      <div class="bg-amber-50 border border-amber-300 rounded-2xl px-3 py-1.5 text-xs sm:text-sm font-black text-amber-950">
+        Vòng <span id="round-progress-num">1</span>
+      </div>
+
+      <!-- Nút bật/tắt âm thanh -->
+      <button id="btn-sound-toggle" type="button" class="btn-toy3d px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-950 font-extrabold text-xs sm:text-sm border border-sky-300 flex items-center gap-1.5" aria-label="Bật hoặc tắt âm thanh">
+        <span id="sound-toggle-icon" class="text-base sm:text-lg">🔊</span>
+        <span class="hidden sm:inline">Âm thanh</span>
+      </button>
+
+      <!-- Nút nghe lại câu hướng dẫn -->
+      <button id="btn-replay-voice" type="button" class="btn-toy3d px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs sm:text-sm border border-amber-300 flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">👂</span>
+        <span class="hidden sm:inline">Nghe lại</span>
+      </button>
+
+      <!-- Nút xem lại Robot đếm / Vòng mới -->
+      <button id="btn-replay-robot-demo" type="button" class="btn-toy3d px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-indigo-100 hover:bg-indigo-200 text-indigo-950 font-extrabold text-xs sm:text-sm border border-indigo-300 flex items-center gap-1.5" title="Xem lại Robot đếm">
+        <span class="text-base sm:text-lg">▶️</span>
+        <span class="hidden sm:inline">Đếm lại</span>
+      </button>
+
+      <button id="btn-new-round" type="button" class="btn-toy3d px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-base shadow-md flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">🔄</span>
+        <span>Vòng mới</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- KHUNG NỘI DUNG CHÍNH -->
+  <main class="w-full max-w-6xl mx-auto my-2.5 sm:my-3.5 flex-1 flex flex-col gap-3">
+
+    <!-- THẺ NHIỆM VỤ BẮT ĐẦU BẰNG "HÃY..." + BONG BÓNG SỐ ROBOT ĐANG ĐỌC -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-sky-200 px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col lg:flex-row items-center justify-between gap-3">
+      <div class="text-center lg:text-left">
+        <div class="inline-flex flex-wrap items-center justify-center lg:justify-start gap-2 mb-1">
+          <span id="step-status-badge" class="px-3 py-0.5 rounded-full bg-sky-100 text-sky-900 text-xs font-black">
+            Bước 1: Quan sát Robot đếm
+          </span>
+          <span id="robot-spoken-sequence" class="px-3 py-0.5 rounded-full bg-amber-100 text-amber-950 text-xs font-black">
+            Robot đọc: ...
+          </span>
+        </div>
+        <p id="main-prompt-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-900 leading-snug">
+          Hãy quan sát xem Robot có đếm nhầm không và giúp Robot đếm lại nhé.
+        </p>
+        <p id="sub-feedback-text" class="text-xs sm:text-sm md:text-base font-bold text-sky-800 mt-0.5">
+          Chú ý xem Robot có bỏ qua món đồ nào hoặc đếm lặp lại một món hai lần không nhé!
+        </p>
+      </div>
+
+      <!-- Huy hiệu số đếm hiện tại của Robot hoặc của con khi đếm lại -->
+      <div class="shrink-0 bg-amber-50 border-2 border-amber-300 rounded-2xl px-4 py-2 text-center min-w-[122px]">
+        <div id="live-counter-label" class="text-[11px] sm:text-xs font-extrabold text-amber-800">Số Robot đọc</div>
+        <div id="live-counter-value" class="text-2xl sm:text-3xl font-black text-sky-950 leading-tight">—</div>
+      </div>
+    </section>
+
+    <!-- SÂN KHẤU XƯỞNG ĐỒ CHƠI 3D: ROBOT THÂN THIỆN BÊN TRÁI + CÁC ĐỒ VẬT 3D TRÊN BÀN HỌC -->
+    <section id="workshop-stage" class="workshop-stage" aria-label="Bàn học đồ chơi với Robot và các đồ vật">
+      <!-- Tia sáng / đường chỉ dẫn nhẹ từ tay/mắt Robot tới món đồ đang được đếm -->
+      <svg id="pointer-beam-svg" class="absolute inset-0 w-full h-full pointer-events-none z-10" viewBox="0 0 900 460" preserveAspectRatio="none" aria-hidden="true">
+        <line id="robot-pointer-line" x1="150" y1="225" x2="150" y2="225"
+              stroke="#3b82f6" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 8" opacity="0" />
+        <circle id="robot-pointer-dot" cx="150" cy="225" r="10" fill="#facc15" stroke="#ffffff" stroke-width="3" opacity="0" />
+      </svg>
+
+      <!-- Robot 3D dễ thương ở phía trái/trên-trái sân khấu -->
+      <div id="robot-character" class="robot-idle-bob absolute left-[13%] sm:left-[12%] top-[44%] -translate-x-1/2 -translate-y-1/2 z-20 pointer-events-none flex flex-col items-center">
+        <!-- Bảng hiển thị số nhỏ trên ngực/đầu Robot -->
+        <div id="robot-speech-bubble" class="mb-1 px-3 py-1 rounded-2xl bg-white/95 border-2 border-sky-400 shadow-md text-xs sm:text-sm font-black text-sky-950 whitespace-nowrap">
+          🤖 Sẵn sàng đếm!
+        </div>
+
+        <svg viewBox="0 0 150 165" class="w-24 h-28 sm:w-32 sm:h-36 overflow-visible drop-shadow-lg" aria-hidden="true">
+          <defs>
+            <linearGradient id="botShell" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#e0f2fe" />
+              <stop offset="55%" stop-color="#93c5fd" />
+              <stop offset="100%" stop-color="#3b82f6" />
+            </linearGradient>
+            <linearGradient id="botChest" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#fef08a" />
+              <stop offset="100%" stop-color="#f59e0b" />
+            </linearGradient>
+          </defs>
+
+          <!-- Ăng-ten trên đầu -->
+          <line x1="75" y1="28" x2="75" y2="8" stroke="#475569" stroke-width="4" stroke-linecap="round" />
+          <circle cx="75" cy="7" r="7" fill="#facc15" stroke="#ffffff" stroke-width="2" class="antenna-tip-glow" />
+
+          <!-- Đầu Robot 3D bo góc -->
+          <rect x="34" y="26" width="82" height="56" rx="18" fill="url(#botShell)" stroke="#1e40af" stroke-width="2.5" />
+          <!-- Màn hình mặt Robot -->
+          <rect x="44" y="36" width="62" height="36" rx="11" fill="#0f172a" />
+          <!-- Hai mắt tròn thân thiện -->
+          <circle id="robot-eye-l" cx="61" cy="53" r="7.5" fill="#38bdf8" />
+          <circle id="robot-eye-r" cx="89" cy="53" r="7.5" fill="#38bdf8" />
+          <circle cx="63" cy="51" r="2.5" fill="#ffffff" />
+          <circle cx="91" cy="51" r="2.5" fill="#ffffff" />
+          <!-- Nụ cười Robot -->
+          <path d="M 64 63 Q 75 70 86 63" stroke="#fde047" stroke-width="3" stroke-linecap="round" fill="none" />
+
+          <!-- Thân Robot -->
+          <rect x="38" y="88" width="74" height="54" rx="16" fill="url(#botShell)" stroke="#1e40af" stroke-width="2.5" />
+          <rect x="52" y="98" width="46" height="24" rx="8" fill="url(#botChest)" stroke="#b45309" stroke-width="2" />
+
+          <!-- Cánh tay chỉ về phía đồ vật trên bàn -->
+          <path d="M 112 104 Q 136 98 146 86" stroke="#2563eb" stroke-width="9" stroke-linecap="round" fill="none" />
+          <circle cx="148" cy="85" r="7" fill="#facc15" stroke="#1e40af" stroke-width="2" />
+
+          <!-- Chân đế Robot -->
+          <rect x="46" y="144" width="22" height="12" rx="5" fill="#334155" />
+          <rect x="82" y="144" width="22" height="12" rx="5" fill="#334155" />
+        </svg>
+      </div>
+
+      <!-- Lớp chứa các đồ vật 3D trên bàn học bên phải Robot -->
+      <div id="workshop-items-layer" class="absolute inset-0 z-20"></div>
+
+      <!-- Lớp hiệu ứng sao chúc mừng khi hoàn thành -->
+      <div id="workshop-celebration-layer" class="pointer-events-none absolute inset-0 z-30 overflow-hidden"></div>
+    </section>
+
+    <!-- BẢNG TƯƠNG TÁC PHÍA DƯỚI: PHÁT HIỆN LỖI / ĐẾM LẠI / CHỌN TỔNG SỐ -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-amber-200 p-3.5 sm:p-5 flex flex-col gap-3.5">
+
+      <!-- Bước 1 / 2: Nút phát hiện lỗi sai của Robot -->
+      <div id="error-check-controls" class="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+        <button id="btn-spot-mistake" type="button" class="btn-toy3d flex-1 min-w-[210px] max-w-sm py-3.5 px-5 sm:py-4 sm:px-6 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-base sm:text-xl shadow-lg border-b-4 border-amber-700 flex items-center justify-center gap-2">
+          <span class="text-2xl">🔍</span>
+          <span>Robot đếm nhầm rồi!</span>
+        </button>
+
+        <button id="btn-say-correct" type="button" class="btn-toy3d flex-1 min-w-[200px] max-w-sm py-3.5 px-5 sm:py-4 sm:px-6 rounded-2xl bg-gradient-to-b from-sky-400 to-sky-600 text-white font-black text-base sm:text-xl shadow-lg border-b-4 border-sky-800 flex items-center justify-center gap-2">
+          <span class="text-2xl">👍</span>
+          <span>Robot đếm đúng rồi!</span>
+        </button>
+      </div>
+
+      <!-- Bước 3: Chế độ trẻ chạm từng đồ vật để giúp Robot đếm lại chính xác (1, 2, 3...) -->
+      <div id="recount-help-panel" class="hidden flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="recount-progress-text" class="text-sm sm:text-base font-black text-emerald-800">
+            Hãy chạm vào từng đồ vật để giúp Robot đếm lại đúng nhé.
+          </div>
+          <button id="btn-clear-my-count" type="button" class="btn-toy3d px-3.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs sm:text-sm border border-amber-300">
+            🔁 Đếm lại từ đầu
+          </button>
+        </div>
+
+        <!-- Các thẻ số để trẻ xác nhận tổng số lượng chính xác sau khi đếm xong -->
+        <div id="confirm-total-grid" class="grid grid-cols-5 sm:grid-cols-10 gap-2">
+          <!-- Các nút số 1..10 được tạo động -->
+        </div>
+      </div>
+
+      <!-- Nút sang vòng tiếp theo khi hoàn thành -->
+      <div id="next-round-action-bar" class="hidden pt-1 flex items-center justify-center">
+        <button id="btn-go-next-round" type="button" class="btn-toy3d px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-lg sm:text-xl shadow-lg flex items-center gap-2">
+          <span>Hãy sang vòng tiếp theo</span>
+          <span class="text-2xl">➡️</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * CẤU HÌNH 4 CẤP ĐỘ TĂNG DẦN (PHẠM VI 1–10) CHO TRÒ CHƠI 16: ROBOT ĐẾM NHẦM
+     * - Cấp 1 (Dễ — 2 đến 4 đồ vật): khoảng cách rộng, lỗi bỏ sót hoặc đếm lặp rất rõ
+     * - Cấp 2 (Vừa — 4 đến 6 đồ vật): xen kẽ lỗi bỏ sót và đếm lặp
+     * - Cấp 3 (Khó hơn — 5 đến 8 đồ vật): nhiều đồ vật hơn, rèn quan sát kỹ
+     * - Cấp 4 (Thử thách — 7 đến 10 đồ vật): tới 10 món, đếm chính xác & chọn tổng số
+     * =========================================================================
+     */
+    const ROBOT_LEVELS = {
+      1: { min: 2, max: 4 },
+      2: { min: 4, max: 6 },
+      3: { min: 5, max: 8 },
+      4: { min: 7, max: 10 }
+    };
+
+    const VI_NUM_WORDS = {
+      1: 'Một',
+      2: 'Hai',
+      3: 'Ba',
+      4: 'Bốn',
+      5: 'Năm',
+      6: 'Sáu',
+      7: 'Bảy',
+      8: 'Tám',
+      9: 'Chín',
+      10: 'Mười'
+    };
+
+    const TOY_SHAPES = ['block', 'star', 'apple', 'car'];
+
+    /**
+     * =========================================================================
+     * BỘ ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT (vi-VN + FALLBACK TTS + WEB AUDIO)
+     * - Mọi lời hướng dẫn/nhiệm vụ đều bắt đầu bằng "Hãy"
+     * - Tuyệt đối không dùng từ "Bé"
+     * =========================================================================
+     */
+    const BotAudio = (() => {
+      let soundEnabled = true;
+      let audioCtx = null;
+      let fallbackAudio = null;
+      let viVoice = null;
+
+      function sanitize(text) {
+        return String(text || '').replace(/\bbé\b/gi, 'con').trim();
+      }
+
+      function getCtx() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function locateVietnameseVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const list = window.speechSynthesis.getVoices() || [];
+        if (!list.length) return null;
+        return (
+          list.find(v => v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+          list.find(v => v.lang && v.lang.toLowerCase().startsWith('vi')) ||
+          null
+        );
+      }
+
+      if ('speechSynthesis' in window) {
+        viVoice = locateVietnameseVoice();
+        window.speechSynthesis.onvoiceschanged = () => {
+          viVoice = locateVietnameseVoice();
+        };
+      }
+
+      function stopSpeech() {
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (e) {}
+        if (fallbackAudio) {
+          try {
+            fallbackAudio.pause();
+            fallbackAudio.currentTime = 0;
+          } catch (e) {}
+          fallbackAudio = null;
+        }
+      }
+
+      function playTone(freq, duration = 0.15, type = 'sine', vol = 0.14, delay = 0) {
+        const ctx = getCtx();
+        if (!ctx) return;
+        const t = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+      }
+
+      // Tiếng bíp nhẹ kiểu Robot khi đếm từng bước
+      function playRobotBeep(stepNum) {
+        const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5];
+        const f = scale[(stepNum - 1) % scale.length] || 659.25;
+        playTone(f, 0.14, 'triangle', 0.13, 0);
+      }
+
+      // Tiếng chuông khi con chạm đếm lại chính xác
+      function playChildCountChime(stepNum) {
+        const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5];
+        const f = scale[(stepNum - 1) % scale.length] || 659.25;
+        playTone(f, 0.16, 'sine', 0.15, 0);
+        playTone(f * 1.25, 0.11, 'triangle', 0.08, 0.05);
+      }
+
+      // Giai điệu nhẹ nhàng gợi ý quan sát thêm
+      function playGentleHint() {
+        playTone(392.0, 0.16, 'triangle', 0.11, 0);
+        playTone(349.23, 0.2, 'triangle', 0.11, 0.13);
+      }
+
+      // Chuông chúc mừng ấm áp khi sửa lỗi và đếm đúng
+      function playSuccessMelody() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, idx) => playTone(n, 0.22, 'triangle', 0.16, idx * 0.11));
+      }
+
+      function onlineTTSFallback(cleanText) {
+        if (!soundEnabled) return;
+        try {
+          const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
+          const audio = new Audio(url);
+          fallbackAudio = audio;
+          audio.onended = () => {
+            if (fallbackAudio === audio) fallbackAudio = null;
+          };
+          audio.onerror = () => {
+            if (fallbackAudio === audio) fallbackAudio = null;
+            playTone(587.33, 0.14, 'sine', 0.08);
+          };
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => playTone(587.33, 0.14, 'sine', 0.08));
+          }
+        } catch (err) {
+          playTone(587.33, 0.14, 'sine', 0.08);
+        }
+      }
+
+      function speak(text, opts = {}) {
+        if (!soundEnabled) return;
+        const cleaned = sanitize(text);
+        if (!cleaned) return;
+        const { rate = 0.94, pitch = 1.08, interrupt = true, onDone = null } = opts;
+
+        if (interrupt) stopSpeech();
+        viVoice = viVoice || locateVietnameseVoice();
+
+        if ('speechSynthesis' in window && viVoice) {
+          try {
+            const utter = new SpeechSynthesisUtterance(cleaned);
+            utter.voice = viVoice;
+            utter.lang = 'vi-VN';
+            utter.rate = rate;
+            utter.pitch = pitch;
+            let doneOnce = false;
+            const finish = () => {
+              if (doneOnce) return;
+              doneOnce = true;
+              if (typeof onDone === 'function') onDone();
+            };
+            utter.onend = finish;
+            utter.onerror = () => {
+              if (!doneOnce) {
+                doneOnce = true;
+                onlineTTSFallback(cleaned);
+                if (typeof onDone === 'function') onDone();
+              }
+            };
+            window.speechSynthesis.speak(utter);
+            return;
+          } catch (e) {
+            onlineTTSFallback(cleaned);
+            if (typeof onDone === 'function') onDone();
+            return;
+          }
+        }
+
+        onlineTTSFallback(cleaned);
+        if (typeof onDone === 'function') onDone();
+      }
+
+      function setSoundEnabled(val) {
+        soundEnabled = Boolean(val);
+        if (!soundEnabled) stopSpeech();
+      }
+
+      function isSoundEnabled() {
+        return soundEnabled;
+      }
+
+      return {
+        sanitize,
+        speak,
+        stopSpeech,
+        playRobotBeep,
+        playChildCountChime,
+        playGentleHint,
+        playSuccessMelody,
+        setSoundEnabled,
+        isSoundEnabled
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * ĐỒ HỌA SVG 3D CHO CÁC ĐỒ VẬT TRÊN BÀN HỌC
+     * =========================================================================
+     */
+    function renderTableToySVG(shapeId, idx) {
+      const uid = `toy_${shapeId}_${idx}`;
+      if (shapeId === 'block') {
+        return `
+          <svg viewBox="0 0 100 100" class="w-14 h-14 sm:w-16 sm:h-16 overflow-visible pointer-events-none" aria-hidden="true">
+            <polygon points="50,12 86,30 50,48 14,30" fill="#93c5fd" stroke="#1d4ed8" stroke-width="2" />
+            <polygon points="14,30 50,48 50,86 14,68" fill="#3b82f6" stroke="#1e40af" stroke-width="2" />
+            <polygon points="50,48 86,30 86,68 50,86" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="2" />
+          </svg>
+        `;
+      }
+      if (shapeId === 'star') {
+        return `
+          <svg viewBox="0 0 100 100" class="w-14 h-14 sm:w-16 sm:h-16 overflow-visible pointer-events-none" aria-hidden="true">
+            <defs>
+              <radialGradient id="${uid}_s" cx="40%" cy="32%" r="65%">
+                <stop offset="0%" stop-color="#fef9c3" />
+                <stop offset="60%" stop-color="#facc15" />
+                <stop offset="100%" stop-color="#d97706" />
+              </radialGradient>
+            </defs>
+            <polygon points="50,8 63,35 93,39 71,60 77,90 50,75 23,90 29,60 7,39 37,35"
+                     fill="url(#${uid}_s)" stroke="#ffffff" stroke-width="2.5" />
+          </svg>
+        `;
+      }
+      if (shapeId === 'apple') {
+        return `
+          <svg viewBox="0 0 100 100" class="w-14 h-14 sm:w-16 sm:h-16 overflow-visible pointer-events-none" aria-hidden="true">
+            <defs>
+              <radialGradient id="${uid}_a" cx="35%" cy="30%" r="68%">
+                <stop offset="0%" stop-color="#fca5a5" />
+                <stop offset="55%" stop-color="#ef4444" />
+                <stop offset="100%" stop-color="#991b1b" />
+              </radialGradient>
+            </defs>
+            <path d="M 50 26 Q 54 12 62 12" stroke="#78350f" stroke-width="4" stroke-linecap="round" fill="none" />
+            <ellipse cx="62" cy="18" rx="11" ry="6" transform="rotate(-20 62 18)" fill="#22c55e" />
+            <path d="M 50 30 C 72 24 86 42 80 66 C 75 84 60 90 50 86 C 40 90 25 84 20 66 C 14 42 28 24 50 30 Z"
+                  fill="url(#${uid}_a)" stroke="#7f1d1d" stroke-width="2" />
+          </svg>
+        `;
+      }
+      // Xe đồ chơi 3D
+      return `
+        <svg viewBox="0 0 110 90" class="w-16 h-14 sm:w-18 sm:h-15 overflow-visible pointer-events-none" aria-hidden="true">
+          <rect x="28" y="22" width="44" height="24" rx="8" fill="#38bdf8" stroke="#0369a1" stroke-width="2" />
+          <rect x="14" y="42" width="82" height="24" rx="9" fill="#f97316" stroke="#9a3412" stroke-width="2" />
+          <circle cx="32" cy="68" r="10" fill="#1e293b" stroke="#e2e8f0" stroke-width="2.5" />
+          <circle cx="78" cy="68" r="10" fill="#1e293b" stroke="#e2e8f0" stroke-width="2.5" />
+        </svg>
+      `;
+    }
+
+    /**
+     * Tính tọa độ phần trăm (%) trên bàn học bên phải Robot để các món đồ có khoảng cách rõ ràng
+     */
+    function getWorkshopItemCoords(count) {
+      const cols = count <= 4 ? 2 : (count <= 6 ? 3 : (count <= 8 ? 4 : 5));
+      const rows = Math.ceil(count / cols);
+      const pts = [];
+
+      for (let i = 0; i < count; i++) {
+        const r = Math.floor(i / cols);
+        const itemsInRow = r === rows - 1 ? count - r * cols : cols;
+        const c = i - r * cols;
+
+        const xPct = itemsInRow === 1
+          ? 58
+          : 34 + (c / (itemsInRow - 1)) * 48;
+
+        const yPct = rows === 1
+          ? 52
+          : (rows === 2 ? (r === 0 ? 33 : 71) : (r === 0 ? 28 : (r === 1 ? 54 : 80)));
+
+        pts.push({ xPct, yPct });
+      }
+      return pts;
+    }
+
+    /**
+     * =========================================================================
+     * TRẠNG THÁI VÒNG CHƠI & ĐIỀU PHỐI ROBOT ĐẾM + PHÁT HIỆN LỖI + ĐẾM LẠI
+     * =========================================================================
+     */
+    const BotGameState = {
+      level: 1,
+      roundNum: 1,
+      itemCount: 3,
+      shapeId: 'block',
+      items: [],               // { id, xPct, yPct, robotTags: [], childCountNum: null }
+      errorType: 'skip',       // 'skip' | 'double' | 'none'
+      errorTargetIdx: 1,       // Vị trí món đồ bị bỏ sót hoặc bị đếm lặp
+      robotSteps: [],          // Danh sách { itemIdx, spokenNum } của Robot
+      phase: 'robot-counting', // 'robot-counting' | 'inspecting' | 'child-recounting' | 'completed'
+      demoTimer: null,
+      childNextNum: 1,
+      lastPrompt: ''
+    };
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function ensureHayStart(text) {
+      const cleaned = BotAudio.sanitize(text);
+      if (!cleaned) return '';
+      if (/^hãy\b/i.test(cleaned)) return cleaned;
+      return 'Hãy ' + cleaned.charAt(0).toLowerCase() + cleaned.slice(1);
+    }
+
+    function setPrompt(text, shouldSpeak = true) {
+      const formatted = ensureHayStart(text);
+      BotGameState.lastPrompt = formatted;
+      const el = document.getElementById('main-prompt-text');
+      if (el) el.textContent = formatted;
+      if (shouldSpeak) {
+        BotAudio.speak(formatted, { interrupt: true });
+      }
+    }
+
+    function setSubFeedback(msg) {
+      const el = document.getElementById('sub-feedback-text');
+      if (el) el.textContent = BotAudio.sanitize(msg);
+    }
+
+    function updatePointerBeam(xPct, yPct, visible) {
+      const line = document.getElementById('robot-pointer-line');
+      const dot = document.getElementById('robot-pointer-dot');
+      if (!line || !dot) return;
+      if (!visible) {
+        line.setAttribute('opacity', '0');
+        dot.setAttribute('opacity', '0');
+        return;
+      }
+      // Chuyển đổi phần trăm trên khung 900x460 thành tọa độ SVG
+      const tx = (xPct / 100) * 900;
+      const ty = (yPct / 100) * 460;
+      line.setAttribute('x1', '145');
+      line.setAttribute('y1', '215');
+      line.setAttribute('x2', String(tx));
+      line.setAttribute('y2', String(ty));
+      line.setAttribute('opacity', '0.85');
+
+      dot.setAttribute('cx', String(tx));
+      dot.setAttribute('cy', String(ty));
+      dot.setAttribute('opacity', '1');
+    }
+
+    /**
+     * Render các món đồ 3D trên bàn học
+     */
+    function renderTableItems(activePointItemIdx = null) {
+      const layer = document.getElementById('workshop-items-layer');
+      if (!layer) return;
+      layer.innerHTML = '';
+
+      BotGameState.items.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.idx = String(idx);
+
+        const isPointedNow = activePointItemIdx === idx;
+        const isRecounted = item.childCountNum !== null;
+
+        btn.className = [
+          'table-item-btn absolute -translate-x-1/2 -translate-y-1/2 p-1.5 rounded-2xl focus:outline-none flex items-center justify-center',
+          BotGameState.phase === 'child-recounting' ? 'cursor-pointer' : 'cursor-default',
+          isPointedNow ? 'robot-pointing-item z-20' : '',
+          isRecounted ? 'child-recounted-item z-20' : 'z-10'
+        ].join(' ');
+
+        btn.style.left = `${item.xPct}%`;
+        btn.style.top = `${item.yPct}%`;
+        btn.setAttribute('aria-label', `Đồ vật thứ ${idx + 1}`);
+
+        let badgeHtml = '';
+        if (BotGameState.phase === 'child-recounting' || BotGameState.phase === 'completed') {
+          if (item.childCountNum !== null) {
+            badgeHtml = `<span class="absolute -top-2 -right-2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-emerald-500 text-white font-black text-sm sm:text-base flex items-center justify-center shadow-md border-2 border-white">${item.childCountNum}</span>`;
+          }
+        } else if (item.robotTags.length > 0) {
+          // Hiển thị các số Robot đã đọc trên món đồ (nếu đếm lặp sẽ có 2 số như "2, 3")
+          const tagText = item.robotTags.join(',');
+          const extraClass = item.robotTags.length > 1 ? 'bg-rose-500 text-white px-2' : 'bg-amber-400 text-slate-950 w-7';
+          badgeHtml = `<span class="absolute -top-2 -right-2 min-w-[28px] h-7 sm:h-8 rounded-full ${extraClass} font-black text-xs sm:text-sm flex items-center justify-center shadow-md border-2 border-white">${tagText}</span>`;
+        }
+
+        btn.innerHTML = `${renderTableToySVG(BotGameState.shapeId, idx)}${badgeHtml}`;
+
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (BotGameState.phase === 'child-recounting') {
+            handleChildTapItemToRecount(item);
+          }
+        });
+
+        layer.appendChild(btn);
+      });
+    }
+
+    function syncActionPanels() {
+      const checkBox = document.getElementById('error-check-controls');
+      const recountBox = document.getElementById('recount-help-panel');
+      const nextBar = document.getElementById('next-round-action-bar');
+      const stepBadge = document.getElementById('step-status-badge');
+
+      checkBox.classList.add('hidden');
+      recountBox.classList.add('hidden');
+      nextBar.classList.add('hidden');
+
+      if (BotGameState.phase === 'robot-counting') {
+        stepBadge.textContent = 'Bước 1: Quan sát Robot đếm';
+        document.getElementById('btn-spot-mistake').disabled = true;
+        document.getElementById('btn-say-correct').disabled = true;
+        checkBox.classList.remove('hidden');
+      } else if (BotGameState.phase === 'inspecting') {
+        stepBadge.textContent = 'Bước 2: Phát hiện lỗi sai';
+        document.getElementById('btn-spot-mistake').disabled = false;
+        document.getElementById('btn-say-correct').disabled = false;
+        checkBox.classList.remove('hidden');
+      } else if (BotGameState.phase === 'child-recounting') {
+        stepBadge.textContent = 'Bước 3: Giúp Robot đếm lại đúng';
+        recountBox.classList.remove('hidden');
+        renderTotalNumberCards(false);
+      } else {
+        stepBadge.textContent = 'Hoàn thành xuất sắc!';
+        nextBar.classList.remove('hidden');
+      }
+    }
+
+    /**
+     * Xây dựng chuỗi đếm của Robot (có thể bỏ sót 1 món hoặc đếm lặp 1 món)
+     */
+    function buildRobotCountSequence(totalItems, errorType, errorIdx) {
+      const steps = [];
+      let spoken = 1;
+
+      if (errorType === 'skip' && totalItems >= 2) {
+        const skipIndex = Math.max(0, Math.min(totalItems - 1, errorIdx));
+        for (let i = 0; i < totalItems; i++) {
+          if (i === skipIndex) continue; // Robot bỏ qua món đồ này
+          steps.push({ itemIdx: i, spokenNum: spoken });
+          spoken += 1;
+        }
+        return steps;
+      }
+
+      if (errorType === 'double' && totalItems >= 2) {
+        const dupIndex = Math.max(0, Math.min(totalItems - 1, errorIdx));
+        for (let i = 0; i < totalItems; i++) {
+          steps.push({ itemIdx: i, spokenNum: spoken });
+          spoken += 1;
+          // Robot đếm lặp thêm một lần nữa ngay trên món đồ này
+          if (i === dupIndex) {
+            steps.push({ itemIdx: i, spokenNum: spoken });
+            spoken += 1;
+          }
+        }
+        return steps;
+      }
+
+      // Trường hợp Robot đếm đúng lần lượt từng món
+      for (let i = 0; i < totalItems; i++) {
+        steps.push({ itemIdx: i, spokenNum: spoken });
+        spoken += 1;
+      }
+      return steps;
+    }
+
+    /**
+     * Chạy hoạt cảnh Robot đếm từng bước trên bàn học
+     */
+    function playRobotCountingDemo() {
+      if (BotGameState.demoTimer) {
+        clearTimeout(BotGameState.demoTimer);
+        BotGameState.demoTimer = null;
+      }
+      BotAudio.stopSpeech();
+
+      BotGameState.phase = 'robot-counting';
+      BotGameState.items.forEach(it => {
+        it.robotTags = [];
+        it.childCountNum = null;
+      });
+
+      document.getElementById('robot-spoken-sequence').textContent = 'Robot đọc: ...';
+      document.getElementById('live-counter-label').textContent = 'Số Robot đọc';
+      document.getElementById('live-counter-value').textContent = '—';
+      document.getElementById('robot-speech-bubble').textContent = '🤖 Đang đếm...';
+      updatePointerBeam(16, 48, false);
+
+      renderTableItems(null);
+      syncActionPanels();
+      setPrompt('Hãy quan sát Robot đếm nhé.', false);
+
+      const spokenList = [];
+      let stepPtr = 0;
+
+      function nextRobotStep() {
+        if (stepPtr >= BotGameState.robotSteps.length) {
+          updatePointerBeam(16, 48, false);
+          renderTableItems(null);
+          BotGameState.phase = 'inspecting';
+          document.getElementById('robot-speech-bubble').textContent = `🤖 Đếm xong: ${spokenList[spokenList.length - 1] || 0}!`;
+          syncActionPanels();
+          setSubFeedback('Hãy chọn "Robot đếm nhầm rồi!" nếu thấy bỏ sót hoặc đếm lặp, hoặc "Robot đếm đúng rồi!" nếu Robot đếm chuẩn.');
+          setPrompt('Hãy quan sát xem Robot có đếm nhầm không và giúp Robot đếm lại nhé.', true);
+          return;
+        }
+
+        const st = BotGameState.robotSteps[stepPtr];
+        const targetItem = BotGameState.items[st.itemIdx];
+        if (targetItem) {
+          targetItem.robotTags.push(st.spokenNum);
+          updatePointerBeam(targetItem.xPct, targetItem.yPct, true);
+        }
+
+        spokenList.push(st.spokenNum);
+        const word = VI_NUM_WORDS[st.spokenNum] || String(st.spokenNum);
+        document.getElementById('robot-spoken-sequence').textContent = `Robot đọc: ${spokenList.join(', ')}`;
+        document.getElementById('live-counter-value').textContent = String(st.spokenNum);
+        document.getElementById('robot-speech-bubble').textContent = `🤖 ${word}!`;
+
+        renderTableItems(st.itemIdx);
+        BotAudio.playRobotBeep(st.spokenNum);
+        BotAudio.speak(`${word}!`, { rate: 0.94, pitch: 1.06, interrupt: true });
+
+        stepPtr += 1;
+        BotGameState.demoTimer = setTimeout(nextRobotStep, 860);
+      }
+
+      BotGameState.demoTimer = setTimeout(nextRobotStep, 320);
+    }
+
+    /**
+     * Khởi tạo vòng chơi mới theo cấp độ hiện tại
+     */
+    function startBotRound(shouldSpeak = true) {
+      if (BotGameState.demoTimer) {
+        clearTimeout(BotGameState.demoTimer);
+        BotGameState.demoTimer = null;
+      }
+      BotAudio.stopSpeech();
+      document.getElementById('workshop-celebration-layer').innerHTML = '';
+
+      const cfg = ROBOT_LEVELS[BotGameState.level] || ROBOT_LEVELS[1];
+      const count = randomInt(cfg.min, cfg.max);
+      const shapeId = TOY_SHAPES[randomInt(0, TOY_SHAPES.length - 1)];
+
+      // Các vòng đầu (Cấp 1 hoặc vòng 1) luôn có lỗi bỏ sót hoặc đếm lặp rõ ràng để trẻ làm quen;
+      // từ Cấp 2+ đa số vòng có lỗi sai (khoảng 75%) và có vòng Robot đếm đúng thật sự để trẻ kiểm tra tinh mắt
+      let errorType = 'skip';
+      if (BotGameState.level === 1 && BotGameState.roundNum === 1) {
+        errorType = 'skip';
+      } else if (BotGameState.level === 1 && BotGameState.roundNum === 2) {
+        errorType = 'double';
+      } else {
+        const roll = Math.random();
+        if (roll < 0.4) errorType = 'skip';
+        else if (roll < 0.78) errorType = 'double';
+        else errorType = 'none';
+      }
+
+      const errorTargetIdx = randomInt(0, Math.max(0, count - 1));
+      const coords = getWorkshopItemCoords(count);
+
+      BotGameState.itemCount = count;
+      BotGameState.shapeId = shapeId;
+      BotGameState.errorType = errorType;
+      BotGameState.errorTargetIdx = errorTargetIdx;
+      BotGameState.childNextNum = 1;
+      BotGameState.items = coords.map((pt, i) => ({
+        id: i,
+        xPct: pt.xPct,
+        yPct: pt.yPct,
+        robotTags: [],
+        childCountNum: null
+      }));
+
+      BotGameState.robotSteps = buildRobotCountSequence(count, errorType, errorTargetIdx);
+      document.getElementById('round-progress-num').textContent = String(BotGameState.roundNum);
+
+      playRobotCountingDemo();
+      if (!shouldSpeak) {
+        BotAudio.stopSpeech();
+      }
+    }
+
+    /**
+     * Khi trẻ bấm "Robot đếm nhầm rồi!"
+     */
+    function handleSpotMistake() {
+      if (BotGameState.phase !== 'inspecting') return;
+
+      if (BotGameState.errorType === 'none') {
+        BotAudio.playGentleHint();
+        setSubFeedback('Lượt này Robot đếm rất chuẩn rồi! Hãy bấm "Robot đếm đúng rồi!" nhé.');
+        setPrompt('Hãy quan sát lại xem Robot có bỏ sót hay đếm lặp món nào không nhé.', true);
+        return;
+      }
+
+      BotGameState.phase = 'child-recounting';
+      BotGameState.childNextNum = 1;
+      BotGameState.items.forEach(it => {
+        it.childCountNum = null;
+      });
+
+      const reasonHint = BotGameState.errorType === 'skip'
+        ? 'Robot đã bỏ sót một món đồ!'
+        : 'Robot đã đếm lặp một món đồ hai lần!';
+
+      document.getElementById('live-counter-label').textContent = 'Số con đếm';
+      document.getElementById('live-counter-value').textContent = '0';
+      document.getElementById('robot-speech-bubble').textContent = '🤖 Nhờ con đếm lại!';
+      updatePointerBeam(16, 48, false);
+
+      renderTableItems(null);
+      syncActionPanels();
+
+      setSubFeedback(`${reasonHint} Hãy chạm vào từng đồ vật từ 1 đến ${BotGameState.itemCount} để giúp Robot đếm lại đúng nhé.`);
+      setPrompt('Hãy chạm vào từng đồ vật để giúp Robot đếm lại đúng nhé.', true);
+    }
+
+    /**
+     * Khi trẻ bấm "Robot đếm đúng rồi!"
+     */
+    function handleSayRobotCorrect() {
+      if (BotGameState.phase !== 'inspecting') return;
+
+      if (BotGameState.errorType !== 'none') {
+        BotAudio.playGentleHint();
+        setSubFeedback('Hãy quan sát kỹ từng món đồ xem có món nào bị bỏ qua hoặc đếm hai lần không nhé.');
+        setPrompt('Hãy quan sát kỹ từng món đồ xem có món nào bị bỏ qua hoặc đếm hai lần không nhé.', true);
+        return;
+      }
+
+      // Trường hợp Robot thực sự đếm đúng: cho trẻ đếm xác nhận hoặc chọn tổng số đúng để hoàn thành
+      BotGameState.phase = 'child-recounting';
+      BotGameState.childNextNum = 1;
+      BotGameState.items.forEach(it => {
+        it.childCountNum = null;
+      });
+
+      document.getElementById('live-counter-label').textContent = 'Số con đếm';
+      document.getElementById('live-counter-value').textContent = '0';
+      document.getElementById('robot-speech-bubble').textContent = '🤖 Cùng kiểm tra nhé!';
+      updatePointerBeam(16, 48, false);
+
+      renderTableItems(null);
+      syncActionPanels();
+      setSubFeedback('Robot đếm đúng rồi! Hãy chạm vào từng món để cùng kiểm tra lại số lượng nhé.');
+      setPrompt('Hãy chạm vào từng đồ vật để kiểm tra lại số lượng nhé.', true);
+    }
+
+    /**
+     * Khi trẻ chạm vào từng món đồ để giúp Robot đếm lại (1, 2, 3...)
+     */
+    function handleChildTapItemToRecount(item) {
+      if (BotGameState.phase !== 'child-recounting') return;
+
+      // Nếu chạm lại món đồ đã có số đếm -> hướng dẫn nhẹ nhàng, không phạt
+      if (item.childCountNum !== null) {
+        BotAudio.playGentleHint();
+        setSubFeedback('Món này đã đếm rồi, hãy chọn món chưa có số nhé.');
+        BotAudio.speak('Món này đã đếm rồi, hãy chọn món chưa có số nhé.', { interrupt: true });
+        return;
+      }
+
+      const nextNum = BotGameState.childNextNum;
+      item.childCountNum = nextNum;
+      BotGameState.childNextNum = nextNum + 1;
+
+      document.getElementById('live-counter-value').textContent = String(nextNum);
+      const word = VI_NUM_WORDS[nextNum] || String(nextNum);
+      document.getElementById('robot-speech-bubble').textContent = `🤖 ${word}!`;
+
+      renderTableItems(null);
+      BotAudio.playChildCountChime(nextNum);
+      BotAudio.speak(`${word}!`, { rate: 0.95, pitch: 1.14, interrupt: true });
+
+      const countedAll = nextNum === BotGameState.itemCount;
+      if (countedAll) {
+        document.getElementById('recount-progress-text').textContent =
+          `Đã đếm đủ ${nextNum} món rồi! Hãy chọn thẻ số ${nextNum} bên dưới để xác nhận nhé.`;
+      } else {
+        document.getElementById('recount-progress-text').textContent =
+          `Đã đếm tới ${nextNum} (${word}). Hãy chạm tiếp món chưa có số!`;
+      }
+      renderTotalNumberCards(countedAll);
+    }
+
+    function resetChildRecount() {
+      if (BotGameState.phase !== 'child-recounting') return;
+      BotGameState.childNextNum = 1;
+      BotGameState.items.forEach(it => {
+        it.childCountNum = null;
+      });
+      document.getElementById('live-counter-value').textContent = '0';
+      document.getElementById('recount-progress-text').textContent =
+        'Hãy chạm vào từng đồ vật để giúp Robot đếm lại đúng nhé.';
+      renderTableItems(null);
+      renderTotalNumberCards(false);
+      BotAudio.playGentleHint();
+    }
+
+    /**
+     * Render các thẻ số 1..10 để trẻ xác nhận tổng số lượng chính xác
+     */
+    function renderTotalNumberCards(allCountedOnce) {
+      const grid = document.getElementById('confirm-total-grid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      for (let n = 1; n <= 10; n++) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.dataset.num = String(n);
+        card.className = [
+          'total-card-btn py-2.5 px-1.5 rounded-2xl border-2 flex flex-col items-center justify-center shadow-sm cursor-pointer',
+          allCountedOnce
+            ? 'bg-emerald-50 hover:bg-emerald-100 border-emerald-400 text-slate-950'
+            : 'bg-amber-50/70 hover:bg-amber-100 border-amber-200 text-slate-800'
+        ].join(' ');
+        card.innerHTML = `
+          <span class="text-xl sm:text-2xl font-black leading-none">${n}</span>
+          <span class="text-[10px] font-extrabold opacity-80">${VI_NUM_WORDS[n] || ''}</span>
+        `;
+        card.addEventListener('click', () => handleConfirmAccurateTotal(n, card));
+        grid.appendChild(card);
+      }
+    }
+
+    function spawnWorkshopStars() {
+      const layer = document.getElementById('workshop-celebration-layer');
+      if (!layer) return;
+      const icons = ['⭐', '🤖', '🌟', '🎉', '💛'];
+      for (let i = 0; i < 16; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'star-celebration absolute text-2xl sm:text-3xl';
+        sp.textContent = icons[i % icons.length];
+        sp.style.left = `${12 + Math.random() * 76}%`;
+        sp.style.top = `${28 + Math.random() * 48}%`;
+        sp.style.animationDelay = `${(i % 4) * 0.09}s`;
+        layer.appendChild(sp);
+        setTimeout(() => sp.remove(), 1650);
+      }
+    }
+
+    /**
+     * Xác nhận tổng số lượng sau khi đếm lại
+     */
+    function handleConfirmAccurateTotal(chosenNum, btnEl) {
+      if (BotGameState.phase !== 'child-recounting') return;
+
+      const trueTotal = BotGameState.itemCount;
+      const countedEveryItemOnce = BotGameState.items.every(it => it.childCountNum !== null);
+
+      if (!countedEveryItemOnce) {
+        BotAudio.playGentleHint();
+        setSubFeedback(`Hãy chạm hết các món đồ còn lại trên bàn trước rồi chọn số ${trueTotal} nhé!`);
+        setPrompt(`Hãy chạm vào từng đồ vật chưa có số để đếm hết đã nhé!`, true);
+        return;
+      }
+
+      if (chosenNum === trueTotal) {
+        BotGameState.phase = 'completed';
+        document.getElementById('robot-speech-bubble').textContent = `🤖 Đúng rồi: ${trueTotal}!`;
+        syncActionPanels();
+        spawnWorkshopStars();
+        BotAudio.playSuccessMelody();
+
+        setSubFeedback(`Tuyệt vời! Tổng số đồ vật chính xác là ${trueTotal} món. Robot đã học được cách đếm đúng rồi!`);
+        setPrompt(`Hãy chúc mừng vì đã giúp Robot đếm đúng ${trueTotal} món đồ nhé!`, true);
+      } else {
+        BotAudio.playGentleHint();
+        btnEl.classList.remove('gentle-nudge-shake');
+        void btnEl.offsetWidth;
+        btnEl.classList.add('gentle-nudge-shake');
+        setSubFeedback(`Hãy đếm lại từ 1 đến ${trueTotal} rồi chọn thẻ số đúng nhé!`);
+        setPrompt(`Hãy kiểm tra lại tổng số món đồ nhé!`, true);
+      }
+    }
+
+    function selectBotLevel(lvl) {
+      if (!ROBOT_LEVELS[lvl]) return;
+      BotGameState.level = lvl;
+      BotGameState.roundNum = 1;
+
+      document.querySelectorAll('.level-tab').forEach((tab) => {
+        const val = Number(tab.getAttribute('data-level'));
+        if (val === lvl) {
+          tab.classList.remove('bg-white', 'text-sky-950', 'hover:bg-sky-50');
+          tab.classList.add('bg-amber-400', 'text-slate-950', 'shadow-sm');
+        } else {
+          tab.classList.remove('bg-amber-400', 'text-slate-950', 'shadow-sm');
+          tab.classList.add('bg-white', 'text-sky-950', 'hover:bg-sky-50');
+        }
+      });
+
+      startBotRound(true);
+    }
+
+    function bindAllListeners() {
+      document.querySelectorAll('.level-tab').forEach((tab) => {
+        tab.addEventListener('click', () => selectBotLevel(Number(tab.getAttribute('data-level'))));
+      });
+
+      document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+        const next = !BotAudio.isSoundEnabled();
+        BotAudio.setSoundEnabled(next);
+        document.getElementById('sound-toggle-icon').textContent = next ? '🔊' : '🔇';
+        if (next) {
+          BotAudio.speak(BotGameState.lastPrompt, { interrupt: true });
+        }
+      });
+
+      document.getElementById('btn-replay-voice').addEventListener('click', () => {
+        if (!BotAudio.isSoundEnabled()) {
+          BotAudio.setSoundEnabled(true);
+          document.getElementById('sound-toggle-icon').textContent = '🔊';
+        }
+        BotAudio.speak(BotGameState.lastPrompt, { interrupt: true });
+      });
+
+      document.getElementById('btn-replay-robot-demo').addEventListener('click', () => {
+        playRobotCountingDemo();
+      });
+
+      document.getElementById('btn-new-round').addEventListener('click', () => {
+        BotGameState.roundNum += 1;
+        startBotRound(true);
+      });
+
+      document.getElementById('btn-go-next-round').addEventListener('click', () => {
+        BotGameState.roundNum += 1;
+        startBotRound(true);
+      });
+
+      document.getElementById('btn-spot-mistake').addEventListener('click', handleSpotMistake);
+      document.getElementById('btn-say-correct').addEventListener('click', handleSayRobotCorrect);
+      document.getElementById('btn-clear-my-count').addEventListener('click', resetChildRecount);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindAllListeners();
+      startBotRound(false);
+    });
+  </script>
+</body>
+</html>
