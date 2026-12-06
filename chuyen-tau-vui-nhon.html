@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chuyến Tàu Vui Nhộn - Đếm Hành Khách Lên Tàu (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #e0f2fe 0%, #bae6fd 42%, #dcfce7 78%, #bbf7d0 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(15, 23, 42, 0.14),
+                        0 4px 10px -2px rgba(15, 23, 42, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Khung cảnh sân ga & đường ray 3D có chiều sâu */
+        .railway-stage-3d {
+            background: linear-gradient(180deg, #7dd3fc 0%, #e0f2fe 44%, #bef264 48%, #65a30d 78%, #d6d3d1 80%, #a8a29e 100%);
+            box-shadow: 0 22px 44px rgba(15, 23, 42, 0.22),
+                        inset 0 4px 14px rgba(255, 255, 255, 0.85),
+                        inset 0 -10px 22px rgba(41, 37, 36, 0.35);
+            border: 4px solid #38bdf8;
+        }
+
+        /* Đường ray tàu hỏa 3D */
+        .train-tracks-3d {
+            background: repeating-linear-gradient(
+                90deg,
+                #78350f 0px,
+                #78350f 14px,
+                transparent 14px,
+                transparent 30px
+            );
+            border-top: 5px solid #475569;
+            border-bottom: 4px solid #334155;
+        }
+
+        /* Toa tàu 3D bóng đẹp */
+        .train-car-3d {
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 12px 20px rgba(15, 23, 42, 0.28),
+                        inset 0 3px 6px rgba(255, 255, 255, 0.65),
+                        inset 0 -6px 10px rgba(0, 0, 0, 0.28);
+        }
+        .train-car-3d:hover, .train-car-3d.drag-over {
+            transform: translateY(-4px) scale(1.03);
+            box-shadow: 0 0 24px rgba(250, 204, 21, 0.85), 0 14px 22px rgba(0, 0, 0, 0.3);
+        }
+        .train-car-3d.car-ready {
+            ring-width: 4px;
+            ring-color: #34d399;
+        }
+
+        /* Hiệu ứng đoàn tàu lăn bánh khởi hành */
+        @keyframes trainDepartRoll {
+            0% { transform: translateX(0px); }
+            15% { transform: translateX(14px); }
+            100% { transform: translateX(-115%); }
+        }
+        .train-departing {
+            animation: trainDepartRoll 3.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+        }
+
+        /* Hiệu ứng nảy 3D */
+        .pop-3d {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 7px 7px rgba(0, 0, 0, 0.22));
+        }
+        .pop-3d:hover {
+            transform: translateY(-4px) scale(1.08);
+            filter: drop-shadow(0 12px 10px rgba(0, 0, 0, 0.28));
+        }
+        .pop-3d:active {
+            transform: translateY(2px) scale(0.95);
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(15, 23, 42, 0.22), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(15, 23, 42, 0.22);
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .wrong-shake {
+            animation: shake 0.45s ease-in-out;
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-6xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-sky-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 via-amber-500 to-sky-600 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-amber-200">
+                🚂
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-sky-950 tracking-tight">CHUYẾN TÀU VUI NHỘN - ĐẾM HÀNH KHÁCH LÊN TÀU</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Khám phá hành khách hoặc kéo những con vật yêu thích lên từng toa tàu mang chữ số (1 – 10)</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetTrainTrip()" title="Chuyến tàu mới" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-6xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-amber-50 via-yellow-50 to-sky-50 border-2 border-amber-300 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🚂🐘🦁🐰🐸</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-sky-950">
+                Chào mừng bạn đến với Chuyến Tàu Vui Nhộn! Hãy chọn cách chơi Khám phá hành khách hoặc Đón thú yêu thích lên toa tàu, sau đó đếm đủ số hành khách trước khi tàu khởi hành nhé!
+            </p>
+        </div>
+
+        <!-- THANH ĐIỀU KHIỂN CHẾ ĐỘ CHƠI, DÃY SỐ TOA TÀU & NÚT KHỞI HÀNH -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-sky-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Chọn 1 trong 2 cách chơi trong mô tả -->
+                <button id="btn-mode-board" onclick="switchPlayMode('board')"
+                        class="btn-3d bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl ring-4 ring-amber-300 cursor-pointer">
+                    🐾 Kéo thú lên tàu (Đón khách)
+                </button>
+                <button id="btn-mode-explore" onclick="switchPlayMode('explore')"
+                        class="btn-3d bg-white hover:bg-sky-50 text-slate-800 border border-slate-300 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl cursor-pointer">
+                    👀 Chạm toa khám phá khách
+                </button>
+
+                <!-- Chọn phạm vi chữ số trên toa tàu -->
+                <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl border border-slate-200">
+                    <button id="btn-range-1-5" onclick="switchRange(0)"
+                            class="px-3 py-1 rounded-xl text-xs font-extrabold bg-sky-600 text-white shadow cursor-pointer">
+                        Toa 1 – 5
+                    </button>
+                    <button id="btn-range-6-10" onclick="switchRange(1)"
+                            class="px-3 py-1 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-white cursor-pointer">
+                        Toa 6 – 10
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <span class="bg-emerald-100 text-emerald-950 border border-emerald-300 px-3 py-1.5 rounded-full text-xs sm:text-sm font-extrabold">
+                    Sẵn sàng: <span id="ready-cars-count" class="text-rose-600 text-base">0</span> / 5 toa
+                </span>
+                <button id="btn-depart-train" onclick="departTrain()"
+                        class="btn-3d bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-2xl flex items-center gap-1.5 cursor-pointer">
+                    <span>📣</span>
+                    <span>Đoàn tàu khởi hành!</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- SÂN GA & ĐOÀN TÀU VUI NHỘN 3D -->
+        <section class="railway-stage-3d rounded-[38px] p-4 sm:p-6 flex flex-col justify-between gap-4 relative overflow-hidden">
+
+            <!-- Bầu trời mây trắng & Cờ hiệu nhà ga -->
+            <div class="flex items-center justify-between px-2 pointer-events-none">
+                <div class="flex items-center gap-2 bg-white/85 px-3 py-1 rounded-full shadow-xs">
+                    <span class="text-lg">🚉</span>
+                    <span class="text-xs font-extrabold text-sky-950">Ga Tàu Hỏa Vui Nhộn (Toa số <span id="range-title">1 – 5</span>)</span>
+                </div>
+                <span class="text-2xl opacity-90">☁️ ☀️ ☁️</span>
+            </div>
+
+            <!-- ĐOÀN TÀU 3D (ĐẦU TÀU BÁC GẤU + 5 TOA TÀU MANG CHỮ SỐ) -->
+            <div class="w-full overflow-x-auto py-2">
+                <div id="train-assembly" class="flex items-end gap-2 sm:gap-3 min-w-[780px] px-2">
+                    <!-- Đầu tàu hỏa 3D rực rỡ -->
+                    <div class="shrink-0 flex flex-col items-center">
+                        <svg class="w-24 h-24 sm:w-28 sm:h-28 drop-shadow-lg" viewBox="0 0 110 95">
+                            <defs>
+                                <linearGradient id="locoRed3D" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stop-color="#f87171"/>
+                                    <stop offset="60%" stop-color="#dc2626"/>
+                                    <stop offset="100%" stop-color="#991b1b"/>
+                                </linearGradient>
+                                <linearGradient id="locoGold3D" x1="0%" y1="0%" x2="0%" y2="100%">
+                                    <stop offset="0%" stop-color="#fef08a"/>
+                                    <stop offset="60%" stop-color="#facc15"/>
+                                    <stop offset="100%" stop-color="#ca8a04"/>
+                                </linearGradient>
+                            </defs>
+                            <!-- Khói tàu trắng bồng bềnh -->
+                            <circle cx="24" cy="10" r="6" fill="#ffffff" opacity="0.85"/>
+                            <circle cx="34" cy="6" r="8" fill="#ffffff" opacity="0.75"/>
+                            <!-- Buồng lái bác Gấu -->
+                            <rect x="56" y="18" width="40" height="50" rx="6" fill="url(#locoGold3D)" stroke="#a16207" stroke-width="2.4"/>
+                            <rect x="63" y="25" width="26" height="19" rx="3" fill="#fef9c3"/>
+                            <circle cx="76" cy="35" r="7.5" fill="#92400e"/>
+                            <!-- Nồi hơi đỏ & ống khói -->
+                            <rect x="14" y="36" width="44" height="32" rx="8" fill="url(#locoRed3D)" stroke="#7f1d1d" stroke-width="2.4"/>
+                            <rect x="23" y="16" width="12" height="20" rx="2" fill="#334155"/>
+                            <!-- Thanh cản trước -->
+                            <path d="M 12 68 L 3 77 L 100 77 L 100 68 Z" fill="#2563eb"/>
+                            <!-- Bánh xe 3D -->
+                            <circle cx="26" cy="79" r="9.5" fill="#1e293b" stroke="#facc15" stroke-width="2.5"/>
+                            <circle cx="50" cy="79" r="9.5" fill="#1e293b" stroke="#facc15" stroke-width="2.5"/>
+                            <circle cx="80" cy="79" r="11" fill="#1e293b" stroke="#facc15" stroke-width="3"/>
+                        </svg>
+                        <span class="text-xs font-extrabold bg-rose-600 text-white px-3 py-0.5 rounded-full shadow">Đầu tàu</span>
+                    </div>
+
+                    <!-- 5 Toa tàu mang chữ số 3D -->
+                    <div id="train-cars-row" class="flex-1 grid grid-cols-5 gap-2.5 sm:gap-3 items-end">
+                        <!-- Render 5 toa tàu bằng JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Đường ray tàu hỏa 3D -->
+            <div class="train-tracks-3d w-full h-4 rounded-full -mt-3"></div>
+        </section>
+
+        <!-- SÂN GA ĐÓN KHÁCH: CÁC BẠN THÚ YÊU THÍCH 3D (KÉO THẢ HOẶC CHẠM CHỌN LÊN TÀU) -->
+        <section id="station-animals-panel" class="card-3d rounded-3xl p-4 sm:p-5 border-2 border-amber-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="text-xs sm:text-sm font-extrabold text-amber-950">
+                    🐾 Sân ga hành khách (Kéo thả con vật yêu thích lên toa tàu hoặc chạm chọn con vật rồi chạm vào toa tàu):
+                </span>
+                <span class="bg-amber-100 text-amber-950 border border-amber-300 px-3 py-0.5 rounded-full text-xs font-extrabold">
+                    Đang chọn: <span id="selected-animal-label" class="text-rose-600">Chú Voi Con</span>
+                </span>
+            </div>
+
+            <div id="animals-station-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-3">
+                <!-- Render 6 bạn thú yêu thích 3D bằng JS -->
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng đoàn tàu khởi hành thành công -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-amber-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🚂🐘🦁🐰🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-amber-600 mb-2">TU... TU... XÌNH XỊCH!</h2>
+            <p class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Đoàn tàu vui nhộn đã chở đúng số lượng hành khách trên tất cả các toa tàu và khởi hành an toàn!
+            </p>
+            <div class="grid grid-cols-2 gap-3">
+                <button onclick="resetTrainTrip()" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 font-bold text-sm sm:text-base py-3 rounded-2xl cursor-pointer">
+                    Chuyến tàu mới
+                </button>
+                <button onclick="switchNextRange()" class="btn-3d bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-bold text-sm sm:text-base py-3 rounded-2xl cursor-pointer">
+                    Đổi toa số khác ➔
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN & TIẾNG CÒI TÀU KHỞI HÀNH (TONE.JS + WEB AUDIO)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.12, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            // Tiếng còi tàu hỏa "Tu... Tu..."
+            playTrainWhistle() {
+                this.playFallbackBeep(587.33, 0.25);
+                setTimeout(() => this.playFallbackBeep(739.99, 0.25), 40);
+                setTimeout(() => {
+                    this.playFallbackBeep(587.33, 0.45);
+                    this.playFallbackBeep(739.99, 0.45);
+                }, 320);
+            },
+            playNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6'];
+                const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.13);
+            },
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            },
+            playError() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('E3', '8n', now);
+                        this.synth.triggerAttackRelease('C3', '4n', now + 0.15);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(196, 0.2);
+            }
+        };
+
+        // =========================================================================
+        // 3. DỮ LIỆU HÀNH KHÁCH CON VẬT & CÁC TOA TÀU (1 – 10)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
+
+        const ANIMAL_PASSENGERS = [
+            { id: 'elephant', label: 'Voi Con', singular: 'chú voi con', emoji: '🐘', bg: 'from-sky-100 to-blue-200 border-sky-300' },
+            { id: 'lion', label: 'Sư Tử', singular: 'chú sư tử', emoji: '🦁', bg: 'from-amber-100 to-orange-200 border-amber-300' },
+            { id: 'rabbit', label: 'Thỏ Trắng', singular: 'bạn thỏ trắng', emoji: '🐰', bg: 'from-pink-100 to-rose-200 border-pink-300' },
+            { id: 'frog', label: 'Ếch Xanh', singular: 'chú ếch xanh', emoji: '🐸', bg: 'from-lime-100 to-emerald-200 border-lime-300' },
+            { id: 'pig', label: 'Lợn Hồng', singular: 'bạn lợn hồng', emoji: '🐷', bg: 'from-rose-100 to-pink-200 border-rose-300' },
+            { id: 'chick', label: 'Gà Con', singular: 'chú gà con', emoji: '🐤', bg: 'from-yellow-100 to-amber-200 border-yellow-300' }
+        ];
+
+        const CAR_GRADIENTS = [
+            'from-sky-400 via-blue-500 to-blue-700 border-sky-200',
+            'from-emerald-400 via-teal-500 to-teal-700 border-emerald-200',
+            'from-amber-400 via-orange-500 to-orange-700 border-amber-200',
+            'from-purple-400 via-violet-500 to-purple-700 border-purple-200',
+            'from-rose-400 via-pink-500 to-rose-700 border-rose-200'
+        ];
+
+        const RANGES = [
+            { label: '1 – 5', nums: [1, 2, 3, 4, 5] },
+            { label: '6 – 10', nums: [6, 7, 8, 9, 10] }
+        ];
+
+        function buildCarsForRange(rangeIdx, mode) {
+            const nums = RANGES[rangeIdx].nums;
+            return nums.map((num, idx) => {
+                const defaultAnimal = ANIMAL_PASSENGERS[idx % ANIMAL_PASSENGERS.length];
+                // Ở chế độ 'explore', các toa tàu đã có sẵn hành khách bên trong để trẻ chạm khám phá và đếm
+                const initialPassengers = mode === 'explore'
+                    ? Array(num).fill(defaultAnimal.id)
+                    : [];
+
+                return {
+                    num,
+                    grad: CAR_GRADIENTS[idx % CAR_GRADIENTS.length],
+                    passengers: initialPassengers,
+                    countedInExplore: 0
+                };
+            });
+        }
+
+        let state = {
+            playMode: 'board', // 'board' (Kéo thả/chạm đón thú lên toa) | 'explore' (Chạm toa khám phá hành khách bên trong)
+            rangeIndex: 0,     // 0: Toa 1-5 | 1: Toa 6-10
+            selectedAnimalId: 'elephant',
+            draggedAnimalId: null,
+            cars: buildCarsForRange(0, 'board'),
+            isDeparting: false,
+            currentInstruction: 'Chào mừng bạn đến với Chuyến Tàu Vui Nhộn! Hãy kéo những con vật yêu thích lên từng toa tàu đúng theo chữ số ghi trên toa nhé!'
+        };
+
+        // =========================================================================
+        // 4. RENDER SÂN GA HÀNH KHÁCH & ĐOÀN TÀU 3D
+        // =========================================================================
+        function renderAnimalsStation() {
+            const panel = document.getElementById('station-animals-panel');
+            const grid = document.getElementById('animals-station-grid');
+
+            if (state.playMode === 'explore') {
+                panel.classList.add('opacity-70');
+            } else {
+                panel.classList.remove('opacity-70');
+            }
+
+            grid.innerHTML = ANIMAL_PASSENGERS.map(a => {
+                const isSelected = state.selectedAnimalId === a.id;
+                return `
+                    <div draggable="true"
+                         ondragstart="onDragStartAnimal(event, '${a.id}')"
+                         onclick="selectAnimal('${a.id}')"
+                         class="pop-3d rounded-2xl p-2.5 bg-gradient-to-b ${a.bg} border-2 flex flex-col items-center justify-center ${
+                             isSelected && state.playMode === 'board' ? 'ring-4 ring-rose-500 scale-105 shadow-md' : ''
+                         }">
+                        <span class="text-3xl sm:text-4xl pointer-events-none">${a.emoji}</span>
+                        <span class="mt-1 text-xs font-extrabold text-slate-900 bg-white/85 px-2.5 py-0.5 rounded-full pointer-events-none">
+                            ${a.label}
+                        </span>
+                    </div>
+                `;
+            }).join('');
+
+            const activeAnimal = ANIMAL_PASSENGERS.find(a => a.id === state.selectedAnimalId);
+            document.getElementById('selected-animal-label').textContent = activeAnimal ? activeAnimal.label : '';
+        }
+
+        function renderTrainCars() {
+            const row = document.getElementById('train-cars-row');
+            const assembly = document.getElementById('train-assembly');
+
+            if (state.isDeparting) {
+                assembly.classList.add('train-departing');
+            } else {
+                assembly.classList.remove('train-departing');
+            }
+
+            row.innerHTML = state.cars.map((car, idx) => {
+                const isReady = state.playMode === 'board'
+                    ? car.passengers.length === car.num
+                    : car.countedInExplore === car.num;
+
+                const passengersHtml = car.passengers.map((pId, pIdx) => {
+                    const pInfo = ANIMAL_PASSENGERS.find(a => a.id === pId);
+                    const isCountedHighlight = state.playMode === 'explore' && pIdx < car.countedInExplore;
+                    return `
+                        <span class="text-lg sm:text-xl leading-none transition-transform ${
+                            isCountedHighlight ? 'scale-125 drop-shadow-[0_0_8px_#facc15]' : 'opacity-95'
+                        }">${pInfo ? pInfo.emoji : '🐾'}</span>
+                    `;
+                }).join('');
+
+                const counterBadge = state.playMode === 'board'
+                    ? `${car.passengers.length}/${car.num}`
+                    : `${car.countedInExplore}/${car.num}`;
+
+                return `
+                    <div class="flex flex-col items-center">
+                        <!-- Các hành khách con vật ngồi nhô đầu lên trên thành toa tàu -->
+                        <div onclick="handleCarClick(${idx})"
+                             class="min-h-[44px] w-full px-1 flex flex-wrap items-end justify-center gap-0.5 -mb-1.5 z-20 cursor-pointer">
+                            ${passengersHtml || '<span class="text-[11px] font-extrabold text-sky-950/60 bg-white/70 px-2 py-0.5 rounded-full">Trống</span>'}
+                        </div>
+
+                        <!-- Thân toa tàu 3D mang chữ số -->
+                        <div id="train-car-${idx}"
+                             ondragover="onDragOverCar(event, ${idx})"
+                             ondragleave="onDragLeaveCar(event, ${idx})"
+                             ondrop="onDropOnCar(event, ${idx})"
+                             onclick="handleCarClick(${idx})"
+                             class="train-car-3d w-full rounded-2xl bg-gradient-to-b ${car.grad} border-3 p-2.5 flex flex-col items-center justify-between min-h-[84px] cursor-pointer relative ${isReady ? 'car-ready' : ''}">
+
+                            <!-- Chữ số lớn gắn giữa thân toa tàu -->
+                            <div class="w-11 h-11 rounded-2xl bg-white/95 text-slate-900 font-extrabold text-2xl flex items-center justify-center shadow-inner">
+                                ${car.num}
+                            </div>
+
+                            <!-- Bộ đếm hành khách & nút bớt khách (ở chế độ Đón khách) -->
+                            <div class="w-full flex items-center justify-between mt-1.5 px-1">
+                                <span class="text-[11px] font-extrabold px-2 py-0.2 rounded-full ${isReady ? 'bg-emerald-400 text-slate-950' : 'bg-black/30 text-white'}">
+                                    ${counterBadge}
+                                </span>
+                                ${state.playMode === 'board' && car.passengers.length > 0 ? `
+                                    <button onclick="removeOnePassenger(event, ${idx})" title="Bớt 1 hành khách"
+                                            class="w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-extrabold flex items-center justify-center shadow cursor-pointer">
+                                        -
+                                    </button>
+                                ` : ''}
+                            </div>
+
+                            ${isReady ? '<span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-emerald-500 text-white text-xs font-extrabold flex items-center justify-center border-2 border-white shadow">✓</span>' : ''}
+                        </div>
+
+                        <!-- Cặp bánh xe 3D của toa tàu -->
+                        <div class="flex justify-around w-4/5 -mt-1.5 z-10 pointer-events-none">
+                            <span class="w-5 h-5 rounded-full bg-slate-800 border-2 border-amber-300 shadow"></span>
+                            <span class="w-5 h-5 rounded-full bg-slate-800 border-2 border-amber-300 shadow"></span>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const readyTotal = state.cars.filter(c =>
+                state.playMode === 'board' ? c.passengers.length === c.num : c.countedInExplore === c.num
+            ).length;
+            document.getElementById('ready-cars-count').textContent = readyTotal;
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function launchConfetti() {
+            const icons = ['🚂', '🐘', '🦁', '🐰', '🐸', '🎉'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 5. XỬ LÝ TƯƠNG TÁC: CHỌN THÚ, KÉO LÊN TÀU, KHÁM PHÁ TOA & KHỞI HÀNH
+        // =========================================================================
+        function selectAnimal(animalId) {
+            state.selectedAnimalId = animalId;
+            if (state.playMode !== 'board') {
+                switchPlayMode('board');
+                return;
+            }
+            const info = ANIMAL_PASSENGERS.find(a => a.id === animalId);
+            SoundFX.playNote(2);
+            renderAnimalsStation();
+            setFeedback(`Bạn đang chọn ${info.singular}. Hãy kéo thả hoặc chạm vào toa tàu để đón đủ số hành khách theo chữ số trên toa nhé!`);
+        }
+
+        function onDragStartAnimal(event, animalId) {
+            state.draggedAnimalId = animalId;
+            state.selectedAnimalId = animalId;
+            if (state.playMode !== 'board') {
+                state.playMode = 'board';
+                state.cars = buildCarsForRange(state.rangeIndex, 'board');
+                renderTrainCars();
+            }
+            renderAnimalsStation();
+            if (event.dataTransfer) {
+                event.dataTransfer.setData('text/plain', animalId);
+            }
+        }
+
+        function onDragOverCar(event, idx) {
+            event.preventDefault();
+            const el = document.getElementById(`train-car-${idx}`);
+            if (el) el.classList.add('drag-over');
+        }
+
+        function onDragLeaveCar(event, idx) {
+            const el = document.getElementById(`train-car-${idx}`);
+            if (el) el.classList.remove('drag-over');
+        }
+
+        function onDropOnCar(event, idx) {
+            event.preventDefault();
+            const el = document.getElementById(`train-car-${idx}`);
+            if (el) el.classList.remove('drag-over');
+
+            const animalId = state.draggedAnimalId || (event.dataTransfer && event.dataTransfer.getData('text/plain')) || state.selectedAnimalId;
+            state.draggedAnimalId = null;
+            if (state.playMode === 'board') {
+                boardAnimalOntoCar(idx, animalId);
+            }
+        }
+
+        function handleCarClick(idx) {
+            if (state.isDeparting) return;
+            const car = state.cars[idx];
+
+            if (state.playMode === 'board') {
+                boardAnimalOntoCar(idx, state.selectedAnimalId);
+            } else {
+                // Chế độ 2: Chạm vào toa tàu để khám phá và đếm số hành khách bên trong
+                if (car.countedInExplore < car.num) {
+                    car.countedInExplore++;
+                    SoundFX.playNote(car.countedInExplore - 1);
+                    renderTrainCars();
+
+                    const pInfo = ANIMAL_PASSENGERS.find(a => a.id === car.passengers[0]);
+                    if (car.countedInExplore === car.num) {
+                        SoundFX.playSuccess();
+                        setFeedback(`${NUMBER_WORDS[car.countedInExplore]} ${pInfo.singular}! Toa tàu số ${car.num} có tất cả ${car.num} hành khách!`);
+                    } else {
+                        VietnameseTTS.speak(`${NUMBER_WORDS[car.countedInExplore]} ${pInfo.singular}`);
+                    }
+                } else {
+                    SoundFX.playNote(car.num - 1);
+                    const pInfo = ANIMAL_PASSENGERS.find(a => a.id === car.passengers[0]);
+                    setFeedback(`Toa tàu số ${car.num} có ${car.num} ${pInfo.singular}. Hãy khám phá toa tàu khác hoặc bấm Đoàn tàu khởi hành nhé!`);
+                }
+            }
+        }
+
+        function boardAnimalOntoCar(idx, animalId) {
+            const car = state.cars[idx];
+            const carEl = document.getElementById(`train-car-${idx}`);
+            const pInfo = ANIMAL_PASSENGERS.find(a => a.id === animalId);
+
+            if (car.passengers.length < car.num) {
+                car.passengers.push(animalId);
+                const countNow = car.passengers.length;
+                SoundFX.playNote(countNow - 1);
+                renderTrainCars();
+
+                if (countNow === car.num) {
+                    SoundFX.playSuccess();
+                    setFeedback(`${NUMBER_WORDS[countNow]} hành khách! Tuyệt vời, toa tàu số ${car.num} đã đón đủ ${car.num} hành khách!`);
+                } else {
+                    VietnameseTTS.speak(`${NUMBER_WORDS[countNow]} ${pInfo.singular}`);
+                }
+            } else {
+                SoundFX.playError();
+                if (carEl) {
+                    carEl.classList.add('wrong-shake');
+                    setTimeout(() => carEl.classList.remove('wrong-shake'), 500);
+                }
+                setFeedback(`Toa tàu số ${car.num} đã đủ ${car.num} hành khách rồi! Hãy đón hành khách lên toa tàu khác nhé.`);
+            }
+        }
+
+        function removeOnePassenger(event, idx) {
+            event.stopPropagation();
+            const car = state.cars[idx];
+            if (car.passengers.length > 0) {
+                car.passengers.pop();
+                SoundFX.playNote(0);
+                renderTrainCars();
+                VietnameseTTS.speak(`Toa số ${car.num} còn ${car.passengers.length} hành khách.`);
+            }
+        }
+
+        function departTrain() {
+            if (state.isDeparting) return;
+
+            const incompleteCars = state.cars.filter(c =>
+                state.playMode === 'board' ? c.passengers.length !== c.num : c.countedInExplore !== c.num
+            );
+
+            if (incompleteCars.length > 0) {
+                SoundFX.playError();
+                const firstCar = incompleteCars[0];
+                if (state.playMode === 'board') {
+                    setFeedback(`Đoàn tàu chưa thể khởi hành vì toa số ${firstCar.num} mới có ${firstCar.passengers.length} hành khách! Hãy đón đủ ${firstCar.num} hành khách lên toa số ${firstCar.num} nhé!`);
+                } else {
+                    setFeedback(`Bạn chưa đếm hết hành khách trên toa số ${firstCar.num}! Hãy chạm vào toa số ${firstCar.num} để đếm đủ ${firstCar.num} hành khách trước khi tàu khởi hành nhé!`);
+                }
+                return;
+            }
+
+            // Tất cả 5 toa đều đủ số lượng -> Kéo còi tàu khởi hành!
+            state.isDeparting = true;
+            SoundFX.playTrainWhistle();
+            renderTrainCars();
+            launchConfetti();
+            setFeedback('Tu... tu... xình xịch! Tất cả các toa tàu đã đủ hành khách. Đoàn tàu vui nhộn bắt đầu khởi hành!');
+
+            setTimeout(() => {
+                document.getElementById('victory-modal').classList.remove('hidden');
+                document.getElementById('victory-modal').classList.add('flex');
+            }, 2200);
+        }
+
+        function switchPlayMode(mode) {
+            state.playMode = mode;
+            state.isDeparting = false;
+            state.cars = buildCarsForRange(state.rangeIndex, mode);
+
+            const btnBoard = document.getElementById('btn-mode-board');
+            const btnExplore = document.getElementById('btn-mode-explore');
+
+            if (mode === 'board') {
+                btnBoard.className = 'btn-3d bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl ring-4 ring-amber-300 cursor-pointer';
+                btnExplore.className = 'btn-3d bg-white hover:bg-sky-50 text-slate-800 border border-slate-300 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl cursor-pointer';
+                setFeedback('Chế độ Đón khách lên tàu: Hãy kéo những con vật yêu thích lên từng toa tàu đúng theo chữ số ghi trên toa nhé!');
+            } else {
+                btnExplore.className = 'btn-3d bg-gradient-to-r from-sky-500 to-blue-600 text-white font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl ring-4 ring-sky-300 cursor-pointer';
+                btnBoard.className = 'btn-3d bg-white hover:bg-amber-50 text-slate-800 border border-slate-300 font-extrabold text-xs sm:text-sm px-3.5 py-2 rounded-2xl cursor-pointer';
+                setFeedback('Chế độ Khám phá hành khách: Hãy chạm vào từng toa tàu để đếm số hành khách bên trong trước khi đoàn tàu khởi hành nhé!');
+            }
+
+            renderAnimalsStation();
+            renderTrainCars();
+        }
+
+        function switchRange(rangeIdx) {
+            state.rangeIndex = rangeIdx;
+            const btn1 = document.getElementById('btn-range-1-5');
+            const btn2 = document.getElementById('btn-range-6-10');
+
+            if (rangeIdx === 0) {
+                btn1.className = 'px-3 py-1 rounded-xl text-xs font-extrabold bg-sky-600 text-white shadow cursor-pointer';
+                btn2.className = 'px-3 py-1 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-white cursor-pointer';
+            } else {
+                btn2.className = 'px-3 py-1 rounded-xl text-xs font-extrabold bg-sky-600 text-white shadow cursor-pointer';
+                btn1.className = 'px-3 py-1 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-white cursor-pointer';
+            }
+
+            document.getElementById('range-title').textContent = RANGES[rangeIdx].label;
+            resetTrainTrip();
+        }
+
+        function switchNextRange() {
+            switchRange((state.rangeIndex + 1) % RANGES.length);
+        }
+
+        function resetTrainTrip() {
+            state.isDeparting = false;
+            state.cars = buildCarsForRange(state.rangeIndex, state.playMode);
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderAnimalsStation();
+            renderTrainCars();
+            setFeedback(`Chuyến tàu mang chữ số ${RANGES[state.rangeIndex].label} đã sẵn sàng tại sân ga! Hãy đếm đủ hành khách trên mỗi toa trước khi đoàn tàu khởi hành nhé!`);
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderAnimalsStation();
+            renderTrainCars();
+        });
+    </script>
+</body>
+</html>
