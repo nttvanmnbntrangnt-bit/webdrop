@@ -1,0 +1,1043 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trò chơi 15: Ai đếm giỏi?</title>
+  <!-- Tải Tailwind CSS qua CDN để xây dựng bố cục đáp ứng mượt mà trên mọi thiết bị -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tải phông chữ Fredoka & Nunito hỗ trợ tiếng Việt rõ ràng, thân thiện cho trẻ 4–5 tuổi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Thiết lập tổng thể ấm áp, tươi sáng, thân thiện và không gây áp lực cho trẻ 4–5 tuổi */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(254, 249, 195, 0.85) 0%, transparent 38%),
+        radial-gradient(circle at 88% 12%, rgba(224, 242, 254, 0.88) 0%, transparent 42%),
+        linear-gradient(180deg, #e0f2fe 0%, #fef9c3 48%, #dcfce7 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Sân khấu đồ vật 3D ban ngày với ánh sáng dịu, bóng đổ mềm và chiều sâu */
+    .display-arena {
+      position: relative;
+      width: 100%;
+      min-height: 350px;
+      height: 50vh;
+      max-height: 520px;
+      border-radius: 28px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0) 56%),
+        linear-gradient(180deg, #e0f2fe 0%, #f0f9ff 44%, #fefce8 45%, #fef3c7 82%, #fde68a 100%);
+      box-shadow:
+        0 18px 34px -12px rgba(146, 64, 14, 0.2),
+        inset 0 0 0 3px rgba(255, 255, 255, 0.9);
+      touch-action: manipulation;
+    }
+
+    @media (min-width: 768px) {
+      .display-arena {
+        height: 52vh;
+        min-height: 390px;
+      }
+    }
+
+    /* Nút bấm nổi khối thân thiện với ngón tay nhỏ */
+    .btn-tactile {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+    }
+
+    .btn-tactile:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-2px);
+    }
+
+    .btn-tactile:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    .btn-tactile:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Đồ vật 3D trên sân khấu */
+    .counting-object-btn {
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.16s ease;
+      filter: drop-shadow(0 8px 12px rgba(15, 23, 42, 0.2));
+    }
+
+    .counting-object-btn:hover:not(:disabled) {
+      transform: translate(-50%, -50%) scale(1.08);
+      filter: drop-shadow(0 12px 16px rgba(15, 23, 42, 0.26));
+    }
+
+    @keyframes markedPop {
+      0% { transform: translate(-50%, -50%) scale(0.92); }
+      50% { transform: translate(-50%, -50%) scale(1.18); }
+      100% { transform: translate(-50%, -50%) scale(1.05); }
+    }
+
+    .object-counted-mark {
+      animation: markedPop 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      filter: drop-shadow(0 10px 16px rgba(245, 158, 11, 0.65));
+    }
+
+    /* Thẻ chọn chữ số 1–10 lớn, rõ ràng */
+    .numeral-choice-btn {
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    .numeral-choice-btn:hover:not(:disabled) {
+      transform: translateY(-3px) scale(1.04);
+    }
+
+    .numeral-choice-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.97);
+    }
+
+    @keyframes gentleWiggle {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .gentle-retry-wiggle {
+      animation: gentleWiggle 0.36s ease-in-out;
+    }
+
+    @keyframes starDriftUp {
+      0% { transform: translateY(8px) scale(0.65) rotate(0deg); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-74px) scale(1.24) rotate(18deg); opacity: 0; }
+    }
+
+    .star-drift {
+      animation: starDriftUp 1.6s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2.5 sm:p-4 md:p-5">
+
+  <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG: TIÊU ĐỀ, MỨC ĐỘ (1–4), VÒNG CHƠI, ÂM THANH & NGHE LẠI / MÀN MỚI -->
+  <header class="w-full max-w-6xl mx-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-md border-2 border-amber-200 px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 via-orange-400 to-rose-500 flex items-center justify-center text-2xl shadow-sm border-2 border-white">
+        🌟
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold text-slate-900 leading-tight">
+          Trò chơi 15: Ai đếm giỏi?
+        </h1>
+        <p class="text-xs sm:text-sm font-extrabold text-emerald-700">
+          Đếm chính xác trong nhiều cách sắp xếp (1–10)
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Chọn 4 mức độ tăng dần -->
+      <div id="stage-selector" class="flex items-center gap-1 bg-amber-100/90 p-1 rounded-2xl border border-amber-200" role="group" aria-label="Chọn mức độ">
+        <button type="button" data-level="1" class="stage-btn btn-tactile px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-950 shadow-sm">
+          Mức 1 <span class="hidden md:inline">(1–3)</span>
+        </button>
+        <button type="button" data-level="2" class="stage-btn btn-tactile px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-950 hover:bg-amber-50">
+          Mức 2 <span class="hidden md:inline">(3–5)</span>
+        </button>
+        <button type="button" data-level="3" class="stage-btn btn-tactile px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-950 hover:bg-amber-50">
+          Mức 3 <span class="hidden md:inline">(5–8)</span>
+        </button>
+        <button type="button" data-level="4" class="stage-btn btn-tactile px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-950 hover:bg-amber-50">
+          Mức 4 <span class="hidden md:inline">(6–10)</span>
+        </button>
+      </div>
+
+      <!-- Chỉ báo vòng chơi hiện tại -->
+      <div class="bg-sky-50 border border-sky-200 rounded-2xl px-3 py-1.5 text-xs sm:text-sm font-black text-sky-900">
+        Vòng <span id="round-counter-label">1</span>
+      </div>
+
+      <!-- Nút bật/tắt âm thanh -->
+      <button id="btn-mute-toggle" type="button" class="btn-tactile px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-950 font-extrabold text-xs sm:text-sm border border-sky-300 flex items-center gap-1.5" aria-label="Bật hoặc tắt âm thanh">
+        <span id="mute-icon" class="text-base sm:text-lg">🔊</span>
+        <span class="hidden sm:inline">Âm thanh</span>
+      </button>
+
+      <!-- Nút nghe lại câu hướng dẫn -->
+      <button id="btn-replay-instruction" type="button" class="btn-tactile px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs sm:text-sm border border-amber-300 flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">👂</span>
+        <span class="hidden sm:inline">Nghe lại</span>
+      </button>
+
+      <!-- Nút màn mới -->
+      <button id="btn-next-round-top" type="button" class="btn-tactile px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-base shadow-md flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">🔄</span>
+        <span>Màn mới</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- KHUNG NỘI DUNG CHÍNH -->
+  <main class="w-full max-w-6xl mx-auto my-2.5 sm:my-3.5 flex-1 flex flex-col gap-3">
+
+    <!-- THẺ NHIỆM VỤ BẮT ĐẦU BẰNG "HÃY..." + NHÃN CÁCH SẮP XẾP & NÚT ĐẾM LẠI -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-amber-200 px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col lg:flex-row items-center justify-between gap-3">
+      <div class="text-center lg:text-left">
+        <div class="inline-flex flex-wrap items-center justify-center lg:justify-start gap-2 mb-1">
+          <span id="layout-badge" class="px-3 py-0.5 rounded-full bg-amber-200 text-amber-950 text-xs font-black">
+            Cách xếp: Hàng ngang
+          </span>
+          <span id="counted-progress-pill" class="px-3 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-black">
+            Đã đánh dấu đếm: 0
+          </span>
+        </div>
+        <p id="instruction-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-900 leading-snug">
+          Hãy đếm các đồ vật và chọn chữ số đúng nhé.
+        </p>
+        <p id="feedback-subtext" class="text-xs sm:text-sm md:text-base font-bold text-sky-800 mt-0.5">
+          Chạm vào từng đồ vật để đếm một, hai, ba... không bỏ sót hay đếm trùng rồi chọn chữ số bên dưới.
+        </p>
+      </div>
+
+      <!-- Nút Đếm lại / Xóa dấu đếm để trẻ đếm lại từ đầu bất kỳ lúc nào -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btn-recount-reset" type="button" class="btn-tactile px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-black text-sm sm:text-base border-2 border-amber-300 shadow-sm flex items-center gap-1.5">
+          <span class="text-lg">🔁</span>
+          <span>Đếm lại</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- SÂN KHẤU TRƯNG BÀY CÁC ĐỒ VẬT 3D THEO 4 CÁCH SẮP XẾP -->
+    <section id="display-arena" class="display-arena" aria-label="Nhóm đồ vật cần đếm trên sân khấu">
+      <!-- Gợi ý hình khối bố cục nhẹ nhàng trên nền sân khấu (vòng tròn / đường nét dịu) -->
+      <svg id="arena-decor-svg" class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 900 460" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="softSun" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fef9c3" />
+            <stop offset="65%" stop-color="#facc15" />
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.8" />
+          </radialGradient>
+        </defs>
+        <circle cx="815" cy="68" r="34" fill="url(#softSun)" />
+        <g fill="#ffffff" opacity="0.82">
+          <ellipse cx="140" cy="62" rx="46" ry="16" />
+          <ellipse cx="120" cy="58" rx="28" ry="14" />
+          <ellipse cx="162" cy="59" rx="28" ry="13" />
+        </g>
+        <!-- Vòng nét đứt mờ chỉ hiển thị khi cách sắp xếp là Vòng tròn -->
+        <ellipse id="circle-guide-ellipse" cx="450" cy="242" rx="195" ry="138" fill="none" stroke="rgba(217, 119, 6, 0.25)" stroke-width="4" stroke-dasharray="12 10" class="hidden" />
+      </svg>
+
+      <!-- Lớp chứa các đồ vật 3D có thể chạm để đếm lần lượt -->
+      <div id="objects-canvas-layer" class="absolute inset-0 z-10"></div>
+
+      <!-- Lớp sao chúc mừng khi chọn đúng chữ số -->
+      <div id="celebration-stars-layer" class="pointer-events-none absolute inset-0 z-30 overflow-hidden"></div>
+    </section>
+
+    <!-- BẢNG CHỌN CHỮ SỐ TƯƠNG ỨNG (1 ĐẾN 10) -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-amber-200 p-3.5 sm:p-5 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xl sm:text-2xl">🔢</span>
+          <h2 class="text-base sm:text-xl font-black text-slate-800">
+            Hãy chọn chữ số chỉ số lượng đồ vật:
+          </h2>
+        </div>
+        <span class="text-xs sm:text-sm font-bold text-slate-500">
+          Chạm vào từng đồ vật để đếm rồi bấm chọn chữ số (1 – 10)
+        </span>
+      </div>
+
+      <!-- 10 thẻ chữ số lớn 1..10 để trẻ lựa chọn -->
+      <div id="numeral-cards-row" class="grid grid-cols-5 sm:grid-cols-10 gap-2 sm:gap-2.5">
+        <!-- Các nút chữ số 1..10 được render qua JavaScript -->
+      </div>
+
+      <!-- Nút chuyển sang vòng tiếp theo khi đã trả lời đúng -->
+      <div id="continue-next-bar" class="hidden pt-1 flex items-center justify-center">
+        <button id="btn-continue-next" type="button" class="btn-tactile px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-lg sm:text-xl shadow-lg flex items-center gap-2">
+          <span>Hãy sang vòng tiếp theo</span>
+          <span class="text-2xl">➡️</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * CẤU HÌNH 4 MỨC ĐỘ TĂNG DẦN (PHẠM VI 1–10) & 4 CÁCH SẮP XẾP KHÔNG GIAN
+     * - Mức 1: 1–3 đồ vật
+     * - Mức 2: 3–5 đồ vật
+     * - Mức 3: 5–8 đồ vật
+     * - Mức 4: 6–10 đồ vật
+     * 4 cách sắp xếp:
+     *   1) 'row'       : Hàng ngang
+     *   2) 'column'    : Hàng dọc
+     *   3) 'circle'    : Vòng tròn
+     *   4) 'scattered' : Không theo hàng
+     * =========================================================================
+     */
+    const STAGE_CONFIGS = {
+      1: { min: 1, max: 3 },
+      2: { min: 3, max: 5 },
+      3: { min: 5, max: 8 },
+      4: { min: 6, max: 10 }
+    };
+
+    const LAYOUT_MODES = [
+      { id: 'row',       name: 'Hàng ngang' },
+      { id: 'column',    name: 'Hàng dọc' },
+      { id: 'circle',    name: 'Vòng tròn' },
+      { id: 'scattered', name: 'Không theo hàng' }
+    ];
+
+    const VI_WORDS = {
+      1: 'Một',
+      2: 'Hai',
+      3: 'Ba',
+      4: 'Bốn',
+      5: 'Năm',
+      6: 'Sáu',
+      7: 'Bảy',
+      8: 'Tám',
+      9: 'Chín',
+      10: 'Mười'
+    };
+
+    // 8 nhóm đồ vật giáo dục thân thiện: khối màu, ngôi sao, bánh ngọt, táo đỏ, ô tô đồ chơi, quả bóng, cúc áo, vỏ sò
+    const OBJECT_TYPES = [
+      { id: 'block',   singular: 'khối màu',      plural: 'khối màu' },
+      { id: 'star',    singular: 'ngôi sao',      plural: 'ngôi sao' },
+      { id: 'cupcake', singular: 'chiếc bánh ngọt',plural: 'bánh ngọt' },
+      { id: 'apple',   singular: 'quả táo',       plural: 'quả táo' },
+      { id: 'car',     singular: 'chiếc ô tô',    plural: 'ô tô đồ chơi' },
+      { id: 'ball',    singular: 'quả bóng',      plural: 'quả bóng' },
+      { id: 'button',  singular: 'chiếc cúc áo',  plural: 'cúc áo' },
+      { id: 'shell',   singular: 'chiếc vỏ sò',   plural: 'vỏ sò' }
+    ];
+
+    /**
+     * =========================================================================
+     * BỘ ÂM THANH & GIỌNG NÓI TIẾNG VIỆT (vi-VN + FALLBACK TTS + WEB AUDIO)
+     * - Mọi câu hướng dẫn và phản hồi đều bắt đầu bằng "Hãy" hoặc lời khen tích cực
+     * - Tuyệt đối không chứa từ "Bé"
+     * =========================================================================
+     */
+    const GameAudio = (() => {
+      let enabled = true;
+      let audioCtx = null;
+      let fallbackAudioEl = null;
+      let viVoice = null;
+
+      function sanitize(text) {
+        return String(text || '').replace(/\bbé\b/gi, 'con').trim();
+      }
+
+      function ensureAudioContext() {
+        if (!enabled) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function findViVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return null;
+        return (
+          voices.find(v => v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+          voices.find(v => v.lang && v.lang.toLowerCase().startsWith('vi')) ||
+          null
+        );
+      }
+
+      if ('speechSynthesis' in window) {
+        viVoice = findViVoice();
+        window.speechSynthesis.onvoiceschanged = () => {
+          viVoice = findViVoice();
+        };
+      }
+
+      function stopSpeech() {
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (e) {}
+        if (fallbackAudioEl) {
+          try {
+            fallbackAudioEl.pause();
+            fallbackAudioEl.currentTime = 0;
+          } catch (e) {}
+          fallbackAudioEl = null;
+        }
+      }
+
+      function playChime(freq, duration = 0.15, type = 'sine', vol = 0.14, delay = 0) {
+        const ctx = ensureAudioContext();
+        if (!ctx) return;
+        const t = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+      }
+
+      // Chuông nhẹ khi chạm đánh dấu đếm từng đồ vật
+      function playTapCountChime(stepNum) {
+        const notes = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5];
+        const f = notes[(stepNum - 1) % notes.length] || 659.25;
+        playChime(f, 0.16, 'sine', 0.14, 0);
+        playChime(f * 1.25, 0.11, 'triangle', 0.07, 0.05);
+      }
+
+      // Tiếng xóa dấu đếm nhẹ nhàng
+      function playResetChime() {
+        playChime(440, 0.11, 'triangle', 0.1, 0);
+        playChime(349.23, 0.13, 'triangle', 0.1, 0.06);
+      }
+
+      // Giai điệu khích lệ nhẹ nhàng khi chọn số khác
+      function playGentleRecountChime() {
+        playChime(392.0, 0.17, 'triangle', 0.11, 0);
+        playChime(349.23, 0.21, 'triangle', 0.11, 0.13);
+      }
+
+      // Giai điệu chúc mừng ấm áp khi chọn đúng
+      function playWarmSuccessChime() {
+        const chord = [523.25, 659.25, 783.99, 1046.5];
+        chord.forEach((n, idx) => playChime(n, 0.22, 'triangle', 0.16, idx * 0.11));
+      }
+
+      function onlineTTSFallback(cleanText) {
+        if (!enabled) return;
+        try {
+          const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
+          const audio = new Audio(url);
+          fallbackAudioEl = audio;
+          audio.onended = () => {
+            if (fallbackAudioEl === audio) fallbackAudioEl = null;
+          };
+          audio.onerror = () => {
+            if (fallbackAudioEl === audio) fallbackAudioEl = null;
+            playChime(587.33, 0.14, 'sine', 0.08);
+          };
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => playChime(587.33, 0.14, 'sine', 0.08));
+          }
+        } catch (err) {
+          playChime(587.33, 0.14, 'sine', 0.08);
+        }
+      }
+
+      function speak(text, opts = {}) {
+        if (!enabled) return;
+        const cleaned = sanitize(text);
+        if (!cleaned) return;
+        const { rate = 0.94, pitch = 1.08, interrupt = true } = opts;
+
+        if (interrupt) stopSpeech();
+        viVoice = viVoice || findViVoice();
+
+        if ('speechSynthesis' in window && viVoice) {
+          try {
+            const utter = new SpeechSynthesisUtterance(cleaned);
+            utter.voice = viVoice;
+            utter.lang = 'vi-VN';
+            utter.rate = rate;
+            utter.pitch = pitch;
+            let fellBack = false;
+            utter.onerror = () => {
+              if (!fellBack) {
+                fellBack = true;
+                onlineTTSFallback(cleaned);
+              }
+            };
+            window.speechSynthesis.speak(utter);
+            return;
+          } catch (e) {
+            onlineTTSFallback(cleaned);
+            return;
+          }
+        }
+
+        onlineTTSFallback(cleaned);
+      }
+
+      function setEnabled(val) {
+        enabled = Boolean(val);
+        if (!enabled) stopSpeech();
+      }
+
+      function isEnabled() {
+        return enabled;
+      }
+
+      return {
+        sanitize,
+        speak,
+        stopSpeech,
+        playTapCountChime,
+        playResetChime,
+        playGentleRecountChime,
+        playWarmSuccessChime,
+        setEnabled,
+        isEnabled
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * ĐỒ HỌA SVG 3D CHO CÁC ĐỒ VẬT GIÁO DỤC THÂN THIỆN
+     * =========================================================================
+     */
+    function buildObjectSVG(typeId, idx) {
+      const uid = `obj_${typeId}_${idx}`;
+      switch (typeId) {
+        case 'block':
+          return `
+            <svg viewBox="0 0 100 100" class="w-14 h-14 sm:w-16 sm:h-16 overflow-visible pointer-events-none" aria-hidden="true">
+              <defs>
+                <linearGradient id="${uid}_top" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#93c5fd" />
+                  <stop offset="100%" stop-color="#3b82f6" />
+                </linearGradient>
+              </defs>
+              <polygon points="50,12 86,30 50,48 14,30" fill="url(#${uid}_top)" stroke="#1d4ed8" stroke-width="2" />
+              <polygon points="14,30 50,48 50,86 14,68" fill="#2563eb" stroke="#1e40af" stroke-width="2" />
+              <polygon points="50,48 86,30 86,68 50,86" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="2" />
+            </svg>
+          `;
+        case 'star':
+          return `
+            <svg viewBox="0 0 100 100" class="w-14 h-14 sm:w-16 sm:h-16 overflow-visible pointer-events-none" aria-hidden="true">
+              <defs>
+                <radialGradient id="${uid}_s" cx="40%" cy="32%" r="65%">
+                  <stop offset="0%" stop-color="#fef9c3" />
+                  <stop offset="60%" stop-color="#facc15" />
+                  <stop offset="100%" stop-color="#d97706" />
+                </radialGradient>
+              </defs>
+              <polygon points="50,8 63,35 93,39 71,60 77,90 50,75 23,90 29,60 7,39 37,35"
+                       fill="url(#${uid}_s)" stroke="#ffffff" stroke-width="2.5" />
+            </svg>
+          `;
+        case 'cupcake':
+          return `
+            <svg viewBox="0 0 100 100" class="w-14 h-14 sm:w-16 sm:h-16 overflow-visible pointer-events-none" aria-hidden="true">
+              <path d="M 24 54 L 32 88 L 68 88 L 76 54 Z" fill="#f59e0b" stroke="#92400e" stroke-width="2" />
+              <path d="M 20 52 C 20 32 36 22 50 22 C 64 22 80 32 80 52 C 70 57 60 51 50 56 C 40 51 30 57 20 52 Z"
+                    fill="#f472b6" stroke="#be185d" stroke-width="2" />
+              <circle cx="50" cy="18" r="7" fill="#ef4444" />
+            </svg>
+          `;
+        case 'apple':
+          return `
+            <svg viewBox="0 0 100 100" class="w-14 h-14 sm:w-16 sm:h-16 overflow-visible pointer-events-none" aria-hidden="true">
+              <defs>
+                <radialGradient id="${uid}_a" cx="35%" cy="30%" r="68%">
+                  <stop offset="0%" stop-color="#fca5a5" />
+                  <stop offset="55%" stop-color="#ef4444" />
+                  <stop offset="100%" stop-color="#991b1b" />
+                </radialGradient>
+              </defs>
+              <path d="M 50 26 Q 54 12 62 12" stroke="#78350f" stroke-width="4" stroke-linecap="round" fill="none" />
+              <ellipse cx="62" cy="18" rx="11" ry="6" transform="rotate(-20 62 18)" fill="#22c55e" />
+              <path d="M 50 30 C 72 24 86 42 80 66 C 75 84 60 90 50 86 C 40 90 25 84 20 66 C 14 42 28 24 50 30 Z"
+                    fill="url(#${uid}_a)" stroke="#7f1d1d" stroke-width="2" />
+            </svg>
+          `;
+        case 'car':
+          return `
+            <svg viewBox="0 0 110 90" class="w-15 h-13 sm:w-18 sm:h-14 overflow-visible pointer-events-none" aria-hidden="true">
+              <rect x="26" y="22" width="46" height="24" rx="8" fill="#38bdf8" stroke="#0369a1" stroke-width="2" />
+              <rect x="14" y="42" width="82" height="24" rx="9" fill="#ef4444" stroke="#991b1b" stroke-width="2" />
+              <circle cx="32" cy="68" r="10" fill="#1e293b" stroke="#e2e8f0" stroke-width="2.5" />
+              <circle cx="78" cy="68" r="10" fill="#1e293b" stroke="#e2e8f0" stroke-width="2.5" />
+            </svg>
+          `;
+        case 'ball':
+          return `
+            <svg viewBox="0 0 100 100" class="w-14 h-14 sm:w-16 sm:h-16 overflow-visible pointer-events-none" aria-hidden="true">
+              <defs>
+                <radialGradient id="${uid}_b" cx="35%" cy="30%" r="68%">
+                  <stop offset="0%" stop-color="#93c5fd" />
+                  <stop offset="60%" stop-color="#2563eb" />
+                  <stop offset="100%" stop-color="#1e3a8a" />
+                </radialGradient>
+              </defs>
+              <circle cx="50" cy="50" r="36" fill="url(#${uid}_b)" stroke="#ffffff" stroke-width="2" />
+              <path d="M 16 42 Q 50 56 84 42" stroke="#fde047" stroke-width="5" fill="none" />
+            </svg>
+          `;
+        case 'button':
+          return `
+            <svg viewBox="0 0 100 100" class="w-14 h-14 sm:w-16 sm:h-16 overflow-visible pointer-events-none" aria-hidden="true">
+              <circle cx="50" cy="50" r="35" fill="#a855f7" stroke="#6b21a8" stroke-width="3" />
+              <circle cx="50" cy="50" r="27" fill="none" stroke="#e9d5ff" stroke-width="2" stroke-dasharray="5 4" />
+              <circle cx="41" cy="43" r="4.5" fill="#f3e8ff" />
+              <circle cx="59" cy="43" r="4.5" fill="#f3e8ff" />
+              <circle cx="41" cy="57" r="4.5" fill="#f3e8ff" />
+              <circle cx="59" cy="57" r="4.5" fill="#f3e8ff" />
+            </svg>
+          `;
+        default:
+          // Chiếc vỏ sò biển 3D
+          return `
+            <svg viewBox="0 0 100 100" class="w-14 h-14 sm:w-16 sm:h-16 overflow-visible pointer-events-none" aria-hidden="true">
+              <defs>
+                <linearGradient id="${uid}_sh" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#fbcfe8" />
+                  <stop offset="65%" stop-color="#f472b6" />
+                  <stop offset="100%" stop-color="#be185d" />
+                </linearGradient>
+              </defs>
+              <path d="M 50 82 L 16 44 C 14 22 34 14 50 22 C 66 14 86 22 84 44 Z"
+                    fill="url(#${uid}_sh)" stroke="#9d174d" stroke-width="2" />
+              <line x1="50" y1="80" x2="50" y2="25" stroke="#ffffff" stroke-width="2.5" opacity="0.7" />
+              <line x1="50" y1="80" x2="28" y2="32" stroke="#ffffff" stroke-width="2" opacity="0.6" />
+              <line x1="50" y1="80" x2="72" y2="32" stroke="#ffffff" stroke-width="2" opacity="0.6" />
+            </svg>
+          `;
+      }
+    }
+
+    /**
+     * =========================================================================
+     * TÍNH TOÁN TỌA ĐỘ PHẦN TRĂM (%) CHO 4 CÁCH SẮP XẾP TRONG PHẠM VI 1–10
+     * =========================================================================
+     */
+    function computeLayoutCoords(layoutId, count) {
+      const coords = [];
+
+      if (layoutId === 'row') {
+        // Hàng ngang (nếu số lượng > 6 thì chia 2 hàng ngang gọn đẹp, không tràn)
+        if (count <= 6) {
+          for (let i = 0; i < count; i++) {
+            const xPct = count === 1 ? 50 : 14 + (i / (count - 1)) * 72;
+            coords.push({ xPct, yPct: 52 });
+          }
+        } else {
+          const topCount = Math.ceil(count / 2);
+          const botCount = count - topCount;
+          for (let i = 0; i < topCount; i++) {
+            const xPct = topCount === 1 ? 50 : 16 + (i / (topCount - 1)) * 68;
+            coords.push({ xPct, yPct: 35 });
+          }
+          for (let j = 0; j < botCount; j++) {
+            const xPct = botCount === 1 ? 50 : 16 + (j / (botCount - 1)) * 68;
+            coords.push({ xPct, yPct: 68 });
+          }
+        }
+        return coords;
+      }
+
+      if (layoutId === 'column') {
+        // Hàng dọc (nếu số lượng > 6 thì xếp 2 cột dọc song song)
+        if (count <= 6) {
+          for (let i = 0; i < count; i++) {
+            const yPct = count === 1 ? 50 : 16 + (i / (count - 1)) * 68;
+            coords.push({ xPct: 50, yPct });
+          }
+        } else {
+          const leftCount = Math.ceil(count / 2);
+          const rightCount = count - leftCount;
+          for (let i = 0; i < leftCount; i++) {
+            const yPct = leftCount === 1 ? 50 : 18 + (i / (leftCount - 1)) * 64;
+            coords.push({ xPct: 36, yPct });
+          }
+          for (let j = 0; j < rightCount; j++) {
+            const yPct = rightCount === 1 ? 50 : 18 + (j / (rightCount - 1)) * 64;
+            coords.push({ xPct: 64, yPct });
+          }
+        }
+        return coords;
+      }
+
+      if (layoutId === 'circle') {
+        // Vòng tròn đều xung quanh tâm sân khấu
+        if (count === 1) {
+          return [{ xPct: 50, yPct: 52 }];
+        }
+        const rx = 26;
+        const ry = 29;
+        for (let i = 0; i < count; i++) {
+          const angle = -Math.PI / 2 + (i * 2 * Math.PI) / count;
+          const xPct = 50 + rx * Math.cos(angle);
+          const yPct = 52 + ry * Math.sin(angle);
+          coords.push({ xPct, yPct });
+        }
+        return coords;
+      }
+
+      // Không theo hàng: tập hợp các vị trí phân tán tự nhiên, tách biệt rõ ràng
+      const scatteredPool = [
+        { xPct: 16, yPct: 26 },
+        { xPct: 44, yPct: 18 },
+        { xPct: 76, yPct: 24 },
+        { xPct: 28, yPct: 48 },
+        { xPct: 62, yPct: 42 },
+        { xPct: 84, yPct: 58 },
+        { xPct: 15, yPct: 74 },
+        { xPct: 42, yPct: 76 },
+        { xPct: 66, yPct: 75 },
+        { xPct: 52, yPct: 58 }
+      ];
+      return scatteredPool.slice(0, count);
+    }
+
+    /**
+     * =========================================================================
+     * TRẠNG THÁI TRÒ CHƠI & ĐIỀU PHỐI ĐẾM + CHỌN CHỮ SỐ (1–10)
+     * =========================================================================
+     */
+    const CountGameState = {
+      level: 1,
+      roundNum: 1,
+      targetCount: 3,
+      layoutMode: LAYOUT_MODES[0],
+      objectType: OBJECT_TYPES[0],
+      items: [],          // { id, xPct, yPct, countMark }
+      nextMarkNum: 1,
+      roundSolved: false,
+      lastInstruction: ''
+    };
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function ensureStartsWithHay(str) {
+      const cleaned = GameAudio.sanitize(str);
+      if (!cleaned) return '';
+      if (/^hãy\b/i.test(cleaned)) return cleaned;
+      return 'Hãy ' + cleaned.charAt(0).toLowerCase() + cleaned.slice(1);
+    }
+
+    function setInstruction(text, shouldSpeak = true) {
+      const formatted = ensureStartsWithHay(text);
+      CountGameState.lastInstruction = formatted;
+      const el = document.getElementById('instruction-text');
+      if (el) el.textContent = formatted;
+      if (shouldSpeak) {
+        GameAudio.speak(formatted, { interrupt: true });
+      }
+    }
+
+    function setFeedbackSubtext(msg) {
+      const el = document.getElementById('feedback-subtext');
+      if (el) el.textContent = GameAudio.sanitize(msg);
+    }
+
+    function updateCountedPill() {
+      const markedCount = CountGameState.nextMarkNum - 1;
+      document.getElementById('counted-progress-pill').textContent = `Đã đánh dấu đếm: ${markedCount}`;
+    }
+
+    /**
+     * Render các đồ vật 3D trên sân khấu theo cách sắp xếp hiện tại
+     */
+    function renderObjectsStage() {
+      const layer = document.getElementById('objects-canvas-layer');
+      if (!layer) return;
+      layer.innerHTML = '';
+
+      const circleGuide = document.getElementById('circle-guide-ellipse');
+      if (circleGuide) {
+        circleGuide.classList.toggle('hidden', CountGameState.layoutMode.id !== 'circle');
+      }
+
+      document.getElementById('layout-badge').textContent = `Cách xếp: ${CountGameState.layoutMode.name}`;
+
+      CountGameState.items.forEach((item, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.itemId = String(item.id);
+        btn.className = [
+          'counting-object-btn absolute -translate-x-1/2 -translate-y-1/2 p-1.5 rounded-2xl focus:outline-none cursor-pointer flex items-center justify-center',
+          item.countMark !== null ? 'object-counted-mark z-20' : 'z-10'
+        ].join(' ');
+        btn.style.left = `${item.xPct}%`;
+        btn.style.top = `${item.yPct}%`;
+        btn.setAttribute('aria-label', `${CountGameState.objectType.singular} thứ ${idx + 1}`);
+
+        const markBadge = item.countMark !== null
+          ? `<span class="absolute -top-2 -right-2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-amber-400 text-slate-950 font-black text-sm sm:text-base flex items-center justify-center shadow-md border-2 border-white">${item.countMark}</span>`
+          : '';
+
+        btn.innerHTML = `${buildObjectSVG(CountGameState.objectType.id, idx)}${markBadge}`;
+
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleTapObjectToCount(item);
+        });
+
+        layer.appendChild(btn);
+      });
+
+      updateCountedPill();
+    }
+
+    /**
+     * Chạm vào từng đồ vật để đánh dấu đếm tuần tự ("Một", "Hai", "Ba"...) không đếm trùng
+     */
+    function handleTapObjectToCount(item) {
+      if (CountGameState.roundSolved) return;
+      if (item.countMark !== null) {
+        // Đồ vật này đã được đếm ở lượt hiện tại -> nhắc nhẹ để không đếm trùng
+        GameAudio.playResetChime();
+        setFeedbackSubtext(`Món này đã đếm số ${item.countMark} rồi! Hãy chạm vào món chưa có số đếm nhé.`);
+        return;
+      }
+
+      const num = CountGameState.nextMarkNum;
+      item.countMark = num;
+      CountGameState.nextMarkNum = num + 1;
+
+      renderObjectsStage();
+      GameAudio.playTapCountChime(num);
+
+      const word = VI_WORDS[num] || String(num);
+      GameAudio.speak(`${word}!`, { rate: 0.95, pitch: 1.14, interrupt: true });
+
+      if (num === CountGameState.targetCount) {
+        setFeedbackSubtext(`Đã đếm hết ${num} ${CountGameState.objectType.plural} (xếp theo ${CountGameState.layoutMode.name.toLowerCase()})! Hãy chọn chữ số ${num} bên dưới nhé.`);
+      } else {
+        setFeedbackSubtext(`Đã đếm tới ${num} (${word}). Hãy chạm tiếp vào đồ vật khác nhé!`);
+      }
+    }
+
+    /**
+     * Xóa dấu đếm trên tất cả đồ vật để trẻ đếm lại từ đầu
+     */
+    function recountFromBeginning() {
+      CountGameState.items.forEach((item) => {
+        item.countMark = null;
+      });
+      CountGameState.nextMarkNum = 1;
+      renderObjectsStage();
+      GameAudio.playResetChime();
+      setFeedbackSubtext('Đã xóa dấu đếm! Hãy chạm vào từng đồ vật từ đầu để đếm thật cẩn thận nhé.');
+      setInstruction(`Hãy đếm lại các ${CountGameState.objectType.plural} và chọn chữ số đúng nhé.`, true);
+    }
+
+    /**
+     * Render 10 thẻ chữ số tương ứng (1 đến 10)
+     */
+    function renderNumeralChoiceCards() {
+      const container = document.getElementById('numeral-cards-row');
+      if (!container) return;
+      container.innerHTML = '';
+
+      for (let digit = 1; digit <= 10; digit++) {
+        const cardBtn = document.createElement('button');
+        cardBtn.type = 'button';
+        cardBtn.dataset.digit = String(digit);
+        cardBtn.disabled = CountGameState.roundSolved;
+        cardBtn.className = 'numeral-choice-btn py-3 px-2 sm:py-4 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 text-slate-900 shadow-sm flex flex-col items-center justify-center gap-0.5 cursor-pointer';
+        cardBtn.innerHTML = `
+          <span class="text-2xl sm:text-3xl font-black leading-none">${digit}</span>
+          <span class="text-[11px] font-extrabold text-amber-900/80">${VI_WORDS[digit] || ''}</span>
+        `;
+
+        cardBtn.addEventListener('click', () => handleChooseDigit(digit, cardBtn));
+        container.appendChild(cardBtn);
+      }
+    }
+
+    function spawnCelebrationStars() {
+      const layer = document.getElementById('celebration-stars-layer');
+      if (!layer) return;
+      const icons = ['⭐', '🌟', '🎉', '✨', '💛'];
+      for (let i = 0; i < 18; i++) {
+        const star = document.createElement('span');
+        star.className = 'star-drift absolute text-2xl sm:text-3xl';
+        star.textContent = icons[i % icons.length];
+        star.style.left = `${10 + Math.random() * 80}%`;
+        star.style.top = `${28 + Math.random() * 48}%`;
+        star.style.animationDelay = `${(i % 5) * 0.08}s`;
+        layer.appendChild(star);
+        setTimeout(() => star.remove(), 1700);
+      }
+    }
+
+    /**
+     * Xử lý khi trẻ chọn một chữ số từ 1 đến 10
+     */
+    function handleChooseDigit(chosenDigit, btnEl) {
+      if (CountGameState.roundSolved) return;
+
+      if (chosenDigit === CountGameState.targetCount) {
+        CountGameState.roundSolved = true;
+
+        // Tự động hiển thị đủ số thứ tự 1..N trên toàn bộ đồ vật để trẻ nhìn lại kết quả đếm
+        CountGameState.items.forEach((item, idx) => {
+          item.countMark = idx + 1;
+        });
+        CountGameState.nextMarkNum = CountGameState.targetCount + 1;
+        renderObjectsStage();
+
+        // Làm nổi bật thẻ chữ số đúng
+        document.querySelectorAll('.numeral-choice-btn').forEach((b) => {
+          b.disabled = true;
+          const val = Number(b.dataset.digit);
+          if (val === chosenDigit) {
+            b.classList.remove('bg-amber-50', 'border-amber-300', 'text-slate-900');
+            b.classList.add('bg-emerald-500', 'border-emerald-200', 'text-white', 'scale-105', 'shadow-lg');
+          }
+        });
+
+        document.getElementById('continue-next-bar').classList.remove('hidden');
+        spawnCelebrationStars();
+        GameAudio.playWarmSuccessChime();
+
+        const pluralName = CountGameState.objectType.plural;
+        setFeedbackSubtext(`Đúng rồi! Có ${chosenDigit} ${pluralName} xếp theo ${CountGameState.layoutMode.name.toLowerCase()}.`);
+        setInstruction(`Hãy chúc mừng vì có đúng ${chosenDigit} ${pluralName} nhé!`, true);
+      } else {
+        GameAudio.playGentleRecountChime();
+        btnEl.classList.remove('gentle-retry-wiggle');
+        void btnEl.offsetWidth;
+        btnEl.classList.add('gentle-retry-wiggle');
+        btnEl.classList.add('bg-amber-200', 'border-amber-400');
+
+        setFeedbackSubtext('Hãy bấm "Đếm lại" rồi chạm từng đồ vật thật cẩn thận trước khi chọn chữ số nhé.');
+        setInstruction('Hãy đếm lại từng đồ vật thật cẩn thận nhé.', true);
+      }
+    }
+
+    /**
+     * Khởi tạo vòng chơi mới theo mức độ hiện tại và luân phiên 4 cách sắp xếp
+     */
+    function startNewRound(shouldSpeak = true) {
+      GameAudio.stopSpeech();
+      document.getElementById('celebration-stars-layer').innerHTML = '';
+      document.getElementById('continue-next-bar').classList.add('hidden');
+
+      const cfg = STAGE_CONFIGS[CountGameState.level] || STAGE_CONFIGS[1];
+      const count = randomInt(cfg.min, cfg.max);
+
+      // Luân phiên 4 cách sắp xếp (Hàng ngang, Hàng dọc, Vòng tròn, Không theo hàng) kèm chút xáo trộn tự nhiên
+      const layoutIdx = (CountGameState.roundNum - 1 + randomInt(0, 1)) % LAYOUT_MODES.length;
+      const chosenLayout = LAYOUT_MODES[layoutIdx];
+      const chosenObjType = OBJECT_TYPES[randomInt(0, OBJECT_TYPES.length - 1)];
+
+      CountGameState.targetCount = count;
+      CountGameState.layoutMode = chosenLayout;
+      CountGameState.objectType = chosenObjType;
+      CountGameState.nextMarkNum = 1;
+      CountGameState.roundSolved = false;
+
+      const coords = computeLayoutCoords(chosenLayout.id, count);
+      CountGameState.items = coords.map((pt, i) => ({
+        id: i,
+        xPct: pt.xPct,
+        yPct: pt.yPct,
+        countMark: null
+      }));
+
+      document.getElementById('round-counter-label').textContent = String(CountGameState.roundNum);
+
+      renderObjectsStage();
+      renderNumeralChoiceCards();
+
+      setFeedbackSubtext(`Các ${chosenObjType.plural} đang xếp theo ${chosenLayout.name.toLowerCase()}. Hãy chạm từng món để đếm nhé!`);
+      setInstruction('Hãy đếm các đồ vật và chọn chữ số đúng nhé.', shouldSpeak);
+    }
+
+    function selectStageLevel(lvl) {
+      if (!STAGE_CONFIGS[lvl]) return;
+      CountGameState.level = lvl;
+      CountGameState.roundNum += 1;
+
+      document.querySelectorAll('.stage-btn').forEach((btn) => {
+        const val = Number(btn.getAttribute('data-level'));
+        if (val === lvl) {
+          btn.classList.remove('bg-white', 'text-amber-950', 'hover:bg-amber-50');
+          btn.classList.add('bg-amber-400', 'text-slate-950', 'shadow-sm');
+        } else {
+          btn.classList.remove('bg-amber-400', 'text-slate-950', 'shadow-sm');
+          btn.classList.add('bg-white', 'text-amber-950', 'hover:bg-amber-50');
+        }
+      });
+
+      startNewRound(true);
+    }
+
+    function bindEvents() {
+      document.querySelectorAll('.stage-btn').forEach((btn) => {
+        btn.addEventListener('click', () => selectStageLevel(Number(btn.getAttribute('data-level'))));
+      });
+
+      document.getElementById('btn-mute-toggle').addEventListener('click', () => {
+        const next = !GameAudio.isEnabled();
+        GameAudio.setEnabled(next);
+        document.getElementById('mute-icon').textContent = next ? '🔊' : '🔇';
+        if (next) {
+          GameAudio.speak(CountGameState.lastInstruction, { interrupt: true });
+        }
+      });
+
+      document.getElementById('btn-replay-instruction').addEventListener('click', () => {
+        if (!GameAudio.isEnabled()) {
+          GameAudio.setEnabled(true);
+          document.getElementById('mute-icon').textContent = '🔊';
+        }
+        GameAudio.speak(CountGameState.lastInstruction, { interrupt: true });
+      });
+
+      document.getElementById('btn-recount-reset').addEventListener('click', recountFromBeginning);
+
+      document.getElementById('btn-next-round-top').addEventListener('click', () => {
+        CountGameState.roundNum += 1;
+        startNewRound(true);
+      });
+
+      document.getElementById('btn-continue-next').addEventListener('click', () => {
+        CountGameState.roundNum += 1;
+        startNewRound(true);
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      startNewRound(false);
+    });
+  </script>
+</body>
+</html>
