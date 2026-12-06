@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Khu Vườn Kỳ Diệu - Khám Phá & Đếm Số Lượng (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fef9c3 0%, #e0f2fe 45%, #dcfce7 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(20, 83, 45, 0.16),
+                        0 4px 10px -2px rgba(20, 83, 45, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Không gian Khu Vườn Kỳ Diệu 3D */
+        .garden-stage-3d {
+            background: linear-gradient(180deg, #7dd3fc 0%, #bae6fd 34%, #fef9c3 52%, #a3e635 55%, #4d7c0f 100%);
+            box-shadow: 0 22px 44px rgba(20, 83, 45, 0.25),
+                        inset 0 4px 14px rgba(255, 255, 255, 0.85),
+                        inset 0 -10px 22px rgba(26, 46, 5, 0.45);
+            border: 4px solid #84cc16;
+        }
+
+        /* Hiệu ứng nảy 3D & Phát sáng rực rỡ khi chạm đếm từng đối tượng */
+        @keyframes gardenGlowDance {
+            0% { transform: scale(1) rotate(0deg); }
+            25% { transform: translateY(-10px) scale(1.18) rotate(-8deg); }
+            50% { transform: translateY(-4px) scale(1.14) rotate(8deg); }
+            75% { transform: translateY(-8px) scale(1.16) rotate(-4deg); }
+            100% { transform: translateY(0px) scale(1.06) rotate(0deg); }
+        }
+
+        .garden-item-3d {
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease, box-shadow 0.25s ease;
+            cursor: pointer;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.22));
+        }
+        .garden-item-3d:hover {
+            transform: translateY(-5px) scale(1.1);
+            filter: drop-shadow(0 14px 12px rgba(0, 0, 0, 0.28));
+        }
+        .garden-item-3d.counted-glow {
+            box-shadow: 0 0 24px rgba(250, 204, 21, 0.95), inset 0 0 12px rgba(255, 255, 255, 0.95);
+            filter: drop-shadow(0 0 14px rgba(250, 204, 21, 0.9));
+        }
+        .garden-item-3d.just-tapped {
+            animation: gardenGlowDance 0.65s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Chuyển động nhẹ nhàng tự nhiên của hoa, bướm, ong */
+        @keyframes gentleFlutter {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-5px) rotate(2deg); }
+        }
+        .flutter-idle {
+            animation: gentleFlutter 3s ease-in-out infinite;
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(20, 83, 45, 0.24), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(20, 83, 45, 0.24);
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-6xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-lime-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-lime-400 via-emerald-500 to-teal-700 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-lime-200">
+                🌻
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-emerald-950 tracking-tight">KHU VƯỜN KỲ DIỆU - KHÁM PHÁ & ĐẾM SỐ LƯỢNG</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Tự chọn nhóm hoa, bướm, ong hoặc cây ăn quả yêu thích rồi chạm từng đối tượng để đếm</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe hướng dẫn</span>
+            </button>
+
+            <button onclick="resetFullGarden()" title="Làm mới khu vườn" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-6xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- Hộp lời thoại hướng dẫn 3D -->
+        <div class="bg-gradient-to-r from-lime-50 via-yellow-50 to-emerald-50 border-2 border-lime-400 rounded-2xl px-4 py-2.5 shadow-md flex items-center justify-center gap-3 text-center">
+            <span class="text-2xl">🌸🦋🐝🍎</span>
+            <p id="instruction-text" class="text-sm sm:text-base font-bold text-emerald-950">
+                Chào mừng bạn đến với Khu Vườn Kỳ Diệu! Hãy chọn một nhóm đối tượng yêu thích bên dưới (Hoa, Bướm, Ong hoặc Cây ăn quả) rồi chạm vào từng đối tượng để đếm nhé!
+            </p>
+        </div>
+
+        <!-- THANH LỰA CHỌN 4 NHÓM ĐỐI TƯỢNG YÊU THÍCH TRONG KHU VƯỜN -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-lime-300">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <span class="text-xs sm:text-sm font-extrabold text-emerald-950">
+                    🌿 Tự chọn nhóm đối tượng yêu thích để khám phá & đếm:
+                </span>
+                <div class="flex items-center gap-2">
+                    <button onclick="randomizeCurrentGroupCount()" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-400 font-extrabold text-xs px-3 py-1.5 rounded-xl cursor-pointer">
+                        🎲 Đổi số lượng mới
+                    </button>
+                    <span class="bg-emerald-100 text-emerald-950 border border-emerald-300 px-3 py-1 rounded-full text-xs sm:text-sm font-extrabold">
+                        Đã khám phá: <span id="explored-groups-count" class="text-rose-600 text-base">0</span> / 4 nhóm
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <!-- Nhóm 1: Hoa rực rỡ -->
+                <button id="tab-flowers" onclick="selectGardenGroup('flowers')"
+                        class="group-tab btn-3d rounded-2xl p-3 flex flex-col items-center justify-between border-2 border-rose-400 bg-gradient-to-br from-rose-50 to-pink-100 ring-4 ring-amber-400 cursor-pointer">
+                    <span class="text-3xl sm:text-4xl mb-1">🌸</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-rose-950">Vườn Hoa</span>
+                    <span id="status-tab-flowers" class="mt-1 text-[11px] font-bold text-rose-700 bg-white/80 px-2.5 py-0.5 rounded-full">Đang chọn</span>
+                </button>
+
+                <!-- Nhóm 2: Bướm xinh đẹp -->
+                <button id="tab-butterflies" onclick="selectGardenGroup('butterflies')"
+                        class="group-tab btn-3d rounded-2xl p-3 flex flex-col items-center justify-between border-2 border-sky-200 bg-white hover:bg-sky-50 cursor-pointer">
+                    <span class="text-3xl sm:text-4xl mb-1">🦋</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-sky-950">Đàn Bướm</span>
+                    <span id="status-tab-butterflies" class="mt-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">Chạm chọn</span>
+                </button>
+
+                <!-- Nhóm 3: Ong chăm chỉ -->
+                <button id="tab-bees" onclick="selectGardenGroup('bees')"
+                        class="group-tab btn-3d rounded-2xl p-3 flex flex-col items-center justify-between border-2 border-amber-200 bg-white hover:bg-amber-50 cursor-pointer">
+                    <span class="text-3xl sm:text-4xl mb-1">🐝</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-amber-950">Đàn Ong</span>
+                    <span id="status-tab-bees" class="mt-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">Chạm chọn</span>
+                </button>
+
+                <!-- Nhóm 4: Cây ăn quả -->
+                <button id="tab-fruits" onclick="selectGardenGroup('fruits')"
+                        class="group-tab btn-3d rounded-2xl p-3 flex flex-col items-center justify-between border-2 border-emerald-200 bg-white hover:bg-emerald-50 cursor-pointer">
+                    <span class="text-3xl sm:text-4xl mb-1">🍎</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-emerald-950">Cây Ăn Quả</span>
+                    <span id="status-tab-fruits" class="mt-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full">Chạm chọn</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- SÂN KHẤU KHU VƯỜN KỲ DIỆU 3D -->
+        <section class="garden-stage-3d rounded-[38px] p-4 sm:p-6 min-h-[340px] flex flex-col justify-between relative overflow-hidden">
+
+            <!-- Bầu trời nắng ấm & Thanh đếm số lượng trực quan -->
+            <div class="w-full flex flex-wrap items-center justify-between gap-2 z-10">
+                <div class="flex items-center gap-2 bg-white/90 backdrop-blur-xs px-3.5 py-1.5 rounded-full border border-lime-300 shadow-xs">
+                    <span class="text-xl">☀️</span>
+                    <span id="garden-group-title" class="text-xs sm:text-sm font-extrabold text-emerald-950">
+                        Vườn Hoa Rực Rỡ
+                    </span>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <span class="bg-emerald-700 text-white px-4 py-1.5 rounded-full text-xs sm:text-sm font-extrabold shadow-md">
+                        Đã chạm đếm: <span id="counted-num-display" class="text-base text-yellow-300">0</span> / <span id="total-num-display">5</span>
+                    </span>
+                    <button id="btn-tap-next" onclick="tapNextUncounted()" class="btn-3d bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-stone-950 font-extrabold text-xs px-3.5 py-1.5 rounded-xl cursor-pointer">
+                        👆 Chạm đếm tiếp
+                    </button>
+                </div>
+            </div>
+
+            <!-- Khu vực hiển thị các đối tượng 3D (Hoa / Bướm / Ong / Cây ăn quả sai trĩu quả) -->
+            <div id="garden-playground" class="w-full flex-1 flex flex-col items-center justify-center my-3 z-10">
+                <!-- Render bằng JS -->
+            </div>
+
+            <!-- Khung chúc mừng hoàn thành nhóm hiện tại -->
+            <div id="group-complete-banner" class="hidden w-full max-w-xl mx-auto bg-white/95 border-3 border-amber-400 rounded-2xl p-3 text-center shadow-lg z-10">
+                <p id="group-complete-text" class="text-sm sm:text-base font-extrabold text-emerald-900"></p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng khám phá trọn vẹn cả 4 nhóm trong Khu Vườn Kỳ Diệu -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-lime-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🌸🦋🐝🍎🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mb-2">TUYỆT VỜI QUÁ!</h2>
+            <p class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã tự lựa chọn và đếm chính xác tất cả các nhóm hoa, bướm, ong và quả chín trên cây trong Khu Vườn Kỳ Diệu!
+            </p>
+            <button onclick="resetFullGarden()" class="btn-3d w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Khám phá khu vườn mới
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS + WEB AUDIO DỰ PHƯƠNG AN TOÀN)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.12, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playCountNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6'];
+                const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.13);
+            },
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            }
+        };
+
+        // =========================================================================
+        // 3. DỮ LIỆU & TRẠNG THÁI KHU VƯỜN KỲ DIỆU (HOA, BƯỚM, ONG, CÂY ĂN QUẢ)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
+
+        function randomCount(exclude = null) {
+            let n = Math.floor(Math.random() * 8) + 3; // 3 đến 10 để đếm thú vị
+            if (exclude !== null && n === exclude) {
+                n = (n % 8) + 3;
+            }
+            return n;
+        }
+
+        function createInitialGroups() {
+            const c1 = 5, c2 = 6, c3 = 7, c4 = 8;
+            return {
+                flowers: {
+                    title: 'Vườn Hoa Rực Rỡ',
+                    singular: 'bông hoa',
+                    count: c1,
+                    countedFlags: Array(c1).fill(false),
+                    completed: false
+                },
+                butterflies: {
+                    title: 'Đàn Bướm Xinh Đẹp',
+                    singular: 'chú bướm',
+                    count: c2,
+                    countedFlags: Array(c2).fill(false),
+                    completed: false
+                },
+                bees: {
+                    title: 'Đàn Ong Chăm Chỉ',
+                    singular: 'chú ong',
+                    count: c3,
+                    countedFlags: Array(c3).fill(false),
+                    completed: false
+                },
+                fruits: {
+                    title: 'Cây Ăn Quả Sai Trĩu Quả',
+                    singular: 'quả táo đỏ',
+                    count: c4,
+                    countedFlags: Array(c4).fill(false),
+                    completed: false
+                }
+            };
+        }
+
+        let state = {
+            activeGroup: 'flowers',
+            justTappedIndex: null,
+            groups: createInitialGroups(),
+            currentInstruction: 'Chào mừng bạn đến với Khu Vườn Kỳ Diệu! Hãy chọn một nhóm đối tượng yêu thích bên dưới (Hoa, Bướm, Ong hoặc Cây ăn quả) rồi chạm vào từng đối tượng để đếm nhé!'
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY (HOA 3D, BƯỚM 3D, ONG 3D, QUẢ TÁO TRÊN CÂY 3D)
+        // =========================================================================
+        function getGardenObject3DSVG(type, idx) {
+            if (type === 'flowers') {
+                // Bông hoa 5 cánh nhiều màu sắc 3D
+                const petalColors = [
+                    ['#fda4af', '#f43f5e'],
+                    ['#d8b4fe', '#a855f7'],
+                    ['#7dd3fc', '#0284c7'],
+                    ['#fdba74', '#f97316'],
+                    ['#f9a8d4', '#ec4899']
+                ];
+                const [light, dark] = petalColors[idx % petalColors.length];
+                return `
+                    <svg class="w-18 h-20 sm:w-20 sm:h-22" viewBox="0 0 80 95">
+                        <!-- Thân cây & lá xanh -->
+                        <path d="M 40 48 V 90" stroke="#16a34a" stroke-width="4.5" stroke-linecap="round"/>
+                        <ellipse cx="30" cy="72" rx="10" ry="5" transform="rotate(-25 30 72)" fill="#22c55e" stroke="#15803d" stroke-width="1.5"/>
+                        <ellipse cx="50" cy="66" rx="10" ry="5" transform="rotate(25 50 66)" fill="#22c55e" stroke="#15803d" stroke-width="1.5"/>
+                        <!-- 5 Cánh hoa 3D -->
+                        <circle cx="40" cy="20" r="12" fill="${dark}" stroke="#ffffff" stroke-width="1.5"/>
+                        <circle cx="57" cy="32" r="12" fill="${light}" stroke="#ffffff" stroke-width="1.5"/>
+                        <circle cx="51" cy="51" r="12" fill="${dark}" stroke="#ffffff" stroke-width="1.5"/>
+                        <circle cx="29" cy="51" r="12" fill="${light}" stroke="#ffffff" stroke-width="1.5"/>
+                        <circle cx="23" cy="32" r="12" fill="${dark}" stroke="#ffffff" stroke-width="1.5"/>
+                        <!-- Nhụy hoa vàng rực rỡ -->
+                        <circle cx="40" cy="37" r="11" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
+                        <circle cx="37" cy="34" r="3" fill="#fef9c3"/>
+                    </svg>
+                `;
+            } else if (type === 'butterflies') {
+                // Chú bướm sặc sỡ 3D
+                const wingColors = [
+                    ['#38bdf8', '#0284c7'],
+                    ['#f472b6', '#db2777'],
+                    ['#facc15', '#ea580c'],
+                    ['#c084fc', '#7e22ce']
+                ];
+                const [w1, w2] = wingColors[idx % wingColors.length];
+                return `
+                    <svg class="w-18 h-16 sm:w-20 sm:h-18" viewBox="0 0 90 75">
+                        <!-- Cánh bướm trên & dưới 3D -->
+                        <ellipse cx="26" cy="28" rx="18" ry="14" transform="rotate(-20 26 28)" fill="${w1}" stroke="#ffffff" stroke-width="2"/>
+                        <ellipse cx="64" cy="28" rx="18" ry="14" transform="rotate(20 64 28)" fill="${w1}" stroke="#ffffff" stroke-width="2"/>
+                        <ellipse cx="29" cy="48" rx="14" ry="11" transform="rotate(18 29 48)" fill="${w2}" stroke="#ffffff" stroke-width="1.8"/>
+                        <ellipse cx="61" cy="48" rx="14" ry="11" transform="rotate(-18 61 48)" fill="${w2}" stroke="#ffffff" stroke-width="1.8"/>
+                        <!-- Chấm trang trí trên cánh -->
+                        <circle cx="24" cy="26" r="4" fill="#fef08a"/><circle cx="66" cy="26" r="4" fill="#fef08a"/>
+                        <!-- Thân bướm & râu -->
+                        <rect x="42" y="18" width="6" height="40" rx="3" fill="#451a03"/>
+                        <path d="M 43 18 Q 36 8 31 10 M 47 18 Q 54 8 59 10" fill="none" stroke="#451a03" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                `;
+            } else if (type === 'bees') {
+                // Chú ong vàng sọc nâu 3D dễ thương
+                return `
+                    <svg class="w-18 h-16 sm:w-20 sm:h-18" viewBox="0 0 90 75">
+                        <!-- Đôi cánh trắng lấp lánh -->
+                        <ellipse cx="38" cy="20" rx="12" ry="8" transform="rotate(-20 38 20)" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.8"/>
+                        <ellipse cx="52" cy="20" rx="12" ry="8" transform="rotate(20 52 20)" fill="#e0f2fe" stroke="#38bdf8" stroke-width="1.8"/>
+                        <!-- Thân ong vàng 3D -->
+                        <ellipse cx="45" cy="42" rx="22" ry="15" fill="#facc15" stroke="#854d0e" stroke-width="2"/>
+                        <!-- Sọc nâu trên thân ong -->
+                        <path d="M 38 28 V 56 M 48 27 V 57 M 57 31 V 53" stroke="#451a03" stroke-width="4.5" stroke-linecap="round"/>
+                        <!-- Đầu ong & mắt cười -->
+                        <circle cx="24" cy="40" r="10" fill="#fde047" stroke="#854d0e" stroke-width="2"/>
+                        <circle cx="21" cy="38" r="2.2" fill="#1e293b"/>
+                        <path d="M 19 43 Q 22 46 25 43" fill="none" stroke="#451a03" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                `;
+            } else {
+                // Quả táo đỏ mọng 3D trên cây ăn quả
+                return `
+                    <svg class="w-14 h-15 sm:w-16 sm:h-17" viewBox="0 0 70 75">
+                        <defs>
+                            <radialGradient id="apple3D_${idx}" cx="35%" cy="30%" r="70%">
+                                <stop offset="0%" stop-color="#fca5a5"/>
+                                <stop offset="55%" stop-color="#ef4444"/>
+                                <stop offset="100%" stop-color="#991b1b"/>
+                            </radialGradient>
+                        </defs>
+                        <!-- Cuống & lá xanh -->
+                        <path d="M 35 18 Q 37 8 42 7" fill="none" stroke="#78350f" stroke-width="3" stroke-linecap="round"/>
+                        <ellipse cx="44" cy="14" rx="8" ry="4.5" transform="rotate(-20 44 14)" fill="#22c55e" stroke="#15803d" stroke-width="1.5"/>
+                        <!-- Quả táo đỏ 3D -->
+                        <path d="M 35 22 C 20 16, 10 32, 16 50 C 20 62, 31 66, 35 62 C 39 66, 50 62, 54 50 C 60 32, 50 16, 35 22 Z"
+                              fill="url(#apple3D_${idx})" stroke="#7f1d1d" stroke-width="2"/>
+                        <ellipse cx="25" cy="33" rx="3.5" ry="7" transform="rotate(-15 25 33)" fill="#ffffff" opacity="0.5"/>
+                    </svg>
+                `;
+            }
+        }
+
+        // =========================================================================
+        // 5. RENDER SÂN KHẤU KHU VƯỜN & HIỆU ỨNG PHÁT SÁNG, CHUYỂN ĐỘNG KHI ĐẾM
+        // =========================================================================
+        function renderTabs() {
+            const keys = ['flowers', 'butterflies', 'bees', 'fruits'];
+            keys.forEach(k => {
+                const btn = document.getElementById(`tab-${k}`);
+                const statusEl = document.getElementById(`status-tab-${k}`);
+                const g = state.groups[k];
+                const isActive = state.activeGroup === k;
+
+                btn.classList.toggle('ring-4', isActive);
+                btn.classList.toggle('ring-amber-400', isActive);
+
+                if (g.completed) {
+                    statusEl.textContent = `Đủ ${g.count} ✓`;
+                    statusEl.className = 'mt-1 text-[11px] font-extrabold text-white bg-emerald-600 px-2.5 py-0.5 rounded-full';
+                } else if (isActive) {
+                    statusEl.textContent = 'Đang chọn';
+                    statusEl.className = 'mt-1 text-[11px] font-extrabold text-amber-900 bg-amber-200 px-2.5 py-0.5 rounded-full';
+                } else {
+                    statusEl.textContent = 'Chạm chọn';
+                    statusEl.className = 'mt-1 text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-0.5 rounded-full';
+                }
+            });
+
+            const exploredTotal = Object.values(state.groups).filter(g => g.completed).length;
+            document.getElementById('explored-groups-count').textContent = exploredTotal;
+        }
+
+        function renderPlayground() {
+            const key = state.activeGroup;
+            const group = state.groups[key];
+            const playground = document.getElementById('garden-playground');
+            const banner = document.getElementById('group-complete-banner');
+
+            document.getElementById('garden-group-title').textContent = group.title;
+            const countedSoFar = group.countedFlags.filter(Boolean).length;
+            document.getElementById('counted-num-display').textContent = countedSoFar;
+            document.getElementById('total-num-display').textContent = group.count;
+
+            if (group.completed) {
+                banner.classList.remove('hidden');
+                document.getElementById('group-complete-text').textContent =
+                    `🎉 Tuyệt vời! Trong ${group.title} có tất cả ${group.count} ${group.singular}! Bạn có thể chọn nhóm đối tượng khác ở phía trên nhé!`;
+            } else {
+                banner.classList.add('hidden');
+            }
+
+            let itemsHtml = '';
+            for (let i = 0; i < group.count; i++) {
+                const isCounted = group.countedFlags[i];
+                const orderNum = group.countedFlags.slice(0, i + 1).filter(Boolean).length;
+                const isJustTapped = state.justTappedIndex === i;
+
+                itemsHtml += `
+                    <div onclick="handleTapGardenItem(${i})"
+                         style="animation-delay: ${isJustTapped ? '0s' : (i * 0.25) + 's'};"
+                         class="garden-item-3d ${isJustTapped ? 'just-tapped' : 'flutter-idle'} ${isCounted ? 'counted-glow bg-white/95 ring-4 ring-yellow-300' : 'bg-white/70 border-2 border-white/80'} relative p-2.5 rounded-3xl flex flex-col items-center justify-center">
+                        ${getGardenObject3DSVG(key, i)}
+                        ${isCounted
+                            ? `<span class="absolute -top-2 -right-2 w-7 h-7 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white text-sm font-extrabold flex items-center justify-center border-2 border-white shadow-md">${orderNum}</span>`
+                            : `<span class="mt-1 text-[10px] font-extrabold text-emerald-900 bg-lime-100 px-2 py-0.5 rounded-full">Chạm đếm</span>`
+                        }
+                    </div>
+                `;
+            }
+
+            // Nếu là nhóm Cây Ăn Quả -> bọc các quả táo đỏ trong tán cây ăn quả 3D xanh tươi
+            if (key === 'fruits') {
+                playground.innerHTML = `
+                    <div class="w-full max-w-2xl flex flex-col items-center">
+                        <!-- Tán cây ăn quả 3D xanh mướt -->
+                        <div class="w-full rounded-[60px] bg-gradient-to-b from-lime-400 via-green-500 to-emerald-700 p-4 sm:p-6 border-4 border-lime-200 shadow-2xl flex flex-wrap items-center justify-center gap-3 sm:gap-4 relative z-10">
+                            ${itemsHtml}
+                        </div>
+                        <!-- Thân cây gỗ nâu 3D vững chãi -->
+                        <div class="w-24 sm:w-28 h-16 bg-gradient-to-r from-amber-900 via-amber-700 to-amber-950 rounded-b-2xl border-x-4 border-amber-950 -mt-2 shadow-lg"></div>
+                    </div>
+                `;
+            } else {
+                playground.innerHTML = `
+                    <div class="w-full max-w-3xl flex flex-wrap items-center justify-center gap-4 sm:gap-6 py-3">
+                        ${itemsHtml}
+                    </div>
+                `;
+            }
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function launchConfetti() {
+            const icons = ['🌸', '🦋', '🐝', '🍎', '⭐', '🎉'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ TƯƠNG TÁC: CHỌN NHÓM YÊU THÍCH & CHẠM ĐẾM TỪNG ĐỐI TƯỢNG
+        // =========================================================================
+        function selectGardenGroup(groupKey) {
+            state.activeGroup = groupKey;
+            state.justTappedIndex = null;
+            SoundFX.playCountNote(2);
+
+            renderTabs();
+            renderPlayground();
+
+            const group = state.groups[groupKey];
+            if (group.completed) {
+                setFeedback(`Bạn đang xem ${group.title} có tất cả ${group.count} ${group.singular}. Bạn có thể chạm vào từng ${group.singular} để xem phát sáng hoặc bấm Đổi số lượng mới nhé!`);
+            } else {
+                setFeedback(`Bạn đã chọn ${group.title}! Hãy chạm lần lượt vào từng ${group.singular} để quan sát chuyển động phát sáng và đếm số lượng nhé!`);
+            }
+        }
+
+        function tapNextUncounted() {
+            const group = state.groups[state.activeGroup];
+            const nextIdx = group.countedFlags.findIndex(flag => !flag);
+            if (nextIdx !== -1) {
+                handleTapGardenItem(nextIdx);
+            }
+        }
+
+        function handleTapGardenItem(idx) {
+            const group = state.groups[state.activeGroup];
+            state.justTappedIndex = idx;
+
+            if (!group.countedFlags[idx]) {
+                group.countedFlags[idx] = true;
+                const countNow = group.countedFlags.filter(Boolean).length;
+                SoundFX.playCountNote(countNow - 1);
+
+                if (countNow === group.count) {
+                    group.completed = true;
+                    SoundFX.playSuccess();
+                    renderTabs();
+                    renderPlayground();
+
+                    const allGroupsDone = Object.values(state.groups).every(g => g.completed);
+                    if (allGroupsDone) {
+                        launchConfetti();
+                        setFeedback(`${NUMBER_WORDS[countNow]}! Hoan hô! Bạn đã khám phá và đếm chính xác tất cả các nhóm hoa, bướm, ong và quả chín trong Khu Vườn Kỳ Diệu!`);
+                        setTimeout(() => {
+                            document.getElementById('victory-modal').classList.remove('hidden');
+                            document.getElementById('victory-modal').classList.add('flex');
+                        }, 800);
+                    } else {
+                        setFeedback(`${NUMBER_WORDS[countNow]}! Tuyệt vời, trong ${group.title} có tất cả ${group.count} ${group.singular}! Hãy tự chọn thêm nhóm đối tượng yêu thích khác để đếm tiếp nhé!`);
+                    }
+                } else {
+                    renderPlayground();
+                    VietnameseTTS.speak(`${NUMBER_WORDS[countNow]} ${group.singular}`);
+                }
+            } else {
+                // Nếu đã đếm đối tượng này rồi, chạm lại vẫn nhún nhảy phát sáng và đọc lại số
+                const order = group.countedFlags.slice(0, idx + 1).filter(Boolean).length;
+                SoundFX.playCountNote(order - 1);
+                renderPlayground();
+                VietnameseTTS.speak(`${NUMBER_WORDS[order]} ${group.singular}`);
+            }
+        }
+
+        function randomizeCurrentGroupCount() {
+            const group = state.groups[state.activeGroup];
+            const newCount = randomCount(group.count);
+            group.count = newCount;
+            group.countedFlags = Array(newCount).fill(false);
+            group.completed = false;
+            state.justTappedIndex = null;
+
+            SoundFX.playCountNote(3);
+            renderTabs();
+            renderPlayground();
+            setFeedback(`Đã thay đổi số lượng mới cho ${group.title}! Hãy chạm vào từng ${group.singular} để đếm xem lần này có bao nhiêu nhé!`);
+        }
+
+        function resetFullGarden() {
+            state.groups = {
+                flowers: { title: 'Vườn Hoa Rực Rỡ', singular: 'bông hoa', count: randomCount(), countedFlags: [], completed: false },
+                butterflies: { title: 'Đàn Bướm Xinh Đẹp', singular: 'chú bướm', count: randomCount(), countedFlags: [], completed: false },
+                bees: { title: 'Đàn Ong Chăm Chỉ', singular: 'chú ong', count: randomCount(), countedFlags: [], completed: false },
+                fruits: { title: 'Cây Ăn Quả Sai Trĩu Quả', singular: 'quả táo đỏ', count: randomCount(), countedFlags: [], completed: false }
+            };
+            Object.keys(state.groups).forEach(k => {
+                state.groups[k].countedFlags = Array(state.groups[k].count).fill(false);
+            });
+            state.activeGroup = 'flowers';
+            state.justTappedIndex = null;
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderTabs();
+            renderPlayground();
+            setFeedback('Khu Vườn Kỳ Diệu đã sẵn sàng với những số lượng mới! Hãy tự chọn nhóm đối tượng yêu thích rồi chạm từng đối tượng để đếm nhé!');
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            renderTabs();
+            renderPlayground();
+        });
+    </script>
+</body>
+</html>
