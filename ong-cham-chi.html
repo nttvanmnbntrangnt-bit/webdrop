@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trò chơi 10: Ong chăm chỉ</title>
+  <!-- Tải Tailwind CSS qua CDN để xây dựng bố cục đáp ứng mượt mà trên mọi thiết bị -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tải phông chữ Fredoka & Nunito hỗ trợ tiếng Việt rõ ràng, thân thiện với trẻ 4-5 tuổi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Thiết lập tổng thể tươi sáng, thân thiện cho trẻ 4-5 tuổi */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 15% 12%, rgba(254, 249, 195, 0.85) 0%, transparent 36%),
+        radial-gradient(circle at 86% 14%, rgba(186, 230, 253, 0.8) 0%, transparent 40%),
+        linear-gradient(180deg, #e0f2fe 0%, #f0fdf4 55%, #dcfce7 100%);
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Sân cỏ 3D phong cách hoạt hình sáng nắng */
+    .meadow-stage {
+      position: relative;
+      width: 100%;
+      min-height: 360px;
+      height: 54vh;
+      max-height: 560px;
+      border-radius: 28px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0) 52%),
+        linear-gradient(180deg, #bae6fd 0%, #e0f2fe 34%, #86efac 35%, #4ade80 72%, #22c55e 100%);
+      box-shadow:
+        0 18px 34px -12px rgba(21, 128, 61, 0.25),
+        inset 0 0 0 3px rgba(255, 255, 255, 0.85);
+      touch-action: none;
+    }
+
+    @media (min-width: 768px) {
+      .meadow-stage {
+        height: 56vh;
+        min-height: 410px;
+      }
+    }
+
+    /* Nút bấm nổi khối thân thiện với ngón tay nhỏ */
+    .btn-3d {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+    }
+
+    .btn-3d:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-2px);
+    }
+
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    .btn-3d:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Hiệu ứng vòng sáng mềm xung quanh bông hoa khi đang kéo ong hoặc khi được chọn đếm */
+    @keyframes softRingPulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(0.96); opacity: 0.78; }
+      50% { transform: translate(-50%, -50%) scale(1.08); opacity: 1; }
+    }
+
+    .flower-landing-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 112%;
+      height: 112%;
+      border-radius: 9999px;
+      border: 4px dashed rgba(250, 204, 21, 0.95);
+      background: radial-gradient(circle, rgba(254, 240, 138, 0.35) 0%, rgba(254, 240, 138, 0) 72%);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      animation: softRingPulse 1.35s ease-in-out infinite;
+    }
+
+    /* Nhịp xung nổi bật khi đếm từng bông hoa hoặc từng chú ong */
+    @keyframes countBouncePulse {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.22); }
+      100% { transform: scale(1.06); }
+    }
+
+    .counting-highlight {
+      animation: countBouncePulse 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+      filter: drop-shadow(0 10px 18px rgba(245, 158, 11, 0.65));
+    }
+
+    /* Cánh ong vỗ nhẹ tự nhiên */
+    @keyframes wingFlutter {
+      0%, 100% { transform: rotate(-10deg) scale(1); }
+      50% { transform: rotate(-24deg) scale(1.08, 0.92); }
+    }
+
+    .bee-wing-left {
+      transform-origin: 65% 75%;
+      animation: wingFlutter 0.24s ease-in-out infinite;
+    }
+
+    .bee-wing-right {
+      transform-origin: 35% 75%;
+      animation: wingFlutter 0.24s ease-in-out infinite reverse;
+    }
+
+    /* Chú ong đung đưa nhẹ khi chờ ở bãi cỏ */
+    @keyframes beeIdleBob {
+      0%, 100% { transform: translateY(0px) rotate(-1.5deg); }
+      50% { transform: translateY(-5px) rotate(1.5deg); }
+    }
+
+    .bee-idle-anim {
+      animation: beeIdleBob 2.2s ease-in-out infinite;
+    }
+
+    /* Ngôi sao chúc mừng nổi nhẹ */
+    @keyframes starRise {
+      0% { transform: translateY(8px) scale(0.7); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-64px) scale(1.2); opacity: 0; }
+    }
+
+    .star-rise {
+      animation: starRise 1.5s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2.5 sm:p-4 md:p-5">
+
+  <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG: TIÊU ĐỀ, KỸ NĂNG, MỨC ĐỘ, ÂM THANH & MÀN MỚI -->
+  <header class="w-full max-w-6xl mx-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-md border-2 border-amber-200 px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-sm border-2 border-white">
+        🐝
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold text-amber-950 leading-tight">
+          Trò chơi 10: Ong chăm chỉ
+        </h1>
+        <p class="text-xs sm:text-sm font-extrabold text-emerald-700">
+          Kỹ năng: Đếm tương ứng một – một
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Chọn 4 mức độ tăng dần -->
+      <div id="level-group" class="flex items-center gap-1 bg-amber-100/90 p-1 rounded-2xl border border-amber-200" role="group" aria-label="Chọn mức độ">
+        <button type="button" data-level="1" class="level-btn btn-3d px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-900 shadow-sm">
+          Mức 1 <span class="hidden md:inline">(1–3)</span>
+        </button>
+        <button type="button" data-level="2" class="level-btn btn-3d px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-900 hover:bg-amber-50">
+          Mức 2 <span class="hidden md:inline">(3–5)</span>
+        </button>
+        <button type="button" data-level="3" class="level-btn btn-3d px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-900 hover:bg-amber-50">
+          Mức 3 <span class="hidden md:inline">(5–7)</span>
+        </button>
+        <button type="button" data-level="4" class="level-btn btn-3d px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-900 hover:bg-amber-50">
+          Mức 4 <span class="hidden md:inline">(7–10)</span>
+        </button>
+      </div>
+
+      <!-- Nút bật/tắt âm thanh -->
+      <button id="btn-sound" type="button" class="btn-3d px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold text-xs sm:text-sm border border-sky-300 flex items-center gap-1.5" aria-label="Âm thanh">
+        <span id="sound-icon" class="text-base sm:text-lg">🔊</span>
+        <span>Âm thanh</span>
+      </button>
+
+      <!-- Nút nghe lại hướng dẫn -->
+      <button id="btn-replay" type="button" class="btn-3d px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs sm:text-sm border border-amber-300 flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">👂</span>
+        <span class="hidden sm:inline">Nghe lại</span>
+      </button>
+
+      <!-- Nút chơi màn mới -->
+      <button id="btn-new-round" type="button" class="btn-3d px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-base shadow-md flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">🔄</span>
+        <span>Màn mới</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- KHUNG NỘI DUNG CHÍNH: THẺ NHIỆM VỤ, SÂN CỎ 3D VÀ BẢNG NÚT ĐẾM / KIỂM TRA -->
+  <main class="w-full max-w-6xl mx-auto my-2.5 sm:my-3.5 flex-1 flex flex-col gap-3">
+
+    <!-- THẺ NHIỆM VỤ & HƯỚNG DẪN -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-emerald-200 px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col lg:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5 text-center lg:text-left">
+        <div class="shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 border-4 border-white shadow-md flex flex-col items-center justify-center text-slate-900">
+          <span class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wide">Cặp</span>
+          <span id="pair-target-badge" class="text-2xl sm:text-3xl font-black leading-none">3</span>
+        </div>
+        <div>
+          <p id="prompt-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-900 leading-snug">
+            Hãy kéo từng chú ong đến các bông hoa, mỗi bông hoa có một chú ong.
+          </p>
+          <p id="helper-text" class="text-xs sm:text-sm md:text-base font-bold text-emerald-800 mt-0.5">
+            Kéo từng chú ong vào một bông hoa trống (hoặc chạm vào ong rồi chạm vào hoa).
+          </p>
+        </div>
+      </div>
+
+      <!-- Chỉ báo trực quan số ong đã đậu & tổng số hoa -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl px-3.5 py-2 text-center min-w-[96px]">
+          <div class="text-[11px] sm:text-xs font-extrabold text-amber-800">Ong đã đậu</div>
+          <div id="placed-bees-count" class="text-xl sm:text-2xl font-black text-amber-950">0</div>
+        </div>
+        <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl px-3.5 py-2 text-center min-w-[96px]">
+          <div class="text-[11px] sm:text-xs font-extrabold text-rose-700">Số hoa</div>
+          <div id="total-flowers-count" class="text-xl sm:text-2xl font-black text-rose-900">3</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SÂN CỎ 3D HOẠT HÌNH: ĐỒI XANH, MẶT TRỜI, CÁC BÔNG HOA & CÁC CHÚ ONG -->
+    <section id="meadow-stage" class="meadow-stage" aria-label="Cánh đồng hoa và những chú ong chăm chỉ">
+      <!-- Lớp nền trang trí hoạt hình: mặt trời, mây nhẹ, đồi xanh xa xa -->
+      <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="sunGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fef08a" />
+            <stop offset="65%" stop-color="#facc15" />
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.85" />
+          </radialGradient>
+          <linearGradient id="farHillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#86efac" />
+            <stop offset="100%" stop-color="#4ade80" />
+          </linearGradient>
+          <linearGradient id="nearHillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#4ade80" />
+            <stop offset="100%" stop-color="#16a34a" />
+          </linearGradient>
+        </defs>
+
+        <!-- Mặt trời ấm áp -->
+        <circle cx="1070" cy="92" r="46" fill="url(#sunGrad)" />
+
+        <!-- Đám mây mềm mại -->
+        <g fill="#ffffff" opacity="0.86">
+          <ellipse cx="210" cy="88" rx="56" ry="22" />
+          <ellipse cx="185" cy="82" rx="34" ry="20" />
+          <ellipse cx="238" cy="83" rx="36" ry="19" />
+
+          <ellipse cx="620" cy="68" rx="48" ry="18" />
+          <ellipse cx="600" cy="63" rx="28" ry="16" />
+          <ellipse cx="642" cy="64" rx="30" ry="15" />
+        </g>
+
+        <!-- Đồi xanh phía xa và thảm cỏ gần -->
+        <path d="M -40 230 Q 280 155 620 220 T 1240 190 L 1240 620 L -40 620 Z" fill="url(#farHillGrad)" />
+        <path d="M -40 275 Q 340 225 760 270 T 1240 245 L 1240 620 L -40 620 Z" fill="url(#nearHillGrad)" />
+
+        <!-- Đường phân cách nhẹ giữa khu vườn hoa (nửa trên sân cỏ) và bãi xuất phát của ong (nửa dưới sân cỏ) -->
+        <path d="M 40 375 Q 600 352 1160 375" fill="none" stroke="rgba(255,255,255,0.45)" stroke-width="4" stroke-dasharray="14 12" stroke-linecap="round" />
+      </svg>
+
+      <!-- Lớp chứa các bông hoa 3D -->
+      <div id="flowers-layer" class="absolute inset-0 z-10"></div>
+
+      <!-- Lớp chứa các chú ong 3D -->
+      <div id="bees-layer" class="absolute inset-0 z-20"></div>
+
+      <!-- Lớp hiệu ứng sao chúc mừng khi hoàn thành -->
+      <div id="celebration-stars" class="pointer-events-none absolute inset-0 z-30 overflow-hidden"></div>
+    </section>
+
+    <!-- BẢNG ĐIỀU KHIỂN ĐẾM & KIỂM TRA TƯƠNG ỨNG MỘT – MỘT -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-amber-200 p-3 sm:p-4 flex flex-col gap-2.5">
+      <div class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-4">
+        <button id="btn-count-flowers" type="button" class="btn-3d flex-1 min-w-[155px] max-w-[240px] py-3 px-4 sm:py-3.5 sm:px-5 rounded-2xl bg-gradient-to-b from-pink-400 to-rose-500 text-white font-black text-sm sm:text-lg shadow-md border-b-4 border-rose-700 flex items-center justify-center gap-2">
+          <span class="text-xl sm:text-2xl">🌸</span>
+          <span>Đếm hoa</span>
+        </button>
+
+        <button id="btn-count-bees" type="button" class="btn-3d flex-1 min-w-[155px] max-w-[240px] py-3 px-4 sm:py-3.5 sm:px-5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-sm sm:text-lg shadow-md border-b-4 border-amber-700 flex items-center justify-center gap-2">
+          <span class="text-xl sm:text-2xl">🐝</span>
+          <span>Đếm ong</span>
+        </button>
+
+        <button id="btn-check-match" type="button" class="btn-3d flex-1 min-w-[165px] max-w-[260px] py-3 px-5 sm:py-3.5 sm:px-6 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-sm sm:text-lg shadow-md border-b-4 border-emerald-800 flex items-center justify-center gap-2">
+          <span class="text-xl sm:text-2xl">✅</span>
+          <span>Kiểm tra</span>
+        </button>
+      </div>
+
+      <!-- Dải hiển thị số đếm hoa và số đếm ong khi trẻ thực hiện đếm -->
+      <div id="counting-readout" class="min-h-[38px] rounded-2xl bg-amber-50/90 border border-amber-200 px-3 py-1.5 flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm font-extrabold text-slate-700">
+        Hãy kéo từng chú ong đến từng bông hoa để mỗi bông hoa có một chú ong nhé!
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * CẤU HÌNH MỨC ĐỘ (1 -> 10) VÀ BẢNG MÀU HOA 3D
+     * - Mức 1: 1–3 hoa và ong
+     * - Mức 2: 3–5 hoa và ong
+     * - Mức 3: 5–7 hoa và ong
+     * - Mức 4: 7–10 hoa và ong
+     * =========================================================================
+     */
+    const LEVEL_CONFIG = {
+      1: { min: 1, max: 3 },
+      2: { min: 3, max: 5 },
+      3: { min: 5, max: 7 },
+      4: { min: 7, max: 10 }
+    };
+
+    const FLOWER_THEMES = [
+      { petalMain: '#fb7185', petalLight: '#fecdd3', center: '#facc15' }, // Hồng san hô
+      { petalMain: '#c084fc', petalLight: '#e9d5ff', center: '#fde047' }, // Tím oải hương
+      { petalMain: '#fb923c', petalLight: '#fed7aa', center: '#fef08a' }, // Cam đào
+      { petalMain: '#f472b6', petalLight: '#fbcfe8', center: '#facc15' }, // Hồng cánh sen
+      { petalMain: '#38bdf8', petalLight: '#bae6fd', center: '#fde047' }, // Xanh bầu trời
+      { petalMain: '#f43f5e', petalLight: '#fda4af', center: '#fef08a' }  // Đỏ dâu tây
+    ];
+
+    /**
+     * =========================================================================
+     * HỆ THỐNG ÂM THANH & GIỌNG NÓI TIẾNG VIỆT (vi-VN + FALLBACK TTS + SFX)
+     * - Luôn dùng câu mệnh lệnh bắt đầu bằng "Hãy" cho các hướng dẫn/nhiệm vụ
+     * - Tuyệt đối không dùng từ "bé" hoặc "bạn"
+     * =========================================================================
+     */
+    const AudioSystem = (() => {
+      let enabled = true;
+      let audioCtx = null;
+      let currentFallbackAudio = null;
+      let viVoice = null;
+
+      function sanitizeText(text) {
+        return String(text || '')
+          .replace(/\bbé\b/gi, 'con')
+          .replace(/\bbạn\b/gi, 'con')
+          .trim();
+      }
+
+      function getContext() {
+        if (!enabled) return null;
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function findVietnameseVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return null;
+        return (
+          voices.find(v => v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+          voices.find(v => v.lang && v.lang.toLowerCase().startsWith('vi')) ||
+          null
+        );
+      }
+
+      if ('speechSynthesis' in window) {
+        viVoice = findVietnameseVoice();
+        window.speechSynthesis.onvoiceschanged = () => {
+          viVoice = findVietnameseVoice();
+        };
+      }
+
+      function stopSpeech() {
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (e) {}
+        if (currentFallbackAudio) {
+          try {
+            currentFallbackAudio.pause();
+            currentFallbackAudio.currentTime = 0;
+          } catch (e) {}
+          currentFallbackAudio = null;
+        }
+      }
+
+      function playTone(freq, duration = 0.15, type = 'sine', vol = 0.14, delay = 0) {
+        const ctx = getContext();
+        if (!ctx) return;
+        const t0 = ctx.currentTime + delay;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(vol, t0 + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + duration + 0.02);
+      }
+
+      // Tiếng ong vỗ cánh vui nhộn khi thả ong lên hoa
+      function playBeeLandSfx(countIndex) {
+        const baseNotes = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5];
+        const f = baseNotes[(countIndex - 1) % baseNotes.length] || 587.33;
+        playTone(f, 0.14, 'sine', 0.14, 0);
+        playTone(f * 1.25, 0.14, 'triangle', 0.09, 0.06);
+      }
+
+      // Tiếng quay về êm ái khi thả vào hoa đã có ong hoặc ngoài bông hoa
+      function playGentleReturnSfx() {
+        playTone(440, 0.12, 'triangle', 0.1, 0);
+        playTone(370, 0.14, 'triangle', 0.1, 0.07);
+      }
+
+      // Tiếng đếm từng bước
+      function playCountStepSfx(num) {
+        const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5, 1567.98];
+        playTone(scale[(num - 1) % scale.length] || 659.25, 0.15, 'sine', 0.14, 0);
+      }
+
+      // Giai điệu chúc mừng nhẹ nhàng khi khớp một - một
+      function playSuccessSfx() {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => playTone(n, 0.22, 'triangle', 0.16, i * 0.11));
+      }
+
+      function fallbackTTS(cleanText) {
+        if (!enabled) return;
+        try {
+          const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
+          const audio = new Audio(url);
+          currentFallbackAudio = audio;
+          audio.onended = () => {
+            if (currentFallbackAudio === audio) currentFallbackAudio = null;
+          };
+          audio.onerror = () => {
+            if (currentFallbackAudio === audio) currentFallbackAudio = null;
+            playTone(587.33, 0.14, 'sine', 0.08);
+          };
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') {
+            p.catch(() => playTone(587.33, 0.14, 'sine', 0.08));
+          }
+        } catch (err) {
+          playTone(587.33, 0.14, 'sine', 0.08);
+        }
+      }
+
+      function speak(text, opts = {}) {
+        if (!enabled) return;
+        const cleanText = sanitizeText(text);
+        if (!cleanText) return;
+        const { rate = 0.94, pitch = 1.08, interrupt = true, onDone = null } = opts;
+
+        if (interrupt) stopSpeech();
+        viVoice = viVoice || findVietnameseVoice();
+
+        if ('speechSynthesis' in window && viVoice) {
+          try {
+            const utter = new SpeechSynthesisUtterance(cleanText);
+            utter.voice = viVoice;
+            utter.lang = 'vi-VN';
+            utter.rate = rate;
+            utter.pitch = pitch;
+            let doneFired = false;
+            const finish = () => {
+              if (doneFired) return;
+              doneFired = true;
+              if (typeof onDone === 'function') onDone();
+            };
+            utter.onend = finish;
+            utter.onerror = () => {
+              if (!doneFired) {
+                doneFired = true;
+                fallbackTTS(cleanText);
+                if (typeof onDone === 'function') onDone();
+              }
+            };
+            window.speechSynthesis.speak(utter);
+            return;
+          } catch (e) {
+            fallbackTTS(cleanText);
+            if (typeof onDone === 'function') onDone();
+            return;
+          }
+        }
+
+        fallbackTTS(cleanText);
+        if (typeof onDone === 'function') onDone();
+      }
+
+      function setEnabled(val) {
+        enabled = Boolean(val);
+        if (!enabled) stopSpeech();
+      }
+
+      function isEnabled() {
+        return enabled;
+      }
+
+      return {
+        sanitizeText,
+        speak,
+        stopSpeech,
+        playBeeLandSfx,
+        playGentleReturnSfx,
+        playCountStepSfx,
+        playSuccessSfx,
+        setEnabled,
+        isEnabled
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * ĐỒ HỌA SVG 3D CHO BÔNG HOA VÀ CHÚ ONG HOẠT HÌNH
+     * =========================================================================
+     */
+    function createFlowerSVG(theme, idx) {
+      const gid = `flw_${idx}_${theme.petalMain.replace('#', '')}`;
+      return `
+        <svg viewBox="0 0 120 120" class="w-20 h-20 sm:w-24 sm:h-24 overflow-visible drop-shadow-md" aria-hidden="true">
+          <defs>
+            <radialGradient id="${gid}_petal" cx="45%" cy="35%" r="60%">
+              <stop offset="0%" stop-color="${theme.petalLight}" />
+              <stop offset="70%" stop-color="${theme.petalMain}" />
+              <stop offset="100%" stop-color="#be185d" stop-opacity="0.75" />
+            </radialGradient>
+            <radialGradient id="${gid}_core" cx="38%" cy="32%" r="65%">
+              <stop offset="0%" stop-color="#fef9c3" />
+              <stop offset="65%" stop-color="${theme.center}" />
+              <stop offset="100%" stop-color="#d97706" />
+            </radialGradient>
+          </defs>
+          <!-- Cuống và lá 3D -->
+          <path d="M 60 72 Q 58 98 60 116" stroke="#15803d" stroke-width="7" stroke-linecap="round" fill="none" />
+          <ellipse cx="43" cy="96" rx="14" ry="7" transform="rotate(-24 43 96)" fill="#22c55e" />
+          <ellipse cx="77" cy="98" rx="14" ry="7" transform="rotate(24 77 98)" fill="#16a34a" />
+          <!-- 6 cánh hoa nhiều lớp có chiều sâu -->
+          <g fill="url(#${gid}_petal)" stroke="#ffffff" stroke-width="2">
+            <ellipse cx="60" cy="25" rx="16" ry="20" />
+            <ellipse cx="60" cy="79" rx="16" ry="20" />
+            <ellipse cx="32" cy="40" rx="20" ry="15" transform="rotate(-25 32 40)" />
+            <ellipse cx="88" cy="40" rx="20" ry="15" transform="rotate(25 88 40)" />
+            <ellipse cx="33" cy="66" rx="20" ry="15" transform="rotate(25 33 66)" />
+            <ellipse cx="87" cy="66" rx="20" ry="15" transform="rotate(-25 87 66)" />
+          </g>
+          <!-- Nhụy hoa tròn nổi -->
+          <circle cx="60" cy="52" r="18" fill="url(#${gid}_core)" stroke="#ffffff" stroke-width="2.5" />
+          <circle cx="54" cy="47" r="5" fill="#ffffff" opacity="0.55" />
+        </svg>
+      `;
+    }
+
+    function createBeeSVG(idx) {
+      const uid = `bee_${idx}`;
+      return `
+        <svg viewBox="0 0 120 100" class="w-16 h-14 sm:w-20 sm:h-16 overflow-visible drop-shadow-md" aria-hidden="true">
+          <defs>
+            <radialGradient id="${uid}_body" cx="42%" cy="32%" r="65%">
+              <stop offset="0%" stop-color="#fef08a" />
+              <stop offset="65%" stop-color="#facc15" />
+              <stop offset="100%" stop-color="#ca8a04" />
+            </radialGradient>
+          </defs>
+          <!-- Râu ong -->
+          <path d="M 86 34 Q 98 16 106 20" stroke="#334155" stroke-width="3.5" stroke-linecap="round" fill="none" />
+          <circle cx="107" cy="20" r="4" fill="#f59e0b" />
+          <path d="M 78 30 Q 86 12 94 14" stroke="#334155" stroke-width="3.5" stroke-linecap="round" fill="none" />
+          <circle cx="95" cy="14" r="4" fill="#f59e0b" />
+
+          <!-- Cánh ong trong suốt vỗ nhẹ -->
+          <ellipse cx="52" cy="25" rx="18" ry="11" transform="rotate(-18 52 25)" fill="#ffffff" fill-opacity="0.88" stroke="#bae6fd" stroke-width="2" class="bee-wing-left" />
+          <ellipse cx="64" cy="28" rx="16" ry="10" transform="rotate(14 64 28)" fill="#f0f9ff" fill-opacity="0.78" stroke="#bae6fd" stroke-width="2" class="bee-wing-right" />
+
+          <!-- Thân ong vàng sọc nâu 3D -->
+          <ellipse cx="58" cy="56" rx="34" ry="25" fill="url(#${uid}_body)" stroke="#92400e" stroke-width="2.5" />
+          <path d="M 44 33 Q 38 56 44 79" stroke="#451a03" stroke-width="7" stroke-linecap="round" fill="none" />
+          <path d="M 60 31 Q 54 56 60 81" stroke="#451a03" stroke-width="7" stroke-linecap="round" fill="none" />
+          <path d="M 74 34 Q 70 56 74 78" stroke="#451a03" stroke-width="6" stroke-linecap="round" fill="none" />
+
+          <!-- Mắt to lấp lánh và má hồng dễ thương -->
+          <circle cx="81" cy="50" r="5.5" fill="#0f172a" />
+          <circle cx="82.8" cy="48.2" r="2" fill="#ffffff" />
+          <ellipse cx="75" cy="60" rx="5.5" ry="3.5" fill="#fb7185" opacity="0.75" />
+          <path d="M 81 58 Q 84 62 88 59" stroke="#451a03" stroke-width="2.5" stroke-linecap="round" fill="none" />
+        </svg>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * TRẠNG THÁI TRÒ CHƠI & ĐIỀU PHỐI TƯƠNG TÁC MỘT – MỘT
+     * =========================================================================
+     */
+    const GameState = {
+      level: 1,
+      pairCount: 3,        // Số lượng hoa và số lượng ong bằng nhau theo yêu cầu kỹ năng 1-1
+      flowers: [],         // { id, xPct, yPct, assignedBeeId, el, badgeEl }
+      bees: [],            // { id, homeXPct, homeYPct, xPct, yPct, assignedFlowerId, el, badgeEl }
+      selectedBeeId: null, // Hỗ trợ chạm chọn ong rồi chạm bông hoa trống
+      isCountingBusy: false,
+      lastPrompt: ''
+    };
+
+    let dragSession = null;
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function ensureImperativeHay(text) {
+      const clean = AudioSystem.sanitizeText(text);
+      if (!clean) return '';
+      if (/^hãy\b/i.test(clean)) return clean;
+      return 'Hãy ' + clean.charAt(0).toLowerCase() + clean.slice(1);
+    }
+
+    function setPrompt(text, shouldSpeak = true) {
+      const finalText = ensureImperativeHay(text);
+      GameState.lastPrompt = finalText;
+      const promptEl = document.getElementById('prompt-text');
+      if (promptEl) promptEl.textContent = finalText;
+      if (shouldSpeak) {
+        AudioSystem.speak(finalText, { interrupt: true });
+      }
+    }
+
+    function setHelperText(text) {
+      const el = document.getElementById('helper-text');
+      if (el) el.textContent = AudioSystem.sanitizeText(text);
+    }
+
+    function setReadout(htmlOrText) {
+      const el = document.getElementById('counting-readout');
+      if (el) el.innerHTML = htmlOrText;
+    }
+
+    /**
+     * Tính tọa độ phần trăm (%) trên sân cỏ cho các bông hoa (nửa trên) và các chú ong (nửa dưới)
+     * Hỗ trợ tối đa 10 cặp gọn gàng, không chồng lấn trên cả màn hình điện thoại, máy tính bảng và máy tính
+     */
+    function computePositions(count) {
+      const flowerCoords = [];
+      const beeCoords = [];
+
+      const fRows = count <= 5 ? 1 : 2;
+      const fCols = fRows === 1 ? count : Math.ceil(count / 2);
+
+      for (let i = 0; i < count; i++) {
+        const row = fRows === 1 ? 0 : Math.floor(i / fCols);
+        const itemsInRow = fRows === 1
+          ? count
+          : (row === 0 ? fCols : count - fCols);
+        const col = fRows === 1
+          ? i
+          : (row === 0 ? i : i - fCols);
+
+        const xPct = itemsInRow === 1
+          ? 50
+          : 15 + (col / (itemsInRow - 1)) * 70;
+        const yPct = fRows === 1
+          ? 27
+          : (row === 0 ? 19 : 35);
+
+        flowerCoords.push({ xPct, yPct });
+      }
+
+      const bRows = count <= 5 ? 1 : 2;
+      const bCols = bRows === 1 ? count : Math.ceil(count / 2);
+
+      for (let i = 0; i < count; i++) {
+        const row = bRows === 1 ? 0 : Math.floor(i / bCols);
+        const itemsInRow = bRows === 1
+          ? count
+          : (row === 0 ? bCols : count - bCols);
+        const col = bRows === 1
+          ? i
+          : (row === 0 ? i : i - bCols);
+
+        const xPct = itemsInRow === 1
+          ? 50
+          : 14 + (col / (itemsInRow - 1)) * 72;
+        const yPct = bRows === 1
+          ? 77
+          : (row === 0 ? 68 : 86);
+
+        beeCoords.push({ xPct, yPct });
+      }
+
+      return { flowerCoords, beeCoords };
+    }
+
+    function updateHeaderCounts() {
+      const placed = GameState.bees.filter(b => b.assignedFlowerId !== null).length;
+      document.getElementById('pair-target-badge').textContent = String(GameState.pairCount);
+      document.getElementById('placed-bees-count').textContent = String(placed);
+      document.getElementById('total-flowers-count').textContent = String(GameState.flowers.length);
+    }
+
+    function clearCountBadgesAndHighlights() {
+      GameState.flowers.forEach((f) => {
+        f.el.classList.remove('counting-highlight');
+        if (f.badgeEl) {
+          f.badgeEl.textContent = '';
+          f.badgeEl.classList.add('hidden');
+        }
+      });
+      GameState.bees.forEach((b) => {
+        b.el.classList.remove('counting-highlight');
+        if (b.badgeEl) {
+          b.badgeEl.textContent = '';
+          b.badgeEl.classList.add('hidden');
+        }
+      });
+    }
+
+    function refreshFlowerRings() {
+      const showRings = Boolean(dragSession || GameState.selectedBeeId !== null);
+      GameState.flowers.forEach((f) => {
+        const ring = f.el.querySelector('.flower-landing-ring');
+        if (!ring) return;
+        // Chỉ hiển thị vòng sáng gợi ý trên các bông hoa đang trống
+        if (showRings && f.assignedBeeId === null) {
+          ring.classList.remove('hidden');
+        } else {
+          ring.classList.add('hidden');
+        }
+      });
+    }
+
+    function setBeePositionPct(bee, xPct, yPct, animate = true) {
+      bee.xPct = xPct;
+      bee.yPct = yPct;
+      bee.el.style.transition = animate ? 'left 0.28s cubic-bezier(0.34, 1.56, 0.64, 1), top 0.28s cubic-bezier(0.34, 1.56, 0.64, 1)' : 'none';
+      bee.el.style.left = `${xPct}%`;
+      bee.el.style.top = `${yPct}%`;
+    }
+
+    /**
+     * Dựng màn chơi mới theo mức độ hiện tại
+     */
+    function buildRound(shouldSpeak = true) {
+      if (GameState.isCountingBusy) return;
+      AudioSystem.stopSpeech();
+
+      const cfg = LEVEL_CONFIG[GameState.level] || LEVEL_CONFIG[1];
+      const count = randomInt(cfg.min, cfg.max);
+      GameState.pairCount = count;
+      GameState.selectedBeeId = null;
+      GameState.flowers = [];
+      GameState.bees = [];
+
+      const flowersLayer = document.getElementById('flowers-layer');
+      const beesLayer = document.getElementById('bees-layer');
+      flowersLayer.innerHTML = '';
+      beesLayer.innerHTML = '';
+
+      const { flowerCoords, beeCoords } = computePositions(count);
+
+      // Tạo các bông hoa 3D
+      flowerCoords.forEach((coord, idx) => {
+        const theme = FLOWER_THEMES[idx % FLOWER_THEMES.length];
+        const fEl = document.createElement('div');
+        fEl.className = 'absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer flex items-center justify-center';
+        fEl.style.left = `${coord.xPct}%`;
+        fEl.style.top = `${coord.yPct}%`;
+        fEl.innerHTML = `
+          <span class="flower-landing-ring hidden"></span>
+          ${createFlowerSVG(theme, idx)}
+          <span class="count-badge hidden absolute -top-2 -right-2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-rose-500 text-white font-black text-sm sm:text-base flex items-center justify-center shadow border-2 border-white"></span>
+        `;
+
+        const flowerObj = {
+          id: idx,
+          xPct: coord.xPct,
+          yPct: coord.yPct,
+          assignedBeeId: null,
+          el: fEl,
+          badgeEl: fEl.querySelector('.count-badge')
+        };
+
+        // Hỗ trợ chạm vào bông hoa khi đang chọn một chú ong
+        fEl.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (GameState.isCountingBusy) return;
+          if (GameState.selectedBeeId !== null) {
+            const bee = GameState.bees.find(b => b.id === GameState.selectedBeeId);
+            if (bee) {
+              attemptPlaceBeeOnFlower(bee, flowerObj);
+            }
+          }
+        });
+
+        flowersLayer.appendChild(fEl);
+        GameState.flowers.push(flowerObj);
+      });
+
+      // Tạo các chú ong 3D
+      beeCoords.forEach((coord, idx) => {
+        const bEl = document.createElement('div');
+        bEl.className = 'absolute -translate-x-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing flex items-center justify-center';
+        bEl.style.left = `${coord.xPct}%`;
+        bEl.style.top = `${coord.yPct}%`;
+        bEl.innerHTML = `
+          <div class="bee-body-wrap bee-idle-anim">
+            ${createBeeSVG(idx)}
+          </div>
+          <span class="bee-count-badge hidden absolute -top-2 -right-2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-amber-400 text-slate-950 font-black text-sm sm:text-base flex items-center justify-center shadow border-2 border-white"></span>
+        `;
+
+        const beeObj = {
+          id: idx,
+          homeXPct: coord.xPct,
+          homeYPct: coord.yPct,
+          xPct: coord.xPct,
+          yPct: coord.yPct,
+          assignedFlowerId: null,
+          el: bEl,
+          bodyWrap: bEl.querySelector('.bee-body-wrap'),
+          badgeEl: bEl.querySelector('.bee-count-badge')
+        };
+
+        bEl.addEventListener('pointerdown', (e) => {
+          if (GameState.isCountingBusy) return;
+          e.preventDefault();
+          e.stopPropagation();
+
+          const stageRect = document.getElementById('meadow-stage').getBoundingClientRect();
+          bEl.style.transition = 'none';
+          bEl.style.zIndex = '45';
+          bEl.style.transform = 'translate(-50%, -50%) scale(1.16)';
+
+          dragSession = {
+            bee: beeObj,
+            startX: e.clientX,
+            startY: e.clientY,
+            moved: false,
+            stageRect
+          };
+          refreshFlowerRings();
+        });
+
+        beesLayer.appendChild(bEl);
+        GameState.bees.push(beeObj);
+      });
+
+      updateHeaderCounts();
+      setHelperText('Kéo từng chú ong vào một bông hoa trống (hoặc chạm vào ong rồi chạm vào hoa).');
+      setReadout('Hãy kéo từng chú ong đến từng bông hoa để mỗi bông hoa có một chú ong nhé!');
+      setPrompt('Hãy kéo từng chú ong đến các bông hoa, mỗi bông hoa có một chú ong.', shouldSpeak);
+    }
+
+    /**
+     * Đưa chú ong về vị trí ban đầu nếu chưa đậu vào hoa trống
+     */
+    function returnBeeToHome(bee, reasonMsg = '') {
+      // Nếu trước đó ong đang đậu trên bông hoa khác và bị tháo ra, giải phóng bông hoa cũ
+      if (bee.assignedFlowerId !== null) {
+        const prevFlower = GameState.flowers.find(f => f.id === bee.assignedFlowerId);
+        if (prevFlower && prevFlower.assignedBeeId === bee.id) {
+          prevFlower.assignedBeeId = null;
+        }
+        bee.assignedFlowerId = null;
+      }
+      setBeePositionPct(bee, bee.homeXPct, bee.homeYPct, true);
+      updateHeaderCounts();
+      if (reasonMsg) {
+        setHelperText(reasonMsg);
+      }
+    }
+
+    /**
+     * Thử đặt chú ong lên bông hoa:
+     * - Chỉ cho phép mỗi bông hoa có tối đa một chú ong (tương ứng một – một)
+     * - Nếu bông hoa đã có ong, nhẹ nhàng đưa ong về chỗ cũ và hướng dẫn thân thiện
+     */
+    function attemptPlaceBeeOnFlower(bee, flower) {
+      clearCountBadgesAndHighlights();
+
+      if (flower.assignedBeeId !== null && flower.assignedBeeId !== bee.id) {
+        AudioSystem.playGentleReturnSfx();
+        returnBeeToHome(bee, 'Bông hoa này đã có một chú ong rồi, hãy chọn bông hoa còn trống nhé.');
+        AudioSystem.speak('Hãy chọn bông hoa chưa có ong nhé.', { interrupt: true });
+        GameState.selectedBeeId = null;
+        refreshFlowerRings();
+        return;
+      }
+
+      // Giải phóng bông hoa cũ nếu chú ong này đang đậu ở bông hoa khác
+      if (bee.assignedFlowerId !== null && bee.assignedFlowerId !== flower.id) {
+        const oldFlower = GameState.flowers.find(f => f.id === bee.assignedFlowerId);
+        if (oldFlower) oldFlower.assignedBeeId = null;
+      }
+
+      flower.assignedBeeId = bee.id;
+      bee.assignedFlowerId = flower.id;
+      GameState.selectedBeeId = null;
+
+      // Đậu nhẹ ngay trên nhụy/cánh hoa để thấy rõ tương ứng 1-1
+      setBeePositionPct(bee, flower.xPct, Math.max(8, flower.yPct - 4), true);
+      updateHeaderCounts();
+      refreshFlowerRings();
+
+      const placedCount = GameState.bees.filter(b => b.assignedFlowerId !== null).length;
+      AudioSystem.playBeeLandSfx(placedCount);
+      AudioSystem.speak(String(placedCount), { rate: 0.95, pitch: 1.15, interrupt: true });
+
+      if (placedCount === GameState.flowers.length) {
+        setHelperText('Tất cả bông hoa đã có một chú ong! Hãy bấm "Đếm hoa", "Đếm ong" hoặc "Kiểm tra" nhé.');
+        setReadout(`Đã có ${placedCount} chú ong đậu trên ${GameState.flowers.length} bông hoa. Hãy đếm hoa và đếm ong nào!`);
+      } else {
+        setHelperText(`Đã đậu ${placedCount} chú ong. Hãy tiếp tục kéo chú ong tiếp theo đến bông hoa còn trống nhé.`);
+      }
+    }
+
+    function findNearestFlowerAtPoint(clientX, clientY) {
+      const stageRect = document.getElementById('meadow-stage').getBoundingClientRect();
+      if (!stageRect.width || !stageRect.height) return null;
+
+      let bestFlower = null;
+      let bestDist = Infinity;
+
+      GameState.flowers.forEach((flower) => {
+        const fx = stageRect.left + (flower.xPct / 100) * stageRect.width;
+        const fy = stageRect.top + (flower.yPct / 100) * stageRect.height;
+        const dist = Math.hypot(clientX - fx, clientY - fy);
+        // Bán kính vùng thả rộng rãi (~64px) cho ngón tay trẻ nhỏ
+        if (dist <= 66 && dist < bestDist) {
+          bestDist = dist;
+          bestFlower = flower;
+        }
+      });
+
+      return bestFlower;
+    }
+
+    function bindDragAndTap() {
+      const stageEl = document.getElementById('meadow-stage');
+
+      stageEl.addEventListener('click', () => {
+        if (GameState.selectedBeeId !== null) {
+          GameState.selectedBeeId = null;
+          refreshFlowerRings();
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!dragSession) return;
+        const dx = e.clientX - dragSession.startX;
+        const dy = e.clientY - dragSession.startY;
+        if (Math.hypot(dx, dy) > 7) {
+          dragSession.moved = true;
+        }
+
+        const rect = stageEl.getBoundingClientRect();
+        const clampedX = Math.max(6, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100));
+        const clampedY = Math.max(8, Math.min(94, ((e.clientY - rect.top) / rect.height) * 100));
+        setBeePositionPct(dragSession.bee, clampedX, clampedY, false);
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!dragSession) return;
+        const session = dragSession;
+        dragSession = null;
+
+        const bee = session.bee;
+        bee.el.style.zIndex = '';
+        bee.el.style.transform = 'translate(-50%, -50%) scale(1)';
+
+        if (!session.moved) {
+          // Chạm chọn chú ong để chạm vào bông hoa trống tiếp theo
+          if (GameState.selectedBeeId === bee.id) {
+            GameState.selectedBeeId = null;
+            refreshFlowerRings();
+            setHelperText('Đã bỏ chọn chú ong. Hãy kéo hoặc chạm chọn chú ong khác nhé.');
+          } else {
+            GameState.selectedBeeId = bee.id;
+            refreshFlowerRings();
+            setHelperText('Hãy chạm vào một bông hoa có vòng sáng để chú ong đậu xuống nhé.');
+          }
+          return;
+        }
+
+        const targetFlower = findNearestFlowerAtPoint(e.clientX, e.clientY);
+        refreshFlowerRings();
+
+        if (targetFlower) {
+          attemptPlaceBeeOnFlower(bee, targetFlower);
+        } else {
+          AudioSystem.playGentleReturnSfx();
+          returnBeeToHome(bee, 'Hãy kéo chú ong vào đúng giữa bông hoa còn trống nhé.');
+          AudioSystem.speak('Hãy kéo chú ong vào bông hoa nhé.', { interrupt: true });
+        }
+      });
+    }
+
+    /**
+     * Đếm lần lượt tất cả các bông hoa ("1, 2, 3...") kèm hiệu ứng nổi bật
+     */
+    function countFlowersSequence() {
+      if (GameState.isCountingBusy) return;
+      GameState.isCountingBusy = true;
+      clearCountBadgesAndHighlights();
+
+      const total = GameState.flowers.length;
+      const pills = [];
+      setReadout('<span class="text-rose-700">Đang đếm hoa:</span>');
+
+      let idx = 0;
+      function stepFlower() {
+        if (idx >= total) {
+          GameState.isCountingBusy = false;
+          setHelperText(`Có tất cả ${total} bông hoa. Hãy bấm "Đếm ong" để đếm cùng nhau nhé.`);
+          AudioSystem.speak(`Hãy nhớ có ${total} bông hoa nhé.`, { interrupt: false });
+          return;
+        }
+        const f = GameState.flowers[idx];
+        const num = idx + 1;
+        f.el.classList.add('counting-highlight');
+        f.badgeEl.textContent = String(num);
+        f.badgeEl.classList.remove('hidden');
+
+        pills.push(`<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-rose-500 text-white font-black">${num}</span>`);
+        setReadout(`<span class="text-rose-700">Hoa:</span> ${pills.join(' ')}`);
+
+        AudioSystem.playCountStepSfx(num);
+        AudioSystem.speak(String(num), { rate: 0.92, pitch: 1.14, interrupt: true });
+
+        idx += 1;
+        setTimeout(stepFlower, 780);
+      }
+
+      stepFlower();
+    }
+
+    /**
+     * Đếm lần lượt tất cả các chú ong ("1, 2, 3...") kèm hiệu ứng nổi bật
+     */
+    function countBeesSequence() {
+      if (GameState.isCountingBusy) return;
+      GameState.isCountingBusy = true;
+      clearCountBadgesAndHighlights();
+
+      const total = GameState.bees.length;
+      const pills = [];
+      setReadout('<span class="text-amber-800">Đang đếm ong:</span>');
+
+      let idx = 0;
+      function stepBee() {
+        if (idx >= total) {
+          GameState.isCountingBusy = false;
+          setHelperText(`Có tất cả ${total} chú ong. Hãy bấm "Kiểm tra" để xem kết quả nhé.`);
+          AudioSystem.speak(`Hãy nhớ có ${total} chú ong nhé.`, { interrupt: false });
+          return;
+        }
+        const b = GameState.bees[idx];
+        const num = idx + 1;
+        b.el.classList.add('counting-highlight');
+        b.badgeEl.textContent = String(num);
+        b.badgeEl.classList.remove('hidden');
+
+        pills.push(`<span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-400 text-slate-950 font-black border border-amber-600">${num}</span>`);
+        setReadout(`<span class="text-amber-800">Ong:</span> ${pills.join(' ')}`);
+
+        AudioSystem.playCountStepSfx(num);
+        AudioSystem.speak(String(num), { rate: 0.92, pitch: 1.14, interrupt: true });
+
+        idx += 1;
+        setTimeout(stepBee, 780);
+      }
+
+      stepBee();
+    }
+
+    function spawnStars() {
+      const layer = document.getElementById('celebration-stars');
+      if (!layer) return;
+      const emojis = ['⭐', '🌼', '🐝', '✨', '💛'];
+      for (let i = 0; i < 16; i++) {
+        const s = document.createElement('span');
+        s.className = 'star-rise absolute text-2xl sm:text-3xl';
+        s.textContent = emojis[i % emojis.length];
+        s.style.left = `${10 + Math.random() * 80}%`;
+        s.style.top = `${35 + Math.random() * 45}%`;
+        s.style.animationDelay = `${(i % 4) * 0.1}s`;
+        layer.appendChild(s);
+        setTimeout(() => s.remove(), 1650);
+      }
+    }
+
+    /**
+     * Kiểm tra sự tương ứng một – một giữa ong và hoa
+     */
+    function checkOneToOneMatch() {
+      if (GameState.isCountingBusy) return;
+      const totalFlowers = GameState.flowers.length;
+      const placedBees = GameState.bees.filter(b => b.assignedFlowerId !== null).length;
+      const occupiedFlowers = GameState.flowers.filter(f => f.assignedBeeId !== null).length;
+
+      if (placedBees === totalFlowers && occupiedFlowers === totalFlowers) {
+        clearCountBadgesAndHighlights();
+        GameState.flowers.forEach((f, idx) => {
+          f.badgeEl.textContent = String(idx + 1);
+          f.badgeEl.classList.remove('hidden');
+          f.el.classList.add('counting-highlight');
+        });
+        GameState.bees.forEach((b, idx) => {
+          b.badgeEl.textContent = String(idx + 1);
+          b.badgeEl.classList.remove('hidden');
+          b.el.classList.add('counting-highlight');
+        });
+
+        spawnStars();
+        AudioSystem.playSuccessSfx();
+        setReadout(`✨ Khớp một – một! Có <strong>${totalFlowers}</strong> bông hoa và <strong>${placedBees}</strong> chú ong, mỗi bông hoa có một chú ong.`);
+        setHelperText('Tuyệt vời! Hãy bấm "Màn mới" để chơi tiếp nhé.');
+        setPrompt(`Hãy chúc mừng vì có ${totalFlowers} bông hoa và ${placedBees} chú ong khớp nhau thật đẹp nhé!`, true);
+      } else {
+        const missing = totalFlowers - placedBees;
+        AudioSystem.playGentleReturnSfx();
+        setReadout(`Đang có <strong>${placedBees}</strong> chú ong đậu trên <strong>${totalFlowers}</strong> bông hoa (còn ${missing} bông hoa chưa có ong).`);
+        setHelperText(`Còn ${missing} bông hoa chưa có ong. Hãy kéo thêm ong đến các bông hoa còn trống nhé.`);
+        setPrompt(`Hãy kéo thêm ong đến các bông hoa chưa có ong để mỗi bông hoa có một chú ong nhé.`, true);
+      }
+    }
+
+    function selectLevel(lvl) {
+      if (!LEVEL_CONFIG[lvl]) return;
+      GameState.level = lvl;
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        const val = Number(btn.getAttribute('data-level'));
+        if (val === lvl) {
+          btn.classList.remove('bg-white', 'text-amber-900', 'hover:bg-amber-50');
+          btn.classList.add('bg-amber-400', 'text-slate-900', 'shadow-sm');
+        } else {
+          btn.classList.remove('bg-amber-400', 'text-slate-900', 'shadow-sm');
+          btn.classList.add('bg-white', 'text-amber-900', 'hover:bg-amber-50');
+        }
+      });
+      buildRound(true);
+    }
+
+    function bindUI() {
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        btn.addEventListener('click', () => selectLevel(Number(btn.getAttribute('data-level'))));
+      });
+
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        const next = !AudioSystem.isEnabled();
+        AudioSystem.setEnabled(next);
+        document.getElementById('sound-icon').textContent = next ? '🔊' : '🔇';
+        if (next) {
+          AudioSystem.speak(GameState.lastPrompt, { interrupt: true });
+        }
+      });
+
+      document.getElementById('btn-replay').addEventListener('click', () => {
+        if (!AudioSystem.isEnabled()) {
+          AudioSystem.setEnabled(true);
+          document.getElementById('sound-icon').textContent = '🔊';
+        }
+        AudioSystem.speak(GameState.lastPrompt, { interrupt: true });
+      });
+
+      document.getElementById('btn-new-round').addEventListener('click', () => buildRound(true));
+      document.getElementById('btn-count-flowers').addEventListener('click', countFlowersSequence);
+      document.getElementById('btn-count-bees').addEventListener('click', countBeesSequence);
+      document.getElementById('btn-check-match').addEventListener('click', checkOneToOneMatch);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindUI();
+      bindDragAndTap();
+      buildRound(false);
+    });
+  </script>
+</body>
+</html>
