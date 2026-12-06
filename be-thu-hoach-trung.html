@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trò chơi 11: Thu hoạch trứng</title>
+  <!-- Tải Tailwind CSS qua CDN để xây dựng giao diện thích ứng gọn đẹp trên mọi thiết bị -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tải phông chữ Fredoka & Nunito hỗ trợ tiếng Việt rõ ràng, thân thiện với trẻ 4–5 tuổi -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Thiết lập tổng thể ấm áp, tươi sáng, không áp lực cho trẻ 4–5 tuổi */
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: 'Nunito', 'Fredoka', sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 12% 10%, rgba(254, 249, 195, 0.85) 0%, transparent 36%),
+        radial-gradient(circle at 88% 12%, rgba(224, 242, 254, 0.85) 0%, transparent 40%),
+        linear-gradient(180deg, #e0f2fe 0%, #fef9c3 48%, #dcfce7 100%);
+      color: #1e293b;
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Khu vườn nông trại 3D có chiều sâu nắng ấm, đồi xanh và cỏ mượt */
+    .farm-stage {
+      position: relative;
+      width: 100%;
+      min-height: 365px;
+      height: 53vh;
+      max-height: 550px;
+      border-radius: 28px;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 50%),
+        linear-gradient(180deg, #bae6fd 0%, #e0f2fe 30%, #bbf7d0 31%, #86efac 65%, #4ade80 100%);
+      box-shadow:
+        0 18px 34px -12px rgba(21, 128, 61, 0.24),
+        inset 0 0 0 3px rgba(255, 255, 255, 0.85);
+      touch-action: none;
+    }
+
+    @media (min-width: 768px) {
+      .farm-stage {
+        height: 55vh;
+        min-height: 405px;
+      }
+    }
+
+    /* Nút bấm nổi khối thân thiện, dễ chạm cho trẻ nhỏ */
+    .btn-farm {
+      transition: transform 0.14s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.14s ease, filter 0.15s ease;
+    }
+
+    .btn-farm:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-2px);
+    }
+
+    .btn-farm:active:not(:disabled) {
+      transform: translateY(3px) scale(0.98);
+    }
+
+    .btn-farm:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Quả trứng 3D bóng mượt có ánh sáng phản chiếu và bóng đổ */
+    .egg-3d-shell {
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.16s ease;
+      filter: drop-shadow(0 6px 8px rgba(15, 23, 42, 0.24));
+    }
+
+    .egg-item:hover .egg-3d-shell {
+      transform: translateY(-4px) scale(1.07);
+      filter: drop-shadow(0 11px 14px rgba(15, 23, 42, 0.3));
+    }
+
+    /* Vòng phát sáng nhẹ quanh giỏ mây khi kéo trứng đến gần */
+    @keyframes basketGlowPulse {
+      0%, 100% { transform: translate(-50%, -50%) scale(0.98); opacity: 0.72; }
+      50% { transform: translate(-50%, -50%) scale(1.07); opacity: 1; }
+    }
+
+    .basket-drop-ring {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 122%;
+      height: 118%;
+      border-radius: 28px;
+      border: 4px dashed #f59e0b;
+      background: radial-gradient(circle, rgba(254, 240, 138, 0.38) 0%, rgba(254, 240, 138, 0) 74%);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      animation: basketGlowPulse 1.2s ease-in-out infinite;
+    }
+
+    /* Hiệu ứng nhún khi tổng số trên giỏ cập nhật */
+    @keyframes countPop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.25); }
+      100% { transform: scale(1); }
+    }
+
+    .count-pop-anim {
+      animation: countPop 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Thẻ chọn số lớn rõ ràng, không tạo cảm giác căng thẳng */
+    .choice-card {
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+
+    .choice-card:hover:not(:disabled) {
+      transform: translateY(-4px) scale(1.04);
+    }
+
+    .choice-card:active:not(:disabled) {
+      transform: translateY(2px) scale(0.97);
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .gentle-retry-anim {
+      animation: gentleShake 0.36s ease-in-out;
+    }
+
+    @keyframes starFloatUp {
+      0% { transform: translateY(6px) scale(0.7); opacity: 0; }
+      25% { opacity: 1; }
+      100% { transform: translateY(-68px) scale(1.22); opacity: 0; }
+    }
+
+    .star-celebrate {
+      animation: starFloatUp 1.55s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between p-2.5 sm:p-4 md:p-5">
+
+  <!-- THANH ĐIỀU HƯỚNG TRÊN CÙNG: TIÊU ĐỀ, MỨC ĐỘ (1–4), ÂM THANH, NGHE LẠI & VÁN MỚI -->
+  <header class="w-full max-w-6xl mx-auto bg-white/95 backdrop-blur-md rounded-3xl shadow-md border-2 border-amber-200 px-3.5 py-2.5 sm:px-5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5">
+    <div class="flex items-center gap-3">
+      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-300 via-orange-400 to-amber-500 flex items-center justify-center text-2xl shadow-sm border-2 border-white">
+        🥚
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold text-amber-950 leading-tight">
+          Trò chơi 11: Thu hoạch trứng
+        </h1>
+        <p class="text-xs sm:text-sm font-extrabold text-emerald-700">
+          Tìm trứng ở nhiều ổ • Kéo vào giỏ &amp; đếm tổng số
+        </p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+      <!-- Chọn 4 mức độ tăng dần -->
+      <div id="level-selector" class="flex items-center gap-1 bg-amber-100/90 p-1 rounded-2xl border border-amber-200" role="group" aria-label="Chọn mức độ">
+        <button type="button" data-level="1" class="level-btn btn-farm px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-amber-400 text-slate-900 shadow-sm">
+          Mức 1 <span class="hidden md:inline">(1–3)</span>
+        </button>
+        <button type="button" data-level="2" class="level-btn btn-farm px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-900 hover:bg-amber-50">
+          Mức 2 <span class="hidden md:inline">(3–5)</span>
+        </button>
+        <button type="button" data-level="3" class="level-btn btn-farm px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-900 hover:bg-amber-50">
+          Mức 3 <span class="hidden md:inline">(5–8)</span>
+        </button>
+        <button type="button" data-level="4" class="level-btn btn-farm px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-white text-amber-900 hover:bg-amber-50">
+          Mức 4 <span class="hidden md:inline">(6–10)</span>
+        </button>
+      </div>
+
+      <!-- Nút bật/tắt âm thanh -->
+      <button id="btn-toggle-sound" type="button" class="btn-farm px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold text-xs sm:text-sm border border-sky-300 flex items-center gap-1.5" aria-label="Bật hoặc tắt âm thanh">
+        <span id="sound-icon" class="text-base sm:text-lg">🔊</span>
+        <span class="hidden sm:inline">Âm thanh</span>
+      </button>
+
+      <!-- Nút nghe lại hướng dẫn -->
+      <button id="btn-replay-voice" type="button" class="btn-farm px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs sm:text-sm border border-amber-300 flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">👂</span>
+        <span class="hidden sm:inline">Nghe lại</span>
+      </button>
+
+      <!-- Nút ván mới -->
+      <button id="btn-new-game" type="button" class="btn-farm px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs sm:text-base shadow-md flex items-center gap-1.5">
+        <span class="text-base sm:text-lg">🔄</span>
+        <span>Ván mới</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- KHUNG NỘI DUNG CHÍNH: THẺ NHIỆM VỤ, KHU VƯỜN NÔNG TRẠI 3D & BẢNG CHỌN TỔNG SỐ TRỨNG -->
+  <main class="w-full max-w-6xl mx-auto my-2.5 sm:my-3.5 flex-1 flex flex-col gap-3">
+
+    <!-- THẺ NHIỆM VỤ & HƯỚNG DẪN BẮT ĐẦU BẰNG "HÃY" -->
+    <section class="bg-white/95 rounded-3xl shadow-md border-2 border-amber-200 px-4 py-3 sm:px-6 sm:py-3.5 flex flex-col lg:flex-row items-center justify-between gap-3">
+      <div class="flex items-center gap-3.5 text-center lg:text-left">
+        <div class="shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-gradient-to-b from-amber-300 to-orange-400 border-4 border-white shadow-md flex flex-col items-center justify-center text-slate-900">
+          <span class="text-[10px] sm:text-xs font-extrabold uppercase">Giỏ</span>
+          <span id="header-basket-count" class="text-2xl sm:text-3xl font-black leading-none count-pop-anim">0</span>
+        </div>
+        <div>
+          <p id="main-prompt-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-900 leading-snug">
+            Hãy kéo từng quả trứng vào giỏ và đếm cùng nhau nhé!
+          </p>
+          <p id="sub-guidance-text" class="text-xs sm:text-sm md:text-base font-bold text-emerald-800 mt-0.5">
+            Kéo từng quả trứng từ ổ vào giỏ mây (hoặc chạm vào trứng để thu hoạch nhanh).
+          </p>
+        </div>
+      </div>
+
+      <!-- Dải số đếm tuần tự đã thu hoạch vào giỏ (1, 2, 3...) -->
+      <div id="harvest-sequence-pills" class="flex flex-wrap items-center justify-center gap-1.5 bg-amber-50 border-2 border-amber-200 rounded-2xl px-3.5 py-2 min-h-[46px]">
+        <span class="text-xs sm:text-sm font-extrabold text-amber-900/80">
+          Chưa có trứng trong giỏ — hãy tìm trứng ở các ổ nào!
+        </span>
+      </div>
+    </section>
+
+    <!-- KHU VƯỜN NÔNG TRẠI 3D: ĐỒI XANH, HÀNG RÀO GỖ, BỤI CÂY, GỐC CÂY, CÁC Ổ RƠM & GIỎ MÂY -->
+    <section id="farm-stage" class="farm-stage" aria-label="Khu vườn nông trại thu hoạch trứng">
+      <!-- Lớp phong cảnh 3D: mặt trời, mây, đồi xanh, hàng rào gỗ, bụi cây & gốc cây -->
+      <svg class="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="warmSun" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#fef9c3" />
+            <stop offset="60%" stop-color="#facc15" />
+            <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.85" />
+          </radialGradient>
+          <linearGradient id="backHill" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#86efac" />
+            <stop offset="100%" stop-color="#4ade80" />
+          </linearGradient>
+          <linearGradient id="frontMeadow" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#4ade80" />
+            <stop offset="100%" stop-color="#22c55e" />
+          </linearGradient>
+          <linearGradient id="woodFence" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#d97706" />
+            <stop offset="100%" stop-color="#92400e" />
+          </linearGradient>
+        </defs>
+
+        <!-- Mặt trời ấm áp & đám mây -->
+        <circle cx="1080" cy="84" r="44" fill="url(#warmSun)" />
+        <g fill="#ffffff" opacity="0.88">
+          <ellipse cx="180" cy="76" rx="54" ry="20" />
+          <ellipse cx="156" cy="71" rx="32" ry="18" />
+          <ellipse cx="206" cy="72" rx="34" ry="17" />
+
+          <ellipse cx="560" cy="62" rx="46" ry="17" />
+          <ellipse cx="540" cy="58" rx="28" ry="15" />
+          <ellipse cx="582" cy="59" rx="28" ry="14" />
+        </g>
+
+        <!-- Đồi xanh xa & bãi cỏ nông trại -->
+        <path d="M -40 215 Q 310 148 640 205 T 1240 180 L 1240 620 L -40 620 Z" fill="url(#backHill)" />
+        <path d="M -40 255 Q 360 205 780 250 T 1240 228 L 1240 620 L -40 620 Z" fill="url(#frontMeadow)" />
+
+        <!-- Hàng rào gỗ nông trại chạy ngang phía sau -->
+        <g fill="url(#woodFence)" stroke="#78350f" stroke-width="2">
+          <rect x="30" y="182" width="1140" height="12" rx="4" />
+          <rect x="30" y="214" width="1140" height="12" rx="4" />
+          <rect x="70" y="164" width="18" height="74" rx="5" />
+          <rect x="270" y="164" width="18" height="74" rx="5" />
+          <rect x="470" y="164" width="18" height="74" rx="5" />
+          <rect x="670" y="164" width="18" height="74" rx="5" />
+          <rect x="870" y="164" width="18" height="74" rx="5" />
+          <rect x="1070" y="164" width="18" height="74" rx="5" />
+        </g>
+
+        <!-- Các bụi cây & gốc cây trang trí tạo điểm mốc không gian tự nhiên -->
+        <g>
+          <ellipse cx="145" cy="272" rx="56" ry="28" fill="#16a34a" opacity="0.85" />
+          <ellipse cx="1045" cy="285" rx="62" ry="30" fill="#15803d" opacity="0.85" />
+          <ellipse cx="980" cy="495" rx="58" ry="26" fill="#16a34a" opacity="0.8" />
+        </g>
+      </svg>
+
+      <!-- Lớp chứa các ổ rơm 3D (có ổ chứa trứng và một vài ổ trống ở mức cao để rèn quan sát kỹ) -->
+      <div id="nests-layer" class="absolute inset-0 z-10"></div>
+
+      <!-- Lớp chứa các quả trứng 3D có thể kéo thả hoặc chạm thu hoạch -->
+      <div id="eggs-layer" class="absolute inset-0 z-20"></div>
+
+      <!-- Giỏ mây 3D thu hoạch trứng ở góc dưới bên phải -->
+      <div id="basket-zone" class="absolute right-[7%] sm:right-[9%] bottom-[8%] sm:bottom-[10%] z-20 -translate-x-0 flex flex-col items-center">
+        <div class="relative flex flex-col items-center">
+          <span id="basket-drop-ring" class="basket-drop-ring hidden"></span>
+
+          <!-- Các quả trứng thu hoạch nằm gọn xếp lớp bên trong giỏ mây -->
+          <div id="basket-eggs-stack" class="relative z-10 flex flex-wrap-reverse items-center justify-center gap-0.5 w-24 sm:w-28 min-h-[28px] -mb-3 pointer-events-none"></div>
+
+          <!-- Thân giỏ mây 3D -->
+          <svg viewBox="0 0 150 105" class="w-28 h-20 sm:w-36 sm:h-24 drop-shadow-lg pointer-events-none" aria-hidden="true">
+            <defs>
+              <linearGradient id="wickerBody" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#f59e0b" />
+                <stop offset="65%" stop-color="#d97706" />
+                <stop offset="100%" stop-color="#92400e" />
+              </linearGradient>
+            </defs>
+            <!-- Quai giỏ phía sau -->
+            <path d="M 24 34 Q 75 -8 126 34" fill="none" stroke="#b45309" stroke-width="8" stroke-linecap="round" />
+            <!-- Miệng giỏ tối ấm tạo chiều sâu lòng giỏ -->
+            <ellipse cx="75" cy="34" rx="56" ry="13" fill="#78350f" />
+            <!-- Thân giỏ đan mây 3D -->
+            <path d="M 19 34 Q 24 94 75 96 Q 126 94 131 34 Q 75 46 19 34 Z" fill="url(#wickerBody)" stroke="#78350f" stroke-width="2.5" />
+            <!-- Các đường nan giỏ đan ngang -->
+            <path d="M 24 54 Q 75 65 126 54" fill="none" stroke="#fde68a" stroke-width="3" stroke-opacity="0.7" />
+            <path d="M 30 74 Q 75 84 120 74" fill="none" stroke="#fde68a" stroke-width="3" stroke-opacity="0.6" />
+          </svg>
+
+          <!-- Huy hiệu đếm số trứng trong giỏ rõ ràng -->
+          <div class="mt-1 px-3.5 py-1 rounded-full bg-amber-950 text-amber-200 font-black text-sm sm:text-base shadow-md border-2 border-amber-300 flex items-center gap-1.5">
+            <span>🧺</span>
+            <span id="basket-badge-number">0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lớp sao chúc mừng khi chọn đúng tổng số trứng -->
+      <div id="celebration-layer" class="pointer-events-none absolute inset-0 z-30 overflow-hidden"></div>
+    </section>
+
+    <!-- BẢNG TƯƠNG TÁC PHÍA DƯỚI: CHỌN TỔNG SỐ TRỨNG THU ĐƯỢC SAU KHI THU HOẠCH -->
+    <section id="total-choice-panel" class="bg-white/95 rounded-3xl shadow-md border-2 border-amber-200 p-3.5 sm:p-5 flex flex-col gap-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="text-xl sm:text-2xl">🔢</span>
+          <h2 id="choice-heading" class="text-base sm:text-xl font-black text-slate-800">
+            Hãy kéo hết trứng vào giỏ rồi chọn tổng số trứng đã thu hoạch!
+          </h2>
+        </div>
+        <button id="btn-read-choices" type="button" class="btn-farm px-3.5 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs sm:text-sm border border-amber-300 flex items-center gap-1.5">
+          <span>🗣️</span>
+          <span>Đọc các số</span>
+        </button>
+      </div>
+
+      <!-- Các thẻ số lớn rõ ràng để trẻ xác định tổng số trứng thu được -->
+      <div id="number-choices-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5 sm:gap-3.5">
+        <!-- Các thẻ số được tạo tự động theo phạm vi mức độ -->
+      </div>
+
+      <!-- Nút sang ván mới nổi bật khi đã hoàn thành xuất sắc -->
+      <div id="round-complete-bar" class="hidden pt-1 flex items-center justify-center">
+        <button id="btn-next-round-big" type="button" class="btn-farm px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-lg sm:text-xl shadow-lg flex items-center gap-2">
+          <span>Hãy chơi ván tiếp theo</span>
+          <span class="text-2xl">➡️</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * CẤU HÌNH 4 MỨC ĐỘ TĂNG DẦN CHO TRÒ CHƠI 11: THU HOẠCH TRỨNG
+     * - Mức 1 (Dễ - 1 đến 3 trứng): các ổ tách biệt rõ ràng, dễ nhìn
+     * - Mức 2 (Vừa - 3 đến 5 trứng): rải rác qua nhiều ổ quanh khu vườn
+     * - Mức 3 (Khá - 5 đến 8 trứng): nhiều ổ hơn, có thêm 1–2 ổ trống để quan sát kỹ
+     * - Mức 4 (Thử thách - 6 đến 10 trứng): rải khắp 8–10 ổ ở nhiều khu vực khác nhau
+     * =========================================================================
+     */
+    const GAME_LEVELS = {
+      1: { minEggs: 1, maxEggs: 3, minNests: 3, maxNests: 4, choiceMin: 1, choiceMax: 5 },
+      2: { minEggs: 3, maxEggs: 5, minNests: 5, maxNests: 6, choiceMin: 1, choiceMax: 6 },
+      3: { minEggs: 5, maxEggs: 8, minNests: 7, maxNests: 8, choiceMin: 2, choiceMax: 9 },
+      4: { minEggs: 6, maxEggs: 10, minNests: 8, maxNests: 10, choiceMin: 3, choiceMax: 10 }
+    };
+
+    const VIETNAMESE_NUM_WORDS = {
+      1: 'Một',
+      2: 'Hai',
+      3: 'Ba',
+      4: 'Bốn',
+      5: 'Năm',
+      6: 'Sáu',
+      7: 'Bảy',
+      8: 'Tám',
+      9: 'Chín',
+      10: 'Mười'
+    };
+
+    const EGG_STYLES = [
+      { id: 'cream',    top: '#fffbeb', mid: '#fde68a', bottom: '#d97706', spot: null },
+      { id: 'ivory',    top: '#ffffff', mid: '#fef3c7', bottom: '#eab308', spot: null },
+      { id: 'speckled', top: '#fef9c3', mid: '#fde047', bottom: '#ca8a04', spot: '#b45309' },
+      { id: 'pastel',   top: '#fdf2f8', mid: '#fbcfe8', bottom: '#db2777', spot: '#be185d' }
+    ];
+
+    /**
+     * =========================================================================
+     * BỘ ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT (vi-VN + FALLBACK TTS + WEB AUDIO)
+     * - Toàn bộ lời hướng dẫn và câu hỏi bắt đầu bằng "Hãy"
+     * - Tuyệt đối không dùng từ "Bé"
+     * =========================================================================
+     */
+    const FarmAudio = (() => {
+      let soundOn = true;
+      let ctx = null;
+      let fallbackEl = null;
+      let viVoice = null;
+
+      function sanitize(text) {
+        return String(text || '').replace(/\bbé\b/gi, 'con').trim();
+      }
+
+      function ensureAudioCtx() {
+        if (!soundOn) return null;
+        if (!ctx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) ctx = new AudioContextClass();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function locateViVoice() {
+        if (!('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return null;
+        return (
+          voices.find(v => v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+          voices.find(v => v.lang && v.lang.toLowerCase().startsWith('vi')) ||
+          null
+        );
+      }
+
+      if ('speechSynthesis' in window) {
+        viVoice = locateViVoice();
+        window.speechSynthesis.onvoiceschanged = () => {
+          viVoice = locateViVoice();
+        };
+      }
+
+      function stopAllSpeech() {
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (e) {}
+        if (fallbackEl) {
+          try {
+            fallbackEl.pause();
+            fallbackEl.currentTime = 0;
+          } catch (e) {}
+          fallbackEl = null;
+        }
+      }
+
+      function tone(freq, duration = 0.16, type = 'sine', gainLevel = 0.14, delay = 0) {
+        const audioCtx = ensureAudioCtx();
+        if (!audioCtx) return;
+        const t = audioCtx.currentTime + delay;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(gainLevel, t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + duration + 0.02);
+      }
+
+      // Tiếng nhấc trứng mềm mại
+      function playPickEgg() {
+        tone(460, 0.1, 'sine', 0.1, 0);
+        tone(560, 0.11, 'sine', 0.1, 0.05);
+      }
+
+      // Tiếng thả trứng vào giỏ mây êm ái kèm nốt nhạc tăng dần theo số đếm
+      function playHarvestDrop(stepNumber) {
+        const scale = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 987.77, 1046.5, 1174.66, 1318.5];
+        const f = scale[(stepNumber - 1) % scale.length] || 659.25;
+        tone(290, 0.09, 'triangle', 0.1, 0);
+        tone(f, 0.17, 'sine', 0.15, 0.05);
+      }
+
+      // Tiếng marimba khích lệ nhẹ nhàng khi chọn chưa khớp
+      function playGentleMarimbaRetry() {
+        tone(392.0, 0.17, 'triangle', 0.12, 0);
+        tone(329.63, 0.21, 'triangle', 0.11, 0.13);
+      }
+
+      // Chuông ấm áp khi hoàn thành ván
+      function playWarmCelebration() {
+        const chord = [523.25, 659.25, 783.99, 1046.5];
+        chord.forEach((n, idx) => tone(n, 0.23, 'triangle', 0.16, idx * 0.12));
+      }
+
+      function playOnlineTTSFallback(cleanText) {
+        if (!soundOn) return;
+        try {
+          const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encodeURIComponent(cleanText)}`;
+          const audio = new Audio(url);
+          fallbackEl = audio;
+          audio.onended = () => {
+            if (fallbackEl === audio) fallbackEl = null;
+          };
+          audio.onerror = () => {
+            if (fallbackEl === audio) fallbackEl = null;
+            tone(587.33, 0.14, 'sine', 0.08);
+          };
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => tone(587.33, 0.14, 'sine', 0.08));
+          }
+        } catch (err) {
+          tone(587.33, 0.14, 'sine', 0.08);
+        }
+      }
+
+      function speakVietnamese(text, opts = {}) {
+        if (!soundOn) return;
+        const clean = sanitize(text);
+        if (!clean) return;
+        const { rate = 0.94, pitch = 1.08, interrupt = true } = opts;
+
+        if (interrupt) stopAllSpeech();
+        viVoice = viVoice || locateViVoice();
+
+        if ('speechSynthesis' in window && viVoice) {
+          try {
+            const utter = new SpeechSynthesisUtterance(clean);
+            utter.voice = viVoice;
+            utter.lang = 'vi-VN';
+            utter.rate = rate;
+            utter.pitch = pitch;
+            let usedFallback = false;
+            utter.onerror = () => {
+              if (!usedFallback) {
+                usedFallback = true;
+                playOnlineTTSFallback(clean);
+              }
+            };
+            window.speechSynthesis.speak(utter);
+            return;
+          } catch (e) {
+            playOnlineTTSFallback(clean);
+            return;
+          }
+        }
+
+        playOnlineTTSFallback(clean);
+      }
+
+      function setSoundEnabled(val) {
+        soundOn = Boolean(val);
+        if (!soundOn) stopAllSpeech();
+      }
+
+      function isSoundEnabled() {
+        return soundOn;
+      }
+
+      return {
+        sanitize,
+        speakVietnamese,
+        stopAllSpeech,
+        playPickEgg,
+        playHarvestDrop,
+        playGentleMarimbaRetry,
+        playWarmCelebration,
+        setSoundEnabled,
+        isSoundEnabled
+      };
+    })();
+
+    /**
+     * =========================================================================
+     * ĐỒ HỌA SVG 3D CHO Ổ RƠM VÀ QUẢ TRỨNG BÓNG MƯỢT
+     * =========================================================================
+     */
+    function buildNestSVG(index, hasEgg) {
+      const nid = `nest_${index}`;
+      return `
+        <svg viewBox="0 0 140 84" class="w-24 h-16 sm:w-28 sm:h-20 overflow-visible drop-shadow-md pointer-events-none" aria-hidden="true">
+          <defs>
+            <linearGradient id="${nid}_hay" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="#fde68a" />
+              <stop offset="55%" stop-color="#f59e0b" />
+              <stop offset="100%" stop-color="#b45309" />
+            </linearGradient>
+          </defs>
+          <!-- Bóng đổ mềm dưới ổ rơm -->
+          <ellipse cx="70" cy="70" rx="56" ry="11" fill="rgba(15, 23, 42, 0.2)" />
+          <!-- Lòng ổ rơm đậm hơn để tạo chiều sâu -->
+          <ellipse cx="70" cy="48" rx="46" ry="15" fill="#92400e" />
+          <!-- Các sợi rơm uốn cong quanh viền ổ -->
+          <path d="M 16 46 Q 70 78 124 46 Q 112 68 70 72 Q 28 68 16 46 Z" fill="url(#${nid}_hay)" stroke="#78350f" stroke-width="2" />
+          <path d="M 12 52 Q 36 66 56 68" stroke="#fef08a" stroke-width="3" stroke-linecap="round" fill="none" />
+          <path d="M 84 68 Q 106 66 128 52" stroke="#fef08a" stroke-width="3" stroke-linecap="round" fill="none" />
+          ${!hasEgg ? '<circle cx="70" cy="49" r="3.5" fill="#d97706" opacity="0.55" />' : ''}
+        </svg>
+      `;
+    }
+
+    function buildEggSVG(styleObj, index) {
+      const eid = `egg_${index}_${styleObj.id}`;
+      return `
+        <svg viewBox="0 0 80 100" class="egg-3d-shell w-12 h-16 sm:w-14 sm:h-18 overflow-visible" aria-hidden="true">
+          <defs>
+            <radialGradient id="${eid}_grad" cx="35%" cy="28%" r="68%">
+              <stop offset="0%" stop-color="${styleObj.top}" />
+              <stop offset="58%" stop-color="${styleObj.mid}" />
+              <stop offset="100%" stop-color="${styleObj.bottom}" />
+            </radialGradient>
+          </defs>
+          <!-- Quả trứng hình bầu dục 3D bóng đẹp -->
+          <path d="M 40 8 C 60 8 70 36 70 60 C 70 81 56 92 40 92 C 24 92 10 81 10 60 C 10 36 20 8 40 8 Z"
+                fill="url(#${eid}_grad)" stroke="#b45309" stroke-width="2" />
+          ${styleObj.spot ? `
+            <circle cx="28" cy="48" r="3.2" fill="${styleObj.spot}" opacity="0.55" />
+            <circle cx="51" cy="64" r="3.8" fill="${styleObj.spot}" opacity="0.5" />
+            <circle cx="46" cy="36" r="2.5" fill="${styleObj.spot}" opacity="0.5" />
+          ` : ''}
+          <!-- Điểm sáng phản chiếu trên vỏ trứng -->
+          <ellipse cx="27" cy="31" rx="6" ry="12" transform="rotate(-18 27 31)" fill="#ffffff" opacity="0.72" />
+        </svg>
+      `;
+    }
+
+    /**
+     * =========================================================================
+     * TRẠNG THÁI VÁN CHƠI & ĐIỀU PHỐI THU HOẠCH + ĐẾM TỔNG SỐ
+     * =========================================================================
+     */
+    const GameState = {
+      level: 1,
+      totalEggs: 3,
+      totalNests: 3,
+      eggs: [],          // { id, nestId, xPct, yPct, homeXPct, homeYPct, harvested, orderNum, styleObj, el }
+      harvestedOrder: [], // Danh sách id trứng theo thứ tự trẻ thu hoạch vào giỏ
+      roundSolved: false,
+      lastPrompt: ''
+    };
+
+    let dragEggState = null;
+
+    // Các vị trí tổ rơm đa dạng khắp khu vườn (cạnh bụi cây, gần hàng rào, bãi cỏ, góc vườn)
+    const NEST_CANDIDATE_SPOTS = [
+      { xPct: 16, yPct: 33 },
+      { xPct: 38, yPct: 29 },
+      { xPct: 60, yPct: 32 },
+      { xPct: 82, yPct: 30 },
+      { xPct: 14, yPct: 58 },
+      { xPct: 33, yPct: 53 },
+      { xPct: 52, yPct: 62 },
+      { xPct: 70, yPct: 48 },
+      { xPct: 22, yPct: 81 },
+      { xPct: 46, yPct: 83 }
+    ];
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function ensureHayPhrase(text) {
+      const cleaned = FarmAudio.sanitize(text);
+      if (!cleaned) return '';
+      if (/^hãy\b/i.test(cleaned)) return cleaned;
+      return 'Hãy ' + cleaned.charAt(0).toLowerCase() + cleaned.slice(1);
+    }
+
+    function updatePrompt(text, shouldSpeak = true) {
+      const formatted = ensureHayPhrase(text);
+      GameState.lastPrompt = formatted;
+      const el = document.getElementById('main-prompt-text');
+      if (el) el.textContent = formatted;
+      if (shouldSpeak) {
+        FarmAudio.speakVietnamese(formatted, { interrupt: true });
+      }
+    }
+
+    function updateSubGuidance(text) {
+      const el = document.getElementById('sub-guidance-text');
+      if (el) el.textContent = FarmAudio.sanitize(text);
+    }
+
+    /**
+     * Render các số đếm tuần tự đã thu hoạch vào giỏ (1, 2, 3...)
+     */
+    function renderHarvestPills() {
+      const container = document.getElementById('harvest-sequence-pills');
+      if (!container) return;
+      const count = GameState.harvestedOrder.length;
+      if (count === 0) {
+        container.innerHTML = '<span class="text-xs sm:text-sm font-extrabold text-amber-900/80">Chưa có trứng trong giỏ — hãy tìm trứng ở các ổ nào!</span>';
+        return;
+      }
+
+      const pills = [];
+      for (let i = 1; i <= count; i++) {
+        pills.push(
+          `<span class="inline-flex items-center justify-center px-2.5 h-8 rounded-full bg-amber-400 text-slate-950 font-black text-sm shadow-sm border border-amber-600">${i}</span>`
+        );
+      }
+      container.innerHTML = pills.join('');
+    }
+
+    /**
+     * Cập nhật số lượng trên giỏ mây và các quả trứng xếp gọn trong giỏ
+     */
+    function refreshBasketVisuals() {
+      const count = GameState.harvestedOrder.length;
+      const headerBadge = document.getElementById('header-basket-count');
+      const basketBadge = document.getElementById('basket-badge-number');
+      const stackEl = document.getElementById('basket-eggs-stack');
+
+      headerBadge.textContent = String(count);
+      basketBadge.textContent = String(count);
+
+      headerBadge.classList.remove('count-pop-anim');
+      void headerBadge.offsetWidth;
+      headerBadge.classList.add('count-pop-anim');
+
+      stackEl.innerHTML = '';
+      GameState.harvestedOrder.forEach((eggId, idx) => {
+        const egg = GameState.eggs.find(e => e.id === eggId);
+        if (!egg) return;
+        const miniEgg = document.createElement('div');
+        miniEgg.className = 'w-5 h-6 sm:w-6 sm:h-7 rounded-full border border-amber-700 shadow-sm flex items-center justify-center text-[10px] font-black text-amber-950';
+        miniEgg.style.background = `linear-gradient(160deg, ${egg.styleObj.top}, ${egg.styleObj.mid} 60%, ${egg.styleObj.bottom})`;
+        miniEgg.textContent = String(idx + 1);
+        stackEl.appendChild(miniEgg);
+      });
+
+      renderHarvestPills();
+    }
+
+    /**
+     * Render các thẻ chọn tổng số trứng đã thu hoạch
+     */
+    function renderNumberChoices() {
+      const cfg = GAME_LEVELS[GameState.level] || GAME_LEVELS[1];
+      const grid = document.getElementById('number-choices-grid');
+      grid.innerHTML = '';
+
+      const allHarvested = GameState.harvestedOrder.length === GameState.totalEggs;
+
+      for (let n = cfg.choiceMin; n <= cfg.choiceMax; n++) {
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.dataset.num = String(n);
+        card.disabled = !allHarvested || GameState.roundSolved;
+        card.className = [
+          'choice-card py-3 px-3 sm:py-4 sm:px-4 rounded-2xl border-2 flex flex-col items-center justify-center gap-0.5 shadow-sm',
+          allHarvested && !GameState.roundSolved
+            ? 'bg-amber-50 hover:bg-amber-100 border-amber-300 text-slate-900 cursor-pointer'
+            : 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
+        ].join(' ');
+
+        card.innerHTML = `
+          <span class="text-2xl sm:text-3xl font-black leading-none">${n}</span>
+          <span class="text-xs sm:text-sm font-extrabold opacity-85">${VIETNAMESE_NUM_WORDS[n] || ''}</span>
+        `;
+
+        card.addEventListener('click', () => handleSelectTotalNumber(n, card));
+        grid.appendChild(card);
+      }
+
+      const headingEl = document.getElementById('choice-heading');
+      if (GameState.roundSolved) {
+        headingEl.textContent = `Đã xác định đúng tổng số trứng: ${GameState.totalEggs} quả!`;
+      } else if (allHarvested) {
+        headingEl.textContent = 'Hãy chọn tổng số trứng đã thu hoạch!';
+      } else {
+        headingEl.textContent = 'Hãy kéo hết trứng vào giỏ rồi chọn tổng số trứng đã thu hoạch!';
+      }
+    }
+
+    /**
+     * Khởi tạo ván chơi mới theo mức độ hiện tại
+     */
+    function startNewGame(shouldSpeak = true) {
+      FarmAudio.stopAllSpeech();
+      document.getElementById('celebration-layer').innerHTML = '';
+      document.getElementById('round-complete-bar').classList.add('hidden');
+
+      const cfg = GAME_LEVELS[GameState.level] || GAME_LEVELS[1];
+      const eggCount = randomInt(cfg.minEggs, cfg.maxEggs);
+      const nestCount = Math.max(eggCount, randomInt(cfg.minNests, cfg.maxNests));
+
+      GameState.totalEggs = eggCount;
+      GameState.totalNests = Math.min(nestCount, NEST_CANDIDATE_SPOTS.length);
+      GameState.eggs = [];
+      GameState.harvestedOrder = [];
+      GameState.roundSolved = false;
+
+      const chosenSpots = shuffleArray(NEST_CANDIDATE_SPOTS).slice(0, GameState.totalNests);
+      // Chọn ngẫu nhiên các ổ sẽ có trứng; các ổ còn lại là ổ trống để trẻ quan sát kỹ
+      const eggNestIndices = new Set(
+        shuffleArray(Array.from({ length: GameState.totalNests }, (_, i) => i)).slice(0, eggCount)
+      );
+
+      const nestsLayer = document.getElementById('nests-layer');
+      const eggsLayer = document.getElementById('eggs-layer');
+      nestsLayer.innerHTML = '';
+      eggsLayer.innerHTML = '';
+
+      let eggSerial = 0;
+
+      chosenSpots.forEach((spot, nIdx) => {
+        const hasEgg = eggNestIndices.has(nIdx);
+
+        const nestEl = document.createElement('div');
+        nestEl.className = 'absolute -translate-x-1/2 -translate-y-1/2 flex items-center justify-center pointer-events-none';
+        nestEl.style.left = `${spot.xPct}%`;
+        nestEl.style.top = `${spot.yPct}%`;
+        nestEl.innerHTML = buildNestSVG(nIdx, hasEgg);
+        nestsLayer.appendChild(nestEl);
+
+        if (hasEgg) {
+          const styleObj = EGG_STYLES[eggSerial % EGG_STYLES.length];
+          const eggY = Math.max(10, spot.yPct - 3.5);
+
+          const eggEl = document.createElement('div');
+          eggEl.className = 'egg-item absolute -translate-x-1/2 -translate-y-1/2 cursor-grab active:cursor-grabbing flex items-center justify-center';
+          eggEl.style.left = `${spot.xPct}%`;
+          eggEl.style.top = `${eggY}%`;
+          eggEl.innerHTML = buildEggSVG(styleObj, eggSerial);
+
+          const eggObj = {
+            id: eggSerial,
+            nestId: nIdx,
+            xPct: spot.xPct,
+            yPct: eggY,
+            homeXPct: spot.xPct,
+            homeYPct: eggY,
+            harvested: false,
+            orderNum: null,
+            styleObj,
+            el: eggEl
+          };
+
+          eggEl.addEventListener('pointerdown', (e) => {
+            if (eggObj.harvested || GameState.roundSolved) return;
+            e.preventDefault();
+            e.stopPropagation();
+
+            FarmAudio.playPickEgg();
+            eggEl.style.transition = 'none';
+            eggEl.style.zIndex = '45';
+            eggEl.style.transform = 'translate(-50%, -50%) scale(1.16)';
+
+            dragEggState = {
+              egg: eggObj,
+              startX: e.clientX,
+              startY: e.clientY,
+              moved: false
+            };
+
+            document.getElementById('basket-drop-ring').classList.remove('hidden');
+          });
+
+          eggsLayer.appendChild(eggEl);
+          GameState.eggs.push(eggObj);
+          eggSerial += 1;
+        }
+      });
+
+      refreshBasketVisuals();
+      renderNumberChoices();
+
+      const emptyNests = GameState.totalNests - GameState.totalEggs;
+      if (emptyNests > 0) {
+        updateSubGuidance(`Có ${GameState.totalNests} ổ rơm (vài ổ đang trống). Hãy tìm kỹ các quả trứng và kéo vào giỏ nhé!`);
+      } else {
+        updateSubGuidance('Kéo từng quả trứng từ các ổ vào giỏ mây (hoặc chạm vào trứng để thu hoạch nhanh).');
+      }
+
+      updatePrompt('Hãy kéo từng quả trứng vào giỏ và đếm cùng nhau nhé!', shouldSpeak);
+    }
+
+    /**
+     * Thu hoạch một quả trứng vào giỏ, thông báo số đếm tuần tự ("Một", "Hai", "Ba"...)
+     */
+    function harvestEggIntoBasket(eggObj) {
+      if (eggObj.harvested || GameState.roundSolved) return;
+
+      eggObj.harvested = true;
+      GameState.harvestedOrder.push(eggObj.id);
+      const countStep = GameState.harvestedOrder.length;
+      eggObj.orderNum = countStep;
+
+      // Ẩn quả trứng trên sân cỏ vì đã nằm gọn trong giỏ mây
+      eggObj.el.style.display = 'none';
+
+      refreshBasketVisuals();
+      FarmAudio.playHarvestDrop(countStep);
+
+      const word = VIETNAMESE_NUM_WORDS[countStep] || String(countStep);
+      FarmAudio.speakVietnamese(`${word}!`, { rate: 0.95, pitch: 1.14, interrupt: true });
+
+      if (countStep === GameState.totalEggs) {
+        renderNumberChoices();
+        updateSubGuidance('Đã thu hoạch hết trứng vào giỏ rồi! Hãy chọn số chỉ tổng số trứng thu được nhé.');
+        setTimeout(() => {
+          updatePrompt('Hãy chọn tổng số trứng đã thu hoạch!', true);
+        }, 520);
+      } else {
+        updateSubGuidance(`Đã thu hoạch ${countStep} quả trứng (${word}). Hãy tìm tiếp quả trứng khác nhé!`);
+      }
+    }
+
+    function isPointerNearBasket(clientX, clientY) {
+      const basketEl = document.getElementById('basket-zone');
+      if (!basketEl) return false;
+      const r = basketEl.getBoundingClientRect();
+      const pad = 42;
+      return (
+        clientX >= r.left - pad &&
+        clientX <= r.right + pad &&
+        clientY >= r.top - pad &&
+        clientY <= r.bottom + pad
+      );
+    }
+
+    function bindDragEvents() {
+      const stage = document.getElementById('farm-stage');
+
+      window.addEventListener('pointermove', (e) => {
+        if (!dragEggState) return;
+        const dx = e.clientX - dragEggState.startX;
+        const dy = e.clientY - dragEggState.startY;
+        if (Math.hypot(dx, dy) > 7) {
+          dragEggState.moved = true;
+        }
+
+        const rect = stage.getBoundingClientRect();
+        const xPct = Math.max(6, Math.min(94, ((e.clientX - rect.left) / rect.width) * 100));
+        const yPct = Math.max(10, Math.min(92, ((e.clientY - rect.top) / rect.height) * 100));
+
+        dragEggState.egg.el.style.left = `${xPct}%`;
+        dragEggState.egg.el.style.top = `${yPct}%`;
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        if (!dragEggState) return;
+        const session = dragEggState;
+        dragEggState = null;
+
+        document.getElementById('basket-drop-ring').classList.add('hidden');
+        const egg = session.egg;
+        egg.el.style.zIndex = '';
+        egg.el.style.transform = 'translate(-50%, -50%) scale(1)';
+
+        // Hỗ trợ cả kéo thả vào giỏ và chạm/nhấp nhanh để thu hoạch thuận tiện
+        if (!session.moved || isPointerNearBasket(e.clientX, e.clientY)) {
+          harvestEggIntoBasket(egg);
+        } else {
+          egg.el.style.transition = 'left 0.25s ease, top 0.25s ease';
+          egg.el.style.left = `${egg.homeXPct}%`;
+          egg.el.style.top = `${egg.homeYPct}%`;
+          updateSubGuidance('Hãy kéo quả trứng vào giỏ mây ở góc dưới bên phải nhé!');
+        }
+      });
+    }
+
+    function spawnCelebrationStars() {
+      const layer = document.getElementById('celebration-layer');
+      if (!layer) return;
+      const icons = ['⭐', '🥚', '🌟', '💛', '🎉'];
+      for (let i = 0; i < 16; i++) {
+        const star = document.createElement('span');
+        star.className = 'star-celebrate absolute text-2xl sm:text-3xl';
+        star.textContent = icons[i % icons.length];
+        star.style.left = `${10 + Math.random() * 80}%`;
+        star.style.top = `${35 + Math.random() * 45}%`;
+        star.style.animationDelay = `${(i % 4) * 0.09}s`;
+        layer.appendChild(star);
+        setTimeout(() => star.remove(), 1650);
+      }
+    }
+
+    /**
+     * Kiểm tra lựa chọn tổng số trứng của trẻ một cách nhẹ nhàng, khích lệ
+     */
+    function handleSelectTotalNumber(chosenNum, cardEl) {
+      if (GameState.harvestedOrder.length !== GameState.totalEggs || GameState.roundSolved) return;
+
+      if (chosenNum === GameState.totalEggs) {
+        GameState.roundSolved = true;
+        renderNumberChoices();
+
+        // Làm nổi bật thẻ số đúng
+        const rightCard = document.querySelector(`.choice-card[data-num="${chosenNum}"]`);
+        if (rightCard) {
+          rightCard.classList.remove('bg-slate-50', 'border-slate-200', 'text-slate-400', 'bg-amber-50');
+          rightCard.classList.add('bg-emerald-500', 'border-emerald-200', 'text-white', 'scale-105', 'shadow-lg');
+        }
+
+        document.getElementById('round-complete-bar').classList.remove('hidden');
+        spawnCelebrationStars();
+        FarmAudio.playWarmCelebration();
+
+        const word = VIETNAMESE_NUM_WORDS[chosenNum] || String(chosenNum);
+        updateSubGuidance(`Tuyệt vời! Trong giỏ có tất cả ${chosenNum} quả trứng (${word.toLowerCase()}).`);
+        updatePrompt(`Hãy vui mừng vì con đã đếm đúng tổng số ${chosenNum} quả trứng nhé!`, true);
+      } else {
+        FarmAudio.playGentleMarimbaRetry();
+        cardEl.classList.remove('gentle-retry-anim');
+        void cardEl.offsetWidth;
+        cardEl.classList.add('gentle-retry-anim');
+        cardEl.classList.add('bg-amber-100', 'border-amber-400');
+
+        const sequenceStr = Array.from({ length: GameState.totalEggs }, (_, i) => VIETNAMESE_NUM_WORDS[i + 1] || (i + 1)).join(', ');
+        updateSubGuidance(`Hãy đếm lại từng quả trứng trong giỏ: ${sequenceStr}. Vậy tổng số là mấy quả?`);
+        updatePrompt('Hãy đếm lại các quả trứng trong giỏ rồi chọn số đúng nhé!', true);
+      }
+    }
+
+    function readAvailableChoicesAloud() {
+      const cfg = GAME_LEVELS[GameState.level] || GAME_LEVELS[1];
+      const parts = [];
+      for (let n = cfg.choiceMin; n <= cfg.choiceMax; n++) {
+        parts.push(VIETNAMESE_NUM_WORDS[n] || String(n));
+      }
+      FarmAudio.speakVietnamese(`Hãy nghe các số: ${parts.join(', ')}.`, { interrupt: true });
+    }
+
+    function selectLevel(lvl) {
+      if (!GAME_LEVELS[lvl]) return;
+      GameState.level = lvl;
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        const val = Number(btn.getAttribute('data-level'));
+        if (val === lvl) {
+          btn.classList.remove('bg-white', 'text-amber-900', 'hover:bg-amber-50');
+          btn.classList.add('bg-amber-400', 'text-slate-900', 'shadow-sm');
+        } else {
+          btn.classList.remove('bg-amber-400', 'text-slate-900', 'shadow-sm');
+          btn.classList.add('bg-white', 'text-amber-900', 'hover:bg-amber-50');
+        }
+      });
+      startNewGame(true);
+    }
+
+    function bindHeaderAndPanelEvents() {
+      document.querySelectorAll('.level-btn').forEach((btn) => {
+        btn.addEventListener('click', () => selectLevel(Number(btn.getAttribute('data-level'))));
+      });
+
+      document.getElementById('btn-toggle-sound').addEventListener('click', () => {
+        const next = !FarmAudio.isSoundEnabled();
+        FarmAudio.setSoundEnabled(next);
+        document.getElementById('sound-icon').textContent = next ? '🔊' : '🔇';
+        if (next) {
+          FarmAudio.speakVietnamese(GameState.lastPrompt, { interrupt: true });
+        }
+      });
+
+      document.getElementById('btn-replay-voice').addEventListener('click', () => {
+        if (!FarmAudio.isSoundEnabled()) {
+          FarmAudio.setSoundEnabled(true);
+          document.getElementById('sound-icon').textContent = '🔊';
+        }
+        FarmAudio.speakVietnamese(GameState.lastPrompt, { interrupt: true });
+      });
+
+      document.getElementById('btn-new-game').addEventListener('click', () => startNewGame(true));
+      document.getElementById('btn-next-round-big').addEventListener('click', () => startNewGame(true));
+      document.getElementById('btn-read-choices').addEventListener('click', readAvailableChoicesAloud);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      bindHeaderAndPanelEvents();
+      bindDragEvents();
+      startNewGame(false);
+    });
+  </script>
+</body>
+</html>
