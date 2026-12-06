@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hái Táo Trong Vườn - Đếm Tương Ứng Một – Một & Tạo Nhóm Theo Yêu Cầu (3D)</title>
+    <!-- Tải Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tải Tone.js cho hiệu ứng âm thanh -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Font chữ tròn trịa, dễ đọc -->
+    <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background: radial-gradient(circle at 50% 10%, #fef9c3 0%, #dcfce7 45%, #bae6fd 100%);
+            min-height: 100vh;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Thẻ 3D nổi khối bóng bẩy */
+        .card-3d {
+            background: linear-gradient(145deg, #ffffff, #f8fafc);
+            box-shadow: 0 12px 26px -6px rgba(20, 83, 45, 0.16),
+                        0 4px 10px -2px rgba(20, 83, 45, 0.08),
+                        inset 0 2px 4px rgba(255, 255, 255, 0.95);
+            border: 2px solid rgba(255, 255, 255, 0.95);
+        }
+
+        /* Bối cảnh vườn cây ăn quả 3D tràn ngập ánh nắng */
+        .orchard-stage-3d {
+            background: linear-gradient(180deg,
+                #7dd3fc 0%,
+                #bae6fd 35%,
+                #fef9c3 54%,
+                #bef264 57%,
+                #65a30d 84%,
+                #4d7c0f 100%);
+            box-shadow: 0 22px 44px rgba(20, 83, 45, 0.25),
+                        inset 0 4px 14px rgba(255, 255, 255, 0.85),
+                        inset 0 -10px 22px rgba(26, 46, 5, 0.45);
+            border: 4px solid #84cc16;
+        }
+
+        /* Tán cây táo 3D xanh tươi */
+        .apple-canopy-3d {
+            background: radial-gradient(circle at 35% 28%, #bef264 0%, #22c55e 52%, #15803d 100%);
+            box-shadow: 0 16px 28px rgba(20, 83, 45, 0.35),
+                        inset 0 4px 10px rgba(254, 249, 195, 0.65),
+                        inset 0 -8px 16px rgba(20, 83, 45, 0.55);
+            border: 3px solid #a3e635;
+        }
+
+        /* Giỏ mây đựng táo 3D */
+        .apple-basket-3d {
+            background: repeating-linear-gradient(
+                45deg,
+                #d4a373,
+                #d4a373 8px,
+                #bc8a5f 8px,
+                #bc8a5f 16px
+            );
+            box-shadow: 0 18px 36px rgba(69, 26, 3, 0.32),
+                        inset 0 4px 10px rgba(254, 243, 199, 0.75),
+                        inset 0 -8px 16px rgba(69, 26, 3, 0.55);
+            border: 4px solid #9c6644;
+            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .apple-basket-3d.drag-over {
+            transform: scale(1.03);
+            box-shadow: 0 0 28px rgba(250, 204, 21, 0.95), 0 18px 36px rgba(69, 26, 3, 0.35);
+            border-color: #facc15;
+        }
+
+        .basket-straw-interior {
+            background: radial-gradient(circle at 50% 40%, #fef08a 0%, #eab308 65%, #b45309 100%);
+            box-shadow: inset 0 8px 18px rgba(120, 53, 15, 0.55);
+        }
+
+        /* Hiệu ứng nảy 3D khi chạm & kéo táo */
+        .pop-3d {
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.2s ease;
+            cursor: grab;
+            filter: drop-shadow(0 8px 8px rgba(0, 0, 0, 0.22));
+        }
+        .pop-3d:hover {
+            transform: translateY(-5px) scale(1.1);
+            filter: drop-shadow(0 13px 11px rgba(0, 0, 0, 0.28));
+        }
+        .pop-3d:active {
+            cursor: grabbing;
+            transform: scale(0.95);
+        }
+
+        /* Hiệu ứng táo rơi vào giỏ */
+        @keyframes appleDropIntoBasket {
+            0% { transform: scale(0.3) translateY(-28px); opacity: 0; }
+            70% { transform: scale(1.15) translateY(3px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .basket-apple-anim {
+            animation: appleDropIntoBasket 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Nhân vật hướng dẫn Sóc Vàng nhún nhảy */
+        @keyframes guideMascotBob {
+            0%, 100% { transform: translateY(0px) rotate(-2deg); }
+            50% { transform: translateY(-5px) rotate(2deg); }
+        }
+        .guide-mascot {
+            animation: guideMascotBob 2.8s ease-in-out infinite;
+        }
+
+        /* Nút bấm 3D dày dặn */
+        .btn-3d {
+            transition: all 0.15s ease;
+            box-shadow: 0 5px 0 rgba(20, 83, 45, 0.24), 0 8px 16px rgba(0, 0, 0, 0.12);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 1px 0 rgba(20, 83, 45, 0.24);
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -20px;
+            pointer-events: none;
+            z-index: 60;
+            animation: confettiFall 2.8s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+
+    <!-- Thanh tiêu đề 3D & Điều khiển giọng đọc -->
+    <header class="w-full max-w-6xl card-3d rounded-3xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3 z-20 border-lime-300">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rose-500 via-red-600 to-amber-500 flex items-center justify-center text-white font-extrabold text-2xl shadow-lg border-2 border-rose-200">
+                🍎
+            </div>
+            <div>
+                <h1 class="text-lg sm:text-2xl font-extrabold text-emerald-950 tracking-tight">HÁI TÁO TRONG VƯỜN - ĐẾM TƯƠNG ỨNG MỘT – MỘT</h1>
+                <p class="text-xs sm:text-sm text-slate-600 font-semibold">Kéo thả từng quả táo vào giỏ, vừa hái vừa đếm theo yêu cầu rồi bấm Kiểm tra kết quả</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Trạng thái giọng đọc tiếng Việt -->
+            <div class="hidden md:flex items-center gap-2 bg-emerald-50 border border-emerald-300 px-3 py-1.5 rounded-full text-xs font-bold text-emerald-800 shadow-inner">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span id="voice-status-text">Đang kiểm tra giọng Việt (vi-VN)...</span>
+            </div>
+
+            <button onclick="readCurrentInstruction()" class="btn-3d flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold px-4 py-2.5 rounded-2xl text-sm cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/>
+                </svg>
+                <span>Nghe yêu cầu</span>
+            </button>
+
+            <button onclick="startNewRound(true)" title="Yêu cầu hái táo mới" class="btn-3d bg-amber-100 hover:bg-amber-200 text-amber-950 p-2.5 rounded-2xl border border-amber-300 cursor-pointer">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                </svg>
+            </button>
+        </div>
+    </header>
+
+    <!-- Nội dung chính -->
+    <main class="w-full max-w-6xl my-4 flex-1 flex flex-col gap-4 z-10">
+
+        <!-- NHÂN VẬT HƯỚNG DẪN & KHUNG YÊU CẦU SỐ LƯỢNG TÁO CẦN HÁI -->
+        <section class="card-3d rounded-3xl p-3.5 sm:p-4 border-2 border-amber-300 flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-amber-50 via-white to-emerald-50">
+            <div class="flex items-center gap-3.5 flex-1 min-w-[260px]">
+                <div onclick="readCurrentInstruction()" class="guide-mascot pop-3d shrink-0 w-16 h-16 rounded-3xl bg-gradient-to-br from-amber-300 to-orange-500 border-3 border-white shadow-lg flex items-center justify-center text-3xl">
+                    🐿️
+                </div>
+                <div>
+                    <span class="text-xs font-extrabold uppercase tracking-wider text-rose-700 bg-rose-100 border border-rose-300 px-2.5 py-0.5 rounded-full">
+                        🐿️ Yêu cầu của nhân vật:
+                    </span>
+                    <p id="instruction-text" class="text-sm sm:text-base font-extrabold text-emerald-950 mt-1">
+                        Đang chuẩn bị yêu cầu hái táo...
+                    </p>
+                </div>
+            </div>
+
+            <!-- Huy hiệu số lượng yêu cầu & Nút Kiểm tra kết quả -->
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-100 border-2 border-amber-400 rounded-2xl px-4 py-2 text-center shadow-inner">
+                    <span class="block text-[10px] font-extrabold text-amber-900 uppercase">Cần hái</span>
+                    <span id="target-apple-num" class="text-2xl sm:text-3xl font-extrabold text-rose-600">5</span>
+                    <span class="text-xs font-extrabold text-amber-950">quả</span>
+                </div>
+
+                <button id="btn-check-result" onclick="checkPickedResult()"
+                        class="btn-3d bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-extrabold text-sm sm:text-base px-5 py-3.5 rounded-2xl flex items-center gap-2 cursor-pointer">
+                    <span>✓</span>
+                    <span>Kiểm tra kết quả</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- SÂN VƯỜN 3D: CÂY TÁO CÓ 10 QUẢ (BÊN TRÁI) & GIỎ ĐỰNG TÁO (BÊN PHẢI) -->
+        <section class="orchard-stage-3d rounded-[38px] p-4 sm:p-6 min-h-[390px] grid grid-cols-1 lg:grid-cols-12 gap-5 items-center relative overflow-hidden">
+
+            <!-- BÊN TRÁI: CÂY TÁO 3D CÓ 10 QUẢ TÁO ĐỎ MỌNG (7 CỘT) -->
+            <div class="lg:col-span-7 flex flex-col items-center justify-center z-20">
+                <div class="w-full max-w-xl flex flex-col items-center">
+                    <!-- Tán cây táo 3D chứa 10 quả táo đỏ -->
+                    <div class="apple-canopy-3d w-full rounded-[68px] p-4 sm:p-6 flex flex-wrap items-center justify-center gap-3 sm:gap-4 min-h-[235px] relative">
+                        <div id="tree-apples-container" class="w-full flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+                            <!-- Render 10 quả táo 3D trên cây bằng JS -->
+                        </div>
+                    </div>
+                    <!-- Thân cây táo gỗ 3D -->
+                    <div class="w-24 sm:w-28 h-16 bg-gradient-to-r from-amber-900 via-amber-700 to-amber-950 rounded-b-2xl border-x-4 border-amber-950 -mt-2 shadow-lg flex items-center justify-center">
+                        <span class="text-xs font-extrabold text-amber-100/90">Còn <span id="on-tree-count">10</span> quả</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- BÊN PHẢI: GIỎ ĐỰNG TÁO 3D (NHẬN KÉO THẢ HOẶC CHẠM TÁO ĐỂ HÁI & ĐẾM) (5 CỘT) -->
+            <div class="lg:col-span-5 flex flex-col items-center justify-center z-20">
+                <div id="apple-basket-zone"
+                     ondragover="onDragOverBasket(event)"
+                     ondragleave="onDragLeaveBasket(event)"
+                     ondrop="onDropOnBasket(event)"
+                     class="apple-basket-3d w-full rounded-[38px] p-4 sm:p-5 min-h-[290px] flex flex-col justify-between">
+
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="text-xs sm:text-sm font-extrabold bg-amber-100 text-amber-950 px-3.5 py-1 rounded-full shadow">
+                            🧺 Giỏ táo của bạn
+                        </span>
+                        <span class="bg-rose-600 text-white px-3.5 py-1 rounded-full text-xs sm:text-sm font-extrabold shadow">
+                            Đã hái: <span id="basket-apple-count" class="text-yellow-200 text-base">0</span> quả
+                        </span>
+                    </div>
+
+                    <!-- Lòng giỏ chứa các quả táo đã hái & đếm tương ứng 1 - 1 -->
+                    <div id="basket-apples-container"
+                         class="basket-straw-interior flex-1 rounded-3xl border-2 border-amber-200/80 p-3 flex flex-wrap items-center justify-center content-center gap-2 my-1">
+                        <div class="text-center text-amber-950 font-extrabold text-xs sm:text-sm py-6">
+                            Kéo thả từng quả táo từ cây vào giỏ hoặc chạm vào quả táo để hái!
+                        </div>
+                    </div>
+
+                    <div class="text-[11px] font-extrabold text-amber-950 bg-amber-100/90 px-3 py-1 rounded-xl text-center">
+                        💡 Chạm vào quả táo trong giỏ nếu muốn đặt lại lên cây
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Cửa sổ chúc mừng khi kiểm tra kết quả chính xác -->
+    <div id="victory-modal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="card-3d border-4 border-emerald-400 rounded-3xl max-w-md w-full p-6 text-center shadow-2xl">
+            <div class="text-6xl mb-3 animate-bounce">🎉🍎🧺🐿️🏆</div>
+            <h2 class="text-2xl sm:text-3xl font-extrabold text-emerald-600 mb-2">CHÍNH XÁC TUYỆT ĐỐI!</h2>
+            <p id="victory-message" class="text-slate-700 text-base sm:text-lg mb-6 leading-relaxed font-semibold">
+                Bạn đã đếm tương ứng một – một và hái đúng số lượng quả táo theo yêu cầu của nhân vật!
+            </p>
+            <button onclick="startNewRound(true)" class="btn-3d w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white font-bold text-lg py-3.5 rounded-2xl cursor-pointer">
+                Yêu cầu hái táo tiếp theo ➔
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. HỆ THỐNG GIỌNG ĐỌC TIẾNG VIỆT CHUẨN (KIỂM TRA THIẾT BỊ + DỰ PHƯƠNG ONLINE)
+        // =========================================================================
+        const VietnameseTTS = {
+            localViVoice: null,
+            currentAudio: null,
+            isUsingOnlineFallback: false,
+
+            init() {
+                const checkVoices = () => {
+                    if (!('speechSynthesis' in window)) {
+                        this.setFallbackMode(true);
+                        return;
+                    }
+                    const voices = window.speechSynthesis.getVoices();
+                    const viVoice = voices.find(v =>
+                        v.lang.toLowerCase().includes('vi-vn') ||
+                        v.lang.toLowerCase().includes('vi_vn') ||
+                        v.lang.toLowerCase() === 'vi'
+                    );
+
+                    if (viVoice) {
+                        this.localViVoice = viVoice;
+                        this.setFallbackMode(false, viVoice.name);
+                    } else if (voices.length > 0) {
+                        this.setFallbackMode(true);
+                    }
+                };
+
+                checkVoices();
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.onvoiceschanged = checkVoices;
+                }
+                setTimeout(() => {
+                    if (!this.localViVoice) {
+                        this.setFallbackMode(true);
+                    }
+                }, 1500);
+            },
+
+            setFallbackMode(useOnline, voiceName = '') {
+                this.isUsingOnlineFallback = useOnline;
+                const statusText = document.getElementById('voice-status-text');
+                if (statusText) {
+                    statusText.textContent = useOnline
+                        ? 'Giọng Việt trực tuyến chuẩn (vi-VN)'
+                        : `Giọng Việt thiết bị: ${voiceName}`;
+                }
+            },
+
+            stop() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.currentAudio) {
+                    this.currentAudio.pause();
+                    this.currentAudio = null;
+                }
+            },
+
+            speak(text) {
+                this.stop();
+
+                if (this.localViVoice && !this.isUsingOnlineFallback) {
+                    try {
+                        const utterance = new SpeechSynthesisUtterance(text);
+                        utterance.voice = this.localViVoice;
+                        utterance.lang = 'vi-VN';
+                        utterance.rate = 0.95;
+                        utterance.pitch = 1.05;
+                        utterance.onerror = () => this.speakOnline(text);
+                        window.speechSynthesis.speak(utterance);
+                        return;
+                    } catch (e) {}
+                }
+
+                this.speakOnline(text);
+            },
+
+            speakOnline(text) {
+                const chunks = this.splitText(text, 180);
+                let index = 0;
+
+                const playNextChunk = () => {
+                    if (index >= chunks.length) return;
+                    const chunk = encodeURIComponent(chunks[index]);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&q=${chunk}&tl=vi&client=tw-ob`;
+                    const audio = new Audio(url);
+                    this.currentAudio = audio;
+
+                    audio.onended = () => {
+                        index++;
+                        playNextChunk();
+                    };
+                    audio.onerror = () => {
+                        const fallbackUrl = `https://dict.youdao.com/dictvoice?audio=${chunk}&le=vi`;
+                        const fbAudio = new Audio(fallbackUrl);
+                        this.currentAudio = fbAudio;
+                        fbAudio.onended = () => {
+                            index++;
+                            playNextChunk();
+                        };
+                        fbAudio.play().catch(() => {});
+                    };
+
+                    audio.play().catch(() => {});
+                };
+
+                playNextChunk();
+            },
+
+            splitText(text, maxLength) {
+                if (text.length <= maxLength) return [text];
+                const words = text.split(' ');
+                const chunks = [];
+                let current = '';
+                for (const word of words) {
+                    if ((current + ' ' + word).trim().length <= maxLength) {
+                        current = (current + ' ' + word).trim();
+                    } else {
+                        if (current) chunks.push(current);
+                        current = word;
+                    }
+                }
+                if (current) chunks.push(current);
+                return chunks;
+            }
+        };
+
+        // =========================================================================
+        // 2. ÂM THANH VUI NHỘN (TONE.JS + WEB AUDIO DỰ PHƯƠNG AN TOÀN)
+        // =========================================================================
+        const SoundFX = {
+            synth: null,
+            audioCtx: null,
+            init() {
+                try {
+                    if (!this.synth && typeof Tone !== 'undefined') {
+                        this.synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                        this.synth.volume.value = -8;
+                    }
+                } catch (e) {
+                    this.synth = null;
+                }
+            },
+            playFallbackBeep(freq = 523.25, duration = 0.12) {
+                try {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContextClass) return;
+                    if (!this.audioCtx) this.audioCtx = new AudioContextClass();
+                    if (this.audioCtx.state === 'suspended') this.audioCtx.resume();
+                    const osc = this.audioCtx.createOscillator();
+                    const gain = this.audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, this.audioCtx.currentTime);
+                    gain.gain.setValueAtTime(0.13, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, this.audioCtx.currentTime + duration);
+                    osc.connect(gain);
+                    gain.connect(this.audioCtx.destination);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + duration);
+                } catch (err) {}
+            },
+            playPickNote(step = 0) {
+                this.init();
+                const scale = ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6', 'D6', 'E6'];
+                const freqs = [523.25, 587.33, 659.25, 698.46, 783.99, 880, 987.77, 1046.5, 1174.66, 1318.51];
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        this.synth.triggerAttackRelease(scale[step % scale.length], '16n');
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(freqs[step % freqs.length], 0.13);
+            },
+            playSuccess() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('C5', '8n', now);
+                        this.synth.triggerAttackRelease('E5', '8n', now + 0.12);
+                        this.synth.triggerAttackRelease('G5', '8n', now + 0.24);
+                        this.synth.triggerAttackRelease('C6', '4n', now + 0.36);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(523.25, 0.12);
+                setTimeout(() => this.playFallbackBeep(659.25, 0.12), 110);
+                setTimeout(() => this.playFallbackBeep(783.99, 0.22), 220);
+            },
+            playError() {
+                this.init();
+                try {
+                    if (this.synth && typeof Tone !== 'undefined') {
+                        if (Tone.context && Tone.context.state !== 'running') {
+                            Tone.start().catch(() => {});
+                        }
+                        const now = Tone.now();
+                        this.synth.triggerAttackRelease('E3', '8n', now);
+                        this.synth.triggerAttackRelease('C3', '4n', now + 0.15);
+                        return;
+                    }
+                } catch (e) {}
+                this.playFallbackBeep(196, 0.2);
+            }
+        };
+
+        // =========================================================================
+        // 3. TRẠNG THÁI TRÒ CHƠI (CÂY TÁO 10 QUẢ & ĐẾM TƯƠNG ỨNG MỘT - MỘT)
+        // =========================================================================
+        const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
+
+        let state = {
+            targetCount: 5,
+            applesOnTree: Array(10).fill(true), // 10 quả táo trên cây ban đầu
+            pickedApples: [],                  // Mảng id các quả táo đã hái vào giỏ theo thứ tự đếm 1-1
+            draggedAppleId: null,
+            currentInstruction: ''
+        };
+
+        // =========================================================================
+        // 4. ĐỒ HỌA SVG 3D BÓNG BẨY CHO QUẢ TÁO ĐỎ MỌNG
+        // =========================================================================
+        function getApple3DSVG(uid, sizeClass = 'w-14 h-16 sm:w-16 sm:h-18') {
+            return `
+                <svg class="${sizeClass}" viewBox="0 0 75 82">
+                    <defs>
+                        <radialGradient id="appleRed3D_${uid}" cx="35%" cy="28%" r="72%">
+                            <stop offset="0%" stop-color="#fca5a5"/>
+                            <stop offset="55%" stop-color="#ef4444"/>
+                            <stop offset="100%" stop-color="#991b1b"/>
+                        </radialGradient>
+                    </defs>
+                    <!-- Cuống nâu & chiếc lá xanh 3D -->
+                    <path d="M 37.5 20 Q 40 8 46 7" fill="none" stroke="#78350f" stroke-width="3.5" stroke-linecap="round"/>
+                    <ellipse cx="48" cy="15" rx="9" ry="5" transform="rotate(-22 48 15)" fill="#22c55e" stroke="#15803d" stroke-width="1.5"/>
+                    <!-- Thân quả táo đỏ bóng 3D -->
+                    <path d="M 37.5 24 C 20 17, 10 35, 17 55 C 21 68, 33 72, 37.5 68 C 42 72, 54 68, 58 55 C 65 35, 55 17, 37.5 24 Z"
+                          fill="url(#appleRed3D_${uid})" stroke="#7f1d1d" stroke-width="2.2"/>
+                    <!-- Điểm sáng phản chiếu trên quả táo -->
+                    <ellipse cx="26" cy="36" rx="4" ry="8.5" transform="rotate(-18 26 36)" fill="#ffffff" opacity="0.55"/>
+                </svg>
+            `;
+        }
+
+        // =========================================================================
+        // 5. RENDER CÂY TÁO 10 QUẢ & GIỎ ĐỰNG TÁO ĐẾM MỘT - MỘT
+        // =========================================================================
+        function renderTreeAndBasket() {
+            const treeContainer = document.getElementById('tree-apples-container');
+            const basketContainer = document.getElementById('basket-apples-container');
+
+            const onTreeTotal = state.applesOnTree.filter(Boolean).length;
+            const pickedTotal = state.pickedApples.length;
+
+            document.getElementById('target-apple-num').textContent = state.targetCount;
+            document.getElementById('on-tree-count').textContent = onTreeTotal;
+            document.getElementById('basket-apple-count').textContent = pickedTotal;
+
+            // Render 10 quả táo trên cây
+            let treeHtml = '';
+            for (let i = 0; i < 10; i++) {
+                if (state.applesOnTree[i]) {
+                    treeHtml += `
+                        <div draggable="true"
+                             ondragstart="onDragStartApple(event, ${i})"
+                             onclick="pickAppleToBasket(${i})"
+                             title="Kéo thả hoặc chạm để hái quả táo"
+                             class="pop-3d p-1 rounded-2xl">
+                            ${getApple3DSVG(`tree_${i}`)}
+                        </div>
+                    `;
+                } else {
+                    treeHtml += `<div class="w-14 h-16 sm:w-16 sm:h-18 rounded-2xl border-2 border-dashed border-lime-200/40"></div>`;
+                }
+            }
+            treeContainer.innerHTML = treeHtml;
+
+            // Render các quả táo đã hái vào giỏ kèm số đếm tương ứng 1 - 1
+            if (pickedTotal === 0) {
+                basketContainer.innerHTML = `
+                    <div class="text-center text-amber-950 font-extrabold text-xs sm:text-sm py-6">
+                        Kéo thả từng quả táo từ cây vào giỏ hoặc chạm vào quả táo để hái!
+                    </div>
+                `;
+            } else {
+                basketContainer.innerHTML = state.pickedApples.map((appleId, idx) => `
+                    <div onclick="returnAppleToTree(${appleId})"
+                         title="Chạm để đặt quả táo lại lên cây"
+                         class="basket-apple-anim pop-3d relative bg-white/95 p-1.5 rounded-2xl border-2 border-amber-300 shadow-md flex flex-col items-center justify-center">
+                        ${getApple3DSVG(`basket_${appleId}`, 'w-12 h-13 sm:w-13 sm:h-14')}
+                        <span class="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white text-xs font-extrabold flex items-center justify-center border-2 border-white shadow">
+                            ${idx + 1}
+                        </span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        function setFeedback(text, speakNow = true) {
+            state.currentInstruction = text;
+            document.getElementById('instruction-text').textContent = text;
+            if (speakNow) {
+                VietnameseTTS.speak(text);
+            }
+        }
+
+        function readCurrentInstruction() {
+            VietnameseTTS.speak(state.currentInstruction);
+        }
+
+        function launchConfetti() {
+            const icons = ['🍎', '🧺', '🐿️', '⭐', '🎉', '✨'];
+            for (let i = 0; i < 30; i++) {
+                const el = document.createElement('div');
+                el.className = 'confetti-piece text-2xl';
+                el.textContent = icons[i % icons.length];
+                el.style.left = `${Math.random() * 96}%`;
+                el.style.animationDelay = `${Math.random() * 0.7}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 3500);
+            }
+        }
+
+        // =========================================================================
+        // 6. XỬ LÝ KÉO THẢ, ĐẾM TƯƠNG ỨNG MỘT - MỘT & KIỂM TRA KẾT QUẢ
+        // =========================================================================
+        function onDragStartApple(event, appleId) {
+            state.draggedAppleId = appleId;
+            if (event.dataTransfer) {
+                event.dataTransfer.setData('text/plain', String(appleId));
+            }
+        }
+
+        function onDragOverBasket(event) {
+            event.preventDefault();
+            const zone = document.getElementById('apple-basket-zone');
+            if (zone) zone.classList.add('drag-over');
+        }
+
+        function onDragLeaveBasket(event) {
+            const zone = document.getElementById('apple-basket-zone');
+            if (zone) zone.classList.remove('drag-over');
+        }
+
+        function onDropOnBasket(event) {
+            event.preventDefault();
+            const zone = document.getElementById('apple-basket-zone');
+            if (zone) zone.classList.remove('drag-over');
+
+            const raw = state.draggedAppleId !== null
+                ? state.draggedAppleId
+                : (event.dataTransfer && event.dataTransfer.getData('text/plain'));
+            const appleId = parseInt(raw, 10);
+            state.draggedAppleId = null;
+
+            if (!isNaN(appleId)) {
+                pickAppleToBasket(appleId);
+            }
+        }
+
+        function pickAppleToBasket(appleId) {
+            if (!state.applesOnTree[appleId]) return;
+
+            state.applesOnTree[appleId] = false;
+            state.pickedApples.push(appleId);
+
+            const countNow = state.pickedApples.length;
+            SoundFX.playPickNote(countNow - 1);
+            renderTreeAndBasket();
+
+            // Đếm tương ứng một - một cho từng quả táo được đưa vào giỏ
+            VietnameseTTS.speak(`${NUMBER_WORDS[countNow]} quả táo`);
+
+            if (countNow === state.targetCount) {
+                document.getElementById('instruction-text').textContent =
+                    `Đã hái đủ ${state.targetCount} quả táo vào giỏ rồi! Hãy nhấn nút Kiểm tra kết quả nhé!`;
+            } else {
+                document.getElementById('instruction-text').textContent =
+                    `Yêu cầu: Hái ${state.targetCount} quả táo bỏ vào giỏ. Trong giỏ đang có ${countNow} quả táo.`;
+            }
+        }
+
+        function returnAppleToTree(appleId) {
+            if (state.applesOnTree[appleId]) return;
+            state.applesOnTree[appleId] = true;
+            state.pickedApples = state.pickedApples.filter(id => id !== appleId);
+
+            SoundFX.playPickNote(0);
+            renderTreeAndBasket();
+            setFeedback(`Đã đặt lại 1 quả táo lên cây. Trong giỏ còn ${state.pickedApples.length} quả táo.`);
+        }
+
+        function checkPickedResult() {
+            const pickedTotal = state.pickedApples.length;
+            if (pickedTotal === state.targetCount) {
+                SoundFX.playSuccess();
+                launchConfetti();
+                document.getElementById('victory-message').textContent =
+                    `Chính xác! Yêu cầu là hái ${state.targetCount} quả táo và bạn đã hái đúng ${pickedTotal} quả táo vào giỏ!`;
+                setFeedback(`Hoan hô! Chính xác rồi, bạn đã hái đủ ${state.targetCount} quả táo vào giỏ!`);
+                setTimeout(() => {
+                    document.getElementById('victory-modal').classList.remove('hidden');
+                    document.getElementById('victory-modal').classList.add('flex');
+                }, 700);
+            } else if (pickedTotal < state.targetCount) {
+                SoundFX.playError();
+                const diff = state.targetCount - pickedTotal;
+                setFeedback(`Chưa đủ rồi! Nhân vật yêu cầu hái ${state.targetCount} quả táo, nhưng giỏ mới có ${pickedTotal} quả. Hãy hái thêm ${diff} quả táo nữa rồi nhấn Kiểm tra kết quả nhé!`);
+            } else {
+                SoundFX.playError();
+                const diff = pickedTotal - state.targetCount;
+                setFeedback(`Nhiều hơn yêu cầu rồi! Nhân vật chỉ yêu cầu hái ${state.targetCount} quả táo, nhưng giỏ đang có ${pickedTotal} quả. Hãy chạm vào ${diff} quả táo trong giỏ để trả lại lên cây nhé!`);
+            }
+        }
+
+        function startNewRound(speakPrompt = true) {
+            let nextTarget = Math.floor(Math.random() * 10) + 1; // 1 đến 10
+            if (nextTarget === state.targetCount) {
+                nextTarget = (nextTarget % 10) + 1;
+            }
+
+            state.targetCount = nextTarget;
+            state.applesOnTree = Array(10).fill(true);
+            state.pickedApples = [];
+            state.draggedAppleId = null;
+
+            document.getElementById('victory-modal').classList.add('hidden');
+            document.getElementById('victory-modal').classList.remove('flex');
+
+            renderTreeAndBasket();
+            setFeedback(
+                `Trên cây có 10 quả táo. Nhân vật yêu cầu bạn hãy hái ${nextTarget} quả táo bỏ vào giỏ, vừa hái vừa đếm, rồi nhấn nút Kiểm tra kết quả nhé!`,
+                speakPrompt
+            );
+        }
+
+        window.addEventListener('load', () => {
+            VietnameseTTS.init();
+            startNewRound(false);
+        });
+    </script>
+</body>
+</html>
