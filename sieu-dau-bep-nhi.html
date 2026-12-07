@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Siêu Đầu Bếp Nhí - Trò Chơi Toán Học 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Baloo 2 & Nunito thân thiện cho trẻ 4-5 tuổi -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Baloo 2', 'Nunito', sans-serif;
+            background: linear-gradient(180deg, #ffedd5 0%, #fef3c7 100%);
+            touch-action: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .bubble-btn {
+            transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background-color 0.2s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16), 0 8px 16px rgba(0, 0, 0, 0.14);
+        }
+        .bubble-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+        }
+        .bubble-btn:active {
+            transform: translateY(3px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16), 0 4px 8px rgba(0, 0, 0, 0.12);
+        }
+        @keyframes floatGentle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float {
+            animation: floatGentle 2.4s ease-in-out infinite;
+        }
+        @keyframes speakerPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.75); }
+            50% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+        }
+        .speaker-pulse {
+            animation: speakerPulse 2.2s infinite;
+        }
+        @keyframes shakeSoft {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            50% { transform: translateX(7px); }
+            75% { transform: translateX(-4px); }
+        }
+        .shake-soft {
+            animation: shakeSoft 0.42s ease-in-out;
+        }
+        @keyframes popNumberBadge {
+            0% { transform: translate(-50%, -40%) scale(0.45); opacity: 0; }
+            55% { transform: translate(-50%, -90%) scale(1.18); opacity: 1; }
+            100% { transform: translate(-50%, -115%) scale(1); opacity: 0; }
+        }
+        .count-badge-anim {
+            position: fixed;
+            pointer-events: none;
+            z-index: 20;
+            animation: popNumberBadge 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Khung cảnh 3D Căn Bếp Siêu Đầu Bếp Nhí toàn màn hình -->
+    <div id="canvas-container"></div>
+
+    <!-- Lớp bong bóng số đếm nổi lên khi chạm vào giỏ trái cây hoặc đĩa quả -->
+    <div id="floating-badges-layer" class="fixed inset-0 z-20 pointer-events-none"></div>
+
+    <!-- Giao diện điều khiển gọn nhẹ ở 2 mép trên & dưới, giữ trống trọn vẹn khu vực 3D ở giữa -->
+    <div id="hud-layer" class="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2 sm:p-3.5">
+        
+        <!-- THANH TRÊN CÙNG (SLIM TOP BAR) -->
+        <header class="w-full flex items-center justify-between gap-2">
+            <!-- Tên trò chơi & Tiến độ các nhiệm vụ thực đơn -->
+            <div class="pointer-events-auto flex items-center gap-2 sm:gap-3 bg-white/92 backdrop-blur-md border-3 border-orange-400 rounded-full px-3 py-1 sm:px-4 sm:py-1.5 shadow-lg">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-lg sm:text-2xl">👨‍🍳</span>
+                    <h1 class="text-sm sm:text-lg lg:text-xl font-extrabold text-orange-600 tracking-tight whitespace-nowrap">
+                        Siêu Đầu Bếp Nhí
+                    </h1>
+                </div>
+                <div class="h-4 sm:h-5 w-0.5 bg-orange-200 rounded-full"></div>
+                <div id="progress-stars" class="flex items-center gap-1 sm:gap-1.5" aria-label="Tiến độ các thực đơn">
+                    <!-- Các ngôi sao tiến độ tạo bằng JS -->
+                </div>
+            </div>
+
+            <!-- Nút Loa nghe lại hướng dẫn & Nút Bật/Tắt âm thanh -->
+            <div class="pointer-events-auto flex items-center gap-2">
+                <button id="replay-voice-btn" title="Nghe lại hướng dẫn" aria-label="Nghe lại hướng dẫn"
+                    class="bubble-btn speaker-pulse w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-400 border-3 border-white text-white flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                    </svg>
+                </button>
+                <button id="mute-toggle-btn" title="Bật hoặc tắt âm thanh" aria-label="Bật hoặc tắt âm thanh"
+                    class="bubble-btn w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-sky-500 border-3 border-white text-white flex items-center justify-center">
+                    <svg id="icon-sound-on" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- THANH DƯỚI CÙNG (SLIM BOTTOM ACTION BAR) -->
+        <footer class="w-full flex flex-col items-center">
+            <div id="bottom-action-dock" class="pointer-events-auto w-full max-w-4xl bg-white/94 backdrop-blur-md border-4 border-orange-300 rounded-3xl px-3 py-2 sm:px-5 sm:py-2.5 shadow-2xl">
+                
+                <!-- Dòng nhiệm vụ của Siêu Đầu Bếp Nhí -->
+                <div class="flex items-center justify-center gap-2 mb-1.5">
+                    <button id="prompt-speak-btn" aria-label="Đọc nhiệm vụ" class="w-8 h-8 rounded-full bg-amber-400 hover:bg-amber-300 text-white flex items-center justify-center shrink-0 shadow transition-transform active:scale-90">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                    </button>
+                    <p id="question-text" class="text-sm sm:text-lg lg:text-xl font-extrabold text-slate-800 text-center leading-tight">
+                        Hãy chọn hai nhóm trái cây để bày lên đĩa đúng 5 quả, sau đó tìm thêm một phương án khác nhé!
+                    </p>
+                </div>
+
+                <!-- Thanh trạng thái công thức đĩa quả & Các phương án đã tìm được -->
+                <div id="cooking-status-row" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 py-0.5">
+                    <!-- Nhóm 1 -->
+                    <div id="dish-slot-1" class="flex items-center gap-1.5 bg-slate-100 border-2 border-dashed border-slate-400 rounded-2xl px-3 py-1 text-sm sm:text-base font-extrabold text-slate-500">
+                        <span>Nhóm 1:</span>
+                        <span id="dish-val-1">?</span>
+                    </div>
+
+                    <span class="text-xl sm:text-2xl font-black text-orange-500">+</span>
+
+                    <!-- Nhóm 2 -->
+                    <div id="dish-slot-2" class="flex items-center gap-1.5 bg-slate-100 border-2 border-dashed border-slate-400 rounded-2xl px-3 py-1 text-sm sm:text-base font-extrabold text-slate-500">
+                        <span>Nhóm 2:</span>
+                        <span id="dish-val-2">?</span>
+                    </div>
+
+                    <span class="text-xl sm:text-2xl font-black text-slate-700">=</span>
+
+                    <!-- Đĩa mục tiêu 5 quả -->
+                    <div class="flex items-center gap-1.5 bg-orange-100 border-2 border-orange-400 rounded-2xl px-3.5 py-1 text-sm sm:text-lg font-black text-orange-800">
+                        <span>🍽️</span>
+                        <span id="target-plate-text">Đĩa 5 quả</span>
+                    </div>
+
+                    <!-- Các huy hiệu phương án đã hoàn thành trong màn hiện tại -->
+                    <div id="recipe-pills-container" class="flex items-center gap-1.5 ml-1">
+                        <!-- Phương án 1, Phương án 2 tạo bằng JS -->
+                    </div>
+                </div>
+
+                <!-- Nút Chuyển sang thực đơn tiếp theo -->
+                <div id="next-round-row" class="hidden flex items-center justify-center py-0.5">
+                    <button id="next-round-btn" class="bubble-btn animate-float bg-gradient-to-b from-lime-400 to-green-500 hover:from-lime-300 hover:to-green-400 border-3 border-white text-white text-lg sm:text-2xl font-extrabold px-8 py-2 rounded-full shadow-lg flex items-center gap-2.5">
+                        <span>Thực đơn tiếp theo</span>
+                        <span class="text-2xl">➔</span>
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Màn hình chào mừng bắt đầu -->
+    <div id="start-overlay" class="fixed inset-0 z-30 bg-orange-950/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-orange-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🐶👨‍🍳🍽️🍓</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-orange-600 mb-3">
+                Siêu Đầu Bếp Nhí
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Hãy cùng bạn Cún Đầu Bếp tự chọn hai nhóm trái cây để bày lên đĩa đúng 5 quả, sau đó sáng tạo thêm một cách gộp khác nữa nhé!
+            </p>
+            <button id="start-game-btn" class="bubble-btn w-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Vào bếp ngay</span>
+                <span class="text-3xl">▶</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Màn hình chúc mừng hoàn thành tất cả các thực đơn -->
+    <div id="victory-overlay" class="hidden fixed inset-0 z-30 bg-orange-950/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-lime-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🏆👨‍🍳🍉🍊</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-green-600 mb-3">
+                Siêu Đầu Bếp Tài Ba!
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Tất cả các đĩa trái cây 5 quả đều đã được bày biện bằng nhiều phương án gộp thật sáng tạo và chính xác!
+            </p>
+            <button id="restart-all-btn" class="bubble-btn w-full bg-gradient-to-b from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Chơi lại từ đầu</span>
+                <span class="text-3xl">↻</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT
+         * (Web Speech API vi-VN + Google TTS Fallback + Web Audio API tổng hợp tiếng bếp vui nhộn)
+         */
+        class JuniorChefAudioSystem {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.viVoice = null;
+                this.fallbackAudio = null;
+                this.lastPrompt = "";
+                this.speakTimer = null;
+
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            }
+
+            initAudio() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.isMuted) this.stopSpeech();
+                return this.isMuted;
+            }
+
+            stopSpeech() {
+                if (this.speakTimer) {
+                    clearTimeout(this.speakTimer);
+                    this.speakTimer = null;
+                }
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.fallbackAudio) {
+                    this.fallbackAudio.pause();
+                    this.fallbackAudio.currentTime = 0;
+                    this.fallbackAudio = null;
+                }
+            }
+
+            speak(text, saveAsPrompt = false, isShortPhrase = false) {
+                if (saveAsPrompt) this.lastPrompt = text;
+                if (this.isMuted || !text) return;
+
+                this.stopSpeech();
+
+                this.speakTimer = setTimeout(() => {
+                    let spokeNative = false;
+                    if ('speechSynthesis' in window) {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                        if (this.viVoice) {
+                            spokeNative = true;
+                            const utter = new SpeechSynthesisUtterance(text);
+                            utter.voice = this.viVoice;
+                            utter.lang = 'vi-VN';
+                            utter.rate = isShortPhrase ? 0.92 : 0.96;
+                            utter.pitch = 1.09;
+                            utter.onerror = () => this.playFallbackTTS(text);
+                            window.speechSynthesis.speak(utter);
+                        }
+                    }
+                    if (!spokeNative) {
+                        this.playFallbackTTS(text);
+                    }
+                }, 45);
+            }
+
+            playFallbackTTS(text) {
+                if (this.isMuted) return;
+                try {
+                    const encoded = encodeURIComponent(text);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encoded}`;
+                    this.fallbackAudio = new Audio(url);
+                    this.fallbackAudio.play().catch(() => {});
+                } catch (e) {}
+            }
+
+            replayPrompt() {
+                if (this.lastPrompt) {
+                    this.speak(this.lastPrompt, false);
+                }
+            }
+
+            // Tiếng chạm chọn rổ trái cây
+            playBasketTapChime(count) {
+                if (this.isMuted) return;
+                this.initAudio();
+                const scale = [523.25, 587.33, 659.25, 783.99, 880.00];
+                const freq = scale[Math.max(0, Math.min(4, count - 1))];
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.31);
+            }
+
+            // Tiếng đặt quả lên đĩa sứ (*plop* dễ thương)
+            playPlatePlacePop(idx) {
+                if (this.isMuted) return;
+                this.initAudio();
+                const notes = [523.25, 587.33, 659.25, 783.99, 880.00];
+                const freq = notes[Math.max(0, Math.min(4, idx))];
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq * 0.9, now);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.15, now + 0.14);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.23);
+            }
+
+            // Tiếng chuông phục vụ "Ding!" khi hoàn thành phương án 1
+            playServiceBellDing() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                [1046.50, 1567.98].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.04);
+                    gain.gain.setValueAtTime(0.18, now + i * 0.04);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.04 + 0.55);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.04);
+                    osc.stop(now + i * 0.04 + 0.56);
+                });
+            }
+
+            // Phản hồi nhẹ nhàng khi tổng quả chưa đúng 5
+            playGentleEncourage() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.24);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.27);
+            }
+
+            // Nhạc chúc mừng hoàn thành thực đơn
+            playCelebrationMelody() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const notes = [
+                    { f: 523.25, t: 0.0, d: 0.14 },
+                    { f: 659.25, t: 0.12, d: 0.14 },
+                    { f: 783.99, t: 0.24, d: 0.14 },
+                    { f: 1046.50, t: 0.36, d: 0.42 },
+                    { f: 880.00, t: 0.56, d: 0.14 },
+                    { f: 1046.50, t: 0.70, d: 0.50 }
+                ];
+                notes.forEach(n => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    gain.gain.setValueAtTime(0.18, now + n.t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + n.t);
+                    osc.stop(now + n.t + n.d + 0.02);
+                });
+            }
+        }
+
+        /**
+         * DANH MỤC TRÁI CÂY & CẤU HÌNH CÁC THỰC ĐƠN ĐĨA 5 QUẢ
+         * Mỗi màn đều có 4 rổ trái cây đủ các số lượng (1, 2, 3, 4 quả) để trẻ tự do sáng tạo nhiều phương án gộp bằng 5!
+         */
+        const FRUIT_ITEMS = {
+            apple: { name: 'Táo đỏ', emoji: '🍎', color: 0xef4444, badgeBg: 'bg-red-500' },
+            orange: { name: 'Cam vàng', emoji: '🍊', color: 0xf97316, badgeBg: 'bg-orange-500' },
+            strawberry: { name: 'Dâu tây', emoji: '🍓', color: 0xf43f5e, badgeBg: 'bg-rose-500' },
+            pear: { name: 'Lê xanh', emoji: '🍐', color: 0xa3e635, badgeBg: 'bg-lime-600' },
+            blueberry: { name: 'Việt quất', emoji: '🫐', color: 0x3b82f6, badgeBg: 'bg-blue-500' },
+            peach: { name: 'Đào hồng', emoji: '🍑', color: 0xfb7185, badgeBg: 'bg-pink-500' }
+        };
+
+        const COUNT_PHRASES = ["", "Một quả.", "Hai quả.", "Ba quả.", "Bốn quả.", "Năm quả."];
+
+        const MENU_STAGES = [
+            // Thực đơn 1: 4 rổ (1 Táo, 2 Cam, 3 Dâu, 4 Lê) -> Tìm 2 phương án gộp thành đĩa 5 quả!
+            {
+                targetCount: 5,
+                requiredMethods: 2,
+                baskets: [
+                    { type: 'apple', count: 1 },
+                    { type: 'orange', count: 2 },
+                    { type: 'strawberry', count: 3 },
+                    { type: 'pear', count: 4 }
+                ],
+                introPrompt: "Nhiệm vụ đầu bếp: Hãy tự chọn hai nhóm trái cây để bày lên đĩa đúng 5 quả, sau đó tìm thêm một phương án khác nhé!"
+            },
+            // Thực đơn 2: 4 rổ đảo vị trí & đổi loại quả (3 Đào, 1 Việt quất, 4 Cam, 2 Dâu) -> Tìm 2 phương án gộp thành đĩa 5 quả!
+            {
+                targetCount: 5,
+                requiredMethods: 2,
+                baskets: [
+                    { type: 'peach', count: 3 },
+                    { type: 'blueberry', count: 1 },
+                    { type: 'orange', count: 4 },
+                    { type: 'strawberry', count: 2 }
+                ],
+                introPrompt: "Thực đơn tiếp theo: Hãy chọn hai nhóm trái cây khác nhau để bày lên đĩa đúng 5 quả, rồi tìm thêm một cách nữa nhé!"
+            },
+            // Thực đơn 3: Đĩa tiệc lớn 5 quả (2 Lê, 4 Táo, 1 Đào, 3 Việt quất) -> Tìm 2 phương án gộp thành đĩa 5 quả!
+            {
+                targetCount: 5,
+                requiredMethods: 2,
+                baskets: [
+                    { type: 'pear', count: 2 },
+                    { type: 'apple', count: 4 },
+                    { type: 'peach', count: 1 },
+                    { type: 'blueberry', count: 3 }
+                ],
+                introPrompt: "Thực đơn đặc biệt: Hãy chọn hai nhóm trái cây để trang trí đĩa đúng 5 quả, sau đó sáng tạo thêm một phương án khác nhé!"
+            }
+        ];
+
+        /**
+         * TỌA ĐỘ CÁC QUẢ TRONG RỔ (1 ĐẾN 4 QUẢ) VÀ TRÊN ĐĨA SỨ LỚN (5 QUẢ XẾP ĐẸP MẮT)
+         */
+        function getBasketFruitOffsets(count) {
+            switch (count) {
+                case 1:
+                    return [{ x: 0, z: 0 }];
+                case 2:
+                    return [{ x: -0.42, z: 0 }, { x: 0.42, z: 0 }];
+                case 3:
+                    return [
+                        { x: -0.44, z: 0.32 },
+                        { x: 0, z: -0.36 },
+                        { x: 0.44, z: 0.32 }
+                    ];
+                case 4:
+                default:
+                    return [
+                        { x: -0.4, z: -0.34 },
+                        { x: 0.4, z: -0.34 },
+                        { x: -0.4, z: 0.36 },
+                        { x: 0.4, z: 0.36 }
+                    ];
+            }
+        }
+
+        function getPlate5FruitSlot(index) {
+            // 5 vị trí xếp hình ngôi sao cân đối trên đĩa sứ lớn ở giữa bàn
+            const slots = [
+                { x: -0.82, z: -0.58 },
+                { x: 0.82, z: -0.58 },
+                { x: 0, z: 0.02 },
+                { x: -0.82, z: 0.64 },
+                { x: 0.82, z: 0.64 }
+            ];
+            return slots[index % slots.length];
+        }
+
+        /**
+         * LỚP QUẢN LÝ TRÒ CHƠI 3D SIÊU ĐẦU BẾP NHÍ
+         */
+        class JuniorMasterChef3DGame {
+            constructor() {
+                this.audio = new JuniorChefAudioSystem();
+                this.container = document.getElementById('canvas-container');
+                this.currentStageIdx = 0;
+                this.isStageCompleted = false;
+                this.isPlatingAnimation = false;
+
+                this.selectedBasketIndices = [];
+                this.completedRecipes = []; // Lưu các phương án đã tìm được ví dụ ["1 và 4", "2 và 3"]
+                this.baskets = [];
+                this.platedFruits = [];
+                this.flyingFruits = [];
+                this.particles = [];
+
+                this.chefDog = null;
+                this.mainPlateGroup = null;
+                this.plateGlowRing = null;
+
+                this.raycaster = new THREE.Raycaster();
+                this.pointer = new THREE.Vector2();
+                this.clock = new THREE.Clock();
+
+                this.initThree();
+                this.buildKitchenStudioScene();
+                this.buildChefPuppyCharacter();
+                this.buildServingPlatter3D();
+                this.setupEvents();
+                this.renderProgressStars();
+                this.onWindowResize();
+
+                window.addEventListener('resize', () => this.onWindowResize());
+            }
+
+            initThree() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0xffedd5);
+                this.scene.fog = new THREE.FogExp2(0xffedd5, 0.011);
+
+                this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+                this.camera.position.set(0, 10.4, 13.0);
+                this.camera.lookAt(0, 1.4, 0.4);
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.renderer.outputEncoding = THREE.sRGBEncoding;
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.08;
+                this.container.appendChild(this.renderer.domElement);
+
+                // Ánh sáng căn bếp ấm áp, rực rỡ
+                const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd97706, 0.92);
+                hemiLight.position.set(0, 22, 0);
+                this.scene.add(hemiLight);
+
+                const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.12);
+                sunLight.position.set(8, 18, 12);
+                sunLight.castShadow = true;
+                sunLight.shadow.mapSize.width = 2048;
+                sunLight.shadow.mapSize.height = 2048;
+                sunLight.shadow.camera.near = 2;
+                sunLight.shadow.camera.far = 45;
+                const d = 14;
+                sunLight.shadow.camera.left = -d;
+                sunLight.shadow.camera.right = d;
+                sunLight.shadow.camera.top = d;
+                sunLight.shadow.camera.bottom = -d;
+                sunLight.shadow.bias = -0.0005;
+                this.scene.add(sunLight);
+            }
+
+            /**
+             * XÂY DỰNG BỐI CẢNH CĂN BẾP ĐẦU BẾP NHÍ 3D XINH XẮN
+             */
+            buildKitchenStudioScene() {
+                // Sàn bếp gạch kem ấm áp
+                const floor = new THREE.Mesh(
+                    new THREE.PlaneGeometry(60, 60),
+                    new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.85 })
+                );
+                floor.rotation.x = -Math.PI / 2;
+                floor.receiveShadow = true;
+                this.scene.add(floor);
+
+                // Tường bếp màu xanh bạc hà dịu mắt
+                const backWall = new THREE.Mesh(
+                    new THREE.BoxGeometry(26, 12, 0.4),
+                    new THREE.MeshStandardMaterial({ color: 0xecfdf5, roughness: 0.8 })
+                );
+                backWall.position.set(0, 6, -6.2);
+                backWall.receiveShadow = true;
+                this.scene.add(backWall);
+
+                // Kệ gỗ treo tường đựng lọ gia vị & nồi xinh xắn
+                const shelfMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.65 });
+                const shelf = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.22, 0.9), shelfMat);
+                shelf.position.set(0, 5.2, -5.65);
+                shelf.castShadow = true;
+                this.scene.add(shelf);
+
+                // Các lọ gia vị màu sắc trên kệ
+                [0xf43f5e, 0xfacc15, 0x38bdf8, 0xa855f7].forEach((col, i) => {
+                    const jar = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.28, 0.28, 0.68, 16),
+                        new THREE.MeshStandardMaterial({ color: col, roughness: 0.3 })
+                    );
+                    jar.position.set(-3.6 + i * 0.95, 5.65, -5.65);
+                    this.scene.add(jar);
+                });
+
+                // Bàn bếp gỗ sồi sáng rộng rãi
+                const counterTop = new THREE.Mesh(
+                    new THREE.BoxGeometry(12.2, 0.38, 5.8),
+                    new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.45 })
+                );
+                counterTop.position.set(0, 1.35, 0.55);
+                counterTop.castShadow = true;
+                counterTop.receiveShadow = true;
+                this.scene.add(counterTop);
+
+                const counterEdge = new THREE.Mesh(
+                    new THREE.BoxGeometry(12.35, 0.16, 5.95),
+                    new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 })
+                );
+                counterEdge.position.set(0, 1.35, 0.55);
+                this.scene.add(counterEdge);
+
+                // 4 Chân bàn
+                const legMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.7 });
+                [
+                    { x: -5.2, z: -1.8 },
+                    { x: 5.2, z: -1.8 },
+                    { x: -5.2, z: 2.9 },
+                    { x: 5.2, z: 2.9 }
+                ].forEach(l => {
+                    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.35, 16), legMat);
+                    leg.position.set(l.x, 0.675, l.z);
+                    leg.castShadow = true;
+                    this.scene.add(leg);
+                });
+            }
+
+            /**
+             * XÂY DỰNG NHÂN VẬT BẠN CÚN ĐẦU BẾP 3D ĐỘI MŨ TRẮNG ĐỨNG SAU BÀN
+             */
+            buildChefPuppyCharacter() {
+                const dogGroup = new THREE.Group();
+                dogGroup.position.set(-3.6, 1.54, -1.35);
+                dogGroup.rotation.y = 0.25;
+
+                const furGold = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6 });
+                const creamMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.55 });
+                const chefWhite = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+                const scarfRed = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 });
+
+                // Thân áo đầu bếp trắng + khăn quàng đỏ
+                const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 1.25, 18), chefWhite);
+                torso.position.y = 0.625;
+                torso.castShadow = true;
+                dogGroup.add(torso);
+
+                const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.11, 10, 20), scarfRed);
+                scarf.rotation.x = Math.PI / 2;
+                scarf.position.y = 1.24;
+                dogGroup.add(scarf);
+
+                // Đầu cún tròn trĩnh & đôi tai cụp dễ thương
+                const headGroup = new THREE.Group();
+                headGroup.position.set(0, 1.82, 0.05);
+
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.68, 24, 24), furGold);
+                head.castShadow = true;
+                headGroup.add(head);
+
+                [-0.64, 0.64].forEach((xOff, idx) => {
+                    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 14), furGold);
+                    ear.scale.set(0.55, 1.45, 0.85);
+                    ear.position.set(xOff, -0.05, 0);
+                    ear.rotation.z = idx === 0 ? 0.25 : -0.25;
+                    ear.castShadow = true;
+                    headGroup.add(ear);
+                });
+
+                // Mõm kem, mũi đen & mắt tròn long lanh
+                const snout = new THREE.Mesh(new THREE.SphereGeometry(0.28, 16, 16), creamMat);
+                snout.scale.set(1.15, 0.85, 0.85);
+                snout.position.set(0, -0.1, 0.56);
+                headGroup.add(snout);
+
+                const nose = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.11, 12, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x1e293b })
+                );
+                nose.position.set(0, -0.02, 0.76);
+                headGroup.add(nose);
+
+                const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+                [-0.24, 0.24].forEach(xOff => {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), eyeMat);
+                    eye.position.set(xOff, 0.14, 0.62);
+                    headGroup.add(eye);
+                });
+
+                // Mũ đầu bếp trắng phồng cao trên đỉnh đầu
+                const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.26, 20), chefWhite);
+                hatBand.position.set(0, 0.68, 0);
+                const hatPuff = new THREE.Mesh(new THREE.SphereGeometry(0.58, 20, 20), chefWhite);
+                hatPuff.scale.set(1.08, 0.82, 1.08);
+                hatPuff.position.set(0, 1.02, 0);
+                hatPuff.castShadow = true;
+                headGroup.add(hatBand, hatPuff);
+
+                dogGroup.add(headGroup);
+
+                // Tay phải vẫy chào
+                const rightArmPivot = new THREE.Group();
+                rightArmPivot.position.set(0.68, 1.05, 0.1);
+                const rightArm = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), chefWhite);
+                rightArm.scale.set(0.85, 1.65, 0.85);
+                rightArm.position.set(0.2, 0.25, 0.12);
+                rightArm.rotation.z = -0.6;
+                rightArmPivot.add(rightArm);
+                dogGroup.add(rightArmPivot);
+
+                this.scene.add(dogGroup);
+                this.chefDog = {
+                    group: dogGroup,
+                    headGroup,
+                    rightArmPivot,
+                    jumpTimer: 0
+                };
+            }
+
+            /**
+             * XÂY DỰNG CHIẾC ĐĨA SỨ TRẮNG VIỀN CAM LỚN Ở TRUNG TÂM BÀN BẾP
+             */
+            buildServingPlatter3D() {
+                this.mainPlateGroup = new THREE.Group();
+                this.mainPlateGroup.position.set(0.35, 1.55, -0.75);
+                this.mainPlateGroup.rotation.x = 0.14;
+
+                const porcelainMat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    roughness: 0.2,
+                    metalness: 0.05
+                });
+                const rimAccentMat = new THREE.MeshStandardMaterial({
+                    color: 0xf97316,
+                    roughness: 0.3
+                });
+
+                // Đĩa sứ bầu dục lớn
+                const plateDisc = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 1.75, 0.18, 40), porcelainMat);
+                plateDisc.scale.set(1.18, 1, 0.88);
+                plateDisc.position.y = 0.09;
+                plateDisc.castShadow = true;
+                plateDisc.receiveShadow = true;
+                this.mainPlateGroup.add(plateDisc);
+
+                // Viền hoa văn cam quanh vành đĩa
+                const outerRim = new THREE.Mesh(new THREE.TorusGeometry(2.08, 0.075, 12, 40), rimAccentMat);
+                outerRim.rotation.x = Math.PI / 2;
+                outerRim.scale.set(1.18, 0.88, 1);
+                outerRim.position.y = 0.18;
+                this.mainPlateGroup.add(outerRim);
+
+                // Vòng sáng vàng quanh đĩa khi bày đủ 5 quả
+                this.plateGlowRing = new THREE.Mesh(
+                    new THREE.RingGeometry(2.25, 2.55, 40),
+                    new THREE.MeshBasicMaterial({
+                        color: 0xfef08a,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.0
+                    })
+                );
+                this.plateGlowRing.rotation.x = -Math.PI / 2;
+                this.plateGlowRing.scale.set(1.18, 0.88, 1);
+                this.plateGlowRing.position.y = 0.02;
+                this.mainPlateGroup.add(this.plateGlowRing);
+
+                this.scene.add(this.mainPlateGroup);
+            }
+
+            /**
+             * TẠO MÔ HÌNH QUẢ 3D XINH XẮN
+             */
+            createSingleFruit3D(fruitType) {
+                const group = new THREE.Group();
+                const info = FRUIT_ITEMS[fruitType];
+                const mat = new THREE.MeshPhysicalMaterial({
+                    color: info.color,
+                    roughness: 0.26,
+                    clearcoat: 0.45
+                });
+                const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.45 });
+
+                if (fruitType === 'pear') {
+                    const bot = new THREE.Mesh(new THREE.SphereGeometry(0.32, 18, 18), mat);
+                    bot.position.y = 0.28;
+                    bot.castShadow = true;
+                    const top = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), mat);
+                    top.position.y = 0.54;
+                    top.castShadow = true;
+                    group.add(bot, top);
+                } else if (fruitType === 'blueberry') {
+                    const berry = new THREE.Mesh(new THREE.SphereGeometry(0.30, 18, 18), mat);
+                    berry.position.y = 0.28;
+                    berry.castShadow = true;
+                    group.add(berry);
+                } else {
+                    const sphere = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 20), mat);
+                    sphere.position.y = 0.32;
+                    sphere.castShadow = true;
+                    group.add(sphere);
+                }
+
+                // Lá xanh trên đỉnh quả
+                const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 10), leafMat);
+                leaf.scale.set(1.4, 0.24, 0.7);
+                leaf.position.set(0.13, fruitType === 'pear' ? 0.8 : 0.64, 0);
+                leaf.rotation.z = 0.35;
+                group.add(leaf);
+
+                return group;
+            }
+
+            /**
+             * TẠO RỔ TRÁI CÂY 3D Ở PHÍA TRƯỚC BÀN BẾP
+             */
+            createFruitBasket3D(basketIdx, fruitType, count, posX) {
+                const basketGroup = new THREE.Group();
+                basketGroup.position.set(posX, 1.54, 1.95);
+                basketGroup.rotation.x = 0.16;
+
+                const info = FRUIT_ITEMS[fruitType];
+                const basketMat = new THREE.MeshStandardMaterial({ color: 0xd98a3c, roughness: 0.65 });
+                const rimMat = new THREE.MeshStandardMaterial({ color: info.color, roughness: 0.35 });
+
+                const bowl = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 0.92, 0.42, 28), basketMat);
+                bowl.position.y = 0.21;
+                bowl.castShadow = true;
+                bowl.receiveShadow = true;
+                basketGroup.add(bowl);
+
+                const rim = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.075, 12, 28), rimMat);
+                rim.rotation.x = Math.PI / 2;
+                rim.position.y = 0.42;
+                basketGroup.add(rim);
+
+                // Vòng sáng vàng dưới rổ khi được chọn
+                const selectRing = new THREE.Mesh(
+                    new THREE.RingGeometry(1.24, 1.48, 32),
+                    new THREE.MeshBasicMaterial({
+                        color: 0xfef08a,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.0
+                    })
+                );
+                selectRing.rotation.x = -Math.PI / 2;
+                selectRing.position.y = 0.02;
+                basketGroup.add(selectRing);
+
+                // Đặt các quả vào bên trong rổ
+                const fruitMeshes = [];
+                const offsets = getBasketFruitOffsets(count);
+                offsets.forEach(off => {
+                    const fruit = this.createSingleFruit3D(fruitType);
+                    fruit.position.set(off.x, 0.4, off.z);
+                    basketGroup.add(fruit);
+                    fruitMeshes.push(fruit);
+                });
+
+                // Vùng chạm vô hình lớn bao trùm rổ trái cây
+                const hitMesh = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.32, 1.32, 1.2, 20),
+                    new THREE.MeshBasicMaterial({ visible: false })
+                );
+                hitMesh.position.y = 0.6;
+                basketGroup.add(hitMesh);
+
+                this.scene.add(basketGroup);
+
+                return {
+                    index: basketIdx,
+                    fruitType,
+                    count,
+                    info,
+                    mesh: basketGroup,
+                    fruitMeshes,
+                    selectRing,
+                    hitMesh,
+                    isSelected: false,
+                    bounceTimer: 0
+                };
+            }
+
+            /**
+             * NẠP THỰC ĐƠN MỚI
+             */
+            loadMenuStage(stageIdx) {
+                this.currentStageIdx = stageIdx;
+                this.isStageCompleted = false;
+                this.isPlatingAnimation = false;
+                this.selectedBasketIndices = [];
+                this.completedRecipes = [];
+
+                const stage = MENU_STAGES[stageIdx];
+
+                // Dọn sạch đĩa sứ và các rổ cũ
+                this.clearPlatedFruits();
+                this.baskets.forEach(b => this.scene.remove(b.mesh));
+                this.baskets = [];
+
+                // Đặt 4 rổ trái cây thành hàng ngang phía trước bàn bếp
+                const spacing = 2.75;
+                const startX = -((stage.baskets.length - 1) * spacing) / 2;
+                stage.baskets.forEach((bCfg, idx) => {
+                    const basket = this.createFruitBasket3D(idx, bCfg.type, bCfg.count, startX + idx * spacing);
+                    this.baskets.push(basket);
+                });
+
+                // Cập nhật UI HUD
+                this.renderProgressStars();
+                this.updateDishSlotsUI();
+                this.renderRecipePills();
+                document.getElementById('target-plate-text').textContent = `Đĩa ${stage.targetCount} quả`;
+                document.getElementById('question-text').textContent = stage.introPrompt;
+                document.getElementById('cooking-status-row').classList.remove('hidden');
+                document.getElementById('next-round-row').classList.add('hidden');
+
+                this.audio.speak(stage.introPrompt, true);
+            }
+
+            clearPlatedFruits() {
+                this.platedFruits.forEach(f => this.mainPlateGroup.remove(f));
+                this.platedFruits = [];
+                if (this.plateGlowRing) this.plateGlowRing.material.opacity = 0;
+
+                // Hiện lại toàn bộ trái cây trong các rổ
+                this.baskets.forEach(b => {
+                    b.isSelected = false;
+                    b.selectRing.material.opacity = 0;
+                    b.fruitMeshes.forEach(fm => { fm.visible = true; });
+                });
+                this.selectedBasketIndices = [];
+                this.updateDishSlotsUI();
+            }
+
+            renderProgressStars() {
+                const container = document.getElementById('progress-stars');
+                container.innerHTML = '';
+                MENU_STAGES.forEach((_, idx) => {
+                    const star = document.createElement('span');
+                    star.className = 'text-base sm:text-xl transition-transform duration-300';
+                    if (idx < this.currentStageIdx || (idx === this.currentStageIdx && this.isStageCompleted)) {
+                        star.textContent = '⭐';
+                    } else if (idx === this.currentStageIdx) {
+                        star.textContent = '🍽️';
+                        star.classList.add('scale-125');
+                    } else {
+                        star.textContent = '⚪';
+                        star.classList.add('opacity-40', 'text-xs');
+                    }
+                    container.appendChild(star);
+                });
+            }
+
+            renderRecipePills() {
+                const stage = MENU_STAGES[this.currentStageIdx];
+                const container = document.getElementById('recipe-pills-container');
+                container.innerHTML = '';
+
+                for (let i = 0; i < stage.requiredMethods; i++) {
+                    const pill = document.createElement('span');
+                    const doneRecipe = this.completedRecipes[i];
+                    if (doneRecipe) {
+                        pill.className = 'inline-flex items-center gap-1 bg-emerald-500 text-white font-extrabold text-xs sm:text-sm px-2.5 py-1 rounded-full shadow';
+                        pill.textContent = `✔ Cách ${i + 1}: ${doneRecipe}`;
+                    } else {
+                        pill.className = 'inline-flex items-center gap-1 bg-slate-200 text-slate-600 font-extrabold text-xs sm:text-sm px-2.5 py-1 rounded-full';
+                        pill.textContent = `🍽️ Phương án ${i + 1}`;
+                    }
+                    container.appendChild(pill);
+                }
+            }
+
+            updateDishSlotsUI() {
+                const s1Box = document.getElementById('dish-slot-1');
+                const s2Box = document.getElementById('dish-slot-2');
+                const s1Val = document.getElementById('dish-val-1');
+                const s2Val = document.getElementById('dish-val-2');
+
+                if (this.selectedBasketIndices.length >= 1) {
+                    const b1 = this.baskets[this.selectedBasketIndices[0]];
+                    s1Box.className = 'flex items-center gap-1.5 bg-amber-300 border-2 border-amber-600 rounded-2xl px-3 py-1 text-sm sm:text-base font-black text-slate-900 shadow-sm';
+                    s1Val.textContent = `${b1.count} ${b1.info.emoji}`;
+                } else {
+                    s1Box.className = 'flex items-center gap-1.5 bg-slate-100 border-2 border-dashed border-slate-400 rounded-2xl px-3 py-1 text-sm sm:text-base font-extrabold text-slate-500';
+                    s1Val.textContent = '?';
+                }
+
+                if (this.selectedBasketIndices.length >= 2) {
+                    const b2 = this.baskets[this.selectedBasketIndices[1]];
+                    s2Box.className = 'flex items-center gap-1.5 bg-sky-300 border-2 border-sky-600 rounded-2xl px-3 py-1 text-sm sm:text-base font-black text-slate-900 shadow-sm';
+                    s2Val.textContent = `${b2.count} ${b2.info.emoji}`;
+                } else {
+                    s2Box.className = 'flex items-center gap-1.5 bg-slate-100 border-2 border-dashed border-slate-400 rounded-2xl px-3 py-1 text-sm sm:text-base font-extrabold text-slate-500';
+                    s2Val.textContent = '?';
+                }
+            }
+
+            showBasketCountBadge(basket) {
+                const worldPos = basket.mesh.position.clone();
+                worldPos.y += 1.05;
+
+                const projected = worldPos.project(this.camera);
+                const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+
+                const badge = document.createElement('div');
+                badge.className = `count-badge-anim ${basket.info.badgeBg} border-4 border-white text-white rounded-full w-13 h-13 sm:w-15 sm:h-15 flex items-center justify-center text-2xl sm:text-3xl font-black shadow-xl`;
+                badge.style.left = `${x}px`;
+                badge.style.top = `${y}px`;
+                badge.textContent = basket.count;
+
+                document.getElementById('floating-badges-layer').appendChild(badge);
+                setTimeout(() => badge.remove(), 920);
+            }
+
+            spawnCelebrationParticles(center, count = 34) {
+                const colors = [0xfef08a, 0xf43f5e, 0x38bdf8, 0x4ade80, 0xfb923c];
+                for (let i = 0; i < count; i++) {
+                    const geo = new THREE.OctahedronGeometry(0.16, 0);
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: colors[i % colors.length],
+                        transparent: true,
+                        opacity: 1
+                    });
+                    const mesh = new THREE.Mesh(geo, mat);
+                    mesh.position.copy(center);
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2.4 + Math.random() * 3.4;
+                    const vy = 4.2 + Math.random() * 3.2;
+
+                    this.scene.add(mesh);
+                    this.particles.push({
+                        mesh,
+                        vx: Math.cos(angle) * speed,
+                        vy,
+                        vz: Math.sin(angle) * speed,
+                        life: 1.0,
+                        decay: 0.65
+                    });
+                }
+            }
+
+            /**
+             * XỬ LÝ CHẠM CHỌN RỔ TRÁI CÂY ĐỂ BÀY LÊN ĐĨA
+             */
+            handleSceneTap(clientX, clientY) {
+                if (this.isStageCompleted || this.isPlatingAnimation) return;
+
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+                this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+                this.raycaster.setFromCamera(this.pointer, this.camera);
+
+                const hits = this.raycaster.intersectObjects(this.baskets.map(b => b.hitMesh), false);
+                if (hits.length === 0) return;
+
+                const hitObj = hits[0].object;
+                const basket = this.baskets.find(b => b.hitMesh === hitObj);
+                if (!basket) return;
+
+                // Nếu chạm lại vào rổ đang được chọn -> Bỏ chọn rổ đó
+                const existingIdx = this.selectedBasketIndices.indexOf(basket.index);
+                if (existingIdx !== -1) {
+                    this.selectedBasketIndices.splice(existingIdx, 1);
+                    basket.isSelected = false;
+                    basket.selectRing.material.opacity = 0;
+                    this.updateDishSlotsUI();
+                    return;
+                }
+
+                if (this.selectedBasketIndices.length >= 2) return;
+
+                // Chọn rổ trái cây này
+                this.selectedBasketIndices.push(basket.index);
+                basket.isSelected = true;
+                basket.bounceTimer = 0.65;
+                basket.selectRing.material.opacity = 0.95;
+
+                this.audio.playBasketTapChime(basket.count);
+                const phrase = COUNT_PHRASES[basket.count] || `${basket.count} quả.`;
+                this.audio.speak(phrase, false, true);
+                this.showBasketCountBadge(basket);
+                this.updateDishSlotsUI();
+
+                // Khi trẻ đã chọn đủ 2 nhóm trái cây -> Bay lên bày lên đĩa và kiểm tra!
+                if (this.selectedBasketIndices.length === 2) {
+                    setTimeout(() => this.plateAndEvaluateTwoGroups(), 580);
+                }
+            }
+
+            /**
+             * BÀY HAI NHÓM TRÁI CÂY LÊN ĐĨA VÀ KIỂM TRA PHƯƠNG ÁN GỘP BẰNG 5
+             */
+            plateAndEvaluateTwoGroups() {
+                if (this.selectedBasketIndices.length < 2) return;
+                this.isPlatingAnimation = true;
+
+                const stage = MENU_STAGES[this.currentStageIdx];
+                const b1 = this.baskets[this.selectedBasketIndices[0]];
+                const b2 = this.baskets[this.selectedBasketIndices[1]];
+                const totalSum = b1.count + b2.count;
+
+                const minCount = Math.min(b1.count, b2.count);
+                const maxCount = Math.max(b1.count, b2.count);
+                const recipeKey = `${minCount} và ${maxCount}`;
+
+                // Tạo hiệu ứng bay từng quả từ 2 rổ lên đĩa sứ lớn
+                let slotIdx = 0;
+                [b1, b2].forEach(basket => {
+                    basket.fruitMeshes.forEach(fm => {
+                        const startWorld = new THREE.Vector3();
+                        fm.getWorldPosition(startWorld);
+                        fm.visible = false;
+
+                        const slot = getPlate5FruitSlot(slotIdx);
+                        const endWorld = new THREE.Vector3(
+                            this.mainPlateGroup.position.x + slot.x,
+                            this.mainPlateGroup.position.y + 0.18,
+                            this.mainPlateGroup.position.z + slot.z
+                        );
+
+                        const flyingMesh = this.createSingleFruit3D(basket.fruitType);
+                        flyingMesh.position.copy(startWorld);
+                        this.scene.add(flyingMesh);
+
+                        this.flyingFruits.push({
+                            mesh: flyingMesh,
+                            fruitType: basket.fruitType,
+                            slotLocal: slot,
+                            startPos: startWorld,
+                            endPos: endWorld,
+                            progress: -slotIdx * 0.14,
+                            soundPlayed: false,
+                            soundIdx: slotIdx
+                        });
+
+                        slotIdx++;
+                    });
+                });
+
+                const animDuration = 650 + totalSum * 140;
+
+                setTimeout(() => {
+                    this.isPlatingAnimation = false;
+
+                    if (totalSum === stage.targetCount) {
+                        // Kiểm tra xem phương án này đã từng làm ở lượt trước chưa
+                        if (this.completedRecipes.includes(recipeKey)) {
+                            this.audio.playGentleEncourage();
+                            const dupMsg = `${b1.count} và ${b2.count} gộp thành 5 quả rồi! Hãy thử tìm một phương án khác cũng bằng 5 quả nhé!`;
+                            document.getElementById('question-text').textContent = dupMsg;
+                            this.audio.speak(dupMsg, true);
+                            setTimeout(() => this.clearPlatedFruits(), 1100);
+                            return;
+                        }
+
+                        // Ghi nhận phương án mới thành công!
+                        this.completedRecipes.push(recipeKey);
+                        this.renderRecipePills();
+                        this.plateGlowRing.material.opacity = 0.95;
+
+                        if (this.completedRecipes.length >= stage.requiredMethods) {
+                            // Đã tìm đủ cả 2 phương án cho thực đơn này!
+                            this.completeCurrentMenuStage(b1, b2);
+                        } else {
+                            // Hoàn thành phương án 1 -> Khen ngợi và mời trẻ tìm phương án thứ 2!
+                            this.audio.playServiceBellDing();
+                            if (this.chefDog) this.chefDog.jumpTimer = 1.1;
+                            this.spawnCelebrationParticles(new THREE.Vector3(0.35, 2.5, -0.75), 24);
+
+                            const nextMethodMsg = `Tuyệt vời! ${b1.count} quả ${b1.info.name} và ${b2.count} quả ${b2.info.name} tạo thành đĩa 5 quả! Bây giờ hãy tìm một phương án khác cũng có 5 quả nhé!`;
+                            document.getElementById('question-text').textContent = nextMethodMsg;
+                            this.audio.speak(nextMethodMsg, true);
+
+                            // Dọn đĩa nhẹ nhàng sau 1.8 giây để trẻ tự chọn phương án thứ 2
+                            setTimeout(() => {
+                                if (!this.isStageCompleted) {
+                                    this.clearPlatedFruits();
+                                }
+                            }, 1850);
+                        }
+                    } else {
+                        // Tổng quả trên đĩa chưa bằng 5 (quá ít hoặc nhiều hơn 5)
+                        this.audio.playGentleEncourage();
+                        const hintMsg = totalSum < stage.targetCount
+                            ? `Đĩa này mới có ${totalSum} quả thôi, chưa đủ 5 quả! Hãy chọn hai nhóm khác để gộp đủ 5 quả nhé!`
+                            : `Đĩa này có tới ${totalSum} quả, nhiều hơn 5 quả rồi! Hãy chọn hai nhóm khác để gộp đúng 5 quả nhé!`;
+
+                        document.getElementById('question-text').textContent = hintMsg;
+                        this.audio.speak(hintMsg, false);
+
+                        setTimeout(() => {
+                            if (!this.isStageCompleted) {
+                                this.clearPlatedFruits();
+                            }
+                        }, 1300);
+                    }
+                }, animDuration);
+            }
+
+            completeCurrentMenuStage(lastB1, lastB2) {
+                this.isStageCompleted = true;
+                this.audio.playCelebrationMelody();
+                this.renderProgressStars();
+                if (this.chefDog) this.chefDog.jumpTimer = 1.6;
+
+                this.spawnCelebrationParticles(new THREE.Vector3(0.35, 2.8, -0.75), 38);
+                this.spawnCelebrationParticles(new THREE.Vector3(-3.2, 3.0, -1.2), 24);
+
+                const praise = `Hoan hô Siêu Đầu Bếp! Đã tìm được cả hai phương án gộp thành đĩa 5 quả: ${this.completedRecipes[0]} và ${this.completedRecipes[1]}!`;
+                document.getElementById('question-text').textContent = praise;
+                this.audio.speak(praise, true);
+
+                document.getElementById('cooking-status-row').classList.add('hidden');
+
+                if (this.currentStageIdx < MENU_STAGES.length - 1) {
+                    document.getElementById('next-round-row').classList.remove('hidden');
+                } else {
+                    setTimeout(() => {
+                        document.getElementById('victory-overlay').classList.remove('hidden');
+                    }, 2200);
+                }
+            }
+
+            /**
+             * GẮN SỰ KIỆN GIAO DIỆN & TƯƠNG TÁC
+             */
+            setupEvents() {
+                const canvas = this.renderer.domElement;
+
+                canvas.addEventListener('pointerdown', e => {
+                    this.audio.initAudio();
+                    this.handleSceneTap(e.clientX, e.clientY);
+                });
+
+                document.getElementById('start-game-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('start-overlay').classList.add('hidden');
+                    this.loadMenuStage(0);
+                });
+
+                const replayFn = () => {
+                    this.audio.initAudio();
+                    this.audio.replayPrompt();
+                };
+                document.getElementById('replay-voice-btn').addEventListener('click', replayFn);
+                document.getElementById('prompt-speak-btn').addEventListener('click', replayFn);
+
+                document.getElementById('mute-toggle-btn').addEventListener('click', () => {
+                    const muted = this.audio.toggleMute();
+                    document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+                    document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+                });
+
+                document.getElementById('next-round-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    this.loadMenuStage(this.currentStageIdx + 1);
+                });
+
+                document.getElementById('restart-all-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('victory-overlay').classList.add('hidden');
+                    this.loadMenuStage(0);
+                });
+            }
+
+            onWindowResize() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const aspect = w / h;
+                this.camera.aspect = aspect;
+
+                if (aspect < 0.75) {
+                    this.camera.position.set(0, 15.2, 19.0);
+                } else if (aspect < 1.15) {
+                    this.camera.position.set(0, 12.6, 15.6);
+                } else {
+                    this.camera.position.set(0, 10.4, 13.0);
+                }
+                this.camera.lookAt(0, 1.4, 0.4);
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(w, h);
+            }
+
+            /**
+             * VÒNG LẶP HOẠT HỌA 3D
+             */
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                const dt = Math.min(this.clock.getDelta(), 0.05);
+                const elapsed = this.clock.getElapsedTime();
+
+                // 1. Hoạt họa bạn Cún Đầu Bếp 3D
+                if (this.chefDog) {
+                    this.chefDog.headGroup.rotation.z = Math.sin(elapsed * 2.2) * 0.07;
+                    this.chefDog.rightArmPivot.rotation.z = Math.sin(elapsed * 4.8) * 0.32;
+
+                    if (this.chefDog.jumpTimer > 0) {
+                        this.chefDog.jumpTimer -= dt;
+                        this.chefDog.group.position.y = 1.54 + Math.abs(Math.sin(elapsed * 12)) * 0.45;
+                    } else {
+                        this.chefDog.group.position.y = THREE.MathUtils.lerp(this.chefDog.group.position.y, 1.54, 0.15);
+                    }
+                }
+
+                // 2. Hoạt họa các rổ trái cây
+                this.baskets.forEach(basket => {
+                    if (basket.bounceTimer > 0) {
+                        basket.bounceTimer -= dt;
+                        const p = Math.max(0, basket.bounceTimer / 0.65);
+                        basket.mesh.position.y = 1.54 + Math.sin(p * Math.PI) * 0.28;
+                        basket.mesh.scale.setScalar(1 + Math.sin(p * Math.PI) * 0.14);
+                    } else {
+                        basket.mesh.position.y = 1.54;
+                        basket.mesh.scale.setScalar(basket.isSelected ? 1.07 : 1.0);
+                    }
+
+                    if (basket.isSelected) {
+                        basket.selectRing.material.opacity = 0.65 + Math.sin(elapsed * 6) * 0.3;
+                    }
+                });
+
+                // 3. Hoạt họa các quả bay vòng cung từ rổ lên bày trên đĩa sứ
+                for (let i = this.flyingFruits.length - 1; i >= 0; i--) {
+                    const ff = this.flyingFruits[i];
+                    ff.progress += dt * 2.2;
+
+                    if (ff.progress >= 1) {
+                        this.scene.remove(ff.mesh);
+                        const settled = this.createSingleFruit3D(ff.fruitType);
+                        settled.position.set(ff.slotLocal.x, 0.18, ff.slotLocal.z);
+                        this.mainPlateGroup.add(settled);
+                        this.platedFruits.push(settled);
+                        this.flyingFruits.splice(i, 1);
+                    } else if (ff.progress > 0) {
+                        if (!ff.soundPlayed) {
+                            ff.soundPlayed = true;
+                            this.audio.playPlatePlacePop(ff.soundIdx);
+                        }
+                        ff.mesh.position.lerpVectors(ff.startPos, ff.endPos, ff.progress);
+                        ff.mesh.position.y += Math.sin(ff.progress * Math.PI) * 1.9;
+                    }
+                }
+
+                // 4. Hiệu ứng hạt pháo hoa
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.life -= p.decay * dt;
+                    if (p.life <= 0) {
+                        this.scene.remove(p.mesh);
+                        this.particles.splice(i, 1);
+                    } else {
+                        p.vy -= 7.0 * dt;
+                        p.mesh.position.x += p.vx * dt;
+                        p.mesh.position.y += p.vy * dt;
+                        p.mesh.position.z += p.vz * dt;
+                        p.mesh.rotation.x += 4.5 * dt;
+                        p.mesh.rotation.y += 4.5 * dt;
+                        p.mesh.material.opacity = p.life;
+                    }
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Khởi chạy trò chơi sau khi trang tải xong
+        window.onload = function () {
+            const game = new JuniorMasterChef3DGame();
+            game.animate();
+        };
+    </script>
+</body>
+</html>
