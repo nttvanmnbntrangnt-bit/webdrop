@@ -1,0 +1,1198 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Game 20: Thử tài mắt tinh</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: linear-gradient(180deg, #DCFCE7 0%, #F0FDF4 52%, #FEF9C3 52%, #FDE68A 100%);
+            height: 100dvh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Hoạt ảnh Bạn Mèo Rừng Đeo Kính Lúp */
+        @keyframes catIdleFloat {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-3px) rotate(1.4deg); }
+        }
+        @keyframes catCelebrate {
+            0%, 100% { transform: translateY(0) scale(1); }
+            25% { transform: translateY(-9px) scale(1.07) rotate(-3deg); }
+            50% { transform: translateY(0) scale(1.02) rotate(3deg); }
+            75% { transform: translateY(-7px) scale(1.05) rotate(-2deg); }
+        }
+        @keyframes catDiscover {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            30% { transform: rotate(-6deg) scale(1.04); }
+            70% { transform: rotate(6deg) scale(1.04); }
+        }
+        @keyframes catEarTwitch {
+            0%, 88%, 100% { transform: rotate(0deg); }
+            93% { transform: rotate(-11deg); }
+            97% { transform: rotate(5deg); }
+        }
+        @keyframes catBlink {
+            0%, 92%, 100% { transform: scaleY(1); }
+            96% { transform: scaleY(0.08); }
+        }
+        @keyframes magnifierGlint {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            50% { transform: rotate(-5deg) scale(1.05); }
+        }
+
+        .cat-idle { animation: catIdleFloat 2.6s ease-in-out infinite; }
+        .cat-happy { animation: catCelebrate 0.72s ease-in-out infinite; }
+        .cat-discover { animation: catDiscover 0.6s ease-in-out 2; }
+
+        .cat-ear-l {
+            transform-box: fill-box;
+            transform-origin: 70% 85%;
+            animation: catEarTwitch 3.4s ease-in-out infinite;
+        }
+        .cat-ear-r {
+            transform-box: fill-box;
+            transform-origin: 30% 85%;
+            animation: catEarTwitch 3.4s ease-in-out infinite 1.4s;
+        }
+        .cat-blink {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: catBlink 4s ease-in-out infinite;
+        }
+        .cat-magnifier {
+            transform-box: fill-box;
+            transform-origin: 20% 80%;
+            animation: magnifierGlint 2.8s ease-in-out infinite;
+        }
+
+        /* Hiệu ứng chạm đếm hoặc chọn ghép đôi */
+        @keyframes itemBouncePop {
+            0% { transform: scale(1) translateY(0); }
+            30% { transform: scale(1.18, 0.9) translateY(2px); }
+            62% { transform: scale(0.95, 1.13) translateY(-12px) rotate(3deg); }
+            85% { transform: scale(1.04, 0.98) translateY(-2px); }
+            100% { transform: scale(1.04) translateY(-2px); }
+        }
+        .item-bounce-anim {
+            animation: itemBouncePop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Nhãn số thứ tự 1..5 */
+        @keyframes numBadgePop {
+            0% { transform: scale(0); opacity: 0; }
+            70% { transform: scale(1.25); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .num-badge-pop {
+            animation: numBadgePop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Nhấp nháy nhẹ cho đối tượng chưa ghép cặp (dư ra) */
+        @keyframes unmatchedPulse {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 0px rgba(244, 63, 94, 0)); }
+            50% { transform: scale(1.1); filter: drop-shadow(0 0 10px rgba(244, 63, 94, 0.7)); }
+        }
+        .unmatched-highlight {
+            animation: unmatchedPulse 1.1s ease-in-out infinite;
+        }
+
+        /* Đường nối ghép tương ứng 1-1 */
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -24; }
+        }
+        .pair-line-animated {
+            stroke-dasharray: 8 6;
+            animation: dashFlow 1.2s linear infinite;
+        }
+
+        /* Nút 3D dễ chạm cho bảng tương tác & máy tính bảng */
+        .btn-3d {
+            transition: all 0.12s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18), 0 8px 16px rgba(0, 0, 0, 0.14);
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18), 0 4px 8px rgba(0, 0, 0, 0.12);
+        }
+
+        /* Pháo giấy & sao thưởng ở hai rìa trái phải */
+        .forest-confetti {
+            position: fixed;
+            pointer-events: none;
+            z-index: 45;
+            animation: forestConfettiFall 2.4s ease-out forwards;
+        }
+        @keyframes forestConfettiFall {
+            0% { transform: translateY(-20px) rotate(0deg) scale(1); opacity: 1; }
+            100% { transform: translateY(105vh) rotate(720deg) scale(0.75); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- BỐI CẢNH KHU RỪNG NẮNG ẤM & LÁ RỪNG HẬU CẢNH NHẸ NHÀNG -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <!-- Tán lá rừng hai góc trên mờ nhẹ -->
+        <svg class="absolute top-10 left-0 w-44 h-36 opacity-25" viewBox="0 0 180 140">
+            <circle cx="30" cy="30" r="55" fill="#16A34A"/>
+            <circle cx="90" cy="20" r="45" fill="#22C55E"/>
+            <circle cx="20" cy="80" r="40" fill="#15803D"/>
+        </svg>
+        <svg class="absolute top-10 right-0 w-44 h-36 opacity-25" viewBox="0 0 180 140">
+            <circle cx="150" cy="30" r="55" fill="#16A34A"/>
+            <circle cx="95" cy="20" r="45" fill="#22C55E"/>
+            <circle cx="160" cy="80" r="40" fill="#15803D"/>
+        </svg>
+        <!-- Thảm cỏ rừng ấm áp phía dưới -->
+        <div class="absolute bottom-0 left-0 right-0 h-[44%] bg-gradient-to-b from-amber-100/75 via-amber-200/85 to-amber-300/90 border-t-4 border-emerald-400/50"></div>
+    </div>
+
+    <!-- THANH TRÊN CÙNG (TOP HUD): TIÊU ĐỀ, MÀN, SAO, CHẾ ĐỘ KIỂM CHỨNG, ÂM THANH -->
+    <header class="relative z-20 flex items-center justify-between px-3 py-1.5 sm:px-6 bg-white/95 backdrop-blur-md shadow-sm border-b-2 border-emerald-300">
+        <div class="flex items-center gap-2 sm:gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-black text-lg shadow">🔍</span>
+            <div>
+                <h1 class="text-base sm:text-xl font-black text-slate-900 leading-tight">Game 20: Thử tài mắt tinh</h1>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <span class="text-xs sm:text-sm font-extrabold px-2.5 py-0.2 rounded-full bg-emerald-100 text-emerald-950">
+                        Màn <span id="round-counter">1</span>/<span id="total-rounds-counter">6</span>
+                    </span>
+                    <span id="stars-counter-badge" class="inline-flex items-center gap-1 px-2.5 py-0.2 rounded-full bg-amber-100 text-amber-950 font-black text-xs sm:text-sm border border-amber-300">
+                        ⭐ 0 sao
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <button id="btn-auto-count" onclick="runAutoCountVerification()" aria-label="Đếm tự động" title="Đếm tự động hai nhóm"
+                class="btn-3d hidden items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold text-xs sm:text-sm cursor-pointer">
+                <span>🔢</span>
+                <span class="hidden md:inline">Đếm tự động</span>
+            </button>
+
+            <button id="btn-toggle-music" onclick="toggleBackgroundMusic()" aria-label="Nhạc nền: Bật hoặc Tắt" title="Nhạc nền: Bật/Tắt"
+                class="btn-3d flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs sm:text-sm cursor-pointer border border-slate-300">
+                <span id="music-icon" class="text-base">🔇</span>
+                <span id="music-label" class="hidden lg:inline">Nhạc nền: Tắt</span>
+            </button>
+
+            <button id="btn-toggle-voice" onclick="toggleVoiceAndSfx()" aria-label="Giọng đọc: Bật hoặc Tắt" title="Giọng đọc: Bật/Tắt"
+                class="btn-3d flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold text-xs sm:text-sm cursor-pointer border border-sky-300">
+                <span id="voice-icon" class="text-base">🔊</span>
+                <span id="voice-label" class="hidden lg:inline">Giọng đọc: Bật</span>
+            </button>
+
+            <button id="btn-replay-voice" onclick="replayCurrentPrompt()" aria-label="Nghe lại" title="Nghe lại"
+                class="btn-3d flex items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold text-xs sm:text-sm cursor-pointer">
+                <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                </svg>
+                <span class="hidden sm:inline">Nghe lại</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MÀN HÌNH CHÀO MỪNG BẮT ĐẦU -->
+    <div id="start-overlay" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl border-4 border-emerald-400">
+            <div class="flex justify-center items-center gap-3 text-5xl mb-3">
+                <span>🐱</span><span>🔍</span><span>🌟</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-emerald-900 mb-2">Thử Tài Mắt Tinh</h2>
+            <p class="text-slate-600 font-bold text-base sm:text-lg mb-6 leading-relaxed">
+                Chúng mình hãy cùng <span class="text-emerald-700 font-black">Bạn Mèo Rừng Đeo Kính Lúp</span> luyện đôi mắt tinh anh: đầu tiên <span class="text-sky-700 font-black">quan sát và dự đoán</span> xem <span class="text-sky-700 font-black">Nhóm Bên Trái</span> hay <span class="text-orange-600 font-black">Nhóm Bên Phải</span> nhiều hơn (hoặc bằng nhau), sau đó <span class="text-amber-700 font-black">đếm</span> hoặc <span class="text-purple-700 font-black">ghép tương ứng 1–1</span> để kiểm chứng nhé!
+            </p>
+            <button onclick="startGame()" class="btn-3d w-full py-4 px-6 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-500 hover:to-green-700 text-white font-black text-xl sm:text-2xl tracking-wide flex items-center justify-center gap-3 cursor-pointer">
+                <span>▶</span> BẮT ĐẦU CHƠI
+            </button>
+        </div>
+    </div>
+
+    <!-- KHU VỰC BẠN MÈO RỪNG ĐEO KÍNH LÚP & LỜI THOẠI (GỌN Ở PHÍA TRÊN, KHÔNG CHE KHU VỰC SO SÁNH) -->
+    <section class="relative z-10 flex items-center justify-center px-3 pt-1.5 pb-1 sm:pt-2 sm:pb-1.5 max-w-6xl mx-auto w-full">
+        <div class="flex items-center gap-2.5 sm:gap-4 w-full bg-white/95 rounded-2xl sm:rounded-3xl px-3 py-1.5 sm:px-5 sm:py-2 shadow-md border-2 border-emerald-300">
+            <!-- Nhân vật Bạn Mèo Rừng Đeo Kính Lúp SVG -->
+            <div id="forest-cat-host" class="cat-idle shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative">
+                <svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+                    <!-- Hai tai mèo nhọn vểnh & nhúc nhích nhẹ -->
+                    <g class="cat-ear-l">
+                        <polygon points="34,42 26,14 52,30" fill="#F59E0B" stroke="#78350F" stroke-width="2.4" stroke-linejoin="round"/>
+                        <polygon points="36,38 31,21 47,31" fill="#FDE68A"/>
+                    </g>
+                    <g class="cat-ear-r">
+                        <polygon points="86,42 94,14 68,30" fill="#F59E0B" stroke="#78350F" stroke-width="2.4" stroke-linejoin="round"/>
+                        <polygon points="84,38 89,21 73,31" fill="#FDE68A"/>
+                    </g>
+                    <!-- Thân & khăn quàng khám phá xanh ngọc -->
+                    <ellipse cx="60" cy="96" rx="26" ry="20" fill="#FBBF24" stroke="#78350F" stroke-width="2.3"/>
+                    <path d="M40,80 Q60,92 80,80 L76,90 Q60,99 44,90 Z" fill="#10B981" stroke="#047857" stroke-width="2"/>
+                    <!-- Đầu mèo rừng tròn bầu bĩnh -->
+                    <ellipse cx="60" cy="54" rx="30" ry="26" fill="#FBBF24" stroke="#78350F" stroke-width="2.5"/>
+                    <!-- Vằn trán mèo rừng -->
+                    <path d="M54,31 L54,38 M60,29 L60,39 M66,31 L66,38" stroke="#92400E" stroke-width="2.4" stroke-linecap="round"/>
+                    <!-- Mắt chớp to tròn -->
+                    <g class="cat-blink">
+                        <circle cx="48" cy="51" r="5" fill="#1E293B"/>
+                        <circle cx="46.5" cy="49.5" r="1.7" fill="#FFFFFF"/>
+                        <circle cx="72" cy="51" r="5" fill="#1E293B"/>
+                        <circle cx="70.5" cy="49.5" r="1.7" fill="#FFFFFF"/>
+                    </g>
+                    <!-- Mũi hồng, ria mép & miệng cười -->
+                    <polygon points="56,58 64,58 60,63" fill="#FB7185"/>
+                    <path id="cat-mouth-path" d="M51,66 Q60,73 69,66" fill="none" stroke="#78350F" stroke-width="2.4" stroke-linecap="round"/>
+                    <path d="M26,56 L38,58 M26,63 L38,62 M94,56 L82,58 M94,63 L82,62" stroke="#78350F" stroke-width="2" stroke-linecap="round"/>
+                    <!-- Kính lúp thám tử cầm bên tay phải -->
+                    <g class="cat-magnifier">
+                        <line x1="88" y1="74" x2="105" y2="94" stroke="#78350F" stroke-width="5" stroke-linecap="round"/>
+                        <circle cx="80" cy="64" r="14" fill="#E0F2FE" fill-opacity="0.75" stroke="#0284C7" stroke-width="3.5"/>
+                        <path d="M74,58 Q78,54 83,57" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
+                    </g>
+                </svg>
+            </div>
+
+            <!-- Bong bóng lời thoại & Huy hiệu dự đoán -->
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-0.5">
+                    <span id="phase-status-pill" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950">
+                        Bước 1: Quan sát & Dự đoán
+                    </span>
+                    <span id="prediction-badge" class="hidden text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-950 border border-purple-300">
+                        Dự đoán của chúng mình: ...
+                    </span>
+                </div>
+                <p id="host-speech-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-800 leading-snug">
+                    Mắt tinh đâu nào! Hãy nhìn thật kỹ hai nhóm và dự đoán xem nhóm nào nhiều hơn nhé!
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- KHU VỰC TRUNG TÂM: HAI NHÓM ĐỐI TƯỢNG ("NHÓM BÊN TRÁI" & "NHÓM BÊN PHẢI") + LỚP VẼ ĐƯỜNG GHÉP 1–1 -->
+    <main id="comparison-arena" class="relative z-10 flex-1 grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-5 px-3 py-1 sm:px-6 max-w-6xl mx-auto w-full min-h-0">
+
+        <!-- Lớp SVG vẽ đường ghép tương ứng 1-1 giữa hai nhóm -->
+        <svg id="pairing-lines-svg" class="absolute inset-0 w-full h-full pointer-events-none z-20"></svg>
+
+        <!-- NHÓM BÊN TRÁI -->
+        <section id="group-panel-left" class="flex-1 rounded-3xl bg-white/95 backdrop-blur-sm border-4 border-sky-400 shadow-xl p-2.5 sm:p-4 flex flex-col justify-between min-h-[155px] transition-all relative z-10">
+            <div class="flex items-center justify-between gap-2 mb-1">
+                <span id="group-title-left" class="px-3 py-0.5 rounded-full bg-sky-600 text-white font-black text-xs sm:text-base shadow-sm">
+                    ⭐ Nhóm Bên Trái
+                </span>
+                <span id="left-verify-pill" class="hidden px-2.5 py-0.5 rounded-full bg-sky-50 text-sky-950 font-black text-xs sm:text-sm border border-sky-300">
+                    Đã đếm: <span id="left-counted-num">0</span>
+                </span>
+            </div>
+
+            <!-- Sân chơi bố trí các đối tượng theo tọa độ riêng (xếp thưa / xếp gần / zig-zag / rải rác) -->
+            <div id="stage-left" class="flex-1 relative rounded-2xl bg-gradient-to-b from-sky-50/90 to-sky-100/75 border-2 border-dashed border-sky-300 overflow-hidden min-h-[115px]">
+                <!-- Các đối tượng Nhóm Bên Trái được vẽ bằng JS -->
+            </div>
+        </section>
+
+        <!-- NHÓM BÊN PHẢI -->
+        <section id="group-panel-right" class="flex-1 rounded-3xl bg-white/95 backdrop-blur-sm border-4 border-orange-400 shadow-xl p-2.5 sm:p-4 flex flex-col justify-between min-h-[155px] transition-all relative z-10">
+            <div class="flex items-center justify-between gap-2 mb-1">
+                <span id="group-title-right" class="px-3 py-0.5 rounded-full bg-orange-500 text-white font-black text-xs sm:text-base shadow-sm">
+                    💖 Nhóm Bên Phải
+                </span>
+                <span id="right-verify-pill" class="hidden px-2.5 py-0.5 rounded-full bg-orange-50 text-orange-950 font-black text-xs sm:text-sm border border-orange-300">
+                    Đã đếm: <span id="right-counted-num">0</span>
+                </span>
+            </div>
+
+            <!-- Sân chơi bố trí các đối tượng theo tọa độ riêng -->
+            <div id="stage-right" class="flex-1 relative rounded-2xl bg-gradient-to-b from-orange-50/90 to-amber-100/75 border-2 border-dashed border-orange-300 overflow-hidden min-h-[115px]">
+                <!-- Các đối tượng Nhóm Bên Phải được vẽ bằng JS -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- THANH ĐIỀU KHIỂN DƯỚI CÙNG: BƯỚC 1 DỰ ĐOÁN -> BƯỚC 2 KIỂM CHỨNG (ĐẾM / GHÉP 1–1) -> KẾT QUẢ & MÀN TIẾP THEO -->
+    <footer class="relative z-20 px-3 py-2 sm:px-6 sm:py-2.5 bg-white/95 backdrop-blur-md border-t-2 border-emerald-300 min-h-[82px] flex items-center justify-center">
+        <div class="max-w-5xl w-full flex items-center justify-center">
+
+            <!-- BƯỚC 1: 3 NÚT DỰ ĐOÁN BẰNG MẮT TINH -->
+            <div id="footer-predict-bar" class="w-full grid grid-cols-3 gap-2 sm:gap-4">
+                <button id="btn-pred-left" onclick="submitPrediction('left_more')" type="button"
+                    class="btn-3d py-2.5 sm:py-3.5 px-2 rounded-2xl bg-gradient-to-b from-sky-500 to-blue-700 hover:from-sky-400 hover:to-blue-600 text-white font-black text-xs sm:text-base md:text-lg flex items-center justify-center text-center cursor-pointer">
+                    <span>Dự đoán: Nhóm Trái NHIỀU HƠN</span>
+                </button>
+
+                <button id="btn-pred-right" onclick="submitPrediction('right_more')" type="button"
+                    class="btn-3d py-2.5 sm:py-3.5 px-2 rounded-2xl bg-gradient-to-b from-orange-500 to-red-600 hover:from-orange-400 hover:to-red-500 text-white font-black text-xs sm:text-base md:text-lg flex items-center justify-center text-center cursor-pointer">
+                    <span>Dự đoán: Nhóm Phải NHIỀU HƠN</span>
+                </button>
+
+                <button id="btn-pred-equal" onclick="submitPrediction('equal')" type="button"
+                    class="btn-3d py-2.5 sm:py-3.5 px-2 rounded-2xl bg-gradient-to-b from-emerald-500 to-green-700 hover:from-emerald-400 hover:to-green-600 text-white font-black text-xs sm:text-base md:text-lg flex items-center justify-center text-center cursor-pointer">
+                    <span>Dự đoán: Hai nhóm BẰNG NHAU</span>
+                </button>
+            </div>
+
+            <!-- BƯỚC 2: CHỌN CÁCH KIỂM CHỨNG ('Chạm để đếm' HOẶC 'Ghép tương ứng 1–1') -->
+            <div id="footer-verify-bar" class="hidden w-full flex flex-col sm:flex-row items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <button id="btn-mode-count" onclick="switchVerifyMode('count')" type="button"
+                        class="btn-3d px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-amber-400 text-amber-950 font-black text-xs sm:text-base border-2 border-amber-600 cursor-pointer flex items-center gap-1.5">
+                        <span>🔢</span> <span>Chạm để đếm</span>
+                    </button>
+                    <button id="btn-mode-pair" onclick="switchVerifyMode('pair')" type="button"
+                        class="btn-3d px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-purple-100 text-purple-950 font-black text-xs sm:text-base border-2 border-purple-300 cursor-pointer flex items-center gap-1.5">
+                        <span>🔗</span> <span>Ghép tương ứng 1–1</span>
+                    </button>
+                </div>
+                <p id="verify-mode-instruction" class="text-xs sm:text-base font-black text-slate-700 text-center sm:text-right">
+                    Chạm từng hình ở hai nhóm để đếm 1–5!
+                </p>
+            </div>
+
+            <!-- HOÀN THÀNH KIỂM CHỨNG: SO SÁNH DỰ ĐOÁN VỚI THỰC TẾ & NÚT MÀN TIẾP THEO -->
+            <div id="footer-result-bar" class="hidden w-full flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 bg-emerald-50 border-2 border-emerald-400 rounded-2xl px-3 py-1.5 flex-1 min-w-0">
+                    <span id="result-badge-emoji" class="text-2xl sm:text-3xl shrink-0">🎯</span>
+                    <p id="result-summary-text" class="text-xs sm:text-base font-black text-slate-900 leading-snug">
+                        Kết quả kiểm chứng!
+                    </p>
+                </div>
+                <button id="btn-next-round" onclick="goToNextRound()" type="button"
+                    class="btn-3d shrink-0 px-5 py-2.5 sm:px-7 sm:py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-500 hover:to-green-700 text-white font-black text-sm sm:text-xl cursor-pointer flex items-center gap-2">
+                    <span id="btn-next-round-label">Màn tiếp theo</span> <span>➔</span>
+                </button>
+            </div>
+
+        </div>
+    </footer>
+
+    <script>
+        /* =========================================================================
+           1. ĐỒ HỌA SVG TỰ VẼ ĐA DẠNG MÀU SẮC & KÍCH THƯỚC CHO THỬ TÀI MẮT TINH
+           ========================================================================= */
+        function createShapeSvg(kind) {
+            switch (kind) {
+                case 'star':
+                    return `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow">
+                        <polygon points="40,8 49,28 71,31 55,46 59,68 40,57 21,68 25,46 9,31 31,28" fill="#FACC15" stroke="#B45309" stroke-width="2.6" stroke-linejoin="round"/>
+                        <circle cx="34" cy="39" r="2.6" fill="#1E293B"/><circle cx="46" cy="39" r="2.6" fill="#1E293B"/>
+                        <path d="M36,45 Q40,49 44,45" fill="none" stroke="#92400E" stroke-width="2.2" stroke-linecap="round"/>
+                    </svg>`;
+                case 'heart':
+                    return `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow">
+                        <path d="M40,68 C40,68 12,48 12,28 C12,17 21,10 30,10 C35,10 38,14 40,18 C42,14 45,10 50,10 C59,10 68,17 68,28 C68,48 40,68 40,68 Z" fill="#F43F5E" stroke="#9F1239" stroke-width="2.6" stroke-linejoin="round"/>
+                        <ellipse cx="26" cy="24" rx="4" ry="7" transform="rotate(-25 26 24)" fill="#FDA4AF" opacity="0.7"/>
+                    </svg>`;
+                case 'balloon_big':
+                    return `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow">
+                        <path d="M40,58 Q36,66 42,74" fill="none" stroke="#64748B" stroke-width="2.2" stroke-linecap="round"/>
+                        <ellipse cx="40" cy="33" rx="23" ry="26" fill="#38BDF8" stroke="#0369A1" stroke-width="2.6"/>
+                        <polygon points="36,58 44,58 40,63" fill="#0284C7"/>
+                        <ellipse cx="30" cy="23" rx="4.5" ry="9" transform="rotate(-20 30 23)" fill="#E0F2FE" opacity="0.75"/>
+                    </svg>`;
+                case 'balloon_small':
+                    return `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow">
+                        <path d="M40,58 Q44,66 38,74" fill="none" stroke="#64748B" stroke-width="2.2" stroke-linecap="round"/>
+                        <ellipse cx="40" cy="33" rx="23" ry="26" fill="#FB923C" stroke="#C2410C" stroke-width="2.6"/>
+                        <polygon points="36,58 44,58 40,63" fill="#EA580C"/>
+                        <ellipse cx="30" cy="23" rx="4.5" ry="9" transform="rotate(-20 30 23)" fill="#FFEDD5" opacity="0.75"/>
+                    </svg>`;
+                case 'ladybug':
+                    return `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow">
+                        <circle cx="40" cy="20" r="10" fill="#1E293B"/>
+                        <path d="M34,12 L28,6 M46,12 L52,6" stroke="#1E293B" stroke-width="2.4" stroke-linecap="round"/>
+                        <ellipse cx="40" cy="45" rx="22" ry="24" fill="#EF4444" stroke="#991B1B" stroke-width="2.5"/>
+                        <line x1="40" y1="21" x2="40" y2="69" stroke="#1E293B" stroke-width="2.6"/>
+                        <circle cx="30" cy="38" r="3.5" fill="#1E293B"/><circle cx="50" cy="38" r="3.5" fill="#1E293B"/>
+                        <circle cx="31" cy="53" r="3.5" fill="#1E293B"/><circle cx="49" cy="53" r="3.5" fill="#1E293B"/>
+                    </svg>`;
+                case 'leaf':
+                    return `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow">
+                        <path d="M18,60 C16,28 42,14 66,16 C64,40 50,64 18,60 Z" fill="#22C55E" stroke="#15803D" stroke-width="2.6" stroke-linejoin="round"/>
+                        <path d="M16,62 L56,24" stroke="#14532D" stroke-width="2.8" stroke-linecap="round"/>
+                        <path d="M32,46 L30,32 M42,36 L54,38" stroke="#15803D" stroke-width="2.2" stroke-linecap="round"/>
+                    </svg>`;
+                case 'circle':
+                    return `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow">
+                        <circle cx="40" cy="40" r="28" fill="#A855F7" stroke="#6B21A8" stroke-width="2.8"/>
+                        <circle cx="30" cy="30" r="6" fill="#E9D5FF" opacity="0.7"/>
+                    </svg>`;
+                case 'triangle':
+                default:
+                    return `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow">
+                        <polygon points="40,12 68,64 12,64" fill="#14B8A6" stroke="#0F766E" stroke-width="2.8" stroke-linejoin="round"/>
+                        <circle cx="40" cy="46" r="5" fill="#CCFBF1" opacity="0.75"/>
+                    </svg>`;
+            }
+        }
+
+        const COUNT_WORDS_VI = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm'];
+
+        /* =========================================================================
+           2. HỆ THỐNG ÂM THANH WEB AUDIO API & GIỌNG ĐỌC TIẾNG VIỆT CHỐNG LẶP GIỌNG SAI
+           ========================================================================= */
+        let audioCtx = null;
+        let musicEnabled = false;
+        let musicTimer = null;
+        let musicNoteStep = 0;
+        let voiceAndSfxEnabled = true;
+
+        // Quản lý phiên giọng đọc nghiêm ngặt bằng biến speechSeq:
+        // Mỗi lần gọi speak(text) đều tăng speechSeq++, gọi speechSynthesis.cancel(),
+        // đặt utterance.lang = 'vi-VN', và kiểm tra `if (mySeq !== speechSeq) return;`
+        // trong mọi callback onstart, onend, onerror và setTimeout.
+        let speechSeq = 0;
+        let viVoice = null;
+        let currentSavedPrompt = '';
+
+        function ensureAudio() {
+            try {
+                if (!audioCtx) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new Ctx();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                pickViVoice();
+            } catch (e) {}
+        }
+
+        function pickViVoice() {
+            if (!('speechSynthesis' in window)) return;
+            const voices = window.speechSynthesis.getVoices();
+            viVoice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Female') || v.name.includes('HoaiMy') || v.name.includes('Linh') || v.name.includes('Google')))
+                   || voices.find(v => v.lang.includes('vi'))
+                   || null;
+        }
+
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = pickViVoice;
+        }
+
+        function startForestMusicLoop() {
+            if (musicTimer) clearInterval(musicTimer);
+            const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 783.99];
+            musicTimer = setInterval(() => {
+                if (!musicEnabled || !audioCtx || audioCtx.state !== 'running') return;
+                if ('speechSynthesis' in window && window.speechSynthesis.speaking) return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(notes[musicNoteStep % notes.length], now);
+                    gain.gain.setValueAtTime(0.017, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0007, now + 0.38);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                    musicNoteStep++;
+                } catch (e) {}
+            }, 720);
+        }
+
+        function toggleBackgroundMusic() {
+            ensureAudio();
+            musicEnabled = !musicEnabled;
+            const icon = document.getElementById('music-icon');
+            const label = document.getElementById('music-label');
+            const btn = document.getElementById('btn-toggle-music');
+            if (musicEnabled) {
+                icon.textContent = '🎵';
+                label.textContent = 'Nhạc nền: Bật';
+                btn.className = 'btn-3d flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-purple-200 hover:bg-purple-300 text-purple-950 font-extrabold text-xs sm:text-sm cursor-pointer border border-purple-400';
+                startForestMusicLoop();
+            } else {
+                icon.textContent = '🔇';
+                label.textContent = 'Nhạc nền: Tắt';
+                btn.className = 'btn-3d flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-extrabold text-xs sm:text-sm cursor-pointer border border-slate-300';
+                if (musicTimer) {
+                    clearInterval(musicTimer);
+                    musicTimer = null;
+                }
+            }
+        }
+
+        function toggleVoiceAndSfx() {
+            ensureAudio();
+            voiceAndSfxEnabled = !voiceAndSfxEnabled;
+            const icon = document.getElementById('voice-icon');
+            const label = document.getElementById('voice-label');
+            const btn = document.getElementById('btn-toggle-voice');
+            if (voiceAndSfxEnabled) {
+                icon.textContent = '🔊';
+                label.textContent = 'Giọng đọc: Bật';
+                btn.className = 'btn-3d flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-900 font-extrabold text-xs sm:text-sm cursor-pointer border border-sky-300';
+            } else {
+                icon.textContent = '🔈';
+                label.textContent = 'Giọng đọc: Tắt';
+                btn.className = 'btn-3d flex items-center gap-1 px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-500 font-extrabold text-xs sm:text-sm cursor-pointer border border-slate-300';
+                speechSeq++;
+                if ('speechSynthesis' in window) {
+                    try { window.speechSynthesis.cancel(); } catch (e) {}
+                }
+            }
+        }
+
+        function playEffectSfx(kind, step = 1) {
+            if (!voiceAndSfxEnabled) return;
+            try {
+                ensureAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+
+                if (kind === 'soft_pop') {
+                    const freq = 500 + step * 55;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.14);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.start(now);
+                    osc.stop(now + 0.17);
+                } else if (kind === 'pair_connect') {
+                    [587.33, 880.00].forEach((f, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(f, now + idx * 0.07);
+                        gain.gain.setValueAtTime(0.18, now + idx * 0.07);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.18);
+                        osc.start(now + idx * 0.07);
+                        osc.stop(now + idx * 0.07 + 0.2);
+                    });
+                } else if (kind === 'predict_lock') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now);
+                    osc.frequency.exponentialRampToValueAtTime(783.99, now + 0.15);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                } else if (kind === 'fanfare') {
+                    const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                    notes.forEach((f, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(f, now + idx * 0.08);
+                        gain.gain.setValueAtTime(0.21, now + idx * 0.08);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.36);
+                        osc.start(now + idx * 0.08);
+                        osc.stop(now + idx * 0.08 + 0.38);
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function speak(text, options = {}) {
+            const { rate = 0.96, pitch = 1.12, savePrompt = true } = options;
+            if (savePrompt) currentSavedPrompt = text;
+            if (!voiceAndSfxEnabled || !('speechSynthesis' in window)) return;
+
+            speechSeq++;
+            const mySeq = speechSeq;
+
+            try {
+                window.speechSynthesis.cancel();
+            } catch (e) {}
+
+            setTimeout(() => {
+                if (mySeq !== speechSeq) return;
+                try {
+                    const utter = new SpeechSynthesisUtterance(text);
+                    utter.lang = 'vi-VN';
+                    if (viVoice) utter.voice = viVoice;
+                    utter.rate = rate;
+                    utter.pitch = pitch;
+
+                    utter.onstart = () => {
+                        if (mySeq !== speechSeq) return;
+                    };
+                    utter.onend = () => {
+                        if (mySeq !== speechSeq) return;
+                    };
+                    utter.onerror = () => {
+                        if (mySeq !== speechSeq) return;
+                    };
+
+                    window.speechSynthesis.speak(utter);
+                } catch (e) {}
+            }, 45);
+        }
+
+        function replayCurrentPrompt() {
+            ensureAudio();
+            if (currentSavedPrompt) {
+                speak(currentSavedPrompt, { rate: 0.95, savePrompt: false });
+            }
+        }
+
+        /* =========================================================================
+           3. BỘ MÀN CHƠI ĐA DẠNG KÍCH THƯỚC, MÀU SẮC & CÁCH SẮP XẾP (PHẠM VI 1–5)
+           ========================================================================= */
+        const TOTAL_ROUNDS = 6;
+        let roundList = [];
+        let currentRoundIdx = 0;
+        let starsEarned = 0;
+        let autoCountTimer = null;
+
+        let eyeState = {
+            spec: null,
+            phase: 'predict',       // 'predict' | 'verify' | 'result'
+            verifyMode: 'count',    // 'count' | 'pair'
+            userPrediction: null,   // 'left_more' | 'right_more' | 'equal'
+            countedLeft: new Set(),
+            countedRight: new Set(),
+            pairs: [],              // [{ leftIdx, rightIdx, color }]
+            selectedForPair: null   // { side: 'left'|'right', idx: number }
+        };
+
+        const PAIR_COLORS = ['#0284C7', '#EA580C', '#16A34A', '#9333EA', '#E11D48'];
+
+        function buildEyeChallengeDeck() {
+            return [
+                {
+                    // 3 ngôi sao lớn rải rộng vs 5 trái tim nhỏ xếp cụm
+                    leftKind: 'star', leftName: 'Ngôi sao vàng', leftSize: 'large',
+                    leftCoords: [{ x: 20, y: 26 }, { x: 74, y: 24 }, { x: 48, y: 74 }],
+                    rightKind: 'heart', rightName: 'Trái tim đỏ', rightSize: 'small',
+                    rightCoords: [{ x: 35, y: 34 }, { x: 52, y: 32 }, { x: 68, y: 38 }, { x: 42, y: 62 }, { x: 60, y: 64 }],
+                    truth: 'right_more',
+                    trickNote: 'kích thước lớn hay xếp thưa không làm số lượng nhiều hơn đâu nhé!'
+                },
+                {
+                    // 4 bóng bay xanh to xếp thưa vs 2 bóng bay cam nhỏ xếp sát nhau
+                    leftKind: 'balloon_big', leftName: 'Bóng bay xanh', leftSize: 'large',
+                    leftCoords: [{ x: 22, y: 26 }, { x: 76, y: 26 }, { x: 24, y: 74 }, { x: 74, y: 74 }],
+                    rightKind: 'balloon_small', rightName: 'Bóng bay cam', rightSize: 'small',
+                    rightCoords: [{ x: 42, y: 50 }, { x: 60, y: 50 }],
+                    truth: 'left_more',
+                    trickNote: 'đếm từng quả bóng giúp chúng mình biết chắc nhóm nào nhiều hơn!'
+                },
+                {
+                    // 5 bọ rùa nhỏ xếp zig-zag vs 3 chiếc lá lớn xếp thẳng hàng
+                    leftKind: 'ladybug', leftName: 'Bọ rùa đỏ', leftSize: 'small',
+                    leftCoords: [{ x: 18, y: 28 }, { x: 34, y: 70 }, { x: 50, y: 28 }, { x: 66, y: 70 }, { x: 82, y: 28 }],
+                    rightKind: 'leaf', rightName: 'Chiếc lá xanh', rightSize: 'large',
+                    rightCoords: [{ x: 24, y: 50 }, { x: 50, y: 50 }, { x: 76, y: 50 }],
+                    truth: 'left_more',
+                    trickNote: 'kích thước lớn hay xếp thưa không làm số lượng nhiều hơn đâu nhé!'
+                },
+                {
+                    // 4 hình tròn lớn xếp vuông góc vs 4 hình tam giác nhỏ rải ngẫu nhiên (Bằng nhau!)
+                    leftKind: 'circle', leftName: 'Hình tròn tím', leftSize: 'large',
+                    leftCoords: [{ x: 28, y: 30 }, { x: 72, y: 30 }, { x: 28, y: 70 }, { x: 72, y: 70 }],
+                    rightKind: 'triangle', rightName: 'Tam giác xanh', rightSize: 'small',
+                    rightCoords: [{ x: 22, y: 65 }, { x: 44, y: 32 }, { x: 62, y: 68 }, { x: 78, y: 36 }],
+                    truth: 'equal',
+                    trickNote: 'dù kích thước to nhỏ và cách xếp khác nhau, hai nhóm vẫn có số lượng bằng nhau!'
+                },
+                {
+                    // 2 chiếc lá lớn vs 4 ngôi sao nhỏ
+                    leftKind: 'leaf', leftName: 'Chiếc lá xanh', leftSize: 'large',
+                    leftCoords: [{ x: 30, y: 34 }, { x: 68, y: 66 }],
+                    rightKind: 'star', rightName: 'Ngôi sao vàng', rightSize: 'small',
+                    rightCoords: [{ x: 26, y: 30 }, { x: 72, y: 32 }, { x: 32, y: 70 }, { x: 68, y: 68 }],
+                    truth: 'right_more',
+                    trickNote: 'kích thước lớn hay xếp thưa không làm số lượng nhiều hơn đâu nhé!'
+                },
+                {
+                    // 3 trái tim lớn vs 3 hình tròn nhỏ xếp chéo (Bằng nhau!)
+                    leftKind: 'heart', leftName: 'Trái tim đỏ', leftSize: 'large',
+                    leftCoords: [{ x: 24, y: 50 }, { x: 50, y: 50 }, { x: 76, y: 50 }],
+                    rightKind: 'circle', rightName: 'Hình tròn tím', rightSize: 'small',
+                    rightCoords: [{ x: 30, y: 28 }, { x: 50, y: 50 }, { x: 70, y: 72 }],
+                    truth: 'equal',
+                    trickNote: 'ghép tương ứng 1–1 cho thấy mỗi bạn bên trái đều có một bạn bên phải!'
+                }
+            ].sort(() => Math.random() - 0.5);
+        }
+
+        function startGame() {
+            ensureAudio();
+            document.getElementById('start-overlay').classList.add('hidden');
+            roundList = buildEyeChallengeDeck();
+            currentRoundIdx = 0;
+            starsEarned = 0;
+            loadEyeRound(currentRoundIdx);
+        }
+
+        function goToNextRound() {
+            ensureAudio();
+            if (autoCountTimer) {
+                clearTimeout(autoCountTimer);
+                autoCountTimer = null;
+            }
+            if (currentRoundIdx + 1 >= TOTAL_ROUNDS) {
+                roundList = buildEyeChallengeDeck();
+                currentRoundIdx = 0;
+            } else {
+                currentRoundIdx++;
+            }
+            loadEyeRound(currentRoundIdx);
+        }
+
+        function loadEyeRound(idx) {
+            if (autoCountTimer) {
+                clearTimeout(autoCountTimer);
+                autoCountTimer = null;
+            }
+
+            const spec = roundList[idx];
+            eyeState = {
+                spec,
+                phase: 'predict',
+                verifyMode: 'count',
+                userPrediction: null,
+                countedLeft: new Set(),
+                countedRight: new Set(),
+                pairs: [],
+                selectedForPair: null
+            };
+
+            document.getElementById('round-counter').textContent = idx + 1;
+            document.getElementById('total-rounds-counter').textContent = TOTAL_ROUNDS;
+            document.getElementById('stars-counter-badge').textContent = `⭐ ${starsEarned} sao`;
+
+            document.getElementById('group-title-left').textContent = `${spec.leftName} • Nhóm Bên Trái`;
+            document.getElementById('group-title-right').textContent = `${spec.rightName} • Nhóm Bên Phải`;
+
+            document.getElementById('left-verify-pill').classList.add('hidden');
+            document.getElementById('right-verify-pill').classList.add('hidden');
+            document.getElementById('left-counted-num').textContent = '0';
+            document.getElementById('right-counted-num').textContent = '0';
+
+            document.getElementById('btn-auto-count').classList.add('hidden');
+            document.getElementById('btn-auto-count').classList.remove('flex');
+
+            const cat = document.getElementById('forest-cat-host');
+            cat.className = 'cat-idle shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative';
+            document.getElementById('cat-mouth-path').setAttribute('d', 'M51,66 Q60,73 69,66');
+
+            document.getElementById('phase-status-pill').textContent = 'Bước 1: Quan sát & Dự đoán';
+            document.getElementById('phase-status-pill').className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950';
+            document.getElementById('prediction-badge').classList.add('hidden');
+
+            document.getElementById('footer-predict-bar').classList.remove('hidden');
+            document.getElementById('footer-verify-bar').classList.add('hidden');
+            document.getElementById('footer-result-bar').classList.add('hidden');
+
+            document.getElementById('pairing-lines-svg').innerHTML = '';
+
+            renderBothStages();
+
+            const predictPrompt = `Mắt tinh đâu nào! Hãy quan sát ${spec.leftName.toLowerCase()} bên trái và ${spec.rightName.toLowerCase()} bên phải, rồi dự đoán xem nhóm nào nhiều hơn hay bằng nhau nhé!`;
+            document.getElementById('host-speech-text').innerHTML =
+                `Hãy dùng <span class="text-emerald-700">mắt tinh</span> quan sát hai nhóm và chọn <span class="text-purple-700 underline">dự đoán</span> của chúng mình bên dưới nhé!`;
+            speak(predictPrompt, { rate: 0.96, savePrompt: true });
+        }
+
+        /* =========================================================================
+           4. BƯỚC 1: GHI NHẬN DỰ ĐOÁN CỦA TRẺ & CHUYỂN SANG BƯỚC 2 KIỂM CHỨNG
+           ========================================================================= */
+        function getPredictionText(predKey) {
+            if (predKey === 'left_more') return 'Nhóm Trái NHIỀU HƠN';
+            if (predKey === 'right_more') return 'Nhóm Phải NHIỀU HƠN';
+            return 'Hai nhóm BẰNG NHAU';
+        }
+
+        function submitPrediction(predKey) {
+            if (eyeState.phase !== 'predict') return;
+            ensureAudio();
+
+            eyeState.userPrediction = predKey;
+            eyeState.phase = 'verify';
+
+            playEffectSfx('predict_lock');
+
+            const predBadge = document.getElementById('prediction-badge');
+            predBadge.textContent = `Dự đoán của chúng mình: ${getPredictionText(predKey)}`;
+            predBadge.classList.remove('hidden');
+
+            document.getElementById('phase-status-pill').textContent = 'Bước 2: Kiểm chứng kết quả';
+            document.getElementById('phase-status-pill').className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-purple-100 text-purple-950';
+
+            document.getElementById('left-verify-pill').classList.remove('hidden');
+            document.getElementById('right-verify-pill').classList.remove('hidden');
+
+            document.getElementById('btn-auto-count').classList.remove('hidden');
+            document.getElementById('btn-auto-count').classList.add('flex');
+
+            document.getElementById('footer-predict-bar').classList.add('hidden');
+            document.getElementById('footer-verify-bar').classList.remove('hidden');
+
+            switchVerifyMode('count', false);
+
+            const verifyPrompt = `Chúng mình đã dự đoán ${getPredictionText(predKey).toLowerCase()}. Bây giờ hãy chạm để đếm hoặc ghép tương ứng 1 một để kiểm tra nhé!`;
+            document.getElementById('host-speech-text').innerHTML =
+                `Tuyệt vời! Bây giờ hãy <span class="text-amber-700">chạm từng hình để đếm</span> hoặc chọn <span class="text-purple-700">Ghép tương ứng 1–1</span> để kiểm tra nhé!`;
+            speak(verifyPrompt, { rate: 0.96, savePrompt: true });
+        }
+
+        function switchVerifyMode(mode, announce = true) {
+            if (eyeState.phase !== 'verify') return;
+            ensureAudio();
+            eyeState.verifyMode = mode;
+            eyeState.selectedForPair = null;
+
+            const btnCount = document.getElementById('btn-mode-count');
+            const btnPair = document.getElementById('btn-mode-pair');
+            const instr = document.getElementById('verify-mode-instruction');
+
+            if (mode === 'count') {
+                btnCount.className = 'btn-3d px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-amber-400 text-amber-950 font-black text-xs sm:text-base border-2 border-amber-600 cursor-pointer flex items-center gap-1.5';
+                btnPair.className = 'btn-3d px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-purple-100 text-purple-950 font-black text-xs sm:text-base border-2 border-purple-300 cursor-pointer flex items-center gap-1.5';
+                instr.textContent = 'Chạm từng hình ở hai nhóm để đếm 1–5!';
+                if (announce) {
+                    speak('Chế độ chạm để đếm. Hãy chạm vào từng hình ở hai nhóm nhé!', { rate: 0.98, savePrompt: false });
+                }
+            } else {
+                btnPair.className = 'btn-3d px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-purple-500 text-white font-black text-xs sm:text-base border-2 border-purple-700 cursor-pointer flex items-center gap-1.5';
+                btnCount.className = 'btn-3d px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-2xl bg-amber-100 text-amber-950 font-black text-xs sm:text-base border-2 border-amber-300 cursor-pointer flex items-center gap-1.5';
+                instr.textContent = 'Chạm 1 hình bên Trái rồi chạm 1 hình bên Phải để nối cặp!';
+                if (announce) {
+                    speak('Chế độ ghép tương ứng 1 một. Hãy chạm một hình bên trái rồi chạm một hình bên phải để nối cặp nhé!', { rate: 0.98, savePrompt: false });
+                }
+            }
+            renderBothStages();
+        }
+
+        /* =========================================================================
+           5. VẼ HAI SÂN CHƠI ĐỐI TƯỢNG & XỬ LÝ ĐẾM (1–5) HOẶC GHÉP TƯƠNG ỨNG 1–1
+           ========================================================================= */
+        function renderBothStages() {
+            const spec = eyeState.spec;
+            renderSingleStage('left', spec.leftKind, spec.leftSize, spec.leftCoords, eyeState.countedLeft);
+            renderSingleStage('right', spec.rightKind, spec.rightSize, spec.rightCoords, eyeState.countedRight);
+            requestAnimationFrame(redrawAllPairingLines);
+        }
+
+        function renderSingleStage(side, kind, sizeType, coords, countedSet) {
+            const stage = document.getElementById(`stage-${side}`);
+            stage.innerHTML = '';
+
+            // Kích thước to vs nhỏ rõ rệt để tạo bài toán đánh lừa thị giác thú vị
+            const sizeCls = sizeType === 'large'
+                ? 'w-16 h-16 sm:w-20 sm:h-20 md:w-22 md:h-22'
+                : 'w-11 h-11 sm:w-13 sm:h-13 md:w-14 md:h-14';
+
+            const totalInGroup = coords.length;
+            const maxPairsPossible = Math.min(eyeState.spec.leftCoords.length, eyeState.spec.rightCoords.length);
+            const allPairsDone = eyeState.pairs.length >= maxPairsPossible && maxPairsPossible > 0;
+
+            coords.forEach((pt, idx) => {
+                const isCounted = countedSet.has(idx);
+                const pairObj = eyeState.pairs.find(p => (side === 'left' ? p.leftIdx === idx : p.rightIdx === idx));
+                const isSelected = eyeState.selectedForPair && eyeState.selectedForPair.side === side && eyeState.selectedForPair.idx === idx;
+                const isUnmatchedLeftover = allPairsDone && !pairObj;
+
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = `obj-${side}-${idx}`;
+                btn.style.left = `${pt.x}%`;
+                btn.style.top = `${pt.y}%`;
+                btn.style.transform = 'translate(-50%, -50%)';
+
+                let ringCls = '';
+                if (isSelected) {
+                    ringCls = 'ring-4 ring-purple-500 bg-purple-100/85 scale-110';
+                } else if (pairObj) {
+                    ringCls = 'ring-3 ring-emerald-500 bg-emerald-50/75';
+                } else if (isUnmatchedLeftover) {
+                    ringCls = 'unmatched-highlight ring-4 ring-rose-500 bg-rose-100/85';
+                } else if (isCounted) {
+                    ringCls = 'ring-3 ring-amber-400 bg-amber-50/80';
+                }
+
+                btn.className = `absolute ${sizeCls} rounded-2xl flex items-center justify-center cursor-pointer focus:outline-none transition-all ${ringCls}`;
+
+                const badgeNum = isCounted ? (Array.from(countedSet).indexOf(idx) + 1) : '';
+                btn.innerHTML = `
+                    ${createShapeSvg(kind)}
+                    <span id="obj-badge-${side}-${idx}" class="${isCounted ? '' : 'hidden'} num-badge-pop absolute -top-1.5 -right-1.5 w-6 h-6 rounded-full bg-amber-400 border-2 border-white text-slate-950 font-black text-xs flex items-center justify-center shadow">
+                        ${badgeNum}
+                    </span>
+                `;
+
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    handleObjectInteraction(side, idx);
+                });
+
+                stage.appendChild(btn);
+            });
+        }
+
+        function handleObjectInteraction(side, idx) {
+            ensureAudio();
+
+            if (eyeState.phase === 'predict') {
+                const remindPredict = 'Trước khi đếm, chúng mình hãy dự đoán bằng mắt tinh xem nhóm nào nhiều hơn ở bên dưới nhé!';
+                speak(remindPredict, { rate: 0.96, savePrompt: false });
+                return;
+            }
+
+            if (eyeState.verifyMode === 'pair' && eyeState.phase === 'verify') {
+                handlePairTap(side, idx);
+            } else {
+                handleCountTap(side, idx);
+            }
+        }
+
+        function handleCountTap(side, idx) {
+            const set = side === 'left' ? eyeState.countedLeft : eyeState.countedRight;
+            if (!set.has(idx)) {
+                set.add(idx);
+            }
+
+            const num = Array.from(set).indexOf(idx) + 1;
+            const numSpan = document.getElementById(side === 'left' ? 'left-counted-num' : 'right-counted-num');
+            if (numSpan) numSpan.textContent = set.size;
+
+            renderBothStages();
+
+            const btn = document.getElementById(`obj-${side}-${idx}`);
+            if (btn) {
+                btn.classList.add('item-bounce-anim');
+            }
+
+            playEffectSfx('soft_pop', num);
+            speak(COUNT_WORDS_VI[num], { rate: 1.05, savePrompt: false });
+
+            checkVerificationComplete();
+        }
+
+        function handlePairTap(side, idx) {
+            // Kiểm tra xem đối tượng này đã được ghép cặp chưa
+            const alreadyPaired = eyeState.pairs.some(p => (side === 'left' ? p.leftIdx === idx : p.rightIdx === idx));
+            if (alreadyPaired) {
+                playEffectSfx('soft_pop', 2);
+                return;
+            }
+
+            if (!eyeState.selectedForPair) {
+                eyeState.selectedForPair = { side, idx };
+                playEffectSfx('soft_pop', 1);
+                renderBothStages();
+                return;
+            }
+
+            if (eyeState.selectedForPair.side === side) {
+                // Đổi lựa chọn sang đối tượng khác cùng nhóm
+                eyeState.selectedForPair = { side, idx };
+                playEffectSfx('soft_pop', 1);
+                renderBothStages();
+                return;
+            }
+
+            // Ghép cặp thành công giữa 1 hình bên trái và 1 hình bên phải
+            const leftIdx = side === 'left' ? idx : eyeState.selectedForPair.idx;
+            const rightIdx = side === 'right' ? idx : eyeState.selectedForPair.idx;
+            const color = PAIR_COLORS[eyeState.pairs.length % PAIR_COLORS.length];
+
+            eyeState.pairs.push({ leftIdx, rightIdx, color });
+            eyeState.selectedForPair = null;
+
+            playEffectSfx('pair_connect');
+            renderBothStages();
+
+            checkVerificationComplete();
+        }
+
+        function redrawAllPairingLines() {
+            const svg = document.getElementById('pairing-lines-svg');
+            const arena = document.getElementById('comparison-arena');
+            if (!svg || !arena) return;
+
+            svg.innerHTML = '';
+            const arenaRect = arena.getBoundingClientRect();
+
+            eyeState.pairs.forEach((p) => {
+                const elL = document.getElementById(`obj-left-${p.leftIdx}`);
+                const elR = document.getElementById(`obj-right-${p.rightIdx}`);
+                if (!elL || !elR) return;
+
+                const rL = elL.getBoundingClientRect();
+                const rR = elR.getBoundingClientRect();
+
+                const x1 = rL.left + rL.width / 2 - arenaRect.left;
+                const y1 = rL.top + rL.height / 2 - arenaRect.top;
+                const x2 = rR.left + rR.width / 2 - arenaRect.left;
+                const y2 = rR.top + rR.height / 2 - arenaRect.top;
+
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', x1);
+                line.setAttribute('y1', y1);
+                line.setAttribute('x2', x2);
+                line.setAttribute('y2', y2);
+                line.setAttribute('stroke', p.color);
+                line.setAttribute('stroke-width', '5');
+                line.setAttribute('stroke-linecap', 'round');
+                line.setAttribute('class', 'pair-line-animated');
+                svg.appendChild(line);
+
+                [ [x1, y1], [x2, y2] ].forEach(([cx, cy]) => {
+                    const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+                    dot.setAttribute('cx', cx);
+                    dot.setAttribute('cy', cy);
+                    dot.setAttribute('r', '6');
+                    dot.setAttribute('fill', p.color);
+                    dot.setAttribute('stroke', '#FFFFFF');
+                    dot.setAttribute('stroke-width', '2');
+                    svg.appendChild(dot);
+                });
+            });
+        }
+
+        window.addEventListener('resize', redrawAllPairingLines);
+
+        function runAutoCountVerification() {
+            if (eyeState.phase === 'predict') return;
+            ensureAudio();
+            if (autoCountTimer) {
+                clearTimeout(autoCountTimer);
+                autoCountTimer = null;
+            }
+
+            eyeState.verifyMode = 'count';
+            eyeState.countedLeft.clear();
+            eyeState.countedRight.clear();
+            document.getElementById('left-counted-num').textContent = '0';
+            document.getElementById('right-counted-num').textContent = '0';
+            renderBothStages();
+
+            const seq = [];
+            for (let i = 0; i < eyeState.spec.leftCoords.length; i++) seq.push({ side: 'left', idx: i });
+            for (let j = 0; j < eyeState.spec.rightCoords.length; j++) seq.push({ side: 'right', idx: j });
+
+            let ptr = 0;
+            function next() {
+                if (ptr >= seq.length) return;
+                const item = seq[ptr];
+                handleCountTap(item.side, item.idx);
+                ptr++;
+                autoCountTimer = setTimeout(next, 640);
+            }
+            next();
+        }
+
+        /* =========================================================================
+           6. HOÀN THÀNH KIỂM CHỨNG: ĐỐI CHIẾU DỰ ĐOÁN VỚI THỰC TẾ & THƯỞNG SAO
+           ========================================================================= */
+        function checkVerificationComplete() {
+            if (eyeState.phase !== 'verify') return;
+
+            const leftTotal = eyeState.spec.leftCoords.length;
+            const rightTotal = eyeState.spec.rightCoords.length;
+
+            const allCounted = (eyeState.countedLeft.size >= leftTotal) && (eyeState.countedRight.size >= rightTotal);
+            const allPaired = eyeState.pairs.length >= Math.min(leftTotal, rightTotal);
+
+            if (!allCounted && !allPaired) return;
+
+            eyeState.phase = 'result';
+            starsEarned++;
+            document.getElementById('stars-counter-badge').textContent = `⭐ ${starsEarned} sao`;
+
+            // Hiện đầy đủ số đếm trên hai nhóm để tổng kết trực quan
+            for (let i = 0; i < leftTotal; i++) eyeState.countedLeft.add(i);
+            for (let j = 0; j < rightTotal; j++) eyeState.countedRight.add(j);
+            document.getElementById('left-counted-num').textContent = leftTotal;
+            document.getElementById('right-counted-num').textContent = rightTotal;
+            renderBothStages();
+
+            playEffectSfx('fanfare');
+            spawnForestConfetti();
+
+            const cat = document.getElementById('forest-cat-host');
+            const spec = eyeState.spec;
+            const isPredictionCorrect = (eyeState.userPrediction === spec.truth);
+
+            let truthSentence = '';
+            if (spec.truth === 'left_more') {
+                truthSentence = `${spec.leftName} có ${leftTotal}, nhiều hơn ${spec.rightName} có ${rightTotal}!`;
+            } else if (spec.truth === 'right_more') {
+                truthSentence = `${spec.rightName} có ${rightTotal}, nhiều hơn ${spec.leftName} có ${leftTotal}!`;
+            } else {
+                truthSentence = `Hai nhóm bằng nhau vì cùng có ${leftTotal}!`;
+            }
+
+            let finalFeedback = '';
+            if (isPredictionCorrect) {
+                cat.className = 'cat-happy shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative';
+                document.getElementById('result-badge-emoji').textContent = '🏆';
+                finalFeedback = `Mắt tinh quá! Dự đoán của chúng mình hoàn toàn chính xác: ${truthSentence}`;
+            } else {
+                cat.className = 'cat-discover shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative';
+                document.getElementById('result-badge-emoji').textContent = '💡';
+                finalFeedback = `À, nhờ đếm và ghép đôi kiểm tra, chúng mình phát hiện ra: ${truthSentence} Nhớ nhé, ${spec.trickNote}`;
+            }
+
+            document.getElementById('phase-status-pill').textContent = 'Hoàn thành! Đã kiểm chứng xong';
+            document.getElementById('phase-status-pill').className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+            document.getElementById('host-speech-text').innerHTML =
+                `<span class="${isPredictionCorrect ? 'text-emerald-700' : 'text-amber-800'}">${finalFeedback}</span>`;
+
+            document.getElementById('footer-predict-bar').classList.add('hidden');
+            document.getElementById('footer-verify-bar').classList.add('hidden');
+            document.getElementById('footer-result-bar').classList.remove('hidden');
+            document.getElementById('result-summary-text').textContent = finalFeedback;
+            document.getElementById('btn-next-round-label').textContent =
+                (currentRoundIdx + 1 >= TOTAL_ROUNDS) ? 'Chơi lại từ đầu' : 'Màn tiếp theo';
+
+            setTimeout(() => {
+                if (eyeState.phase === 'result') {
+                    speak(finalFeedback, { rate: 0.96, savePrompt: true });
+                }
+            }, 420);
+        }
+
+        function spawnForestConfetti() {
+            const colors = ['#10B981', '#F59E0B', '#0EA5E9', '#F43F5E', '#A855F7'];
+            for (let i = 0; i < 24; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'forest-confetti w-3 h-3 rounded-xs';
+                piece.style.backgroundColor = colors[i % colors.length];
+                const isLeft = i % 2 === 0;
+                const xPos = isLeft ? (Math.random() * 15 + 1) : (Math.random() * 15 + 83);
+                piece.style.left = `${xPos}vw`;
+                piece.style.top = `-18px`;
+                piece.style.animationDelay = `${Math.random() * 0.45}s`;
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 2600);
+            }
+        }
+    </script>
+</body>
+</html>
