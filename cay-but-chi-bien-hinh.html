@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cây Bút Chì Biến Hình - Trò Chơi Toán Học 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Baloo 2 & Nunito thân thiện cho trẻ 4-5 tuổi -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Baloo 2', 'Nunito', sans-serif;
+            background: linear-gradient(180deg, #fef3c7 0%, #fde68a 100%);
+            touch-action: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .bubble-btn {
+            transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background-color 0.2s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16), 0 8px 16px rgba(0, 0, 0, 0.14);
+        }
+        .bubble-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+        }
+        .bubble-btn:active {
+            transform: translateY(3px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16), 0 4px 8px rgba(0, 0, 0, 0.12);
+        }
+        @keyframes floatGentle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float {
+            animation: floatGentle 2.4s ease-in-out infinite;
+        }
+        @keyframes speakerPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.75); }
+            50% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+        }
+        .speaker-pulse {
+            animation: speakerPulse 2.2s infinite;
+        }
+        @keyframes shakeSoft {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            50% { transform: translateX(7px); }
+            75% { transform: translateX(-4px); }
+        }
+        .shake-soft {
+            animation: shakeSoft 0.42s ease-in-out;
+        }
+        @keyframes popNumberBadge {
+            0% { transform: translate(-50%, -40%) scale(0.45); opacity: 0; }
+            55% { transform: translate(-50%, -90%) scale(1.18); opacity: 1; }
+            100% { transform: translate(-50%, -115%) scale(1); opacity: 0; }
+        }
+        .count-badge-anim {
+            position: fixed;
+            pointer-events: none;
+            z-index: 20;
+            animation: popNumberBadge 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Khung cảnh 3D Bàn Học Nghệ Thuật & Bút Chì Biến Hình toàn màn hình -->
+    <div id="canvas-container"></div>
+
+    <!-- Lớp bong bóng số đếm nổi lên khi chạm vào từng cây bút chì -->
+    <div id="floating-badges-layer" class="fixed inset-0 z-20 pointer-events-none"></div>
+
+    <!-- Giao diện điều khiển gọn nhẹ ở 2 mép trên & dưới, giữ trống trọn vẹn khu vực 3D ở giữa -->
+    <div id="hud-layer" class="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2 sm:p-3.5">
+        
+        <!-- THANH TRÊN CÙNG (SLIM TOP BAR) -->
+        <header class="w-full flex items-center justify-between gap-2">
+            <!-- Tên trò chơi & Tiến độ các màn chơi -->
+            <div class="pointer-events-auto flex items-center gap-2 sm:gap-3 bg-white/92 backdrop-blur-md border-3 border-amber-400 rounded-full px-3 py-1 sm:px-4 sm:py-1.5 shadow-lg">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-lg sm:text-2xl">✏️</span>
+                    <h1 class="text-sm sm:text-lg lg:text-xl font-extrabold text-amber-700 tracking-tight whitespace-nowrap">
+                        Cây Bút Chì Biến Hình
+                    </h1>
+                </div>
+                <div class="h-4 sm:h-5 w-0.5 bg-amber-200 rounded-full"></div>
+                <div id="progress-stars" class="flex items-center gap-1 sm:gap-1.5" aria-label="Tiến độ các màn chơi">
+                    <!-- Các ngôi sao tiến độ tạo bằng JS -->
+                </div>
+            </div>
+
+            <!-- Nút Loa nghe lại hướng dẫn & Nút Bật/Tắt âm thanh -->
+            <div class="pointer-events-auto flex items-center gap-2">
+                <button id="replay-voice-btn" title="Nghe lại hướng dẫn" aria-label="Nghe lại hướng dẫn"
+                    class="bubble-btn speaker-pulse w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-400 border-3 border-white text-white flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                    </svg>
+                </button>
+                <button id="mute-toggle-btn" title="Bật hoặc tắt âm thanh" aria-label="Bật hoặc tắt âm thanh"
+                    class="bubble-btn w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-sky-500 border-3 border-white text-white flex items-center justify-center">
+                    <svg id="icon-sound-on" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- THANH DƯỚI CÙNG (SLIM BOTTOM ACTION BAR) -->
+        <footer class="w-full flex flex-col items-center">
+            <div id="bottom-action-dock" class="pointer-events-auto w-full max-w-4xl bg-white/94 backdrop-blur-md border-4 border-amber-300 rounded-3xl px-3 py-2 sm:px-5 sm:py-2.5 shadow-2xl">
+                
+                <!-- Dòng hướng dẫn giọng nói -->
+                <div class="flex items-center justify-center gap-2 mb-1.5">
+                    <button id="prompt-speak-btn" aria-label="Đọc hướng dẫn" class="w-8 h-8 rounded-full bg-amber-400 hover:bg-amber-300 text-white flex items-center justify-center shrink-0 shadow transition-transform active:scale-90">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                    </button>
+                    <p id="question-text" class="text-sm sm:text-lg lg:text-xl font-extrabold text-slate-800 text-center leading-tight">
+                        Có 2 cây bút chì và 3 cây bút chì. Hãy bấm nút để gộp hai nhóm bút chì lại với nhau nhé!
+                    </p>
+                </div>
+
+                <!-- BƯỚC 1: Gộp hai nhóm bút chì lại thành một nhóm -->
+                <div id="step1-merge-row" class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 py-0.5">
+                    <div id="merge-formula-pill" class="inline-flex items-center gap-1.5 bg-amber-100 border-2 border-amber-300 text-amber-900 font-extrabold text-sm sm:text-base px-3.5 py-1 rounded-full">
+                        <span>2 ✏️ + 3 ✏️</span>
+                    </div>
+                    <button id="merge-pencils-btn" class="bubble-btn bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border-3 border-white text-white text-base sm:text-xl font-extrabold px-6 py-2 rounded-full shadow-lg flex items-center gap-2">
+                        <span class="text-xl sm:text-2xl">✨</span>
+                        <span>Gộp hai nhóm bút chì!</span>
+                    </button>
+                </div>
+
+                <!-- BƯỚC 2: Sau khi đã gộp thành 5 (hoặc tổng N) -> Trẻ quan sát và bấm nút Biến hình! -->
+                <div id="step2-transform-row" class="hidden flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 py-0.5">
+                    <div id="merged-count-pill" class="inline-flex items-center gap-1.5 bg-emerald-100 border-2 border-emerald-400 text-emerald-900 font-extrabold text-sm sm:text-base px-4 py-1 rounded-full">
+                        <span>Đã gộp được: 5 cây bút chì!</span>
+                    </div>
+                    <button id="transform-pencils-btn" class="bubble-btn animate-float bg-gradient-to-b from-purple-500 to-indigo-600 hover:from-purple-400 hover:to-indigo-500 border-3 border-white text-white text-base sm:text-xl font-extrabold px-6 py-2 rounded-full shadow-lg flex items-center gap-2">
+                        <span class="text-xl sm:text-2xl">🪄</span>
+                        <span>Biến hình vị trí & kích thước!</span>
+                    </button>
+                </div>
+
+                <!-- BƯỚC 3: Sau khi bút chì biến hình (thay đổi khoảng cách, vị trí, kích thước) -> Trẻ xác định lại số lượng (1..5) -->
+                <div id="step3-recount-row" class="hidden flex flex-col items-center gap-1.5">
+                    <div class="grid grid-cols-5 gap-2 sm:gap-3.5 w-full max-w-xl">
+                        <button data-num="1" class="recount-num-btn bubble-btn bg-gradient-to-b from-amber-200 to-amber-300 hover:from-amber-100 hover:to-amber-200 border-3 border-amber-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-amber-800 leading-none">1</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-amber-700">●</span>
+                        </button>
+                        <button data-num="2" class="recount-num-btn bubble-btn bg-gradient-to-b from-sky-200 to-sky-300 hover:from-sky-100 hover:to-sky-200 border-3 border-sky-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-sky-800 leading-none">2</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-sky-700">●●</span>
+                        </button>
+                        <button data-num="3" class="recount-num-btn bubble-btn bg-gradient-to-b from-emerald-200 to-emerald-300 hover:from-emerald-100 hover:to-emerald-200 border-3 border-emerald-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-emerald-800 leading-none">3</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-emerald-700">●●●</span>
+                        </button>
+                        <button data-num="4" class="recount-num-btn bubble-btn bg-gradient-to-b from-purple-200 to-purple-300 hover:from-purple-100 hover:to-purple-200 border-3 border-purple-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-purple-800 leading-none">4</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-purple-700">●●●●</span>
+                        </button>
+                        <button data-num="5" class="recount-num-btn bubble-btn bg-gradient-to-b from-rose-200 to-rose-300 hover:from-rose-100 hover:to-rose-200 border-3 border-rose-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-rose-800 leading-none">5</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-rose-700">●●●●●</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- HOÀN THÀNH MÀN: Nút Biến hình tiếp hoặc Chơi tiếp -->
+                <div id="next-round-row" class="hidden flex flex-wrap items-center justify-center gap-3 py-0.5">
+                    <button id="transform-again-btn" class="bubble-btn bg-gradient-to-b from-purple-400 to-indigo-500 hover:from-purple-300 hover:to-indigo-400 border-3 border-white text-white text-base sm:text-lg font-extrabold px-5 py-2 rounded-full shadow-lg flex items-center gap-2">
+                        <span>🪄</span>
+                        <span>Biến hình kiểu khác</span>
+                    </button>
+                    <button id="next-round-btn" class="bubble-btn animate-float bg-gradient-to-b from-lime-400 to-green-500 hover:from-lime-300 hover:to-green-400 border-3 border-white text-white text-lg sm:text-xl font-extrabold px-7 py-2 rounded-full shadow-lg flex items-center gap-2">
+                        <span>Màn tiếp theo</span>
+                        <span class="text-2xl">➔</span>
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Màn hình chào mừng bắt đầu -->
+    <div id="start-overlay" class="fixed inset-0 z-30 bg-amber-950/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-amber-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">✏️🪄✨</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-amber-600 mb-3">
+                Cây Bút Chì Biến Hình
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Hãy cùng gộp hai nhóm bút chì thành 5 cây bút chì, sau đó xem phép màu biến hình khoảng cách, vị trí và kích thước của chúng rồi kiểm tra lại số lượng nhé!
+            </p>
+            <button id="start-game-btn" class="bubble-btn w-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Bắt đầu chơi</span>
+                <span class="text-3xl">▶</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Màn hình chúc mừng hoàn thành toàn bộ các màn -->
+    <div id="victory-overlay" class="hidden fixed inset-0 z-30 bg-amber-950/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-lime-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🏆🎨✏️</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-green-600 mb-3">
+                Tuyệt Vời Quá!
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Dù các cây bút chì xếp gần hay xa, to hay nhỏ, xoay ngang hay xếp tròn thì tổng số lượng vẫn luôn không thay đổi!
+            </p>
+            <button id="restart-all-btn" class="bubble-btn w-full bg-gradient-to-b from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Chơi lại từ đầu</span>
+                <span class="text-3xl">↻</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT
+         * (Web Speech API vi-VN + Google TTS Fallback + Web Audio API tổng hợp âm thanh phép thuật)
+         */
+        class MagicPencilAudioSystem {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.viVoice = null;
+                this.fallbackAudio = null;
+                this.lastPrompt = "";
+                this.speakTimer = null;
+
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            }
+
+            initAudio() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.isMuted) this.stopSpeech();
+                return this.isMuted;
+            }
+
+            stopSpeech() {
+                if (this.speakTimer) {
+                    clearTimeout(this.speakTimer);
+                    this.speakTimer = null;
+                }
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.fallbackAudio) {
+                    this.fallbackAudio.pause();
+                    this.fallbackAudio.currentTime = 0;
+                    this.fallbackAudio = null;
+                }
+            }
+
+            speak(text, saveAsPrompt = false, isShortPhrase = false) {
+                if (saveAsPrompt) this.lastPrompt = text;
+                if (this.isMuted || !text) return;
+
+                this.stopSpeech();
+
+                this.speakTimer = setTimeout(() => {
+                    let spokeNative = false;
+                    if ('speechSynthesis' in window) {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                        if (this.viVoice) {
+                            spokeNative = true;
+                            const utter = new SpeechSynthesisUtterance(text);
+                            utter.voice = this.viVoice;
+                            utter.lang = 'vi-VN';
+                            utter.rate = isShortPhrase ? 0.92 : 0.96;
+                            utter.pitch = 1.08;
+                            utter.onerror = () => this.playFallbackTTS(text);
+                            window.speechSynthesis.speak(utter);
+                        }
+                    }
+                    if (!spokeNative) {
+                        this.playFallbackTTS(text);
+                    }
+                }, 45);
+            }
+
+            playFallbackTTS(text) {
+                if (this.isMuted) return;
+                try {
+                    const encoded = encodeURIComponent(text);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encoded}`;
+                    this.fallbackAudio = new Audio(url);
+                    this.fallbackAudio.play().catch(() => {});
+                } catch (e) {}
+            }
+
+            replayPrompt() {
+                if (this.lastPrompt) {
+                    this.speak(this.lastPrompt, false);
+                }
+            }
+
+            // Tiếng gộp bút chì vào hộp trung tâm
+            playMergeSlide() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                [440, 554.37, 659.25].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.06);
+                    gain.gain.setValueAtTime(0.16, now + i * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.3);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.06);
+                    osc.stop(now + i * 0.06 + 0.32);
+                });
+            }
+
+            // Tiếng đũa thần biến hình lấp lánh (Magic Sparkle Glissando)
+            playMagicTransformSparkle() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const notes = [587.33, 739.99, 880.00, 1174.66, 1479.98, 1760.00];
+                notes.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.055);
+                    gain.gain.setValueAtTime(0.15, now + i * 0.055);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.055);
+                    osc.stop(now + i * 0.055 + 0.36);
+                });
+            }
+
+            // Tiếng gõ nhẹ khi chạm đếm từng cây bút chì
+            playPencilCountTap(countNum) {
+                if (this.isMuted) return;
+                this.initAudio();
+                const scale = [523.25, 587.33, 659.25, 783.99, 880.00];
+                const freq = scale[Math.max(0, Math.min(4, countNum - 1))];
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.31);
+            }
+
+            // Phản hồi nhẹ nhàng khi chọn số chưa khớp
+            playGentleEncourage() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.24);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.27);
+            }
+
+            // Nhạc chúc mừng vui tươi
+            playCelebrationMelody() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const notes = [
+                    { f: 523.25, t: 0.0, d: 0.14 },
+                    { f: 659.25, t: 0.12, d: 0.14 },
+                    { f: 783.99, t: 0.24, d: 0.14 },
+                    { f: 1046.50, t: 0.36, d: 0.42 },
+                    { f: 880.00, t: 0.56, d: 0.14 },
+                    { f: 1046.50, t: 0.70, d: 0.50 }
+                ];
+                notes.forEach(n => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    gain.gain.setValueAtTime(0.18, now + n.t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + n.t);
+                    osc.stop(now + n.t + n.d + 0.02);
+                });
+            }
+        }
+
+        /**
+         * CẤU HÌNH CÁC MÀN CHƠI & CÁC KIỂU BIẾN HÌNH (KHOẢNG CÁCH, VỊ TRÍ, KÍCH THƯỚC)
+         */
+        const PENCIL_COLORS = [
+            0xfacc15, // Vàng tươi
+            0xf43f5e, // Đỏ hồng
+            0x38bdf8, // Xanh dương
+            0x22c55e, // Xanh lá
+            0xa855f7  // Tím mộng mơ
+        ];
+
+        const COUNT_WORDS = ["", "Một cây bút.", "Hai cây bút.", "Ba cây bút.", "Bốn cây bút.", "Năm cây bút."];
+
+        const STAGES = [
+            // Màn 1 (đúng trọng tâm mô tả): Gộp 2 và 3 thành 5 cây bút chì -> Biến hình kích thước & khoảng cách!
+            {
+                leftCount: 2,
+                rightCount: 3,
+                total: 5,
+                transformPreset: 'spread_and_mixed_sizes',
+                transformDesc: "Các cây bút chì đã biến thành cây to, cây nhỏ và xếp cách xa nhau!"
+            },
+            // Màn 2: Gộp 1 và 4 thành 5 cây bút chì -> Biến hình thu nhỏ xếp sát nhau & xoay ngang!
+            {
+                leftCount: 1,
+                rightCount: 4,
+                total: 5,
+                transformPreset: 'compact_mini_horizontal',
+                transformDesc: "Các cây bút chì đã biến thành những cây bút tí hon xếp sát nhau!"
+            },
+            // Màn 3: Gộp 3 và 2 thành 5 cây bút chì -> Biến hình phóng to & xếp vòng tròn!
+            {
+                leftCount: 3,
+                rightCount: 2,
+                total: 5,
+                transformPreset: 'giant_circle_ring',
+                transformDesc: "Các cây bút chì đã biến thành những cây bút khổng lồ xếp thành vòng tròn!"
+            },
+            // Màn 4: Gộp 4 và 1 thành 5 cây bút chì -> Biến hình zíc-zắc bậc thang & kích thước xen kẽ!
+            {
+                leftCount: 4,
+                rightCount: 1,
+                total: 5,
+                transformPreset: 'zigzag_alternating',
+                transformDesc: "Các cây bút chì đã nhảy múa đổi chỗ thành hàng zíc-zắc cao thấp khác nhau!"
+            },
+            // Màn 5: Gộp 2 và 2 thành 4 cây bút chì -> Biến hình góc bàn & kích thước khác nhau!
+            {
+                leftCount: 2,
+                rightCount: 2,
+                total: 4,
+                transformPreset: 'spread_and_mixed_sizes',
+                transformDesc: "Các cây bút chì vừa biến hình to nhỏ và đổi vị trí khắp mặt bàn!"
+            }
+        ];
+
+        /**
+         * TÍNH TOÁN VỊ TRÍ, GÓC XOAY & KÍCH THƯỚC CHO TỪNG TRẠNG THÁI CỦA BÚT CHÌ
+         */
+        function getPencilTransformLayout(totalCount, presetName) {
+            const layouts = [];
+            for (let i = 0; i < totalCount; i++) {
+                const t = totalCount > 1 ? (i / (totalCount - 1)) - 0.5 : 0;
+
+                if (presetName === 'merged_center_row') {
+                    // Sau khi gộp xong: xếp đều nhau ở giữa bàn với kích thước chuẩn 1.0
+                    layouts.push({
+                        pos: new THREE.Vector3(t * (totalCount - 1) * 1.45, 1.72, 0.4),
+                        rot: new THREE.Euler(Math.PI / 2, 0, 0),
+                        scale: new THREE.Vector3(1.0, 1.0, 1.0)
+                    });
+                } else if (presetName === 'spread_and_mixed_sizes') {
+                    // Biến hình 1: Giãn khoảng cách rộng khắp bàn + xen kẽ cây to (1.32) và cây nhỏ (0.68)
+                    const isBig = i % 2 === 0;
+                    const s = isBig ? 1.32 : 0.68;
+                    const x = t * (totalCount - 1) * 2.25;
+                    const z = (i % 2 === 0 ? -0.95 : 1.35);
+                    layouts.push({
+                        pos: new THREE.Vector3(x, 1.62 + 0.11 * s, z),
+                        rot: new THREE.Euler(Math.PI / 2, 0, (i % 2 === 0 ? 0.28 : -0.32)),
+                        scale: new THREE.Vector3(s, s, s)
+                    });
+                } else if (presetName === 'compact_mini_horizontal') {
+                    // Biến hình 2: Thu nhỏ tất cả (0.72), xoay nằm ngang & xếp sát khít nhau ở góc trái bàn
+                    const s = 0.72;
+                    layouts.push({
+                        pos: new THREE.Vector3(-1.8 + (i % 2) * 0.65, 1.62 + 0.11 * s, -0.95 + i * 0.68),
+                        rot: new THREE.Euler(Math.PI / 2, 0, Math.PI / 2 + (i % 2 === 0 ? 0.12 : -0.12)),
+                        scale: new THREE.Vector3(s, s, s)
+                    });
+                } else if (presetName === 'giant_circle_ring') {
+                    // Biến hình 3: Phóng to (1.26) & xếp tỏa tròn như bông hoa ở giữa bàn
+                    const s = 1.26;
+                    const angle = (i / totalCount) * Math.PI * 2 - Math.PI / 2;
+                    const radius = 1.75;
+                    layouts.push({
+                        pos: new THREE.Vector3(Math.cos(angle) * radius, 1.62 + 0.11 * s, 0.35 + Math.sin(angle) * radius * 0.85),
+                        rot: new THREE.Euler(Math.PI / 2, 0, angle + Math.PI / 2),
+                        scale: new THREE.Vector3(s, s, s)
+                    });
+                } else {
+                    // Biến hình 4: Hàng zíc-zắc kích thước tăng dần từ nhỏ (0.65) đến lớn (1.35)
+                    const s = 0.68 + (i / Math.max(1, totalCount - 1)) * 0.66;
+                    layouts.push({
+                        pos: new THREE.Vector3(t * (totalCount - 1) * 1.95, 1.62 + 0.11 * s, Math.sin(i * 1.6) * 1.15 + 0.25),
+                        rot: new THREE.Euler(Math.PI / 2, 0, -0.25 + i * 0.14),
+                        scale: new THREE.Vector3(s, s, s)
+                    });
+                }
+            }
+            return layouts;
+        }
+
+        /**
+         * LỚP QUẢN LÝ TRÒ CHƠI 3D CÂY BÚT CHÌ BIẾN HÌNH
+         */
+        class MorphingPencils3DGame {
+            constructor() {
+                this.audio = new MagicPencilAudioSystem();
+                this.container = document.getElementById('canvas-container');
+                this.currentStageIdx = 0;
+                this.phase = 'intro'; // 'intro' | 'ready_to_merge' | 'ready_to_transform' | 'recounting' | 'solved'
+                this.presetCycleIdx = 0;
+
+                this.pencils = [];
+                this.countedOrderList = [];
+                this.particles = [];
+
+                this.raycaster = new THREE.Raycaster();
+                this.pointer = new THREE.Vector2();
+                this.clock = new THREE.Clock();
+
+                this.initThree();
+                this.buildArtDeskEnvironment();
+                this.setupEvents();
+                this.renderProgressStars();
+                this.onWindowResize();
+
+                window.addEventListener('resize', () => this.onWindowResize());
+            }
+
+            initThree() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0xfef3c7);
+                this.scene.fog = new THREE.FogExp2(0xfef3c7, 0.011);
+
+                this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+                this.camera.position.set(0, 11.2, 12.2);
+                this.camera.lookAt(0, 1.4, 0.3);
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.renderer.outputEncoding = THREE.sRGBEncoding;
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.06;
+                this.container.appendChild(this.renderer.domElement);
+
+                // Ánh sáng góc học tập sáng sủa, ấm áp
+                const hemiLight = new THREE.HemisphereLight(0xffffff, 0xd97706, 0.92);
+                hemiLight.position.set(0, 22, 0);
+                this.scene.add(hemiLight);
+
+                const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.12);
+                sunLight.position.set(8, 18, 11);
+                sunLight.castShadow = true;
+                sunLight.shadow.mapSize.width = 2048;
+                sunLight.shadow.mapSize.height = 2048;
+                sunLight.shadow.camera.near = 2;
+                sunLight.shadow.camera.far = 45;
+                const d = 14;
+                sunLight.shadow.camera.left = -d;
+                sunLight.shadow.camera.right = d;
+                sunLight.shadow.camera.top = d;
+                sunLight.shadow.camera.bottom = -d;
+                sunLight.shadow.bias = -0.0005;
+                this.scene.add(sunLight);
+            }
+
+            /**
+             * XÂY DỰNG BỐI CẢNH BÀN HỌC MỸ THUẬT 3D XINH XẮN
+             */
+            buildArtDeskEnvironment() {
+                // Sàn phòng học màu kem ấm
+                const floor = new THREE.Mesh(
+                    new THREE.PlaneGeometry(60, 60),
+                    new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.85 })
+                );
+                floor.rotation.x = -Math.PI / 2;
+                floor.receiveShadow = true;
+                this.scene.add(floor);
+
+                // Mặt bàn học gỗ sồi sáng rộng rãi
+                const deskTop = new THREE.Mesh(
+                    new THREE.BoxGeometry(12.2, 0.38, 6.4),
+                    new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.62 })
+                );
+                deskTop.position.set(0, 1.35, 0.35);
+                deskTop.castShadow = true;
+                deskTop.receiveShadow = true;
+                this.scene.add(deskTop);
+
+                // Tấm bảng vẽ trắng lớn đặt ở trung tâm mặt bàn để nổi bật các cây bút chì
+                const drawingMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+                const drawingPad = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.08, 4.8), drawingMat);
+                drawingPad.position.set(0, 1.58, 0.35);
+                drawingPad.receiveShadow = true;
+                this.scene.add(drawingPad);
+
+                // Viền khung màu xanh ngọc quanh tấm bảng vẽ
+                const frameMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 });
+                const topBorder = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.1, 0.18), frameMat);
+                topBorder.position.set(0, 1.58, -2.05);
+                const botBorder = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.1, 0.18), frameMat);
+                botBorder.position.set(0, 1.58, 2.75);
+                const leftBorder = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 4.96), frameMat);
+                leftBorder.position.set(-4.85, 1.58, 0.35);
+                const rightBorder = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 4.96), frameMat);
+                rightBorder.position.set(4.85, 1.58, 0.35);
+                this.scene.add(topBorder, botBorder, leftBorder, rightBorder);
+
+                // 4 Chân bàn gỗ
+                const legMat = new THREE.MeshStandardMaterial({ color: 0xb4692e, roughness: 0.7 });
+                [
+                    { x: -5.2, z: -2.2 },
+                    { x: 5.2, z: -2.2 },
+                    { x: -5.2, z: 2.9 },
+                    { x: 5.2, z: 2.9 }
+                ].forEach(l => {
+                    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1.35, 16), legMat);
+                    leg.position.set(l.x, 0.675, l.z);
+                    leg.castShadow = true;
+                    this.scene.add(leg);
+                });
+
+                // Cốc đựng cọ vẽ & cục tẩy ngôi sao trang trí góc bàn
+                this.createArtCup(-5.3, -1.8);
+                this.createStarEraser(5.3, -1.8);
+            }
+
+            createArtCup(x, z) {
+                const cupGroup = new THREE.Group();
+                const cup = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.45, 0.36, 0.95, 20),
+                    new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 })
+                );
+                cup.position.y = 2.02;
+                cup.castShadow = true;
+                cupGroup.add(cup);
+
+                // Hai chiếc cọ vẽ thò lên từ cốc
+                [-0.12, 0.12].forEach((off, idx) => {
+                    const handle = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.05, 0.05, 1.4, 8),
+                        new THREE.MeshStandardMaterial({ color: idx === 0 ? 0xfacc15 : 0x38bdf8 })
+                    );
+                    handle.position.set(off, 2.4, 0);
+                    handle.rotation.z = idx === 0 ? 0.18 : -0.18;
+                    cupGroup.add(handle);
+                });
+
+                cupGroup.position.set(x, 0, z);
+                this.scene.add(cupGroup);
+            }
+
+            createStarEraser(x, z) {
+                const shape = new THREE.Shape();
+                for (let i = 0; i < 10; i++) {
+                    const r = i % 2 === 0 ? 0.48 : 0.22;
+                    const a = (i * Math.PI) / 5 + Math.PI / 2;
+                    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+                    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+                }
+                shape.closePath();
+                const eraser = new THREE.Mesh(
+                    new THREE.ExtrudeGeometry(shape, { depth: 0.22, bevelEnabled: false }),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 })
+                );
+                eraser.rotation.x = -Math.PI / 2;
+                eraser.position.set(x, 1.76, z);
+                eraser.castShadow = true;
+                this.scene.add(eraser);
+            }
+
+            /**
+             * TẠO MÔ HÌNH CÂY BÚT CHÌ MÀU 3D XINH XẮN (THÂN LỤC GIÁC, ĐẦU GỖ NHỌN, NGÒI MÀU, TẨY HỒNG)
+             */
+            createCutePencil3D(colorHex, index) {
+                const pencilGroup = new THREE.Group();
+
+                const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.35 });
+                const woodTipMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.65 });
+                const metalFerruleMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.3, metalness: 0.6 });
+                const eraserMat = new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.5 });
+
+                // Thân bút chì lục giác dài 1.55 (trục Y hướng lên trước khi xoay nằm ngang)
+                const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 1.55, 6), bodyMat);
+                shaft.castShadow = true;
+                shaft.receiveShadow = true;
+                pencilGroup.add(shaft);
+
+                // Phần gỗ gọt nhọn phía đầu bút (-Y)
+                const coneWood = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.42, 16), woodTipMat);
+                coneWood.rotation.x = Math.PI;
+                coneWood.position.y = -0.985;
+                coneWood.castShadow = true;
+                pencilGroup.add(coneWood);
+
+                // Đầu ngòi chì màu ở chóp nhọn
+                const leadTip = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.16, 12), bodyMat);
+                leadTip.rotation.x = Math.PI;
+                leadTip.position.y = -1.12;
+                pencilGroup.add(leadTip);
+
+                // Đai kim loại bạc ở đuôi bút (+Y)
+                const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.18, 16), metalFerruleMat);
+                ferrule.position.y = 0.86;
+                pencilGroup.add(ferrule);
+
+                // Cục tẩy hồng tròn trĩnh ở đuôi bút
+                const eraser = new THREE.Mesh(new THREE.SphereGeometry(0.15, 16, 16), eraserMat);
+                eraser.scale.set(1, 1.15, 1);
+                eraser.position.y = 1.02;
+                eraser.castShadow = true;
+                pencilGroup.add(eraser);
+
+                // Vòng sáng vàng bao quanh bút chì khi trẻ chạm đếm
+                const glowAura = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.24, 0.24, 2.25, 16),
+                    new THREE.MeshBasicMaterial({
+                        color: 0xfef08a,
+                        transparent: true,
+                        opacity: 0.0
+                    })
+                );
+                pencilGroup.add(glowAura);
+
+                // Khối chạm vô hình lớn bao quanh bút chì để trẻ chạm ngón tay cực nhạy
+                const hitMesh = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.45, 0.45, 2.4, 12),
+                    new THREE.MeshBasicMaterial({ visible: false })
+                );
+                pencilGroup.add(hitMesh);
+
+                return {
+                    id: index,
+                    mesh: pencilGroup,
+                    glowAura,
+                    hitMesh,
+                    targetPos: new THREE.Vector3(),
+                    targetRot: new THREE.Euler(Math.PI / 2, 0, 0),
+                    targetScale: new THREE.Vector3(1, 1, 1),
+                    isCounted: false,
+                    bounceTimer: 0,
+                    phaseOffset: index * 1.1
+                };
+            }
+
+            /**
+             * NẠP MÀN CHƠI MỚI
+             */
+            loadStage(stageIdx) {
+                this.currentStageIdx = stageIdx;
+                this.phase = 'ready_to_merge';
+                this.presetCycleIdx = 0;
+                const stage = STAGES[stageIdx];
+
+                // Xóa bút chì cũ
+                this.pencils.forEach(p => this.scene.remove(p.mesh));
+                this.pencils = [];
+                this.countedOrderList = [];
+
+                // Tạo nhóm bút chì Trái (x < 0)
+                for (let i = 0; i < stage.leftCount; i++) {
+                    const color = PENCIL_COLORS[i % PENCIL_COLORS.length];
+                    const pencil = this.createCutePencil3D(color, i);
+                    const x = -3.2 + (i - (stage.leftCount - 1) / 2) * 0.9;
+                    pencil.mesh.position.set(x, 1.72, 0.4);
+                    pencil.mesh.rotation.set(Math.PI / 2, 0, 0);
+                    pencil.targetPos.copy(pencil.mesh.position);
+                    pencil.targetRot.copy(pencil.mesh.rotation);
+                    pencil.targetScale.set(1, 1, 1);
+                    this.scene.add(pencil.mesh);
+                    this.pencils.push(pencil);
+                }
+
+                // Tạo nhóm bút chì Phải (x > 0)
+                for (let i = 0; i < stage.rightCount; i++) {
+                    const globalIdx = stage.leftCount + i;
+                    const color = PENCIL_COLORS[globalIdx % PENCIL_COLORS.length];
+                    const pencil = this.createCutePencil3D(color, globalIdx);
+                    const x = 3.2 + (i - (stage.rightCount - 1) / 2) * 0.9;
+                    pencil.mesh.position.set(x, 1.72, 0.4);
+                    pencil.mesh.rotation.set(Math.PI / 2, 0, 0);
+                    pencil.targetPos.copy(pencil.mesh.position);
+                    pencil.targetRot.copy(pencil.mesh.rotation);
+                    pencil.targetScale.set(1, 1, 1);
+                    this.scene.add(pencil.mesh);
+                    this.pencils.push(pencil);
+                }
+
+                // Cập nhật UI HUD
+                this.renderProgressStars();
+                document.getElementById('merge-formula-pill').textContent = `${stage.leftCount} ✏️ + ${stage.rightCount} ✏️`;
+                document.getElementById('merged-count-pill').textContent = `Đã gộp được: ${stage.total} cây bút chì!`;
+
+                const introMsg = `Có ${stage.leftCount} cây bút chì bên trái và ${stage.rightCount} cây bút chì bên phải. Hãy bấm nút để gộp hai nhóm bút chì lại nhé!`;
+                document.getElementById('question-text').textContent = introMsg;
+
+                this.showBottomRow('step1');
+                this.audio.speak(introMsg, true);
+            }
+
+            /**
+             * BƯỚC 1 -> BƯỚC 2: GỘP HAI NHÓM BÚT CHÌ THÀNH MỘT NHÓM CHUNG Ở GIỮA BÀN
+             */
+            mergePencilGroups() {
+                if (this.phase !== 'ready_to_merge') return;
+                this.phase = 'ready_to_transform';
+                this.audio.playMergeSlide();
+
+                const stage = STAGES[this.currentStageIdx];
+                const mergedLayouts = getPencilTransformLayout(stage.total, 'merged_center_row');
+
+                this.pencils.forEach((p, idx) => {
+                    p.targetPos.copy(mergedLayouts[idx].pos);
+                    p.targetRot.copy(mergedLayouts[idx].rot);
+                    p.targetScale.copy(mergedLayouts[idx].scale);
+                });
+
+                this.spawnMagicParticles(new THREE.Vector3(0, 2.2, 0.4), 26);
+
+                const mergedMsg = `Tuyệt vời! ${stage.leftCount} cây bút chì gộp với ${stage.rightCount} cây bút chì thành ${stage.total} cây bút chì! Bây giờ hãy bấm nút Biến hình xem điều gì xảy ra nhé!`;
+                document.getElementById('question-text').textContent = mergedMsg;
+                this.showBottomRow('step2');
+                this.audio.speak(mergedMsg, true);
+            }
+
+            /**
+             * BƯỚC 2 -> BƯỚC 3: BIẾN HÌNH KHOẢNG CÁCH, VỊ TRÍ VÀ KÍCH THƯỚC CỦA CÁC CÂY BÚT CHÌ
+             */
+            transformPencilsAppearance(useCyclePreset = false) {
+                const stage = STAGES[this.currentStageIdx];
+                this.phase = 'recounting';
+                this.audio.playMagicTransformSparkle();
+
+                // Reset lượt đếm cũ để trẻ đếm kiểm tra lại sau khi bút chì biến hình
+                this.countedOrderList = [];
+                this.pencils.forEach(p => {
+                    p.isCounted = false;
+                    p.glowAura.material.opacity = 0;
+                    p.bounceTimer = 0.65;
+                });
+
+                const allPresets = [
+                    stage.transformPreset,
+                    'compact_mini_horizontal',
+                    'giant_circle_ring',
+                    'zigzag_alternating',
+                    'spread_and_mixed_sizes'
+                ];
+                const chosenPreset = useCyclePreset
+                    ? allPresets[(++this.presetCycleIdx) % allPresets.length]
+                    : stage.transformPreset;
+
+                const layouts = getPencilTransformLayout(stage.total, chosenPreset);
+                this.pencils.forEach((p, idx) => {
+                    p.targetPos.copy(layouts[idx].pos);
+                    p.targetRot.copy(layouts[idx].rot);
+                    p.targetScale.copy(layouts[idx].scale);
+                });
+
+                this.spawnMagicParticles(new THREE.Vector3(-1.5, 2.2, 0.3), 24);
+                this.spawnMagicParticles(new THREE.Vector3(1.5, 2.2, 0.3), 24);
+                this.spawnMagicParticles(new THREE.Vector3(0, 2.5, 0.3), 28);
+
+                const askMsg = `Úm ba la! ${stage.transformDesc} Hãy chạm đếm lại và chọn xem bây giờ có tất cả mấy cây bút chì nhé!`;
+                document.getElementById('question-text').textContent = askMsg;
+                this.showBottomRow('step3');
+                this.audio.speak(askMsg, true);
+            }
+
+            showBottomRow(rowName) {
+                document.getElementById('step1-merge-row').classList.toggle('hidden', rowName !== 'step1');
+                document.getElementById('step2-transform-row').classList.toggle('hidden', rowName !== 'step2');
+                document.getElementById('step3-recount-row').classList.toggle('hidden', rowName !== 'step3');
+                document.getElementById('next-round-row').classList.toggle('hidden', rowName !== 'next');
+            }
+
+            renderProgressStars() {
+                const container = document.getElementById('progress-stars');
+                container.innerHTML = '';
+                STAGES.forEach((_, idx) => {
+                    const star = document.createElement('span');
+                    star.className = 'text-base sm:text-xl transition-transform duration-300';
+                    if (idx < this.currentStageIdx || (idx === this.currentStageIdx && this.phase === 'solved')) {
+                        star.textContent = '⭐';
+                    } else if (idx === this.currentStageIdx) {
+                        star.textContent = '✏️';
+                        star.classList.add('scale-125');
+                    } else {
+                        star.textContent = '⚪';
+                        star.classList.add('opacity-40', 'text-xs');
+                    }
+                    container.appendChild(star);
+                });
+            }
+
+            showPencilCountBadge(pencilObj, countNumber) {
+                const worldPos = pencilObj.mesh.position.clone();
+                worldPos.y += 0.65;
+
+                const projected = worldPos.project(this.camera);
+                const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+
+                const badge = document.createElement('div');
+                badge.className = 'count-badge-anim bg-amber-400 border-4 border-white text-slate-900 rounded-full w-13 h-13 sm:w-15 sm:h-15 flex items-center justify-center text-2xl sm:text-3xl font-black shadow-xl';
+                badge.style.left = `${x}px`;
+                badge.style.top = `${y}px`;
+                badge.textContent = countNumber;
+
+                document.getElementById('floating-badges-layer').appendChild(badge);
+                setTimeout(() => badge.remove(), 920);
+            }
+
+            spawnMagicParticles(center, count = 28) {
+                const colors = [0xfef08a, 0xf43f5e, 0x38bdf8, 0xa855f7, 0x4ade80];
+                for (let i = 0; i < count; i++) {
+                    const geo = new THREE.OctahedronGeometry(0.15, 0);
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: colors[i % colors.length],
+                        transparent: true,
+                        opacity: 1
+                    });
+                    const mesh = new THREE.Mesh(geo, mat);
+                    mesh.position.copy(center);
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2.2 + Math.random() * 3.4;
+                    const vy = 3.8 + Math.random() * 3.0;
+
+                    this.scene.add(mesh);
+                    this.particles.push({
+                        mesh,
+                        vx: Math.cos(angle) * speed,
+                        vy,
+                        vz: Math.sin(angle) * speed,
+                        life: 1.0,
+                        decay: 0.68
+                    });
+                }
+            }
+
+            /**
+             * XỬ LÝ CHẠM VÀO TỪNG CÂY BÚT CHÌ ĐỂ ĐẾM KIỂM TRA LẠI SỐ LƯỢNG
+             */
+            handleSceneTap(clientX, clientY) {
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+                this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+                this.raycaster.setFromCamera(this.pointer, this.camera);
+
+                const hits = this.raycaster.intersectObjects(this.pencils.map(p => p.hitMesh), false);
+                if (hits.length === 0) return;
+
+                const hitObj = hits[0].object;
+                const pencil = this.pencils.find(p => p.hitMesh === hitObj);
+                if (!pencil) return;
+
+                // Nếu đã đếm hết tất cả bút chì và chạm tiếp -> Bắt đầu lượt đếm mới từ 1
+                if (this.countedOrderList.length >= this.pencils.length) {
+                    this.countedOrderList = [];
+                    this.pencils.forEach(p => {
+                        p.isCounted = false;
+                        p.glowAura.material.opacity = 0;
+                    });
+                }
+
+                if (!this.countedOrderList.includes(pencil)) {
+                    this.countedOrderList.push(pencil);
+                    pencil.isCounted = true;
+                }
+
+                const countNum = this.countedOrderList.indexOf(pencil) + 1;
+                pencil.bounceTimer = 0.65;
+                pencil.glowAura.material.opacity = 0.35;
+
+                this.audio.playPencilCountTap(countNum);
+                const word = COUNT_WORDS[countNum] || `${countNum} cây bút.`;
+                this.audio.speak(word, false, true);
+                this.showPencilCountBadge(pencil, countNum);
+            }
+
+            /**
+             * KIỂM TRA KẾT QUẢ XÁC ĐỊNH LẠI SỐ LƯỢNG SAU KHI BÚT CHÌ BIẾN HÌNH
+             */
+            evaluateRecountAnswer(chosenNum, btnEl) {
+                if (this.phase !== 'recounting') return;
+                const stage = STAGES[this.currentStageIdx];
+
+                if (chosenNum === stage.total) {
+                    // Đúng rồi! Nhấn mạnh nhận thức bảo toàn số lượng (bất biến số lượng)
+                    this.phase = 'solved';
+                    this.audio.playCelebrationMelody();
+                    this.renderProgressStars();
+
+                    this.pencils.forEach(p => {
+                        p.bounceTimer = 0.85;
+                        p.glowAura.material.opacity = 0.3;
+                    });
+
+                    this.spawnMagicParticles(new THREE.Vector3(-2.0, 2.5, 0.3), 28);
+                    this.spawnMagicParticles(new THREE.Vector3(2.0, 2.5, 0.3), 28);
+                    this.spawnMagicParticles(new THREE.Vector3(0, 3.0, 0.3), 34);
+
+                    const praise = `Hoan hô! Chính xác! Dù các cây bút chì biến hình to nhỏ hay xếp cách xa nhau thì tất cả vẫn có ${stage.total} cây bút chì, số lượng không hề thay đổi!`;
+                    document.getElementById('question-text').textContent = praise;
+                    this.audio.speak(praise, true);
+
+                    this.showBottomRow('next');
+
+                    if (this.currentStageIdx >= STAGES.length - 1) {
+                        setTimeout(() => {
+                            document.getElementById('victory-overlay').classList.remove('hidden');
+                        }, 2400);
+                    }
+                } else {
+                    // Chưa đúng -> Động viên chạm đếm lại từng cây bút chì trên bàn
+                    this.audio.playGentleEncourage();
+                    if (btnEl) {
+                        btnEl.classList.remove('shake-soft');
+                        void btnEl.offsetWidth;
+                        btnEl.classList.add('shake-soft');
+                    }
+
+                    this.countedOrderList = [];
+                    this.pencils.forEach(p => {
+                        p.isCounted = false;
+                        p.glowAura.material.opacity = 0;
+                    });
+
+                    const retryMsg = `Chưa phải ${chosenNum} rồi! Hãy chạm vào từng cây bút chì để đếm lại từ 1 đến hết xem có bao nhiêu cây nhé!`;
+                    document.getElementById('question-text').textContent = retryMsg;
+                    this.audio.speak(retryMsg, false);
+                }
+            }
+
+            /**
+             * GẮN SỰ KIỆN GIAO DIỆN & TƯƠNG TÁC
+             */
+            setupEvents() {
+                const canvas = this.renderer.domElement;
+
+                canvas.addEventListener('pointerdown', e => {
+                    this.audio.initAudio();
+                    this.handleSceneTap(e.clientX, e.clientY);
+                });
+
+                document.getElementById('start-game-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('start-overlay').classList.add('hidden');
+                    this.loadStage(0);
+                });
+
+                const replayFn = () => {
+                    this.audio.initAudio();
+                    this.audio.replayPrompt();
+                };
+                document.getElementById('replay-voice-btn').addEventListener('click', replayFn);
+                document.getElementById('prompt-speak-btn').addEventListener('click', replayFn);
+
+                document.getElementById('mute-toggle-btn').addEventListener('click', () => {
+                    const muted = this.audio.toggleMute();
+                    document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+                    document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+                });
+
+                // Bước 1: Gộp hai nhóm bút chì
+                document.getElementById('merge-pencils-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    this.mergePencilGroups();
+                });
+
+                // Bước 2: Biến hình khoảng cách, vị trí, kích thước
+                document.getElementById('transform-pencils-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    this.transformPencilsAppearance(false);
+                });
+
+                // Bước 3: Chọn thẻ số xác định lại số lượng
+                document.querySelectorAll('.recount-num-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.audio.initAudio();
+                        const num = parseInt(btn.getAttribute('data-num'), 10);
+                        this.evaluateRecountAnswer(num, btn);
+                    });
+                });
+
+                // Biến hình thêm kiểu khác sau khi hoàn thành màn
+                document.getElementById('transform-again-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    this.transformPencilsAppearance(true);
+                });
+
+                // Màn tiếp theo
+                document.getElementById('next-round-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    if (this.currentStageIdx < STAGES.length - 1) {
+                        this.loadStage(this.currentStageIdx + 1);
+                    } else {
+                        document.getElementById('victory-overlay').classList.remove('hidden');
+                    }
+                });
+
+                // Chơi lại từ đầu
+                document.getElementById('restart-all-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('victory-overlay').classList.add('hidden');
+                    this.loadStage(0);
+                });
+            }
+
+            onWindowResize() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const aspect = w / h;
+                this.camera.aspect = aspect;
+
+                if (aspect < 0.75) {
+                    this.camera.position.set(0, 15.6, 17.5);
+                } else if (aspect < 1.15) {
+                    this.camera.position.set(0, 13.0, 14.5);
+                } else {
+                    this.camera.position.set(0, 11.2, 12.2);
+                }
+                this.camera.lookAt(0, 1.4, 0.3);
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(w, h);
+            }
+
+            /**
+             * VÒNG LẶP HOẠT HỌA 3D
+             */
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                const dt = Math.min(this.clock.getDelta(), 0.05);
+                const elapsed = this.clock.getElapsedTime();
+
+                // 1. Chuyển động biến hình mượt mà (vị trí, góc xoay, kích thước to/nhỏ) của từng cây bút chì
+                this.pencils.forEach(p => {
+                    p.mesh.position.x = THREE.MathUtils.lerp(p.mesh.position.x, p.targetPos.x, 0.12);
+                    p.mesh.position.z = THREE.MathUtils.lerp(p.mesh.position.z, p.targetPos.z, 0.12);
+
+                    p.mesh.rotation.x = THREE.MathUtils.lerp(p.mesh.rotation.x, p.targetRot.x, 0.12);
+                    p.mesh.rotation.y = THREE.MathUtils.lerp(p.mesh.rotation.y, p.targetRot.y, 0.12);
+                    p.mesh.rotation.z = THREE.MathUtils.lerp(p.mesh.rotation.z, p.targetRot.z, 0.12);
+
+                    p.mesh.scale.lerp(p.targetScale, 0.12);
+
+                    // Hiệu ứng nảy lên khi biến hình hoặc khi trẻ chạm đếm
+                    if (p.bounceTimer > 0) {
+                        p.bounceTimer -= dt;
+                        const prog = Math.max(0, p.bounceTimer / 0.65);
+                        p.mesh.position.y = p.targetPos.y + Math.sin(prog * Math.PI) * 0.42;
+                    } else {
+                        p.mesh.position.y = THREE.MathUtils.lerp(p.mesh.position.y, p.targetPos.y, 0.16);
+                    }
+
+                    if (p.isCounted) {
+                        p.glowAura.material.opacity = 0.22 + Math.sin(elapsed * 5 + p.phaseOffset) * 0.12;
+                    }
+                });
+
+                // 2. Hiệu ứng hạt phép thuật lấp lánh
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const pt = this.particles[i];
+                    pt.life -= pt.decay * dt;
+                    if (pt.life <= 0) {
+                        this.scene.remove(pt.mesh);
+                        this.particles.splice(i, 1);
+                    } else {
+                        pt.vy -= 6.8 * dt;
+                        pt.mesh.position.x += pt.vx * dt;
+                        pt.mesh.position.y += pt.vy * dt;
+                        pt.mesh.position.z += pt.vz * dt;
+                        pt.mesh.rotation.x += 4.5 * dt;
+                        pt.mesh.rotation.y += 4.5 * dt;
+                        pt.mesh.material.opacity = pt.life;
+                    }
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Khởi chạy trò chơi sau khi trang tải xong
+        window.onload = function () {
+            const game = new MorphingPencils3DGame();
+            game.animate();
+        };
+    </script>
+</body>
+</html>
