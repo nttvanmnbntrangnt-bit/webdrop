@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ong Tìm Hoa - Trò Chơi Toán Học 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Nunito & Baloo 2 thân thiện cho trẻ em -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Baloo 2', 'Nunito', sans-serif;
+            background: linear-gradient(180deg, #60c5ff 0%, #bce8ff 100%);
+            touch-action: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .bubble-btn {
+            transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.18s ease, background-color 0.2s ease;
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.16), 0 10px 20px rgba(0, 0, 0, 0.12);
+        }
+        .bubble-btn:hover {
+            transform: translateY(-3px) scale(1.02);
+        }
+        .bubble-btn:active {
+            transform: translateY(4px) scale(0.98);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16), 0 4px 10px rgba(0, 0, 0, 0.12);
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 2.6s ease-in-out infinite;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.7); }
+            50% { box-shadow: 0 0 0 12px rgba(250, 204, 21, 0); }
+        }
+        .speaker-pulse {
+            animation: pulseGlow 2s infinite;
+        }
+        @keyframes shakeGentle {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            50% { transform: translateX(8px); }
+            75% { transform: translateX(-5px); }
+        }
+        .shake-gentle {
+            animation: shakeGentle 0.45s ease-in-out;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Vùng hiển thị 3D -->
+    <div id="canvas-container"></div>
+
+    <!-- Lớp giao diện tương tác (HUD) -->
+    <div id="ui-layer" class="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+        
+        <!-- Thanh điều khiển trên cùng -->
+        <div class="flex items-start justify-between gap-2 w-full">
+            <!-- Biểu tượng vòng chơi bằng các ngôi sao hoa nhỏ (không điểm số áp lực) -->
+            <div class="pointer-events-auto bg-white/90 backdrop-blur-md border-4 border-amber-300 rounded-3xl px-4 py-2 shadow-lg flex items-center gap-2">
+                <span class="text-2xl sm:text-3xl">🌻</span>
+                <div id="round-dots" class="flex items-center gap-1.5">
+                    <!-- Các chấm tiến trình vòng chơi sẽ được tạo bằng JS -->
+                </div>
+            </div>
+
+            <!-- Bảng hướng dẫn giọng nói ở giữa (trên màn hình lớn) -->
+            <div id="instruction-banner" class="hidden md:flex pointer-events-auto items-center gap-3 bg-white/95 backdrop-blur-md border-4 border-sky-300 rounded-full px-6 py-2.5 shadow-xl max-w-2xl">
+                <button id="banner-speak-btn" aria-label="Nghe lại hướng dẫn" class="w-11 h-11 rounded-full bg-amber-400 hover:bg-amber-300 text-white flex items-center justify-center shrink-0 shadow-md transition-transform active:scale-90">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+                </button>
+                <p id="instruction-text" class="text-lg lg:text-xl font-extrabold text-slate-800 leading-snug">
+                    Hãy kéo từng chú ong đến đậu vào một bông hoa nhé!
+                </p>
+            </div>
+
+            <!-- Các nút âm thanh to rõ -->
+            <div class="pointer-events-auto flex items-center gap-2.5">
+                <button id="replay-voice-btn" title="Nghe lại hướng dẫn" aria-label="Nghe lại hướng dẫn"
+                    class="bubble-btn speaker-pulse w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-amber-400 border-4 border-white text-white flex items-center justify-center">
+                    <svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                    </svg>
+                </button>
+                <button id="mute-toggle-btn" title="Bật hoặc tắt âm thanh" aria-label="Bật hoặc tắt âm thanh"
+                    class="bubble-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-sky-500 border-4 border-white text-white flex items-center justify-center">
+                    <svg id="icon-sound-on" class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-8 h-8 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Bảng hướng dẫn cho màn hình nhỏ (Mobile/Tablet dọc) -->
+        <div id="mobile-instruction-box" class="md:hidden pointer-events-auto mx-auto mt-1 bg-white/95 backdrop-blur-md border-3 border-sky-300 rounded-2xl px-4 py-2 shadow-md max-w-md text-center">
+            <p id="mobile-instruction-text" class="text-base sm:text-lg font-extrabold text-slate-800">
+                Hãy kéo từng chú ong đến đậu vào một bông hoa nhé!
+            </p>
+        </div>
+
+        <!-- Khu vực tương tác phía dưới (Bảng câu hỏi so sánh & Nút Chơi tiếp) -->
+        <div class="w-full flex flex-col items-center justify-end pb-1 sm:pb-3">
+            
+            <!-- Bảng lựa chọn so sánh số lượng (Bước 2) -->
+            <div id="comparison-panel" class="hidden pointer-events-auto w-full max-w-4xl bg-white/95 backdrop-blur-md border-4 border-amber-300 rounded-3xl p-3 sm:p-5 shadow-2xl transition-all duration-300">
+                <div class="text-center mb-3">
+                    <span class="inline-block bg-amber-100 text-amber-800 font-extrabold text-base sm:text-xl px-4 py-1 rounded-full border-2 border-amber-300">
+                        Hãy quan sát và chọn câu trả lời đúng nhé!
+                    </span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+                    <!-- Lựa chọn 1: Ong nhiều hơn hoa -->
+                    <button data-choice="more_bees" class="choice-btn bubble-btn bg-gradient-to-b from-amber-300 to-amber-400 hover:from-amber-200 hover:to-amber-300 border-4 border-amber-600 rounded-2xl p-3 sm:p-4 flex sm:flex-col items-center justify-between sm:justify-center gap-2 text-slate-900">
+                        <div class="flex items-center gap-1.5 text-2xl sm:text-3xl bg-white/85 px-3 py-1.5 rounded-xl shadow-inner">
+                            <span>🐝🐝</span>
+                            <span class="font-black text-amber-600">&gt;</span>
+                            <span>🌸</span>
+                        </div>
+                        <span class="text-base sm:text-lg lg:text-xl font-extrabold text-center leading-tight">
+                            Số ong nhiều hơn số hoa
+                        </span>
+                    </button>
+
+                    <!-- Lựa chọn 2: Hoa nhiều hơn ong -->
+                    <button data-choice="more_flowers" class="choice-btn bubble-btn bg-gradient-to-b from-pink-300 to-rose-400 hover:from-pink-200 hover:to-rose-300 border-4 border-rose-600 rounded-2xl p-3 sm:p-4 flex sm:flex-col items-center justify-between sm:justify-center gap-2 text-slate-900">
+                        <div class="flex items-center gap-1.5 text-2xl sm:text-3xl bg-white/85 px-3 py-1.5 rounded-xl shadow-inner">
+                            <span>🌸🌸</span>
+                            <span class="font-black text-rose-600">&gt;</span>
+                            <span>🐝</span>
+                        </div>
+                        <span class="text-base sm:text-lg lg:text-xl font-extrabold text-center leading-tight">
+                            Số hoa nhiều hơn số ong
+                        </span>
+                    </button>
+
+                    <!-- Lựa chọn 3: Ong bằng hoa -->
+                    <button data-choice="equal" class="choice-btn bubble-btn bg-gradient-to-b from-emerald-300 to-green-400 hover:from-emerald-200 hover:to-green-300 border-4 border-emerald-600 rounded-2xl p-3 sm:p-4 flex sm:flex-col items-center justify-between sm:justify-center gap-2 text-slate-900">
+                        <div class="flex items-center gap-1.5 text-2xl sm:text-3xl bg-white/85 px-3 py-1.5 rounded-xl shadow-inner">
+                            <span>🐝</span>
+                            <span class="font-black text-emerald-700">=</span>
+                            <span>🌸</span>
+                        </div>
+                        <span class="text-base sm:text-lg lg:text-xl font-extrabold text-center leading-tight">
+                            Số ong bằng số hoa
+                        </span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Nút Chơi Tiếp khi hoàn thành vòng -->
+            <div id="next-round-panel" class="hidden pointer-events-auto flex flex-col items-center gap-3">
+                <button id="next-round-btn" class="bubble-btn animate-float bg-gradient-to-b from-lime-400 to-green-500 hover:from-lime-300 hover:to-green-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold px-10 py-4 rounded-full shadow-2xl flex items-center gap-3">
+                    <span>Chơi tiếp</span>
+                    <span class="text-3xl">➔</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Màn hình chào mừng bắt đầu (kích hoạt AudioContext & giọng đọc tự nhiên) -->
+    <div id="start-overlay" class="fixed inset-0 z-30 bg-sky-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-amber-300 rounded-[2.5rem] p-6 sm:p-10 max-w-lg w-full text-center shadow-2xl transform transition-all">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🐝🌸</div>
+            <h1 class="text-4xl sm:text-5xl font-extrabold text-amber-500 drop-shadow-sm mb-3">
+                Ong Tìm Hoa
+            </h1>
+            <p class="text-lg sm:text-xl font-bold text-slate-700 mb-7 leading-relaxed">
+                Hãy cùng giúp những chú ong chăm chỉ tìm bông hoa xinh đẹp trong khu vườn 3D nhé!
+            </p>
+            <button id="start-game-btn" class="bubble-btn w-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-4 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Bắt đầu chơi</span>
+                <span class="text-3xl">▶</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Màn hình chúc mừng hoàn thành tất cả các vòng -->
+    <div id="victory-overlay" class="hidden fixed inset-0 z-30 bg-sky-900/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-lime-400 rounded-[2.5rem] p-6 sm:p-10 max-w-lg w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🏆🌻🐝</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-green-600 mb-3">
+                Hoàn thành xuất sắc!
+            </h2>
+            <p class="text-lg sm:text-xl font-bold text-slate-700 mb-7 leading-relaxed">
+                Bạn đã giúp tất cả các chú ong tìm được hoa và so sánh số lượng thật chính xác!
+            </p>
+            <button id="restart-all-btn" class="bubble-btn w-full bg-gradient-to-b from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-4 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Chơi lại từ đầu</span>
+                <span class="text-3xl">↻</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * HỆ THỐNG ÂM THANH & GIỌNG NÓI TIẾNG VIỆT (Web Audio API + Web Speech API + Google TTS Fallback)
+         */
+        class SoundAndVoiceManager {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.currentUtterance = null;
+                this.fallbackAudio = null;
+                this.viVoice = null;
+                this.lastSpokenText = "";
+
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            }
+
+            initAudio() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.isMuted) {
+                    this.stopSpeech();
+                }
+                return this.isMuted;
+            }
+
+            stopSpeech() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.fallbackAudio) {
+                    this.fallbackAudio.pause();
+                    this.fallbackAudio = null;
+                }
+            }
+
+            // Đọc tiếng Việt tự nhiên, ưu tiên Web Speech API vi-VN và fallback sang Google TTS
+            speak(text, force = true) {
+                this.lastSpokenText = text;
+                if (this.isMuted) return;
+                if (force) this.stopSpeech();
+
+                let usedWebSpeech = false;
+                if ('speechSynthesis' in window) {
+                    const voices = window.speechSynthesis.getVoices();
+                    this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                    if (this.viVoice) {
+                        usedWebSpeech = true;
+                        const utter = new SpeechSynthesisUtterance(text);
+                        utter.voice = this.viVoice;
+                        utter.lang = 'vi-VN';
+                        utter.rate = 0.95; // Tốc độ vừa phải, rõ ràng cho trẻ 4-5 tuổi
+                        utter.pitch = 1.1; // Giọng tươi vui, ấm áp
+                        utter.onerror = () => this.speakFallbackTTS(text);
+                        this.currentUtterance = utter;
+                        window.speechSynthesis.speak(utter);
+                    }
+                }
+
+                if (!usedWebSpeech) {
+                    this.speakFallbackTTS(text);
+                }
+            }
+
+            speakFallbackTTS(text) {
+                if (this.isMuted) return;
+                try {
+                    const encoded = encodeURIComponent(text);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encoded}`;
+                    this.fallbackAudio = new Audio(url);
+                    this.fallbackAudio.play().catch(() => {
+                        // Bỏ qua nếu trình duyệt chặn tự động phát trước tương tác
+                    });
+                } catch (e) {
+                    // Xử lý an toàn
+                }
+            }
+
+            replayLast() {
+                if (this.lastSpokenText) {
+                    this.speak(this.lastSpokenText, true);
+                }
+            }
+
+            // Hiệu ứng âm thanh tổng hợp bằng Web Audio API
+            playBuzz() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(165, now);
+                osc.frequency.linearRampToValueAtTime(210, now + 0.08);
+                osc.frequency.linearRampToValueAtTime(175, now + 0.16);
+
+                gain.gain.setValueAtTime(0.06, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.18);
+            }
+
+            playTing() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.5]; // Đô - Mi - Sol - Đô cao
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+                    gain.gain.setValueAtTime(0.16, now + idx * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.06);
+                    osc.stop(now + idx * 0.06 + 0.36);
+                });
+            }
+
+            playGentleBoing() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(210, now + 0.25);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.28);
+            }
+
+            playVictoryFanfare() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const melody = [
+                    { f: 523.25, t: 0.0, d: 0.15 },
+                    { f: 659.25, t: 0.14, d: 0.15 },
+                    { f: 783.99, t: 0.28, d: 0.15 },
+                    { f: 1046.50, t: 0.42, d: 0.45 },
+                    { f: 783.99, t: 0.65, d: 0.15 },
+                    { f: 1046.50, t: 0.80, d: 0.55 }
+                ];
+                melody.forEach(item => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(item.f, now + item.t);
+                    gain.gain.setValueAtTime(0.18, now + item.t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + item.t + item.d);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + item.t);
+                    osc.stop(now + item.t + item.d + 0.02);
+                });
+            }
+        }
+
+        /**
+         * CẤU HÌNH CÁC VÒNG CHƠI (Từ dễ đến nâng cao, số lượng từ 2 đến 5)
+         */
+        const ROUNDS = [
+            { bees: 3, flowers: 2, answer: 'more_bees' },     // Vòng 1: 3 ong, 2 hoa -> Ong nhiều hơn
+            { bees: 2, flowers: 3, answer: 'more_flowers' },  // Vòng 2: 2 ong, 3 hoa -> Hoa nhiều hơn
+            { bees: 3, flowers: 3, answer: 'equal' },         // Vòng 3: 3 ong, 3 hoa -> Bằng nhau
+            { bees: 4, flowers: 3, answer: 'more_bees' },     // Vòng 4: 4 ong, 3 hoa -> Ong nhiều hơn
+            { bees: 3, flowers: 5, answer: 'more_flowers' },  // Vòng 5: 3 ong, 5 hoa -> Hoa nhiều hơn
+            { bees: 5, flowers: 4, answer: 'more_bees' },     // Vòng 6: 5 ong, 4 hoa -> Ong nhiều hơn
+            { bees: 4, flowers: 4, answer: 'equal' }          // Vòng 7: 4 ong, 4 hoa -> Bằng nhau
+        ];
+
+        const FLOWER_PALETTES = [
+            { petal: 0xff5e8e, center: 0xffd11a }, // Hồng tươi
+            { petal: 0xff8c24, center: 0xffe033 }, // Cam rực rỡ
+            { petal: 0xa855f7, center: 0xfacc15 }, // Tím mộng mơ
+            { petal: 0xef4444, center: 0xfde047 }, // Đỏ thắm
+            { petal: 0x38bdf8, center: 0xfef08a }  // Xanh thiên thanh
+        ];
+
+        /**
+         * KHỞI TẠO CẢNH 3D KHU VƯỜN VỚI THREE.JS
+         */
+        class Garden3DGame {
+            constructor() {
+                this.sound = new SoundAndVoiceManager();
+                this.container = document.getElementById('canvas-container');
+                this.currentRoundIndex = 0;
+                this.phase = 'intro'; // 'intro' | 'matching' | 'comparing' | 'completed'
+                
+                this.bees = [];
+                this.flowers = [];
+                this.clouds = [];
+                this.particles = [];
+                this.selectedBee = null;
+
+                this.raycaster = new THREE.Raycaster();
+                this.pointer = new THREE.Vector2();
+                this.dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.8);
+                this.dragOffset = new THREE.Vector3();
+
+                this.clock = new THREE.Clock();
+
+                this.initThree();
+                this.buildGardenEnvironment();
+                this.setupUIEvents();
+                this.renderRoundDots();
+                this.onWindowResize();
+
+                window.addEventListener('resize', () => this.onWindowResize());
+            }
+
+            initThree() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x87cefa);
+                this.scene.fog = new THREE.FogExp2(0xbbe6ff, 0.014);
+
+                this.camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 150);
+                this.camera.position.set(0, 10.5, 13.5);
+                this.camera.lookAt(0, 0.5, 0.5);
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.renderer.outputEncoding = THREE.sRGBEncoding;
+                this.container.appendChild(this.renderer.domElement);
+
+                // Ánh sáng khu vườn rực rỡ & bóng đổ mềm
+                const hemiLight = new THREE.HemisphereLight(0xffffff, 0x65a30d, 0.78);
+                hemiLight.position.set(0, 20, 0);
+                this.scene.add(hemiLight);
+
+                const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.95);
+                dirLight.position.set(8, 16, 10);
+                dirLight.castShadow = true;
+                dirLight.shadow.mapSize.width = 2048;
+                dirLight.shadow.mapSize.height = 2048;
+                dirLight.shadow.camera.near = 2;
+                dirLight.shadow.camera.far = 45;
+                const d = 14;
+                dirLight.shadow.camera.left = -d;
+                dirLight.shadow.camera.right = d;
+                dirLight.shadow.camera.top = d;
+                dirLight.shadow.camera.bottom = -d;
+                dirLight.shadow.bias = -0.0005;
+                this.scene.add(dirLight);
+            }
+
+            buildGardenEnvironment() {
+                // Thảm cỏ xanh mướt
+                const groundGeo = new THREE.CircleGeometry(42, 64);
+                const groundMat = new THREE.MeshStandardMaterial({
+                    color: 0x65c938,
+                    roughness: 0.85,
+                    metalness: 0.05
+                });
+                const ground = new THREE.Mesh(groundGeo, groundMat);
+                ground.rotation.x = -Math.PI / 2;
+                ground.receiveShadow = true;
+                this.scene.add(ground);
+
+                // Vòng thảm cỏ sáng ở khu vực sân chơi trung tâm
+                const stageGeo = new THREE.CylinderGeometry(8.8, 9.2, 0.12, 48);
+                const stageMat = new THREE.MeshStandardMaterial({
+                    color: 0x7be043,
+                    roughness: 0.8
+                });
+                const stage = new THREE.Mesh(stageGeo, stageMat);
+                stage.position.set(0, 0.04, 0.2);
+                stage.receiveShadow = true;
+                this.scene.add(stage);
+
+                // Những ngọn đồi nhỏ phía xa tạo chiều sâu
+                const hillMat = new THREE.MeshStandardMaterial({ color: 0x4fb329, roughness: 0.9 });
+                const hillPositions = [
+                    { x: -16, z: -14, r: 9, sx: 1.5, sy: 0.6 },
+                    { x: 15, z: -15, r: 10, sx: 1.4, sy: 0.65 },
+                    { x: 0, z: -19, r: 12, sx: 1.8, sy: 0.7 }
+                ];
+                hillPositions.forEach(h => {
+                    const hill = new THREE.Mesh(new THREE.SphereGeometry(h.r, 24, 16), hillMat);
+                    hill.scale.set(h.sx, h.sy, 1);
+                    hill.position.set(h.x, -1.5, h.z);
+                    hill.receiveShadow = true;
+                    this.scene.add(hill);
+                });
+
+                // Hàng rào gỗ nhỏ xinh xắn phía sau
+                this.buildWoodenFence();
+
+                // Các khóm cây tròn trĩnh dễ thương
+                const bushLocations = [
+                    { x: -9.5, z: -5.5, s: 1.2 },
+                    { x: -8.2, z: -6.5, s: 0.9 },
+                    { x: 9.5, z: -5.5, s: 1.25 },
+                    { x: 8.1, z: -6.4, s: 0.85 },
+                    { x: -10.5, z: 2.5, s: 1.1 },
+                    { x: 10.5, z: 2.5, s: 1.1 }
+                ];
+                bushLocations.forEach(b => this.createCuteBush(b.x, b.z, b.s));
+
+                // Những đám mây trắng bồng bềnh trên bầu trời
+                for (let i = 0; i < 6; i++) {
+                    const cloud = this.createCuteCloud();
+                    cloud.position.set(-18 + i * 7.5, 8.5 + (i % 2) * 1.5, -12 - (i % 3) * 3);
+                    this.scene.add(cloud);
+                    this.clouds.push({
+                        mesh: cloud,
+                        speed: 0.22 + (i % 3) * 0.08
+                    });
+                }
+
+                // Vài bông hoa dại trang trí nhỏ ngoài rìa
+                for (let i = 0; i < 14; i++) {
+                    const angle = (i / 14) * Math.PI * 2;
+                    const dist = 10.2 + (i % 2) * 1.4;
+                    if (Math.sin(angle) < 0.6) {
+                        this.createTinyGrassTuft(Math.cos(angle) * dist, Math.sin(angle) * dist);
+                    }
+                }
+            }
+
+            buildWoodenFence() {
+                const woodMat = new THREE.MeshStandardMaterial({ color: 0xd98a3c, roughness: 0.7 });
+                const postGeo = new THREE.BoxGeometry(0.32, 1.4, 0.25);
+                const startX = -9;
+                const endX = 9;
+                const zPos = -6.2;
+
+                for (let x = startX; x <= endX; x += 1.5) {
+                    const post = new THREE.Mesh(postGeo, woodMat);
+                    post.position.set(x, 0.7, zPos);
+                    post.castShadow = true;
+                    post.receiveShadow = true;
+                    this.scene.add(post);
+
+                    // Chóp nhọn đầu cột rào
+                    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.3, 4), woodMat);
+                    cap.rotation.y = Math.PI / 4;
+                    cap.position.set(x, 1.55, zPos);
+                    this.scene.add(cap);
+                }
+
+                // Thanh ngang hàng rào
+                const railGeo = new THREE.BoxGeometry(endX - startX + 0.6, 0.2, 0.14);
+                const railTop = new THREE.Mesh(railGeo, woodMat);
+                railTop.position.set(0, 1.05, zPos + 0.12);
+                railTop.castShadow = true;
+                this.scene.add(railTop);
+
+                const railBot = new THREE.Mesh(railGeo, woodMat);
+                railBot.position.set(0, 0.55, zPos + 0.12);
+                railBot.castShadow = true;
+                this.scene.add(railBot);
+            }
+
+            createCuteBush(x, z, scale) {
+                const group = new THREE.Group();
+                const mat1 = new THREE.MeshStandardMaterial({ color: 0x3da626, roughness: 0.8 });
+                const mat2 = new THREE.MeshStandardMaterial({ color: 0x52c435, roughness: 0.8 });
+
+                const s1 = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 16), mat1);
+                s1.position.set(0, 0.7, 0);
+                s1.castShadow = true;
+
+                const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16, 16), mat2);
+                s2.position.set(-0.65, 0.5, 0.2);
+                s2.castShadow = true;
+
+                const s3 = new THREE.Mesh(new THREE.SphereGeometry(0.7, 16, 16), mat2);
+                s3.position.set(0.65, 0.55, 0.15);
+                s3.castShadow = true;
+
+                group.add(s1, s2, s3);
+                group.position.set(x, 0, z);
+                group.scale.setScalar(scale);
+                this.scene.add(group);
+            }
+
+            createCuteCloud() {
+                const group = new THREE.Group();
+                const mat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    roughness: 0.9,
+                    metalness: 0.0
+                });
+                const puffs = [
+                    { x: 0, y: 0, z: 0, r: 1.1 },
+                    { x: -0.95, y: -0.15, z: 0.1, r: 0.8 },
+                    { x: 0.95, y: -0.1, z: -0.1, r: 0.85 },
+                    { x: 0.4, y: 0.35, z: 0.15, r: 0.75 }
+                ];
+                puffs.forEach(p => {
+                    const m = new THREE.Mesh(new THREE.SphereGeometry(p.r, 16, 16), mat);
+                    m.position.set(p.x, p.y, p.z);
+                    group.add(m);
+                });
+                return group;
+            }
+
+            createTinyGrassTuft(x, z) {
+                const mat = new THREE.MeshStandardMaterial({ color: 0x3b9e1e, roughness: 0.8 });
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.45, 6), mat);
+                cone.position.set(x, 0.22, z);
+                this.scene.add(cone);
+            }
+
+            /**
+             * TẠO MÔ HÌNH CHÚ ONG 3D TRÒN TRĨNH ĐÁNG YÊU
+             */
+            createCuteBeeMesh(index) {
+                const beeGroup = new THREE.Group();
+
+                // Thân ong tròn bầu bĩnh
+                const bodyGeo = new THREE.SphereGeometry(0.65, 24, 24);
+                bodyGeo.scale(1.05, 0.95, 1.25);
+                const yellowMat = new THREE.MeshStandardMaterial({
+                    color: 0xffd000,
+                    roughness: 0.35,
+                    metalness: 0.05
+                });
+                const body = new THREE.Mesh(bodyGeo, yellowMat);
+                body.castShadow = true;
+                beeGroup.add(body);
+
+                // Các sọc nâu đen mềm mại quanh thân
+                const stripeMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.5 });
+                [-0.18, 0.22].forEach((zOff, i) => {
+                    const radius = i === 0 ? 0.63 : 0.57;
+                    const stripe = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.085, 12, 28), stripeMat);
+                    stripe.position.set(0, 0, zOff);
+                    stripe.scale.set(1.04, 0.94, 1);
+                    beeGroup.add(stripe);
+                });
+
+                // Đuôi ong nhỏ xinh
+                const stinger = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.32, 12), stripeMat);
+                stinger.rotation.x = -Math.PI / 2;
+                stinger.position.set(0, -0.05, -0.85);
+                beeGroup.add(stinger);
+
+                // Đôi mắt to tròn long lanh phía trước (+Z)
+                const eyeWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+                const pupilMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.1 });
+
+                [-0.24, 0.24].forEach(xOff => {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 16), eyeWhiteMat);
+                    eye.position.set(xOff, 0.16, 0.72);
+                    beeGroup.add(eye);
+
+                    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.10, 12, 12), pupilMat);
+                    pupil.position.set(xOff * 0.95, 0.17, 0.85);
+                    beeGroup.add(pupil);
+
+                    // Đốm sáng trong mắt
+                    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), eyeWhiteMat);
+                    shine.position.set(xOff * 0.95 + 0.04, 0.21, 0.93);
+                    beeGroup.add(shine);
+                });
+
+                // Má hồng dễ thương
+                const cheekMat = new THREE.MeshStandardMaterial({ color: 0xff758f, roughness: 0.6 });
+                [-0.36, 0.36].forEach(xOff => {
+                    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), cheekMat);
+                    cheek.scale.set(1, 0.6, 0.5);
+                    cheek.position.set(xOff, -0.02, 0.68);
+                    beeGroup.add(cheek);
+                });
+
+                // Nụ cười tươi
+                const smile = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.13, 0.028, 8, 16, Math.PI),
+                    stripeMat
+                );
+                smile.rotation.z = Math.PI;
+                smile.position.set(0, -0.04, 0.79);
+                beeGroup.add(smile);
+
+                // Đôi râu cong trên đầu
+                [-0.16, 0.16].forEach(xOff => {
+                    const antStem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.35, 8), stripeMat);
+                    antStem.position.set(xOff, 0.68, 0.45);
+                    antStem.rotation.x = 0.45;
+                    antStem.rotation.z = xOff > 0 ? -0.25 : 0.25;
+                    beeGroup.add(antStem);
+
+                    const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), stripeMat);
+                    antTip.position.set(xOff * 1.4, 0.84, 0.54);
+                    beeGroup.add(antTip);
+                });
+
+                // Đôi cánh trắng trong suốt rung rinh
+                const wingMat = new THREE.MeshStandardMaterial({
+                    color: 0xffffff,
+                    transparent: true,
+                    opacity: 0.78,
+                    roughness: 0.2,
+                    side: THREE.DoubleSide
+                });
+                const wingGeo = new THREE.SphereGeometry(0.42, 16, 16);
+                wingGeo.scale(1.1, 0.12, 0.75);
+
+                const leftWing = new THREE.Mesh(wingGeo, wingMat);
+                leftWing.position.set(-0.48, 0.55, -0.05);
+                leftWing.rotation.z = 0.35;
+                beeGroup.add(leftWing);
+
+                const rightWing = new THREE.Mesh(wingGeo, wingMat);
+                rightWing.position.set(0.48, 0.55, -0.05);
+                rightWing.rotation.z = -0.35;
+                beeGroup.add(rightWing);
+
+                // Vòng sáng dưới chân ong (bật lên khi ong chưa có hoa ở Bước 2)
+                const ringGeo = new THREE.RingGeometry(0.75, 0.98, 32);
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: 0xfef08a,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.0
+                });
+                const highlightRing = new THREE.Mesh(ringGeo, ringMat);
+                highlightRing.rotation.x = -Math.PI / 2;
+                highlightRing.position.y = -0.9;
+                beeGroup.add(highlightRing);
+
+                // Vùng va chạm vô hình lớn hơn giúp trẻ kéo thả cực kỳ dễ dàng
+                const hitSphere = new THREE.Mesh(
+                    new THREE.SphereGeometry(1.15, 12, 12),
+                    new THREE.MeshBasicMaterial({ visible: false })
+                );
+                beeGroup.add(hitSphere);
+
+                return {
+                    id: index,
+                    mesh: beeGroup,
+                    hitMesh: hitSphere,
+                    leftWing,
+                    rightWing,
+                    highlightRing,
+                    homePos: new THREE.Vector3(),
+                    matchedFlower: null,
+                    isDragging: false,
+                    phaseOffset: index * 1.3
+                };
+            }
+
+            /**
+             * TẠO MÔ HÌNH BÔNG HOA 3D NHIỀU MÀU SẮC
+             */
+            createCuteFlowerMesh(index, palette) {
+                const flowerGroup = new THREE.Group();
+
+                // Thân cây xanh
+                const stemMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 });
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.3, 12), stemMat);
+                stem.position.y = 0.65;
+                stem.castShadow = true;
+                flowerGroup.add(stem);
+
+                // Hai chiếc lá xanh hai bên thân
+                const leafGeo = new THREE.SphereGeometry(0.36, 12, 12);
+                leafGeo.scale(1.4, 0.25, 0.7);
+                const leafLeft = new THREE.Mesh(leafGeo, stemMat);
+                leafLeft.position.set(-0.38, 0.45, 0);
+                leafLeft.rotation.z = 0.45;
+                leafLeft.castShadow = true;
+
+                const leafRight = new THREE.Mesh(leafGeo, stemMat);
+                leafRight.position.set(0.38, 0.55, 0);
+                leafRight.rotation.z = -0.45;
+                leafRight.castShadow = true;
+                flowerGroup.add(leafLeft, leafRight);
+
+                // Đế hoa hướng nghiêng nhẹ về phía camera để trẻ nhìn rõ mặt hoa
+                const headGroup = new THREE.Group();
+                headGroup.position.set(0, 1.35, 0);
+                headGroup.rotation.x = 0.55; // Nghiêng mặt hoa về phía trẻ
+
+                // Nhụy hoa vàng nổi bật
+                const centerMat = new THREE.MeshStandardMaterial({
+                    color: palette.center,
+                    roughness: 0.4
+                });
+                const center = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.22, 24), centerMat);
+                center.castShadow = true;
+                center.receiveShadow = true;
+                headGroup.add(center);
+
+                // 6 cánh hoa tròn trịa xung quanh nhụy
+                const petalMat = new THREE.MeshStandardMaterial({
+                    color: palette.petal,
+                    roughness: 0.45
+                });
+                const petalCount = 6;
+                for (let i = 0; i < petalCount; i++) {
+                    const angle = (i / petalCount) * Math.PI * 2;
+                    const petalGeo = new THREE.SphereGeometry(0.42, 16, 16);
+                    petalGeo.scale(1.15, 0.35, 0.95);
+                    const petal = new THREE.Mesh(petalGeo, petalMat);
+                    petal.position.set(Math.cos(angle) * 0.66, -0.02, Math.sin(angle) * 0.66);
+                    petal.rotation.y = -angle;
+                    petal.castShadow = true;
+                    petal.receiveShadow = true;
+                    headGroup.add(petal);
+                }
+
+                flowerGroup.add(headGroup);
+
+                // Vòng sáng quanh gốc hoa (bật lên khi hoa chưa có ong hoặc khi đang kéo ong lại gần)
+                const ringGeo = new THREE.RingGeometry(0.95, 1.25, 32);
+                const ringMat = new THREE.MeshBasicMaterial({
+                    color: 0xffffff,
+                    side: THREE.DoubleSide,
+                    transparent: true,
+                    opacity: 0.0
+                });
+                const highlightRing = new THREE.Mesh(ringGeo, ringMat);
+                highlightRing.rotation.x = -Math.PI / 2;
+                highlightRing.position.y = 0.08;
+                flowerGroup.add(highlightRing);
+
+                return {
+                    id: index,
+                    mesh: flowerGroup,
+                    headGroup,
+                    highlightRing,
+                    matchedBee: null,
+                    phaseOffset: index * 1.1
+                };
+            }
+
+            /**
+             * KHỞI TẠO MỘT VÒNG CHƠI MỚI
+             */
+            loadRound(roundIdx) {
+                this.currentRoundIndex = roundIdx;
+                const config = ROUNDS[roundIdx];
+                this.phase = 'matching';
+                this.selectedBee = null;
+
+                // Xóa ong và hoa cũ
+                this.bees.forEach(b => this.scene.remove(b.mesh));
+                this.flowers.forEach(f => this.scene.remove(f.mesh));
+                this.bees = [];
+                this.flowers = [];
+
+                // Cập nhật UI
+                this.renderRoundDots();
+                document.getElementById('comparison-panel').classList.add('hidden');
+                document.getElementById('next-round-panel').classList.add('hidden');
+
+                // Sắp xếp hàng Ong ở phía trước (z = 2.6) và hàng Hoa ở phía sau (z = -1.6)
+                const beeSpacing = 2.55;
+                const beeStartX = -((config.bees - 1) * beeSpacing) / 2;
+                for (let i = 0; i < config.bees; i++) {
+                    const bee = this.createCuteBeeMesh(i);
+                    const pos = new THREE.Vector3(beeStartX + i * beeSpacing, 1.65, 2.7);
+                    bee.homePos.copy(pos);
+                    bee.mesh.position.copy(pos);
+                    this.scene.add(bee.mesh);
+                    this.bees.push(bee);
+                }
+
+                const flowerSpacing = 2.65;
+                const flowerStartX = -((config.flowers - 1) * flowerSpacing) / 2;
+                for (let i = 0; i < config.flowers; i++) {
+                    const palette = FLOWER_PALETTES[(i + roundIdx) % FLOWER_PALETTES.length];
+                    const flower = this.createCuteFlowerMesh(i, palette);
+                    flower.mesh.position.set(flowerStartX + i * flowerSpacing, 0.05, -1.6);
+                    this.scene.add(flower.mesh);
+                    this.flowers.push(flower);
+                }
+
+                const promptText = "Hãy kéo từng chú ong đến đậu vào một bông hoa nhé!";
+                this.updateInstructionBanner(promptText);
+                this.sound.speak(promptText, true);
+            }
+
+            updateInstructionBanner(text) {
+                document.getElementById('instruction-text').textContent = text;
+                document.getElementById('mobile-instruction-text').textContent = text;
+            }
+
+            renderRoundDots() {
+                const container = document.getElementById('round-dots');
+                container.innerHTML = '';
+                ROUNDS.forEach((_, idx) => {
+                    const dot = document.createElement('div');
+                    if (idx < this.currentRoundIndex) {
+                        dot.className = 'w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-lime-500 border-2 border-white shadow-sm';
+                    } else if (idx === this.currentRoundIndex) {
+                        dot.className = 'w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-amber-400 border-2 border-amber-700 scale-110 shadow';
+                    } else {
+                        dot.className = 'w-4 h-4 sm:w-5 sm:h-5 rounded-full bg-slate-200 border-2 border-slate-300';
+                    }
+                    container.appendChild(dot);
+                });
+            }
+
+            /**
+             * HIỆU ỨNG HẠT LẤP LÁNH & PHÁO HOA CÁNH HOA
+             */
+            spawnSparkles(position, count = 18, isCelebration = false) {
+                const colors = [0xfef08a, 0xff6b9d, 0x38bdf8, 0xa3e635, 0xfb923c];
+                for (let i = 0; i < count; i++) {
+                    const geo = new THREE.OctahedronGeometry(isCelebration ? 0.18 : 0.12, 0);
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: colors[i % colors.length],
+                        transparent: true,
+                        opacity: 1
+                    });
+                    const mesh = new THREE.Mesh(geo, mat);
+                    mesh.position.copy(position);
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = (isCelebration ? 3.5 : 1.8) + Math.random() * 2.5;
+                    const vy = (isCelebration ? 4.5 : 2.2) + Math.random() * 2.5;
+
+                    this.scene.add(mesh);
+                    this.particles.push({
+                        mesh,
+                        vx: Math.cos(angle) * speed,
+                        vy,
+                        vz: Math.sin(angle) * speed,
+                        life: 1.0,
+                        decay: isCelebration ? 0.65 : 1.2
+                    });
+                }
+            }
+
+            /**
+             * XỬ LÝ TƯƠNG TÁC KÉO THẢ 3D (CHUỘT & CẢM ỨNG)
+             */
+            updatePointerCoords(clientX, clientY) {
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+                this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            }
+
+            onPointerDown(clientX, clientY) {
+                if (this.phase !== 'matching') return;
+                this.sound.initAudio();
+                this.updatePointerCoords(clientX, clientY);
+                this.raycaster.setFromCamera(this.pointer, this.camera);
+
+                // Chỉ xét những chú ong chưa ghép hoa
+                const unmatchedBees = this.bees.filter(b => !b.matchedFlower);
+                const hitTargets = unmatchedBees.map(b => b.hitMesh);
+                const intersects = this.raycaster.intersectObjects(hitTargets, false);
+
+                if (intersects.length > 0) {
+                    const hitObj = intersects[0].object;
+                    const bee = unmatchedBees.find(b => b.hitMesh === hitObj);
+                    if (bee) {
+                        this.selectedBee = bee;
+                        bee.isDragging = true;
+                        bee.mesh.scale.setScalar(1.18);
+                        this.sound.playBuzz();
+
+                        // Tính điểm giao trên mặt phẳng kéo ngang ở độ cao y = 1.9
+                        this.dragPlane.set(new THREE.Vector3(0, 1, 0), -1.9);
+                        const intersectPoint = new THREE.Vector3();
+                        this.raycaster.ray.intersectPlane(this.dragPlane, intersectPoint);
+                        this.dragOffset.subVectors(bee.mesh.position, intersectPoint);
+                    }
+                }
+            }
+
+            onPointerMove(clientX, clientY) {
+                if (!this.selectedBee || this.phase !== 'matching') return;
+                this.updatePointerCoords(clientX, clientY);
+                this.raycaster.setFromCamera(this.pointer, this.camera);
+
+                const intersectPoint = new THREE.Vector3();
+                if (this.raycaster.ray.intersectPlane(this.dragPlane, intersectPoint)) {
+                    const targetX = THREE.MathUtils.clamp(intersectPoint.x + this.dragOffset.x, -7.5, 7.5);
+                    const targetZ = THREE.MathUtils.clamp(intersectPoint.z + this.dragOffset.z, -4.5, 5.2);
+                    this.selectedBee.mesh.position.set(targetX, 2.05, targetZ);
+
+                    // Làm sáng nhẹ bông hoa trống gần nhất để gợi ý trực quan cho trẻ
+                    this.flowers.forEach(f => {
+                        if (!f.matchedBee) {
+                            const dist = Math.hypot(f.mesh.position.x - targetX, f.mesh.position.z - targetZ);
+                            f.highlightRing.material.opacity = dist < 1.65 ? 0.85 : 0.0;
+                            f.highlightRing.material.color.setHex(0xfef08a);
+                        }
+                    });
+                }
+            }
+
+            onPointerUp() {
+                if (!this.selectedBee) return;
+                const bee = this.selectedBee;
+                bee.isDragging = false;
+                bee.mesh.scale.setScalar(1.0);
+                this.selectedBee = null;
+
+                // Tắt vòng sáng gợi ý trên các bông hoa
+                this.flowers.forEach(f => {
+                    if (!f.matchedBee) f.highlightRing.material.opacity = 0.0;
+                });
+
+                // Tìm bông hoa trống gần nhất trong bán kính thả
+                let nearestFlower = null;
+                let minDist = 1.75;
+                this.flowers.forEach(f => {
+                    if (!f.matchedBee) {
+                        const dist = Math.hypot(
+                            f.mesh.position.x - bee.mesh.position.x,
+                            f.mesh.position.z - bee.mesh.position.z
+                        );
+                        if (dist < minDist) {
+                            minDist = dist;
+                            nearestFlower = f;
+                        }
+                    }
+                });
+
+                if (nearestFlower) {
+                    // Ghép đôi thành công 1-1!
+                    bee.matchedFlower = nearestFlower;
+                    nearestFlower.matchedBee = bee;
+                    this.sound.playTing();
+                    this.spawnSparkles(
+                        new THREE.Vector3(nearestFlower.mesh.position.x, 1.8, nearestFlower.mesh.position.z),
+                        22,
+                        false
+                    );
+                    this.checkMatchingComplete();
+                }
+            }
+
+            checkMatchingComplete() {
+                const unmatchedBees = this.bees.filter(b => !b.matchedFlower);
+                const unmatchedFlowers = this.flowers.filter(f => !f.matchedBee);
+
+                // Khi một trong hai nhóm đã ghép hết (tức là không thể ghép thêm cặp 1-1 nào nữa)
+                if (unmatchedBees.length === 0 || unmatchedFlowers.length === 0) {
+                    this.transitionToComparingPhase();
+                }
+            }
+
+            transitionToComparingPhase() {
+                this.phase = 'comparing';
+                const questionText = "Hãy quan sát số ong và số hoa, rồi chọn xem nhóm nào nhiều hơn hoặc hai nhóm bằng nhau nhé!";
+                this.updateInstructionBanner(questionText);
+                
+                setTimeout(() => {
+                    document.getElementById('comparison-panel').classList.remove('hidden');
+                    this.sound.speak(questionText, true);
+                }, 650);
+            }
+
+            /**
+             * KIỂM TRA ĐÁP ÁN SO SÁNH SỐ LƯỢNG (BƯỚC 2)
+             */
+            handleComparisonChoice(choice, btnElement) {
+                if (this.phase !== 'comparing') return;
+                const config = ROUNDS[this.currentRoundIndex];
+
+                if (choice === config.answer) {
+                    // Trả lời đúng!
+                    this.phase = 'completed';
+                    this.sound.playVictoryFanfare();
+
+                    // Pháo hoa rực rỡ khắp vườn
+                    this.spawnSparkles(new THREE.Vector3(-2.5, 2.5, 0), 30, true);
+                    this.spawnSparkles(new THREE.Vector3(2.5, 2.5, 0), 30, true);
+                    this.spawnSparkles(new THREE.Vector3(0, 3.2, -1), 35, true);
+
+                    let praiseText = "";
+                    if (choice === 'more_bees') {
+                        praiseText = "Tuyệt vời! Số ong nhiều hơn số hoa đấy!";
+                    } else if (choice === 'more_flowers') {
+                        praiseText = "Chính xác! Số hoa nhiều hơn số ong đấy!";
+                    } else {
+                        praiseText = "Hoan hô! Số ong bằng số hoa đấy!";
+                    }
+
+                    this.updateInstructionBanner(praiseText);
+                    this.sound.speak(praiseText, true);
+
+                    document.getElementById('comparison-panel').classList.add('hidden');
+
+                    if (this.currentRoundIndex < ROUNDS.length - 1) {
+                        document.getElementById('next-round-panel').classList.remove('hidden');
+                    } else {
+                        setTimeout(() => {
+                            document.getElementById('victory-overlay').classList.remove('hidden');
+                        }, 1800);
+                    }
+                } else {
+                    // Trả lời chưa đúng -> Khích lệ nhẹ nhàng và cho trẻ chọn lại
+                    this.sound.playGentleBoing();
+                    btnElement.classList.remove('shake-gentle');
+                    void btnElement.offsetWidth; // Trigger reflow
+                    btnElement.classList.add('shake-gentle');
+
+                    const hintText = "Hãy quan sát lại xem còn chú ong hay bông hoa nào đứng một mình không nhé!";
+                    this.updateInstructionBanner(hintText);
+                    this.sound.speak(hintText, true);
+                }
+            }
+
+            /**
+             * GẮN SỰ KIỆN GIAO DIỆN & CẢM ỨNG
+             */
+            setupUIEvents() {
+                const canvas = this.renderer.domElement;
+
+                // Chuột
+                canvas.addEventListener('mousedown', e => this.onPointerDown(e.clientX, e.clientY));
+                window.addEventListener('mousemove', e => this.onPointerMove(e.clientX, e.clientY));
+                window.addEventListener('mouseup', () => this.onPointerUp());
+
+                // Cảm ứng màn hình
+                canvas.addEventListener('touchstart', e => {
+                    if (e.touches.length > 0) {
+                        this.onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                }, { passive: true });
+                window.addEventListener('touchmove', e => {
+                    if (e.touches.length > 0) {
+                        this.onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                }, { passive: true });
+                window.addEventListener('touchend', () => this.onPointerUp());
+
+                // Nút Bắt đầu chơi
+                document.getElementById('start-game-btn').addEventListener('click', () => {
+                    this.sound.initAudio();
+                    document.getElementById('start-overlay').classList.add('hidden');
+                    this.loadRound(0);
+                });
+
+                // Nút nghe lại hướng dẫn
+                const replayHandler = () => {
+                    this.sound.initAudio();
+                    this.sound.replayLast();
+                };
+                document.getElementById('replay-voice-btn').addEventListener('click', replayHandler);
+                document.getElementById('banner-speak-btn').addEventListener('click', replayHandler);
+
+                // Nút bật/tắt âm thanh
+                document.getElementById('mute-toggle-btn').addEventListener('click', () => {
+                    const muted = this.sound.toggleMute();
+                    document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+                    document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+                });
+
+                // Các nút chọn đáp án ở Bước 2
+                document.querySelectorAll('.choice-btn').forEach(btn => {
+                    const labelText = btn.querySelector('span:last-child').textContent.trim();
+                    // Đọc tên lựa chọn khi trẻ chạm giữ hoặc di chuột qua để hỗ trợ trẻ chưa biết đọc
+                    btn.addEventListener('mouseenter', () => {
+                        if (this.phase === 'comparing') {
+                            this.sound.speak(labelText, true);
+                        }
+                    });
+                    btn.addEventListener('click', () => {
+                        const choice = btn.getAttribute('data-choice');
+                        this.handleComparisonChoice(choice, btn);
+                    });
+                });
+
+                // Nút Chơi tiếp sang vòng mới
+                document.getElementById('next-round-btn').addEventListener('click', () => {
+                    this.sound.initAudio();
+                    this.loadRound(this.currentRoundIndex + 1);
+                });
+
+                // Nút Chơi lại từ đầu sau khi hoàn thành tất cả vòng
+                document.getElementById('restart-all-btn').addEventListener('click', () => {
+                    this.sound.initAudio();
+                    document.getElementById('victory-overlay').classList.add('hidden');
+                    this.loadRound(0);
+                });
+            }
+
+            onWindowResize() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const aspect = w / h;
+                this.camera.aspect = aspect;
+
+                // Tự động điều chỉnh khoảng cách camera cho màn hình dọc (điện thoại) để thấy trọn 5 ong và 5 hoa
+                if (aspect < 0.85) {
+                    this.camera.position.set(0, 14.5, 19.5);
+                } else if (aspect < 1.2) {
+                    this.camera.position.set(0, 12.2, 16.0);
+                } else {
+                    this.camera.position.set(0, 10.5, 13.5);
+                }
+                this.camera.lookAt(0, 0.4, 0.4);
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(w, h);
+            }
+
+            /**
+             * VÒNG LẶP HOẠT HỌA 3D MƯỢT MÀ
+             */
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                const dt = Math.min(this.clock.getDelta(), 0.05);
+                const elapsed = this.clock.getElapsedTime();
+
+                // 1. Mây trôi nhẹ nhàng trên bầu trời
+                this.clouds.forEach(c => {
+                    c.mesh.position.x += c.speed * dt;
+                    if (c.mesh.position.x > 24) c.mesh.position.x = -24;
+                });
+
+                // 2. Hoạt họa các chú ong
+                this.bees.forEach(bee => {
+                    // Đôi cánh rung rinh liên tục
+                    const wingFlap = Math.sin(elapsed * 38 + bee.phaseOffset) * 0.45;
+                    bee.leftWing.rotation.z = 0.35 + wingFlap;
+                    bee.rightWing.rotation.z = -0.35 - wingFlap;
+
+                    if (bee.isDragging) {
+                        // Nghiêng nhẹ khi đang được kéo
+                        bee.mesh.rotation.z = Math.sin(elapsed * 12) * 0.12;
+                        bee.highlightRing.material.opacity = 0;
+                    } else if (bee.matchedFlower) {
+                        // Đậu vui vẻ phía trên nhụy hoa đã ghép
+                        const fPos = bee.matchedFlower.mesh.position;
+                        const targetPos = new THREE.Vector3(
+                            fPos.x,
+                            2.15 + Math.sin(elapsed * 4.5 + bee.phaseOffset) * 0.12,
+                            fPos.z + 0.15
+                        );
+                        bee.mesh.position.lerp(targetPos, 0.14);
+                        bee.mesh.rotation.y = Math.sin(elapsed * 2.5 + bee.phaseOffset) * 0.25;
+                        bee.mesh.rotation.z = 0;
+                        bee.highlightRing.material.opacity = 0;
+                    } else {
+                        // Chưa ghép hoa: bay lơ lửng tại vị trí xuất phát
+                        const isLeftoverInStep2 = (this.phase === 'comparing');
+                        const bounceAmp = isLeftoverInStep2 ? 0.32 : 0.14;
+                        const bounceFreq = isLeftoverInStep2 ? 6.5 : 3.0;
+
+                        const targetPos = new THREE.Vector3(
+                            bee.homePos.x,
+                            bee.homePos.y + Math.sin(elapsed * bounceFreq + bee.phaseOffset) * bounceAmp,
+                            bee.homePos.z
+                        );
+                        bee.mesh.position.lerp(targetPos, 0.12);
+                        bee.mesh.rotation.y = Math.sin(elapsed * 2 + bee.phaseOffset) * 0.18;
+                        bee.mesh.rotation.z = 0;
+
+                        // Phát sáng vòng tròn dưới chú ong thừa ở Bước 2 để trẻ dễ đếm và so sánh
+                        if (isLeftoverInStep2) {
+                            bee.highlightRing.material.opacity = 0.55 + Math.sin(elapsed * 6) * 0.35;
+                            const s = 1.0 + Math.sin(elapsed * 6) * 0.12;
+                            bee.highlightRing.scale.setScalar(s);
+                        } else {
+                            bee.highlightRing.material.opacity = 0;
+                        }
+                    }
+                });
+
+                // 3. Hoạt họa các bông hoa
+                this.flowers.forEach(flower => {
+                    const isLeftoverInStep2 = (this.phase === 'comparing' && !flower.matchedBee);
+
+                    if (isLeftoverInStep2) {
+                        // Hoa thừa chưa có ong nhún nhảy và phát sáng nhẹ ở Bước 2
+                        flower.mesh.position.y = 0.05 + Math.abs(Math.sin(elapsed * 5.5 + flower.phaseOffset)) * 0.26;
+                        flower.headGroup.rotation.z = Math.sin(elapsed * 6 + flower.phaseOffset) * 0.16;
+                        flower.highlightRing.material.color.setHex(0xfef08a);
+                        flower.highlightRing.material.opacity = 0.6 + Math.sin(elapsed * 6) * 0.35;
+                        const s = 1.0 + Math.sin(elapsed * 6) * 0.12;
+                        flower.highlightRing.scale.setScalar(s);
+                    } else {
+                        flower.mesh.position.y = THREE.MathUtils.lerp(flower.mesh.position.y, 0.05, 0.15);
+                        flower.headGroup.rotation.z = Math.sin(elapsed * 2.0 + flower.phaseOffset) * 0.06;
+                        if (this.phase !== 'matching') {
+                            flower.highlightRing.material.opacity = 0;
+                        }
+                    }
+                });
+
+                // 4. Cập nhật hiệu ứng hạt lấp lánh
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.life -= p.decay * dt;
+                    if (p.life <= 0) {
+                        this.scene.remove(p.mesh);
+                        this.particles.splice(i, 1);
+                    } else {
+                        p.vy -= 6.5 * dt; // Trọng lực nhẹ
+                        p.mesh.position.x += p.vx * dt;
+                        p.mesh.position.y += p.vy * dt;
+                        p.mesh.position.z += p.vz * dt;
+                        p.mesh.rotation.x += 4 * dt;
+                        p.mesh.rotation.y += 4 * dt;
+                        p.mesh.material.opacity = p.life;
+                    }
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Khởi chạy trò chơi sau khi trang tải xong
+        window.onload = function () {
+            const game = new Garden3DGame();
+            game.animate();
+        };
+    </script>
+</body>
+</html>
