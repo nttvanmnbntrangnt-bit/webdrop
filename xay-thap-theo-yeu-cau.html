@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Game 12: Xây hai tòa tháp</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: linear-gradient(180deg, #93C5FD 0%, #E0F2FE 56%, #86EFAC 56%, #4ADE80 100%);
+            height: 100dvh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Mây trôi nhẹ nhàng */
+        @keyframes cloudMove {
+            0% { transform: translateX(-16vw); }
+            100% { transform: translateX(116vw); }
+        }
+        .cloud-drift-a { animation: cloudMove 42s linear infinite; }
+        .cloud-drift-b { animation: cloudMove 58s linear infinite; animation-delay: -22s; }
+
+        /* Hoạt ảnh nhân vật Sóc Đỏ Đeo Mũ Kỹ Sư */
+        @keyframes squirrelFloat {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-3px) rotate(1.2deg); }
+        }
+        @keyframes squirrelCheer {
+            0%, 100% { transform: translateY(0) scale(1); }
+            25% { transform: translateY(-10px) scale(1.07) rotate(-4deg); }
+            50% { transform: translateY(0) scale(1.02) rotate(4deg); }
+            75% { transform: translateY(-8px) scale(1.05) rotate(-2deg); }
+        }
+        @keyframes squirrelTryAgain {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-5deg); }
+            75% { transform: rotate(5deg); }
+        }
+        @keyframes tailWag {
+            0%, 100% { transform: rotate(-4deg); }
+            50% { transform: rotate(7deg); }
+        }
+        @keyframes earTwitch {
+            0%, 88%, 100% { transform: rotate(0deg); }
+            94% { transform: rotate(-8deg); }
+        }
+        @keyframes eyeBlink {
+            0%, 92%, 100% { transform: scaleY(1); }
+            96% { transform: scaleY(0.08); }
+        }
+
+        .squirrel-idle { animation: squirrelFloat 2.7s ease-in-out infinite; }
+        .squirrel-happy { animation: squirrelCheer 0.72s ease-in-out infinite; }
+        .squirrel-encourage { animation: squirrelTryAgain 0.48s ease-in-out 2; }
+
+        .tail-wag-anim {
+            transform-box: fill-box;
+            transform-origin: 20% 80%;
+            animation: tailWag 2.2s ease-in-out infinite;
+        }
+        .ear-twitch-anim {
+            transform-box: fill-box;
+            transform-origin: 50% 90%;
+            animation: earTwitch 4.5s ease-in-out infinite;
+        }
+        .eye-blink-anim {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: eyeBlink 4.1s ease-in-out infinite;
+        }
+
+        /* Khối vuông đặt vào tháp xếp chồng nảy nhẹ */
+        @keyframes blockStackPop {
+            0% { transform: scale(0.76) translateY(-14px); }
+            55% { transform: scale(1.1) translateY(2px); }
+            80% { transform: scale(0.97) translateY(-1px); }
+            100% { transform: scale(1) translateY(0); }
+        }
+        .block-stacked-anim {
+            animation: blockStackPop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Khối vuông được chạm đếm sáng đèn */
+        @keyframes blockCountGlow {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.14); }
+            100% { transform: scale(1.04); }
+        }
+        .block-counted-anim {
+            animation: blockCountGlow 0.34s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+            filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.95));
+        }
+
+        /* Khối vuông trong khay được chọn */
+        @keyframes trayBlockPulse {
+            0%, 100% { transform: translateY(-4px) scale(1.06); }
+            50% { transform: translateY(-8px) scale(1.11); }
+        }
+        .tray-block-selected {
+            animation: trayBlockPulse 0.95s ease-in-out infinite;
+            box-shadow: 0 0 0 4px #F59E0B, 0 10px 18px rgba(245, 158, 11, 0.45) !important;
+            z-index: 25;
+        }
+
+        /* Rung nhẹ khi thao tác chưa đúng */
+        @keyframes gentleShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .shake-gentle {
+            animation: gentleShake 0.4s ease-in-out;
+        }
+
+        /* Nút 3D thân thiện mầm non */
+        .btn-3d {
+            transition: all 0.12s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18), 0 8px 16px rgba(0, 0, 0, 0.14);
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18), 0 4px 8px rgba(0, 0, 0, 0.12);
+        }
+
+        /* Bóng khối vuông khi kéo thả */
+        #drag-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 100;
+            transform: translate(-50%, -50%) scale(1.14);
+            filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.32));
+        }
+
+        /* Hiệu ứng pháo giấy & ngôi sao ở hai rìa màn hình */
+        .celebration-piece {
+            position: fixed;
+            pointer-events: none;
+            z-index: 45;
+            animation: confettiDrop 2.4s ease-out forwards;
+        }
+        @keyframes confettiDrop {
+            0% { transform: translateY(-20px) rotate(0deg) scale(1); opacity: 1; }
+            100% { transform: translateY(105vh) rotate(720deg) scale(0.75); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- BỐI CẢNH MÂY TRỜI, MẶT TRỜI, ĐỒI CỎ VÀ TRANG TRÍ RÌA -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <!-- Mặt trời vui tươi -->
+        <svg class="absolute top-12 right-6 w-16 h-16 sm:w-20 sm:h-20 opacity-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="25" fill="#FDE047"/>
+            <g stroke="#FACC15" stroke-width="5" stroke-linecap="round">
+                <line x1="50" y1="8" x2="50" y2="18"/><line x1="50" y1="82" x2="50" y2="92"/>
+                <line x1="8" y1="50" x2="18" y2="50"/><line x1="82" y1="50" x2="92" y2="50"/>
+                <line x1="20" y1="20" x2="27" y2="27"/><line x1="73" y1="73" x2="80" y2="80"/>
+                <line x1="80" y1="20" x2="73" y2="27"/><line x1="27" y1="73" x2="20" y2="80"/>
+            </g>
+        </svg>
+
+        <!-- Mây trắng trôi -->
+        <svg class="cloud-drift-a absolute top-14 left-0 w-32 h-14 opacity-85" viewBox="0 0 140 70">
+            <path d="M30,55 H110 A20,20 0 0,0 110,15 A28,28 0 0,0 58,12 A22,22 0 0,0 30,55 Z" fill="#FFFFFF"/>
+        </svg>
+        <svg class="cloud-drift-b absolute top-24 left-0 w-24 h-12 opacity-75" viewBox="0 0 140 70">
+            <path d="M30,55 H110 A20,20 0 0,0 110,15 A28,28 0 0,0 58,12 A22,22 0 0,0 30,55 Z" fill="#FFFFFF"/>
+        </svg>
+
+        <!-- Cây thông nhỏ & hoa trang trí hai bên rìa -->
+        <svg class="absolute bottom-3 left-2 w-14 h-20 opacity-85 hidden sm:block" viewBox="0 0 80 110">
+            <rect x="34" y="76" width="12" height="28" rx="3" fill="#92400E"/>
+            <polygon points="40,12 16,52 64,52" fill="#16A34A"/>
+            <polygon points="40,34 12,78 68,78" fill="#22C55E"/>
+        </svg>
+        <svg class="absolute bottom-3 right-2 w-14 h-20 opacity-85 hidden sm:block" viewBox="0 0 80 110">
+            <rect x="34" y="76" width="12" height="28" rx="3" fill="#92400E"/>
+            <polygon points="40,12 16,52 64,52" fill="#16A34A"/>
+            <polygon points="40,34 12,78 68,78" fill="#22C55E"/>
+        </svg>
+    </div>
+
+    <!-- THANH ĐIỀU KHIỂN RÌA TRÊN: TÊN GAME, MÀN CHƠI, SAO, NHẠC NỀN, MÀN MỚI, NGHE LẠI -->
+    <header class="relative z-20 flex items-center justify-between px-3 py-1.5 sm:px-6 bg-white/90 backdrop-blur-md shadow-sm border-b-2 border-amber-200">
+        <div class="flex items-center gap-2 sm:gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 text-white font-black text-lg shadow">🏗️</span>
+            <div>
+                <h1 class="text-base sm:text-xl font-black text-amber-950 leading-tight">Game 12: Xây hai tòa tháp</h1>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <span class="text-xs sm:text-sm font-extrabold px-2.5 py-0.2 rounded-full bg-amber-100 text-amber-900">
+                        Màn <span id="round-number">1</span>/<span id="total-rounds">6</span>
+                    </span>
+                    <span id="star-badge" class="inline-flex items-center gap-1 px-2.5 py-0.2 rounded-full bg-yellow-100 text-amber-900 font-black text-xs sm:text-sm border border-amber-300">
+                        ⭐ 0 sao
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <button id="btn-new-round" onclick="nextRoundManual()" aria-label="Đổi màn mới" title="Màn mới"
+                class="btn-3d flex items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white font-extrabold text-xs sm:text-sm cursor-pointer">
+                <span>🔄</span>
+                <span class="hidden md:inline">Màn mới</span>
+            </button>
+
+            <button id="btn-toggle-music" onclick="toggleMusic()" aria-label="Bật hoặc tắt nhạc nền" title="Nhạc nền"
+                class="btn-3d flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-black cursor-pointer border border-purple-300">
+                <span id="music-icon" class="text-lg">🎵</span>
+            </button>
+
+            <button id="btn-toggle-sound" onclick="toggleSound()" aria-label="Bật hoặc tắt âm thanh" title="Âm thanh"
+                class="btn-3d flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-black cursor-pointer">
+                <span id="sound-icon" class="text-lg">🔊</span>
+            </button>
+
+            <button id="btn-replay-voice" onclick="replayVoice()" aria-label="Nghe lại hướng dẫn" title="Nghe lại"
+                class="btn-3d flex items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-xs sm:text-sm cursor-pointer">
+                <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                </svg>
+                <span class="hidden sm:inline">Nghe lại</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MÀN HÌNH CHÀO MỪNG BẮT ĐẦU -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl border-4 border-amber-400">
+            <div class="flex justify-center items-center gap-3 text-5xl mb-3">
+                <span>🐿️</span><span>🧱</span><span>🏰</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-amber-800 mb-2">Xây Hai Tòa Tháp</h2>
+            <p class="text-slate-600 font-bold text-base sm:text-lg mb-6 leading-relaxed">
+                Chúng mình hãy cùng <span class="text-rose-600 font-black">Bạn Sóc Đỏ Đeo Mũ Kỹ Sư</span> xếp các khối vuông theo chiều dọc để xây <span class="text-sky-700 font-black">Tháp Trái</span> và <span class="text-emerald-700 font-black">Tháp Phải</span> (mỗi tòa 1–5 khối), đếm số tầng rồi so sánh chiều cao hai tháp nhé!
+            </p>
+            <button onclick="startGame()" class="btn-3d w-full py-4 px-6 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-500 hover:to-green-700 text-white font-black text-xl sm:text-2xl tracking-wide flex items-center justify-center gap-3 cursor-pointer">
+                <span>▶</span> BẮT ĐẦU CHƠI
+            </button>
+        </div>
+    </div>
+
+    <!-- KHU VỰC NHÂN VẬT SÓC ĐỎ ĐEO MŨ KỸ SƯ & MỤC TIÊU MÀN CHƠI (NẰM GỌN PHÍA TRÊN) -->
+    <section class="relative z-10 flex items-center justify-center px-3 pt-1.5 pb-1 sm:pt-2 sm:pb-1.5 max-w-6xl mx-auto w-full">
+        <div class="flex items-center gap-2.5 sm:gap-4 w-full bg-white/95 rounded-2xl sm:rounded-3xl px-3 py-1.5 sm:px-5 sm:py-2 shadow-md border-2 border-amber-300">
+            <!-- Nhân vật Bạn Sóc Đỏ Đeo Mũ Kỹ Sư SVG -->
+            <div id="squirrel-avatar" class="squirrel-idle shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative">
+                <svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+                    <!-- Đuôi sóc đỏ xù vẫy nhẹ -->
+                    <g class="tail-wag-anim">
+                        <path d="M84,96 C116,96 122,52 100,36 C88,27 74,42 80,58 C68,58 66,86 84,96 Z" fill="#DC2626" stroke="#991B1B" stroke-width="2.2"/>
+                        <path d="M87,89 C106,86 110,60 97,47 C90,41 82,52 86,62" fill="#F87171"/>
+                    </g>
+                    <!-- Thân sóc đỏ -->
+                    <ellipse cx="56" cy="86" rx="22" ry="23" fill="#EF4444" stroke="#991B1B" stroke-width="2.2"/>
+                    <ellipse cx="52" cy="88" rx="13" ry="16" fill="#FEF3C7"/>
+                    <!-- Hai tai sóc vẫy nhẹ -->
+                    <g class="ear-twitch-anim">
+                        <ellipse cx="42" cy="30" rx="6.5" ry="11" transform="rotate(-14 42 30)" fill="#DC2626" stroke="#991B1B" stroke-width="2"/>
+                        <ellipse cx="66" cy="30" rx="6.5" ry="11" transform="rotate(14 66 30)" fill="#DC2626" stroke="#991B1B" stroke-width="2"/>
+                    </g>
+                    <!-- Đầu sóc đỏ -->
+                    <circle cx="54" cy="52" r="23" fill="#EF4444" stroke="#991B1B" stroke-width="2.2"/>
+                    <!-- Mắt chớp & Má hồng -->
+                    <g class="eye-blink-anim">
+                        <circle cx="44" cy="49" r="4.2" fill="#1E293B"/>
+                        <circle cx="42.6" cy="47.5" r="1.4" fill="#FFFFFF"/>
+                        <circle cx="64" cy="49" r="4.2" fill="#1E293B"/>
+                        <circle cx="62.6" cy="47.5" r="1.4" fill="#FFFFFF"/>
+                    </g>
+                    <circle cx="37" cy="57" r="4.5" fill="#FDA4AF" opacity="0.85"/>
+                    <circle cx="71" cy="57" r="4.5" fill="#FDA4AF" opacity="0.85"/>
+                    <!-- Mũi & Miệng cười -->
+                    <ellipse cx="54" cy="55" rx="3.5" ry="2.4" fill="#7F1D1D"/>
+                    <path d="M47,60 Q54,67 61,60" fill="none" stroke="#7F1D1D" stroke-width="2.6" stroke-linecap="round"/>
+                    <!-- Mũ kỹ sư màu vàng tươi có vành -->
+                    <path d="M31,37 Q54,18 77,37 Z" fill="#FACC15" stroke="#B45309" stroke-width="2.2"/>
+                    <rect x="28" y="35" width="52" height="6" rx="3" fill="#EAB308" stroke="#B45309" stroke-width="1.8"/>
+                    <rect x="49" y="24" width="10" height="12" rx="2" fill="#FEF08A"/>
+                </svg>
+            </div>
+
+            <!-- Lời thoại & Thanh mục tiêu rõ ràng -->
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-0.5">
+                    <span id="stage-pill" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900">
+                        Giai đoạn 1: Xây tháp theo chiều dọc
+                    </span>
+                    <span id="target-pill" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                        Mục tiêu: Tháp Trái nhiều hơn Tháp Phải
+                    </span>
+                </div>
+                <p id="speech-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-800 leading-snug">
+                    Hãy xếp khối vuông để Tháp Trái cao hơn Tháp Phải nhé!
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- KHU VỰC TRUNG TÂM: HAI TÒA THÁP DỌC TRÊN BỆ MÓNG ĐÁ & KHAY KHỐI VUÔNG -->
+    <main class="relative z-10 flex-1 flex flex-col justify-between gap-2 px-3 py-1 sm:px-6 max-w-6xl mx-auto w-full min-h-0">
+
+        <!-- KHU VỰC XÂY DỰNG HAI TÒA THÁP (THÁP TRÁI & THÁP PHẢI) -->
+        <div class="flex-1 grid grid-cols-2 gap-3 sm:gap-8 md:gap-14 items-end px-1 sm:px-6 min-h-[210px]">
+
+            <!-- TÒA THÁP TRÁI -->
+            <section id="tower-section-left" class="h-full flex flex-col items-center justify-end relative">
+                <!-- Thước đo chiều cao & Số lượng tầng của Tháp Trái -->
+                <div class="mb-1 flex items-center gap-2 bg-white/90 px-3 py-0.5 rounded-full shadow-sm border-2 border-sky-300">
+                    <span class="text-xs sm:text-sm font-black text-sky-900">Tháp Trái</span>
+                    <span id="count-badge-left" class="px-2 py-0.2 rounded-full bg-sky-600 text-white font-black text-xs sm:text-sm">
+                        0 khối
+                    </span>
+                </div>
+
+                <!-- Cột xếp chồng theo chiều dọc từ dưới lên trên (tối đa 5 khối) -->
+                <div id="stack-column-left" data-tower="left"
+                    class="w-full max-w-[160px] flex-1 flex flex-col-reverse items-center justify-start gap-1 sm:gap-1.5 pb-1 pt-2 relative">
+                    <!-- Các tầng khối vuông (tầng 1 ở dưới cùng -> tầng 5 ở trên cùng) được tạo bằng JS -->
+                </div>
+
+                <!-- Bệ móng đá vững chắc cho Tháp Trái -->
+                <div onclick="handleTowerTap('left')" class="w-full max-w-[185px] cursor-pointer group">
+                    <svg viewBox="0 0 200 44" class="w-full h-9 sm:h-11 drop-shadow-md transition-transform group-hover:scale-[1.02]">
+                        <rect x="6" y="4" width="188" height="36" rx="8" fill="#94A3B8" stroke="#475569" stroke-width="3"/>
+                        <line x1="6" y1="22" x2="194" y2="22" stroke="#64748B" stroke-width="2.5"/>
+                        <line x1="70" y1="4" x2="70" y2="22" stroke="#64748B" stroke-width="2.5"/>
+                        <line x1="135" y1="4" x2="135" y2="22" stroke="#64748B" stroke-width="2.5"/>
+                        <line x1="102" y1="22" x2="102" y2="40" stroke="#64748B" stroke-width="2.5"/>
+                        <text x="100" y="35" text-anchor="middle" font-size="11" font-weight="900" fill="#F8FAFC">MÓNG THÁP TRÁI</text>
+                    </svg>
+                </div>
+            </section>
+
+            <!-- TÒA THÁP PHẢI -->
+            <section id="tower-section-right" class="h-full flex flex-col items-center justify-end relative">
+                <!-- Thước đo chiều cao & Số lượng tầng của Tháp Phải -->
+                <div class="mb-1 flex items-center gap-2 bg-white/90 px-3 py-0.5 rounded-full shadow-sm border-2 border-emerald-300">
+                    <span class="text-xs sm:text-sm font-black text-emerald-950">Tháp Phải</span>
+                    <span id="count-badge-right" class="px-2 py-0.2 rounded-full bg-emerald-600 text-white font-black text-xs sm:text-sm">
+                        0 khối
+                    </span>
+                </div>
+
+                <!-- Cột xếp chồng theo chiều dọc từ dưới lên trên (tối đa 5 khối) -->
+                <div id="stack-column-right" data-tower="right"
+                    class="w-full max-w-[160px] flex-1 flex flex-col-reverse items-center justify-start gap-1 sm:gap-1.5 pb-1 pt-2 relative">
+                    <!-- Các tầng khối vuông (tầng 1 ở dưới cùng -> tầng 5 ở trên cùng) được tạo bằng JS -->
+                </div>
+
+                <!-- Bệ móng đá vững chắc cho Tháp Phải -->
+                <div onclick="handleTowerTap('right')" class="w-full max-w-[185px] cursor-pointer group">
+                    <svg viewBox="0 0 200 44" class="w-full h-9 sm:h-11 drop-shadow-md transition-transform group-hover:scale-[1.02]">
+                        <rect x="6" y="4" width="188" height="36" rx="8" fill="#94A3B8" stroke="#475569" stroke-width="3"/>
+                        <line x1="6" y1="22" x2="194" y2="22" stroke="#64748B" stroke-width="2.5"/>
+                        <line x1="70" y1="4" x2="70" y2="22" stroke="#64748B" stroke-width="2.5"/>
+                        <line x1="135" y1="4" x2="135" y2="22" stroke="#64748B" stroke-width="2.5"/>
+                        <line x1="102" y1="22" x2="102" y2="40" stroke="#64748B" stroke-width="2.5"/>
+                        <text x="100" y="35" text-anchor="middle" font-size="11" font-weight="900" fill="#F8FAFC">MÓNG THÁP PHẢI</text>
+                    </svg>
+                </div>
+            </section>
+
+        </div>
+
+        <!-- KHAY CÁC KHỐI VUÔNG MÀU SẮC TƯƠI SÁNG (TỐI ĐA 5 KHỐI MỖI BÊN) -->
+        <div id="block-tray-panel" class="bg-amber-100/95 rounded-2xl sm:rounded-3xl px-3 py-1.5 sm:px-5 sm:py-2 shadow-lg border-3 border-amber-300 flex flex-col sm:flex-row items-center justify-between gap-2">
+            <!-- Khay khối cho Tháp Trái -->
+            <div class="flex-1 w-full flex items-center justify-between sm:justify-start gap-2">
+                <span class="text-xs font-black text-sky-900 bg-sky-100 px-2.5 py-1 rounded-full shrink-0">
+                    Khối Trái
+                </span>
+                <div id="tray-left" class="flex items-center justify-center gap-1.5 sm:gap-2 flex-1">
+                    <!-- 5 khối vuông bên trái được tạo bằng JS -->
+                </div>
+            </div>
+
+            <div class="hidden sm:block w-0.5 h-9 bg-amber-300"></div>
+
+            <!-- Khay khối cho Tháp Phải -->
+            <div class="flex-1 w-full flex items-center justify-between sm:justify-end gap-2">
+                <span class="text-xs font-black text-emerald-950 bg-emerald-100 px-2.5 py-1 rounded-full shrink-0 sm:order-2">
+                    Khối Phải
+                </span>
+                <div id="tray-right" class="flex items-center justify-center gap-1.5 sm:gap-2 flex-1 sm:order-1">
+                    <!-- 5 khối vuông bên phải được tạo bằng JS -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- THANH TƯƠNG TÁC RÌA DƯỚI: NÚT CHUYỂN ĐẾM / ĐẾM TỰ ĐỘNG / 3 NÚT SO SÁNH -->
+    <footer class="relative z-20 px-3 py-2 sm:px-6 sm:py-2.5 bg-white/95 backdrop-blur-md border-t-2 border-amber-200 min-h-[72px] flex items-center justify-center">
+        <div class="max-w-5xl w-full flex items-center justify-center">
+
+            <!-- Giai đoạn 1: Nút Xong, cùng đếm nào! -->
+            <div id="footer-stage1" class="w-full flex items-center justify-between gap-3">
+                <div class="text-xs sm:text-base font-extrabold text-slate-600 hidden md:block">
+                    💡 Kéo khối lên tháp hoặc chạm khối rồi chạm tháp. Chạm khối trên cùng để tháo ra.
+                </div>
+                <button id="btn-to-count" onclick="enterStage2Counting()" type="button"
+                    class="btn-3d mx-auto md:mx-0 px-6 py-2.5 sm:px-8 sm:py-3 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-black text-base sm:text-xl flex items-center gap-2 cursor-pointer">
+                    <span>🔢</span>
+                    <span>Xong, cùng đếm nào!</span>
+                </button>
+            </div>
+
+            <!-- Giai đoạn 2: Đếm từng khối & Chọn đáp án so sánh hai tòa tháp -->
+            <div id="footer-stage2-3" class="hidden w-full flex flex-col gap-1.5">
+                <div class="flex items-center justify-between gap-2 px-1">
+                    <span class="text-xs sm:text-sm font-extrabold text-slate-600">
+                        👆 Chạm từng khối từ dưới lên để đếm, rồi chọn kết quả so sánh:
+                    </span>
+                    <button id="btn-auto-count-towers" onclick="runAutoCountTowers()" type="button"
+                        class="btn-3d shrink-0 px-3 py-1 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-xs sm:text-sm flex items-center gap-1 cursor-pointer">
+                        <span>▶</span>
+                        <span>Đếm tự động</span>
+                    </button>
+                </div>
+
+                <div class="w-full grid grid-cols-3 gap-2 sm:gap-3">
+                    <button id="btn-ans-left-more" onclick="submitTowerComparison('left_more')" type="button"
+                        class="btn-3d py-2 sm:py-2.5 px-2 rounded-2xl bg-gradient-to-b from-rose-400 to-rose-600 hover:from-rose-500 hover:to-rose-700 text-white font-black text-xs sm:text-base md:text-lg flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer">
+                        <span>🏗️⬅️</span>
+                        <span>Tháp Trái NHIỀU HƠN</span>
+                    </button>
+
+                    <button id="btn-ans-left-less" onclick="submitTowerComparison('left_less')" type="button"
+                        class="btn-3d py-2 sm:py-2.5 px-2 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 hover:from-sky-500 hover:to-blue-700 text-white font-black text-xs sm:text-base md:text-lg flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer">
+                        <span>🏗️➡️</span>
+                        <span>Tháp Trái ÍT HƠN</span>
+                    </button>
+
+                    <button id="btn-ans-equal" onclick="submitTowerComparison('equal')" type="button"
+                        class="btn-3d py-2 sm:py-2.5 px-2 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-500 hover:to-green-700 text-white font-black text-xs sm:text-base md:text-lg flex flex-col sm:flex-row items-center justify-center gap-1 cursor-pointer">
+                        <span>⚖️</span>
+                        <span>Hai tháp BẰNG NHAU</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hoàn thành màn: Thông báo chênh lệch & Nút Màn tiếp theo -->
+            <div id="footer-complete" class="hidden w-full flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2 font-black text-sm sm:text-lg md:text-xl text-emerald-700">
+                    <span class="text-2xl">🌟</span>
+                    <span id="complete-summary">Tuyệt vời! Chúng mình đã so sánh đúng hai tòa tháp!</span>
+                </div>
+                <button id="btn-next-round" onclick="advanceRound()" type="button"
+                    class="btn-3d shrink-0 px-5 py-2.5 sm:px-7 sm:py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-500 hover:to-green-700 text-white font-black text-base sm:text-xl cursor-pointer flex items-center gap-2">
+                    <span id="btn-next-text">Màn tiếp theo</span> <span>➔</span>
+                </button>
+            </div>
+
+        </div>
+    </footer>
+
+    <!-- Bóng khối vuông khi kéo thả -->
+    <div id="drag-ghost" class="hidden w-14 h-14 sm:w-16 sm:h-16"></div>
+
+    <script>
+        /* =========================================================================
+           1. ĐỒ HỌA SVG TỰ VẼ KHỐI VUÔNG PASTEL CÓ HOA VĂN (CHẤM TRÒN, SAO, VÂN GỖ)
+           ========================================================================= */
+        const BLOCK_DESIGNS = [
+            {
+                id: 'coral-dot',
+                fill: '#FB7185',
+                stroke: '#BE123C',
+                accent: '#FFE4E6',
+                patternSvg: `<circle cx="32" cy="32" r="9" fill="#FFE4E6" opacity="0.85"/>
+                             <circle cx="20" cy="20" r="3" fill="#FFF1F2"/>
+                             <circle cx="44" cy="44" r="3" fill="#FFF1F2"/>`
+            },
+            {
+                id: 'sky-star',
+                fill: '#38BDF8',
+                stroke: '#0369A1',
+                accent: '#E0F2FE',
+                patternSvg: `<polygon points="32,18 36,27 46,27 38,33 41,43 32,37 23,43 26,33 18,27 28,27" fill="#FEF08A"/>`
+            },
+            {
+                id: 'sunny-wood',
+                fill: '#FBBF24',
+                stroke: '#B45309',
+                accent: '#FEF3C7',
+                patternSvg: `<path d="M16,24 Q32,19 48,24" fill="none" stroke="#92400E" stroke-width="2.4" stroke-linecap="round" opacity="0.55"/>
+                             <path d="M16,40 Q32,45 48,40" fill="none" stroke="#92400E" stroke-width="2.4" stroke-linecap="round" opacity="0.55"/>
+                             <circle cx="32" cy="32" r="5" fill="#FFFBEB" opacity="0.75"/>`
+            },
+            {
+                id: 'mint-dot',
+                fill: '#34D399',
+                stroke: '#047857',
+                accent: '#ECFDF5',
+                patternSvg: `<circle cx="22" cy="22" r="4.5" fill="#ECFDF5"/>
+                             <circle cx="42" cy="22" r="4.5" fill="#FEF08A"/>
+                             <circle cx="22" cy="42" r="4.5" fill="#FEF08A"/>
+                             <circle cx="42" cy="42" r="4.5" fill="#ECFDF5"/>`
+            },
+            {
+                id: 'lavender-star',
+                fill: '#C084FC',
+                stroke: '#6B21A8',
+                accent: '#F3E8FF',
+                patternSvg: `<circle cx="32" cy="32" r="10" fill="#F3E8FF" opacity="0.5"/>
+                             <polygon points="32,20 35,28 43,28 37,33 39,41 32,36 25,41 27,33 21,28 29,28" fill="#FFFFFF"/>`
+            }
+        ];
+
+        function renderBlockSvg(design) {
+            return `<svg viewBox="0 0 64 64" class="w-full h-full drop-shadow">
+                <rect x="5" y="5" width="54" height="54" rx="11" fill="${design.fill}" stroke="${design.stroke}" stroke-width="3.2"/>
+                <rect x="9" y="9" width="46" height="6" rx="3" fill="${design.accent}" opacity="0.45"/>
+                ${design.patternSvg}
+            </svg>`;
+        }
+
+        const NUMBER_WORDS_VI = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm'];
+
+        /* =========================================================================
+           2. HỆ THỐNG ÂM THANH WEB AUDIO API & GIỌNG ĐỌC CHỐNG LẶP GIỌNG SAI
+           ========================================================================= */
+        let audioCtx = null;
+        let soundEnabled = true;
+        let musicEnabled = true;
+        let bgMusicTimer = null;
+        let bgNoteIdx = 0;
+
+        // Biến quản lý phiên speechSeq chống lặp giọng sai:
+        // Mỗi lần gọi phát âm thanh/giọng nói đều tăng speechSeq++, gọi speechSynthesis.cancel(),
+        // và kiểm tra `if (mySeq !== speechSeq) return;` trong mọi callback bất đồng bộ.
+        let speechSeq = 0;
+        let viVoice = null;
+        let latestPromptText = '';
+
+        function initAudioSystem() {
+            try {
+                if (!audioCtx) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new Ctx();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                loadVietnameseVoice();
+                if (musicEnabled && !bgMusicTimer) {
+                    startBgMusicLoop();
+                }
+            } catch (e) {}
+        }
+
+        function loadVietnameseVoice() {
+            if (!('speechSynthesis' in window)) return;
+            const voices = window.speechSynthesis.getVoices();
+            viVoice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Female') || v.name.includes('HoaiMy') || v.name.includes('Linh') || v.name.includes('Google')))
+                   || voices.find(v => v.lang.includes('vi'))
+                   || null;
+        }
+
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = loadVietnameseVoice;
+        }
+
+        function startBgMusicLoop() {
+            if (bgMusicTimer) clearInterval(bgMusicTimer);
+            const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 783.99];
+            bgMusicTimer = setInterval(() => {
+                if (!musicEnabled || !soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+                if ('speechSynthesis' in window && window.speechSynthesis.speaking) return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(notes[bgNoteIdx % notes.length], now);
+                    gain.gain.setValueAtTime(0.02, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.4);
+                    osc.start(now);
+                    osc.stop(now + 0.42);
+                    bgNoteIdx++;
+                } catch (e) {}
+            }, 700);
+        }
+
+        function toggleMusic() {
+            musicEnabled = !musicEnabled;
+            document.getElementById('music-icon').textContent = musicEnabled ? '🎵' : '🔇';
+            if (musicEnabled) initAudioSystem();
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+            if (!soundEnabled) {
+                speechSeq++;
+                if ('speechSynthesis' in window) {
+                    try { window.speechSynthesis.cancel(); } catch (e) {}
+                }
+            } else {
+                initAudioSystem();
+                replayVoice();
+            }
+        }
+
+        function playSfx(kind, step = 1) {
+            if (!soundEnabled) return;
+            try {
+                initAudioSystem();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+
+                if (kind === 'pick') {
+                    // Nhấc khối
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(480, now);
+                    osc.frequency.exponentialRampToValueAtTime(640, now + 0.08);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+                    osc.start(now);
+                    osc.stop(now + 0.1);
+                } else if (kind === 'stack') {
+                    // Đặt khối xếp chồng cao dần theo tầng 1 -> 5
+                    const freq = 420 + step * 58;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 1.25, now + 0.14);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+                    osc.start(now);
+                    osc.stop(now + 0.17);
+                } else if (kind === 'unstack') {
+                    // Tháo khối trả lại khay
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(560, now);
+                    osc.frequency.exponentialRampToValueAtTime(320, now + 0.15);
+                    gain.gain.setValueAtTime(0.16, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                } else if (kind === 'count') {
+                    // Chạm đếm từng khối
+                    const freq = 470 + step * 52;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 1.2, now + 0.12);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (kind === 'button') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(550, now);
+                    osc.frequency.exponentialRampToValueAtTime(720, now + 0.09);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                    osc.start(now);
+                    osc.stop(now + 0.11);
+                } else if (kind === 'try_again') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(340, now);
+                    osc.frequency.linearRampToValueAtTime(260, now + 0.22);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (kind === 'success') {
+                    const chord = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                    chord.forEach((f, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(f, now + idx * 0.075);
+                        gain.gain.setValueAtTime(0.2, now + idx * 0.075);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.075 + 0.35);
+                        osc.start(now + idx * 0.075);
+                        osc.stop(now + idx * 0.075 + 0.37);
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function speakVietnamese(text, rate = 0.96, saveAsPrompt = true) {
+            if (saveAsPrompt) latestPromptText = text;
+            if (!soundEnabled || !('speechSynthesis' in window)) return;
+
+            speechSeq++;
+            const mySeq = speechSeq;
+
+            try {
+                window.speechSynthesis.cancel();
+            } catch (e) {}
+
+            setTimeout(() => {
+                if (mySeq !== speechSeq || !soundEnabled) return;
+                try {
+                    const utter = new SpeechSynthesisUtterance(text);
+                    utter.lang = 'vi-VN';
+                    if (viVoice) utter.voice = viVoice;
+                    utter.rate = rate;
+                    utter.pitch = 1.12;
+
+                    utter.onstart = () => {
+                        if (mySeq !== speechSeq) return;
+                    };
+                    utter.onend = () => {
+                        if (mySeq !== speechSeq) return;
+                    };
+                    utter.onerror = () => {
+                        if (mySeq !== speechSeq) return;
+                    };
+
+                    window.speechSynthesis.speak(utter);
+                } catch (e) {}
+            }, 45);
+        }
+
+        function replayVoice() {
+            initAudioSystem();
+            if (latestPromptText) {
+                speakVietnamese(latestPromptText, 0.95, false);
+            }
+        }
+
+        /* =========================================================================
+           3. DỮ LIỆU CÁC MÀN CHƠI (PHẠM VI 1–5, ĐỦ 3 MỐI QUAN HỆ)
+           ========================================================================= */
+        const TOTAL_ROUNDS = 6;
+        const MAX_BLOCKS_PER_TOWER = 5;
+
+        let roundList = [];
+        let currentRoundIdx = 0;
+        let starsEarned = 0;
+        let autoCountTimer = null;
+        let autoAdvanceTimer = null;
+
+        let towerGame = {
+            targetRelation: 'left_more', // 'left_more' | 'left_less' | 'equal'
+            targetText: 'Tháp Trái nhiều hơn Tháp Phải',
+            trayLeft: [],     // 5 khối trong khay trái: { id, design, used }
+            trayRight: [],    // 5 khối trong khay phải: { id, design, used }
+            stackLeft: [],    // Khối đã xếp theo chiều dọc từ dưới lên (tối đa 5)
+            stackRight: [],   // Khối đã xếp theo chiều dọc từ dưới lên (tối đa 5)
+            selectedTray: null, // { side: 'left'|'right', blockId }
+            countedLeft: new Set(),  // Tập index tầng (0..len-1) đã đếm
+            countedRight: new Set(),
+            stage: 1          // 1: Xây tháp | 2: Đếm & So sánh | 3: Hoàn thành
+        };
+
+        function buildRoundList() {
+            const scenarios = [
+                { relation: 'left_more', text: 'Tháp Trái nhiều khối hơn Tháp Phải', hint: 'Hãy xếp sao cho Tháp Trái cao hơn Tháp Phải nhé!' },
+                { relation: 'left_less', text: 'Tháp Trái ít khối hơn Tháp Phải', hint: 'Hãy xếp sao cho Tháp Trái thấp hơn Tháp Phải nhé!' },
+                { relation: 'equal', text: 'Tháp Trái và Tháp Phải bằng nhau', hint: 'Hãy xếp cho Tháp Trái và Tháp Phải cao bằng nhau nhé!' },
+                { relation: 'left_more', text: 'Tháp Trái nhiều khối hơn Tháp Phải', hint: 'Hãy xây Tháp Trái nhiều tầng hơn Tháp Phải nhé!' },
+                { relation: 'left_less', text: 'Tháp Trái ít khối hơn Tháp Phải', hint: 'Hãy xây Tháp Trái ít tầng hơn Tháp Phải nhé!' },
+                { relation: 'equal', text: 'Tháp Trái và Tháp Phải bằng nhau', hint: 'Hãy xếp hai tòa tháp có số khối bằng nhau nhé!' }
+            ];
+            return scenarios.sort(() => Math.random() - 0.5);
+        }
+
+        function startGame() {
+            initAudioSystem();
+            document.getElementById('start-screen').classList.add('hidden');
+            roundList = buildRoundList();
+            currentRoundIdx = 0;
+            starsEarned = 0;
+            loadRound(currentRoundIdx);
+        }
+
+        function nextRoundManual() {
+            initAudioSystem();
+            clearAllTimers();
+            if (currentRoundIdx + 1 >= TOTAL_ROUNDS) {
+                roundList = buildRoundList();
+                currentRoundIdx = 0;
+            } else {
+                currentRoundIdx++;
+            }
+            loadRound(currentRoundIdx);
+        }
+
+        function advanceRound() {
+            initAudioSystem();
+            clearAllTimers();
+            if (currentRoundIdx + 1 >= TOTAL_ROUNDS) {
+                roundList = buildRoundList();
+                currentRoundIdx = 0;
+            } else {
+                currentRoundIdx++;
+            }
+            loadRound(currentRoundIdx);
+        }
+
+        function clearAllTimers() {
+            if (autoCountTimer) {
+                clearTimeout(autoCountTimer);
+                autoCountTimer = null;
+            }
+            if (autoAdvanceTimer) {
+                clearTimeout(autoAdvanceTimer);
+                autoAdvanceTimer = null;
+            }
+        }
+
+        function loadRound(index) {
+            clearAllTimers();
+            const sc = roundList[index];
+
+            const trayLeft = [];
+            const trayRight = [];
+            for (let i = 0; i < MAX_BLOCKS_PER_TOWER; i++) {
+                trayLeft.push({
+                    id: `tl-${i}`,
+                    design: BLOCK_DESIGNS[i % BLOCK_DESIGNS.length],
+                    used: false
+                });
+                trayRight.push({
+                    id: `tr-${i}`,
+                    design: BLOCK_DESIGNS[(i + 1) % BLOCK_DESIGNS.length],
+                    used: false
+                });
+            }
+
+            towerGame = {
+                targetRelation: sc.relation,
+                targetText: sc.text,
+                trayLeft,
+                trayRight,
+                stackLeft: [],
+                stackRight: [],
+                selectedTray: { side: 'left', blockId: trayLeft[0].id },
+                countedLeft: new Set(),
+                countedRight: new Set(),
+                stage: 1
+            };
+
+            document.getElementById('round-number').textContent = index + 1;
+            document.getElementById('total-rounds').textContent = TOTAL_ROUNDS;
+            document.getElementById('star-badge').textContent = `⭐ ${starsEarned} sao`;
+
+            const squirrel = document.getElementById('squirrel-avatar');
+            squirrel.className = 'squirrel-idle shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative';
+
+            document.getElementById('stage-pill').textContent = 'Giai đoạn 1: Xây tháp theo chiều dọc';
+            document.getElementById('stage-pill').className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900';
+            document.getElementById('target-pill').textContent = `Mục tiêu: ${sc.text}`;
+
+            document.getElementById('speech-text').innerHTML = sc.hint;
+
+            showStageFooter('footer-stage1');
+            renderAll();
+
+            const voiceMsg = `${sc.hint} Chúng mình đặt mỗi tháp ít nhất một khối rồi bấm Xong, cùng đếm nào nhé!`;
+            speakVietnamese(voiceMsg, 0.95, true);
+        }
+
+        function showStageFooter(panelId) {
+            ['footer-stage1', 'footer-stage2-3', 'footer-complete'].forEach(id => {
+                const el = document.getElementById(id);
+                if (id === panelId) el.classList.remove('hidden');
+                else el.classList.add('hidden');
+            });
+        }
+
+        /* =========================================================================
+           4. HIỂN THỊ HAI TÒA THÁP DỌC & KHAY KHỐI VUÔNG
+           ========================================================================= */
+        function renderAll() {
+            renderTowerStack('left');
+            renderTowerStack('right');
+            renderTray('left');
+            renderTray('right');
+            updateTowerBadges();
+        }
+
+        function updateTowerBadges() {
+            const nL = towerGame.stackLeft.length;
+            const nR = towerGame.stackRight.length;
+
+            const badgeL = document.getElementById('count-badge-left');
+            const badgeR = document.getElementById('count-badge-right');
+
+            if (towerGame.stage === 1) {
+                badgeL.textContent = `${nL} khối`;
+                badgeR.textContent = `${nR} khối`;
+            } else {
+                badgeL.textContent = `Đếm: ${towerGame.countedLeft.size}/${nL}`;
+                badgeR.textContent = `Đếm: ${towerGame.countedRight.size}/${nR}`;
+            }
+        }
+
+        function renderTowerStack(side) {
+            const colEl = document.getElementById(`stack-column-${side}`);
+            colEl.innerHTML = '';
+
+            const stackArr = side === 'left' ? towerGame.stackLeft : towerGame.stackRight;
+            const countedSet = side === 'left' ? towerGame.countedLeft : towerGame.countedRight;
+
+            // Kích thước khối vuông vừa vặn xếp chồng tối đa 5 tầng trên mọi màn hình
+            const blockSize = 'w-12 h-12 sm:w-14 sm:h-14 md:w-16 md:h-16';
+
+            // Vẽ các khối đang xếp chồng (stackArr[0] là tầng 1 ở dưới cùng, nhờ flex-col-reverse)
+            stackArr.forEach((item, floorIdx) => {
+                const floorNum = floorIdx + 1;
+                const isTopBlock = (floorIdx === stackArr.length - 1);
+                const isCounted = countedSet.has(floorIdx);
+
+                const blockBox = document.createElement('div');
+                blockBox.id = `stacked-${side}-${floorIdx}`;
+                blockBox.className = `relative ${blockSize} rounded-xl flex items-center justify-center transition-transform cursor-pointer ${item.justAdded ? 'block-stacked-anim' : ''} ${isCounted ? 'block-counted-anim' : 'hover:scale-105'}`;
+
+                // Nhãn số tầng (1..5) từ dưới lên trên
+                const showFloorBadge = (towerGame.stage === 1) || isCounted;
+                const badgeText = (towerGame.stage >= 2 && isCounted)
+                    ? (Array.from(countedSet).indexOf(floorIdx) + 1)
+                    : floorNum;
+
+                blockBox.innerHTML = `
+                    ${renderBlockSvg(item.design)}
+                    <span class="${showFloorBadge ? '' : 'hidden'} num-badge-anim absolute -top-1.5 -right-1.5 w-5 h-5 sm:w-6 sm:h-6 rounded-full ${isCounted ? 'bg-amber-400 text-slate-950' : 'bg-white text-slate-800'} border-2 border-slate-700 font-black text-[11px] sm:text-xs flex items-center justify-center shadow">
+                        ${badgeText}
+                    </span>
+                `;
+
+                if (towerGame.stage === 1) {
+                    if (isTopBlock) {
+                        // Chạm khối trên cùng ở Giai đoạn 1 để tháo trả lại khay dễ dàng
+                        blockBox.title = 'Chạm để tháo khối trên cùng trả lại khay';
+                        blockBox.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            removeTopBlockFromTower(side);
+                        });
+                    } else {
+                        blockBox.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            handleTowerTap(side);
+                        });
+                    }
+                } else if (towerGame.stage >= 2) {
+                    // Giai đoạn 2 & 3: chạm từng khối vuông để đếm và nghe đọc số thứ tự
+                    blockBox.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        handleCountBlockTap(side, floorIdx);
+                    });
+                }
+
+                colEl.appendChild(blockBox);
+                item.justAdded = false;
+            });
+
+            // Khung gợi ý vị trí xếp chồng tầng tiếp theo (tối đa 5 tầng) ở Giai đoạn 1
+            if (towerGame.stage === 1 && stackArr.length < MAX_BLOCKS_PER_TOWER) {
+                const ghostSlot = document.createElement('div');
+                ghostSlot.id = `ghost-slot-${side}`;
+                ghostSlot.dataset.dropTower = side;
+                ghostSlot.className = `${blockSize} rounded-xl border-3 border-dashed border-white/90 bg-white/35 flex flex-col items-center justify-center text-white font-black text-xs cursor-pointer hover:bg-white/55 transition`;
+                ghostSlot.innerHTML = `
+                    <span class="text-base sm:text-lg leading-none">+</span>
+                    <span class="text-[10px]">Tầng ${stackArr.length + 1}</span>
+                `;
+                ghostSlot.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    handleTowerTap(side);
+                });
+                colEl.appendChild(ghostSlot);
+            }
+        }
+
+        function renderTray(side) {
+            const trayEl = document.getElementById(`tray-${side}`);
+            trayEl.innerHTML = '';
+
+            const trayArr = side === 'left' ? towerGame.trayLeft : towerGame.trayRight;
+            const miniSize = 'w-10 h-10 sm:w-12 sm:h-12';
+
+            trayArr.forEach((blk) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = `tray-btn-${blk.id}`;
+                btn.dataset.traySide = side;
+                btn.dataset.trayBlockId = blk.id;
+
+                const isSelected = (towerGame.stage === 1 && !blk.used &&
+                    towerGame.selectedTray && towerGame.selectedTray.blockId === blk.id);
+
+                if (blk.used) {
+                    btn.className = `${miniSize} rounded-xl border-2 border-dashed border-amber-300/70 bg-amber-200/30 opacity-40 flex items-center justify-center cursor-default`;
+                    btn.innerHTML = `<span class="text-xs font-black text-amber-800">✔</span>`;
+                } else {
+                    btn.className = `${miniSize} rounded-xl transition-transform flex items-center justify-center ${towerGame.stage === 1 ? 'cursor-grab active:cursor-grabbing hover:scale-110' : 'opacity-65 cursor-default'} ${isSelected ? 'tray-block-selected' : ''}`;
+                    btn.innerHTML = renderBlockSvg(blk.design);
+
+                    if (towerGame.stage === 1) {
+                        attachTrayBlockEvents(btn, side, blk);
+                    }
+                }
+
+                trayEl.appendChild(btn);
+            });
+        }
+
+        /* =========================================================================
+           5. GIAI ĐOẠN 1: KÉO-THẢ & CHẠM-CHỌN XÂY THÁP THEO CHIỀU DỌC (1–5)
+           ========================================================================= */
+        let dragBlockInfo = {
+            active: false,
+            side: null,
+            blockId: null,
+            startX: 0,
+            startY: 0,
+            moved: false
+        };
+
+        function attachTrayBlockEvents(el, side, blk) {
+            el.addEventListener('pointerdown', (e) => {
+                if (towerGame.stage !== 1 || blk.used) return;
+                initAudioSystem();
+
+                towerGame.selectedTray = { side, blockId: blk.id };
+                playSfx('pick');
+
+                dragBlockInfo = {
+                    active: true,
+                    side,
+                    blockId: blk.id,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    moved: false
+                };
+
+                renderTray('left');
+                renderTray('right');
+            });
+
+            el.addEventListener('click', () => {
+                if (dragBlockInfo.moved) {
+                    dragBlockInfo.moved = false;
+                    return;
+                }
+                if (towerGame.stage !== 1 || blk.used) return;
+                initAudioSystem();
+                towerGame.selectedTray = { side, blockId: blk.id };
+                playSfx('pick');
+                renderTray('left');
+                renderTray('right');
+            });
+        }
+
+        window.addEventListener('pointermove', (e) => {
+            if (!dragBlockInfo.active) return;
+            const dx = Math.abs(e.clientX - dragBlockInfo.startX);
+            const dy = Math.abs(e.clientY - dragBlockInfo.startY);
+
+            if (dx > 10 || dy > 10) {
+                dragBlockInfo.moved = true;
+                const pool = dragBlockInfo.side === 'left' ? towerGame.trayLeft : towerGame.trayRight;
+                const blk = pool.find(b => b.id === dragBlockInfo.blockId);
+                if (blk) {
+                    const ghost = document.getElementById('drag-ghost');
+                    ghost.innerHTML = renderBlockSvg(blk.design);
+                    ghost.style.left = `${e.clientX}px`;
+                    ghost.style.top = `${e.clientY}px`;
+                    ghost.classList.remove('hidden');
+                }
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if (!dragBlockInfo.active) return;
+
+            const ghost = document.getElementById('drag-ghost');
+            ghost.classList.add('hidden');
+
+            if (dragBlockInfo.moved) {
+                const hit = document.elementFromPoint(e.clientX, e.clientY);
+                let targetTower = null;
+
+                if (hit) {
+                    const dropSlot = hit.closest('[data-drop-tower]');
+                    if (dropSlot) {
+                        targetTower = dropSlot.dataset.dropTower;
+                    } else if (hit.closest('#tower-section-left')) {
+                        targetTower = 'left';
+                    } else if (hit.closest('#tower-section-right')) {
+                        targetTower = 'right';
+                    }
+                }
+
+                if (targetTower) {
+                    placeBlockOntoTower(dragBlockInfo.side, dragBlockInfo.blockId, targetTower);
+                }
+            }
+
+            dragBlockInfo.active = false;
+        });
+
+        function handleTowerTap(targetSide) {
+            if (towerGame.stage !== 1) return;
+            initAudioSystem();
+
+            // Ưu tiên khối đang được chọn nếu còn chưa dùng
+            let chosen = null;
+            if (towerGame.selectedTray) {
+                const pool = towerGame.selectedTray.side === 'left' ? towerGame.trayLeft : towerGame.trayRight;
+                const found = pool.find(b => b.id === towerGame.selectedTray.blockId && !b.used);
+                if (found) chosen = { side: towerGame.selectedTray.side, block: found };
+            }
+
+            // Nếu chưa có khối chọn hợp lệ, lấy khối đầu tiên còn trống ở khay tương ứng
+            if (!chosen) {
+                const primaryPool = targetSide === 'left' ? towerGame.trayLeft : towerGame.trayRight;
+                const altPool = targetSide === 'left' ? towerGame.trayRight : towerGame.trayLeft;
+                const b1 = primaryPool.find(b => !b.used);
+                if (b1) {
+                    chosen = { side: targetSide, block: b1 };
+                } else {
+                    const b2 = altPool.find(b => !b.used);
+                    if (b2) chosen = { side: targetSide === 'left' ? 'right' : 'left', block: b2 };
+                }
+            }
+
+            if (chosen) {
+                placeBlockOntoTower(chosen.side, chosen.block.id, targetSide);
+            }
+        }
+
+        function placeBlockOntoTower(sourceSide, blockId, targetSide) {
+            if (towerGame.stage !== 1) return;
+
+            const stackArr = targetSide === 'left' ? towerGame.stackLeft : towerGame.stackRight;
+            if (stackArr.length >= MAX_BLOCKS_PER_TOWER) {
+                const sec = document.getElementById(`tower-section-${targetSide}`);
+                sec.classList.remove('shake-gentle');
+                void sec.offsetWidth;
+                sec.classList.add('shake-gentle');
+                playSfx('try_again');
+                speakVietnamese('Mỗi tòa tháp chỉ xếp tối đa năm khối thôi nhé!', 0.96, false);
+                return;
+            }
+
+            const pool = sourceSide === 'left' ? towerGame.trayLeft : towerGame.trayRight;
+            const blk = pool.find(b => b.id === blockId && !b.used);
+            if (!blk) return;
+
+            blk.used = true;
+            stackArr.push({
+                id: blk.id,
+                design: blk.design,
+                justAdded: true
+            });
+
+            // Tự động chọn khối tiếp theo chưa dùng để trẻ xếp liền mạch
+            const nextLeft = towerGame.trayLeft.find(b => !b.used);
+            const nextRight = towerGame.trayRight.find(b => !b.used);
+            if (nextLeft) {
+                towerGame.selectedTray = { side: 'left', blockId: nextLeft.id };
+            } else if (nextRight) {
+                towerGame.selectedTray = { side: 'right', blockId: nextRight.id };
+            } else {
+                towerGame.selectedTray = null;
+            }
+
+            const newHeight = stackArr.length;
+            playSfx('stack', newHeight);
+            renderAll();
+
+            // Đọc số tầng vừa xếp ("Một", "Hai", "Ba", "Bốn", "Năm")
+            speakVietnamese(NUMBER_WORDS_VI[newHeight], 1.05, false);
+        }
+
+        function removeTopBlockFromTower(side) {
+            if (towerGame.stage !== 1) return;
+            initAudioSystem();
+
+            const stackArr = side === 'left' ? towerGame.stackLeft : towerGame.stackRight;
+            if (stackArr.length === 0) return;
+
+            const popped = stackArr.pop();
+            const allTray = [...towerGame.trayLeft, ...towerGame.trayRight];
+            const originalBlk = allTray.find(b => b.id === popped.id);
+            if (originalBlk) {
+                originalBlk.used = false;
+                towerGame.selectedTray = {
+                    side: originalBlk.id.startsWith('tl-') ? 'left' : 'right',
+                    blockId: originalBlk.id
+                };
+            }
+
+            playSfx('unstack');
+            renderAll();
+            speakVietnamese('Đã tháo khối trên cùng trả lại khay', 0.98, false);
+        }
+
+        /* =========================================================================
+           6. GIAI ĐOẠN 2 & 3: ĐẾM SỐ KHỐI THEO CHIỀU DỌC (1–5) & SO SÁNH
+           ========================================================================= */
+        function enterStage2Counting() {
+            initAudioSystem();
+            playSfx('button');
+
+            const leftH = towerGame.stackLeft.length;
+            const rightH = towerGame.stackRight.length;
+
+            if (leftH === 0 || rightH === 0) {
+                const squirrel = document.getElementById('squirrel-avatar');
+                squirrel.classList.remove('squirrel-encourage');
+                void squirrel.offsetWidth;
+                squirrel.classList.add('squirrel-encourage');
+
+                const needMsg = 'Chúng mình hãy xếp mỗi tòa tháp ít nhất một khối vuông rồi mới cùng đếm nhé!';
+                document.getElementById('speech-text').innerHTML =
+                    `<span class="text-rose-600">${needMsg}</span>`;
+                speakVietnamese(needMsg, 0.96, false);
+                return;
+            }
+
+            towerGame.stage = 2;
+            towerGame.countedLeft.clear();
+            towerGame.countedRight.clear();
+
+            document.getElementById('stage-pill').textContent = 'Giai đoạn 2 & 3: Đếm số khối và So sánh';
+            document.getElementById('stage-pill').className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900';
+
+            showStageFooter('footer-stage2-3');
+            renderAll();
+
+            const countGuide = 'Chúng mình hãy chạm từng khối trên Tháp Trái và Tháp Phải để đếm, rồi chọn kết quả so sánh hai tòa tháp nhé!';
+            document.getElementById('speech-text').innerHTML =
+                `Hãy <span class="text-amber-700 underline">đếm số khối</span> từng tháp rồi chọn: <span class="text-rose-600">Tháp Trái nhiều hơn</span>, <span class="text-sky-600">ít hơn</span> hay <span class="text-emerald-600">bằng nhau</span>?`;
+
+            speakVietnamese(countGuide, 0.95, true);
+        }
+
+        function handleCountBlockTap(side, floorIdx) {
+            if (towerGame.stage < 2) return;
+            initAudioSystem();
+
+            const set = side === 'left' ? towerGame.countedLeft : towerGame.countedRight;
+            if (!set.has(floorIdx)) {
+                set.add(floorIdx);
+            }
+
+            const orderArr = Array.from(set);
+            const numVal = orderArr.indexOf(floorIdx) + 1;
+
+            playSfx('count', numVal);
+            updateTowerBadges();
+
+            // Cập nhật huy hiệu & hiệu ứng sáng đèn trên khối vừa chạm
+            const badgeEl = document.querySelector(`#stacked-${side}-${floorIdx} .num-badge-anim`);
+            const blockEl = document.getElementById(`stacked-${side}-${floorIdx}`);
+            if (badgeEl) {
+                badgeEl.textContent = numVal;
+                badgeEl.classList.remove('hidden');
+            }
+            if (blockEl) {
+                blockEl.classList.remove('block-counted-anim');
+                void blockEl.offsetWidth;
+                blockEl.classList.add('block-counted-anim');
+            }
+
+            speakVietnamese(NUMBER_WORDS_VI[numVal], 1.05, false);
+        }
+
+        function runAutoCountTowers() {
+            if (towerGame.stage < 2) return;
+            initAudioSystem();
+            if (autoCountTimer) {
+                clearTimeout(autoCountTimer);
+                autoCountTimer = null;
+            }
+
+            towerGame.countedLeft.clear();
+            towerGame.countedRight.clear();
+            renderAll();
+
+            const sequence = [];
+            // Đếm Tháp Trái từ tầng 1 (dưới cùng) lên trên
+            for (let i = 0; i < towerGame.stackLeft.length; i++) {
+                sequence.push({ side: 'left', floorIdx: i });
+            }
+            // Đếm Tháp Phải từ tầng 1 (dưới cùng) lên trên
+            for (let j = 0; j < towerGame.stackRight.length; j++) {
+                sequence.push({ side: 'right', floorIdx: j });
+            }
+
+            let idx = 0;
+            function step() {
+                if (idx >= sequence.length || towerGame.stage < 2) return;
+                const item = sequence[idx];
+                handleCountBlockTap(item.side, item.floorIdx);
+                idx++;
+                autoCountTimer = setTimeout(step, 660);
+            }
+            step();
+        }
+
+        function submitTowerComparison(chosenRelation) {
+            if (towerGame.stage !== 2) return;
+            initAudioSystem();
+            if (autoCountTimer) {
+                clearTimeout(autoCountTimer);
+                autoCountTimer = null;
+            }
+
+            const leftH = towerGame.stackLeft.length;
+            const rightH = towerGame.stackRight.length;
+
+            let actualRelation = 'equal';
+            if (leftH > rightH) actualRelation = 'left_more';
+            else if (leftH < rightH) actualRelation = 'left_less';
+
+            const squirrel = document.getElementById('squirrel-avatar');
+
+            if (chosenRelation === actualRelation) {
+                // ĐÚNG MỐI QUAN HỆ THỰC TẾ CỦA HAI THÁP!
+                towerGame.stage = 3;
+                starsEarned++;
+                document.getElementById('star-badge').textContent = `⭐ ${starsEarned} sao`;
+
+                // Hiển thị đầy đủ các số đếm của cả hai tháp
+                for (let i = 0; i < leftH; i++) towerGame.countedLeft.add(i);
+                for (let j = 0; j < rightH; j++) towerGame.countedRight.add(j);
+                renderAll();
+
+                playSfx('success');
+                launchSideCelebration();
+
+                squirrel.className = 'squirrel-happy shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative';
+
+                let detailMsg = '';
+                if (actualRelation === 'left_more') {
+                    const diff = leftH - rightH;
+                    detailMsg = `Hoan hô! Tháp Trái có ${leftH} khối, Tháp Phải có ${rightH} khối. Tháp Trái nhiều hơn ${diff} khối!`;
+                } else if (actualRelation === 'left_less') {
+                    const diff = rightH - leftH;
+                    detailMsg = `Giỏi lắm! Tháp Trái có ${leftH} khối, Tháp Phải có ${rightH} khối. Tháp Trái ít hơn ${diff} khối!`;
+                } else {
+                    detailMsg = `Tuyệt vời! Tháp Trái có ${leftH} khối và Tháp Phải có ${rightH} khối. Hai tháp bằng nhau!`;
+                }
+
+                // Nhắc nhẹ nếu mục tiêu ban đầu của màn là mối quan hệ khác để trẻ hiểu linh hoạt
+                const matchedGoal = (actualRelation === towerGame.targetRelation);
+                const extraNote = matchedGoal ? '' : ' Chúng mình đã so sánh đúng chiều cao hiện tại của hai tòa tháp!';
+
+                document.getElementById('stage-pill').textContent = 'Hoàn thành so sánh!';
+                document.getElementById('stage-pill').className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+                document.getElementById('speech-text').innerHTML =
+                    `<span class="text-emerald-700">${detailMsg}${extraNote}</span>`;
+
+                showStageFooter('footer-complete');
+                document.getElementById('complete-summary').textContent = detailMsg;
+                document.getElementById('btn-next-text').textContent =
+                    (currentRoundIdx + 1 >= TOTAL_ROUNDS) ? 'Chơi lại từ đầu' : 'Màn tiếp theo';
+
+                speakVietnamese(detailMsg + extraNote, 0.96, true);
+            } else {
+                // CHỌN CHƯA ĐÚNG -> KHÍCH LỆ NHẸ NHÀNG & CHO CHỌN LẠI
+                playSfx('try_again');
+                squirrel.className = 'squirrel-encourage shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative';
+
+                const btnMap = {
+                    left_more: 'btn-ans-left-more',
+                    left_less: 'btn-ans-left-less',
+                    equal: 'btn-ans-equal'
+                };
+                const wrongBtn = document.getElementById(btnMap[chosenRelation]);
+                if (wrongBtn) {
+                    wrongBtn.classList.remove('shake-gentle');
+                    void wrongBtn.offsetWidth;
+                    wrongBtn.classList.add('shake-gentle');
+                }
+
+                const retryMsg = 'Chưa đúng rồi, chúng mình hãy đếm lại số tầng của Tháp Trái và Tháp Phải rồi chọn lại nhé!';
+                document.getElementById('speech-text').innerHTML =
+                    `<span class="text-rose-600">${retryMsg}</span>`;
+
+                speakVietnamese(retryMsg, 0.96, false);
+            }
+        }
+
+        function launchSideCelebration() {
+            const icons = ['⭐', '🧱', '🎉', '✨', '🏆'];
+            for (let i = 0; i < 24; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'celebration-piece text-xl sm:text-2xl';
+                piece.textContent = icons[i % icons.length];
+                const isLeft = i % 2 === 0;
+                const xPos = isLeft ? (Math.random() * 15 + 1) : (Math.random() * 15 + 83);
+                piece.style.left = `${xPos}vw`;
+                piece.style.top = `-18px`;
+                piece.style.animationDelay = `${Math.random() * 0.45}s`;
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 2600);
+            }
+        }
+    </script>
+</body>
+</html>
