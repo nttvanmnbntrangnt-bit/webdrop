@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Ai Mở Được Cánh Cửa? - Trò Chơi Toán Học 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Baloo 2 & Nunito thân thiện cho trẻ 4-5 tuổi -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Baloo 2', 'Nunito', sans-serif;
+            background: linear-gradient(180deg, #60a5fa 0%, #bae6fd 100%);
+            touch-action: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .bubble-btn {
+            transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background-color 0.2s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16), 0 8px 16px rgba(0, 0, 0, 0.14);
+        }
+        .bubble-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+        }
+        .bubble-btn:active {
+            transform: translateY(3px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16), 0 4px 8px rgba(0, 0, 0, 0.12);
+        }
+        @keyframes floatGentle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float {
+            animation: floatGentle 2.4s ease-in-out infinite;
+        }
+        @keyframes speakerPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.75); }
+            50% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+        }
+        .speaker-pulse {
+            animation: speakerPulse 2.2s infinite;
+        }
+        @keyframes popBadge {
+            0% { transform: translate(-50%, -40%) scale(0.45); opacity: 0; }
+            55% { transform: translate(-50%, -95%) scale(1.18); opacity: 1; }
+            100% { transform: translate(-50%, -120%) scale(1); opacity: 0; }
+        }
+        .count-badge-anim {
+            position: fixed;
+            pointer-events: none;
+            z-index: 20;
+            animation: popBadge 1.05s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Khung cảnh 3D Tòa Lâu Đài & Những Cánh Cửa Phép Thuật toàn màn hình -->
+    <div id="canvas-container"></div>
+
+    <!-- Lớp bong bóng hiển thị tổng số lượng nổi lên trên cánh cửa khi chạm -->
+    <div id="floating-badges-layer" class="fixed inset-0 z-20 pointer-events-none"></div>
+
+    <!-- Giao diện điều khiển gọn nhẹ ở 2 mép trên & dưới, giữ trống trọn vẹn khu vực 3D ở giữa -->
+    <div id="hud-layer" class="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2 sm:p-3.5">
+        
+        <!-- THANH TRÊN CÙNG (SLIM TOP BAR) -->
+        <header class="w-full flex items-center justify-between gap-2">
+            <!-- Tên trò chơi & Tiến độ các màn -->
+            <div class="pointer-events-auto flex items-center gap-2 sm:gap-3 bg-white/92 backdrop-blur-md border-3 border-amber-400 rounded-full px-3 py-1 sm:px-4 sm:py-1.5 shadow-lg">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-lg sm:text-2xl">🚪</span>
+                    <h1 class="text-sm sm:text-lg lg:text-xl font-extrabold text-amber-700 tracking-tight whitespace-nowrap">
+                        Ai Mở Được Cánh Cửa?
+                    </h1>
+                </div>
+                <div class="h-4 sm:h-5 w-0.5 bg-amber-200 rounded-full"></div>
+                <div id="progress-stars" class="flex items-center gap-1 sm:gap-1.5" aria-label="Tiến độ các màn chơi">
+                    <!-- Các ngôi sao tiến độ tạo bằng JS -->
+                </div>
+            </div>
+
+            <!-- Nút Loa nghe lại hướng dẫn & Nút Bật/Tắt âm thanh -->
+            <div class="pointer-events-auto flex items-center gap-2">
+                <button id="replay-voice-btn" title="Nghe lại hướng dẫn" aria-label="Nghe lại hướng dẫn"
+                    class="bubble-btn speaker-pulse w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-400 border-3 border-white text-white flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                    </svg>
+                </button>
+                <button id="mute-toggle-btn" title="Bật hoặc tắt âm thanh" aria-label="Bật hoặc tắt âm thanh"
+                    class="bubble-btn w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-sky-500 border-3 border-white text-white flex items-center justify-center">
+                    <svg id="icon-sound-on" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- THANH DƯỚI CÙNG (SLIM BOTTOM ACTION BAR) -->
+        <footer class="w-full flex flex-col items-center">
+            <div id="bottom-action-dock" class="pointer-events-auto w-full max-w-4xl bg-white/94 backdrop-blur-md border-4 border-amber-300 rounded-3xl px-3 py-2 sm:px-5 sm:py-2.5 shadow-2xl">
+                
+                <!-- Dòng hướng dẫn giọng nói -->
+                <div class="flex items-center justify-center gap-2 mb-1.5">
+                    <button id="prompt-speak-btn" aria-label="Đọc hướng dẫn" class="w-8 h-8 rounded-full bg-amber-400 hover:bg-amber-300 text-white flex items-center justify-center shrink-0 shadow transition-transform active:scale-90">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                    </button>
+                    <p id="question-text" class="text-sm sm:text-lg lg:text-xl font-extrabold text-slate-800 text-center leading-tight">
+                        Hãy quan sát các cặp hình trên mỗi cánh cửa và chạm mở tất cả những cánh cửa có tổng số lượng bằng 5 nhé!
+                    </p>
+                </div>
+
+                <!-- Thanh trạng thái số lượng cánh cửa bằng 5 đã tìm thấy -->
+                <div id="doors-status-row" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 py-0.5">
+                    <div class="inline-flex items-center gap-1.5 bg-amber-100 border-2 border-amber-400 text-amber-900 font-black text-sm sm:text-base px-3.5 py-1 rounded-full">
+                        <span>🗝️ Chìa khóa số:</span>
+                        <span class="bg-amber-500 text-white px-2.5 py-0.2 rounded-full text-base sm:text-lg">5</span>
+                    </div>
+
+                    <!-- Các ổ khóa cánh cửa bằng 5 cần mở trong màn hiện tại -->
+                    <div id="door-locks-container" class="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
+                        <!-- Các huy hiệu ổ khóa tạo bằng JS -->
+                    </div>
+                </div>
+
+                <!-- Nút Chơi tiếp sau khi mở hết các cánh cửa bằng 5 -->
+                <div id="next-round-row" class="hidden flex items-center justify-center py-0.5">
+                    <button id="next-round-btn" class="bubble-btn animate-float bg-gradient-to-b from-lime-400 to-green-500 hover:from-lime-300 hover:to-green-400 border-3 border-white text-white text-lg sm:text-2xl font-extrabold px-8 py-2 rounded-full shadow-lg flex items-center gap-2.5">
+                        <span>Khám phá khu vực tiếp theo</span>
+                        <span class="text-2xl">➔</span>
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Màn hình chào mừng bắt đầu -->
+    <div id="start-overlay" class="fixed inset-0 z-30 bg-sky-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-amber-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🏰🚪🗝️⭐</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-amber-600 mb-3">
+                Ai Mở Được Cánh Cửa?
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Trên tường lâu đài có nhiều cánh cửa gắn các cặp nhóm hình ảnh! Hãy đếm, gộp nhẩm và chạm mở tất cả những cánh cửa có tổng số lượng bằng 5 nhé!
+            </p>
+            <button id="start-game-btn" class="bubble-btn w-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Bắt đầu mở cửa</span>
+                <span class="text-3xl">▶</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Màn hình chúc mừng hoàn thành tất cả các màn -->
+    <div id="victory-overlay" class="hidden fixed inset-0 z-30 bg-sky-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-lime-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🏆🏰👑✨</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-green-600 mb-3">
+                Thật Là Xuất Sắc!
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Tất cả những cánh cửa có tổng số lượng bằng 5 đều đã được phân loại và mở ra thật chính xác rồi!
+            </p>
+            <button id="restart-all-btn" class="bubble-btn w-full bg-gradient-to-b from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Chơi lại từ đầu</span>
+                <span class="text-3xl">↻</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT
+         * (Web Speech API vi-VN + Google TTS Fallback + Web Audio API tổng hợp)
+         */
+        class MagicDoorAudioSystem {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.viVoice = null;
+                this.fallbackAudio = null;
+                this.lastPrompt = "";
+                this.speakTimer = null;
+
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            }
+
+            initAudio() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.isMuted) this.stopSpeech();
+                return this.isMuted;
+            }
+
+            stopSpeech() {
+                if (this.speakTimer) {
+                    clearTimeout(this.speakTimer);
+                    this.speakTimer = null;
+                }
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.fallbackAudio) {
+                    this.fallbackAudio.pause();
+                    this.fallbackAudio.currentTime = 0;
+                    this.fallbackAudio = null;
+                }
+            }
+
+            speak(text, saveAsPrompt = false) {
+                if (saveAsPrompt) this.lastPrompt = text;
+                if (this.isMuted || !text) return;
+
+                this.stopSpeech();
+
+                this.speakTimer = setTimeout(() => {
+                    let spokeNative = false;
+                    if ('speechSynthesis' in window) {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                        if (this.viVoice) {
+                            spokeNative = true;
+                            const utter = new SpeechSynthesisUtterance(text);
+                            utter.voice = this.viVoice;
+                            utter.lang = 'vi-VN';
+                            utter.rate = 0.96;
+                            utter.pitch = 1.09;
+                            utter.onerror = () => this.playFallbackTTS(text);
+                            window.speechSynthesis.speak(utter);
+                        }
+                    }
+                    if (!spokeNative) {
+                        this.playFallbackTTS(text);
+                    }
+                }, 45);
+            }
+
+            playFallbackTTS(text) {
+                if (this.isMuted) return;
+                try {
+                    const encoded = encodeURIComponent(text);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encoded}`;
+                    this.fallbackAudio = new Audio(url);
+                    this.fallbackAudio.play().catch(() => {});
+                } catch (e) {}
+            }
+
+            replayPrompt() {
+                if (this.lastPrompt) {
+                    this.speak(this.lastPrompt, false);
+                }
+            }
+
+            // Tiếng mở khóa & cánh cửa phép thuật mở ra lấp lánh
+            playDoorOpenSparkle() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                notes.forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.06);
+                    gain.gain.setValueAtTime(0.18, now + i * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.06 + 0.36);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + i * 0.06);
+                    osc.stop(now + i * 0.06 + 0.38);
+                });
+            }
+
+            // Tiếng gõ cửa nhẹ nhàng khi cánh cửa không bằng 5 (chưa mở được)
+            playDoorKnock() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                [0, 0.14].forEach(offset => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(190, now + offset);
+                    osc.frequency.exponentialRampToValueAtTime(110, now + offset + 0.09);
+                    gain.gain.setValueAtTime(0.22, now + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + offset);
+                    osc.stop(now + offset + 0.12);
+                });
+            }
+
+            // Nhạc chúc mừng hoàn thành màn chơi
+            playCelebrationMelody() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const notes = [
+                    { f: 523.25, t: 0.0, d: 0.14 },
+                    { f: 659.25, t: 0.12, d: 0.14 },
+                    { f: 783.99, t: 0.24, d: 0.14 },
+                    { f: 1046.50, t: 0.36, d: 0.42 },
+                    { f: 880.00, t: 0.56, d: 0.14 },
+                    { f: 1046.50, t: 0.70, d: 0.50 }
+                ];
+                notes.forEach(n => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    gain.gain.setValueAtTime(0.18, now + n.t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + n.t);
+                    osc.stop(now + n.t + n.d + 0.02);
+                });
+            }
+        }
+
+        /**
+         * CẤU HÌNH CÁC MÀN CHƠI (MỖI MÀN CÓ 4 CÁNH CỬA VỚI CÁC CẶP NHÓM ĐỐI TƯỢNG KHÁC NHAU)
+         * Trẻ phân tích & phân loại: Cửa nào có tổng = 5 thì mở được; cửa có tổng = 3, 4, 6 thì không mở được!
+         */
+        const STAGES = [
+            // Màn 1: 4 cánh cửa -> Có 2 cánh cửa bằng 5: (2 và 3), (1 và 4)
+            {
+                doors: [
+                    { leftEmoji: '🍎', leftCount: 2, rightEmoji: '🍊', rightCount: 3, doorColor: 0xf97316, label: 'Táo và Cam' }, // = 5 (Mở!)
+                    { leftEmoji: '⭐', leftCount: 2, rightEmoji: '🌙', rightCount: 2, doorColor: 0x3b82f6, label: 'Sao và Trăng' }, // = 4
+                    { leftEmoji: '🍓', leftCount: 1, rightEmoji: '🍌', rightCount: 4, doorColor: 0xec4899, label: 'Dâu và Chuối' }, // = 5 (Mở!)
+                    { leftEmoji: '🌸', leftCount: 1, rightEmoji: '🍀', rightCount: 2, doorColor: 0x8b5cf6, label: 'Hoa và Lá' }     // = 3
+                ],
+                introPrompt: "Hãy quan sát các cặp hình trên 4 cánh cửa và chạm mở tất cả những cánh cửa có tổng số lượng bằng 5 nhé!"
+            },
+            // Màn 2: 4 cánh cửa -> Có 2 cánh cửa bằng 5: (4 và 1), (3 và 2)
+            {
+                doors: [
+                    { leftEmoji: '🐰', leftCount: 3, rightEmoji: '🥕', rightCount: 3, doorColor: 0x0ea5e9, label: 'Thỏ và Cà rốt' }, // = 6
+                    { leftEmoji: '🐝', leftCount: 4, rightEmoji: '🌻', rightCount: 1, doorColor: 0xf59e0b, label: 'Ong và Hoa' },    // = 5 (Mở!)
+                    { leftEmoji: '🎈', leftCount: 2, rightEmoji: '🎁', rightCount: 1, doorColor: 0xf43f5e, label: 'Bóng và Quà' },   // = 3
+                    { leftEmoji: '🐟', leftCount: 3, rightEmoji: '🦀', rightCount: 2, doorColor: 0x10b981, label: 'Cá và Cua' }      // = 5 (Mở!)
+                ],
+                introPrompt: "Khu vực tiếp theo có 4 cánh cửa mới! Hãy tìm và mở tất cả những cánh cửa có tổng số lượng bằng 5 nhé!"
+            },
+            // Màn 3: 4 cánh cửa -> Có 3 cánh cửa bằng 5: (2 và 3), (4 và 1), (1 và 4)
+            {
+                doors: [
+                    { leftEmoji: '🍉', leftCount: 2, rightEmoji: '🍍', rightCount: 3, doorColor: 0xe11d48, label: 'Dưa và Dứa' },    // = 5 (Mở!)
+                    { leftEmoji: '🚗', leftCount: 4, rightEmoji: '🚌', rightCount: 1, doorColor: 0x2563eb, label: 'Xe con và Xe buýt' }, // = 5 (Mở!)
+                    { leftEmoji: '🍪', leftCount: 2, rightEmoji: '🍩', rightCount: 2, doorColor: 0xd97706, label: 'Bánh quy và Bánh vòng' }, // = 4
+                    { leftEmoji: '🦋', leftCount: 1, rightEmoji: '🌷', rightCount: 4, doorColor: 0x9333ea, label: 'Bướm và Hoa tulip' } // = 5 (Mở!)
+                ],
+                introPrompt: "Thử thách cuối cùng: Trong 4 cánh cửa này có tới 3 cánh cửa có tổng bằng 5! Hãy tìm mở hết cả 3 cánh cửa nhé!"
+            }
+        ];
+
+        /**
+         * TẠO TEXTURE TRỰC QUAN CHO TẤM BẢNG CẶP NHÓM ĐỐI TƯỢNG TRÊN MỖI CÁNH CỬA
+         * Hiển thị 2 khung nhóm riêng biệt (Nhóm Trên / Nhóm Dưới) với kích thước biểu tượng lớn, rõ ràng để trẻ dễ đếm
+         */
+        function createDoorPlaqueTexture(doorCfg, status) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 320;
+            canvas.height = 460;
+            const ctx = canvas.getContext('2d');
+
+            // Nền bảng gỗ sáng / xanh ngọc khi đã mở
+            ctx.fillStyle = status === 'opened' ? '#ecfdf5' : '#fffbeb';
+            ctx.fillRect(0, 0, 320, 460);
+
+            // Viền khung trang trí
+            ctx.lineWidth = 14;
+            ctx.strokeStyle = status === 'opened' ? '#10b981' : '#d97706';
+            ctx.strokeRect(7, 7, 306, 446);
+
+            // Khung Nhóm 1 (nửa trên)
+            ctx.fillStyle = '#fef3c7';
+            ctx.beginPath();
+            ctx.roundRect(24, 26, 272, 165, 22);
+            ctx.fill();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#f59e0b';
+            ctx.stroke();
+
+            // Vẽ các biểu tượng của Nhóm 1 (1..4 hình)
+            drawEmojiGroupOnCanvas(ctx, doorCfg.leftEmoji, doorCfg.leftCount, 160, 108);
+
+            // Dấu cộng ở giữa hai nhóm
+            ctx.fillStyle = '#ea580c';
+            ctx.font = '900 44px "Baloo 2", Arial, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('+', 160, 218);
+
+            // Khung Nhóm 2 (nửa dưới)
+            ctx.fillStyle = '#e0f2fe';
+            ctx.beginPath();
+            ctx.roundRect(24, 245, 272, 165, 22);
+            ctx.fill();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#0284c7';
+            ctx.stroke();
+
+            // Vẽ các biểu tượng của Nhóm 2 (1..4 hình)
+            drawEmojiGroupOnCanvas(ctx, doorCfg.rightEmoji, doorCfg.rightCount, 160, 327);
+
+            // Dải trạng thái dưới đáy bảng
+            if (status === 'opened') {
+                ctx.fillStyle = '#10b981';
+                ctx.fillRect(14, 416, 292, 34);
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '900 24px "Baloo 2", Arial, sans-serif';
+                ctx.fillText('= 5 ✔ ĐÃ MỞ!', 160, 434);
+            } else {
+                ctx.fillStyle = '#fef08a';
+                ctx.fillRect(14, 416, 292, 34);
+                ctx.fillStyle = '#92400e';
+                ctx.font = '800 22px "Baloo 2", Arial, sans-serif';
+                ctx.fillText(`${doorCfg.leftCount} và ${doorCfg.rightCount}`, 160, 434);
+            }
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.encoding = THREE.sRGBEncoding;
+            return tex;
+        }
+
+        function drawEmojiGroupOnCanvas(ctx, emoji, count, cx, cy) {
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = count >= 4 ? '54px Arial, sans-serif' : '62px Arial, sans-serif';
+
+            if (count === 1) {
+                ctx.fillText(emoji, cx, cy + 4);
+            } else if (count === 2) {
+                ctx.fillText(emoji, cx - 52, cy + 4);
+                ctx.fillText(emoji, cx + 52, cy + 4);
+            } else if (count === 3) {
+                ctx.fillText(emoji, cx - 76, cy + 4);
+                ctx.fillText(emoji, cx, cy + 4);
+                ctx.fillText(emoji, cx + 76, cy + 4);
+            } else {
+                // 4 hình xếp 2x2 thoáng rõ
+                ctx.fillText(emoji, cx - 48, cy - 32);
+                ctx.fillText(emoji, cx + 48, cy - 32);
+                ctx.fillText(emoji, cx - 48, cy + 38);
+                ctx.fillText(emoji, cx + 48, cy + 38);
+            }
+        }
+
+        /**
+         * LỚP QUẢN LÝ TRÒ CHƠI 3D AI MỞ ĐƯỢC CÁNH CỬA?
+         */
+        class MagicDoors3DGame {
+            constructor() {
+                this.audio = new MagicDoorAudioSystem();
+                this.container = document.getElementById('canvas-container');
+                this.currentStageIdx = 0;
+                this.isStageCleared = false;
+
+                this.doors = [];
+                this.clouds = [];
+                this.particles = [];
+
+                this.raycaster = new THREE.Raycaster();
+                this.pointer = new THREE.Vector2();
+                this.clock = new THREE.Clock();
+
+                this.initThree();
+                this.buildCastleCourtyardScene();
+                this.setupEvents();
+                this.renderProgressStars();
+                this.onWindowResize();
+
+                window.addEventListener('resize', () => this.onWindowResize());
+            }
+
+            initThree() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x7dd3fc);
+                this.scene.fog = new THREE.FogExp2(0xbae6fd, 0.011);
+
+                this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+                this.camera.position.set(0, 6.2, 15.2);
+                this.camera.lookAt(0, 2.7, 0);
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.renderer.outputEncoding = THREE.sRGBEncoding;
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.06;
+                this.container.appendChild(this.renderer.domElement);
+
+                // Ánh sáng ban ngày rực rỡ chiếu thẳng vào mặt trước các cánh cửa
+                const hemiLight = new THREE.HemisphereLight(0xffffff, 0x65a30d, 0.9);
+                hemiLight.position.set(0, 22, 0);
+                this.scene.add(hemiLight);
+
+                const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
+                sunLight.position.set(6, 16, 14);
+                sunLight.castShadow = true;
+                sunLight.shadow.mapSize.width = 2048;
+                sunLight.shadow.mapSize.height = 2048;
+                sunLight.shadow.camera.near = 2;
+                sunLight.shadow.camera.far = 45;
+                const d = 15;
+                sunLight.shadow.camera.left = -d;
+                sunLight.shadow.camera.right = d;
+                sunLight.shadow.camera.top = d;
+                sunLight.shadow.camera.bottom = -d;
+                sunLight.shadow.bias = -0.0005;
+                this.scene.add(sunLight);
+            }
+
+            /**
+             * XÂY DỰNG BỐI CẢNH SÂN LÂU ĐÀI CỔ TÍCH 3D XINH XẮN
+             */
+            buildCastleCourtyardScene() {
+                // Thảm cỏ xanh & lối đi lát đá trước hàng cửa
+                const grass = new THREE.Mesh(
+                    new THREE.CircleGeometry(52, 64),
+                    new THREE.MeshStandardMaterial({ color: 0x65c938, roughness: 0.85 })
+                );
+                grass.rotation.x = -Math.PI / 2;
+                grass.receiveShadow = true;
+                this.scene.add(grass);
+
+                // Sân gạch lát đá màu kem ấm áp trước các cánh cửa
+                const patio = new THREE.Mesh(
+                    new THREE.BoxGeometry(16.5, 0.14, 6.2),
+                    new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.75 })
+                );
+                patio.position.set(0, 0.07, 1.2);
+                patio.receiveShadow = true;
+                this.scene.add(patio);
+
+                // Bức tường thành lâu đài bằng đá sáng màu phía sau làm nền cho 4 cánh cửa
+                const wallMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.7 });
+                const castleWall = new THREE.Mesh(new THREE.BoxGeometry(15.6, 5.8, 0.9), wallMat);
+                castleWall.position.set(0, 2.9, -1.2);
+                castleWall.receiveShadow = true;
+                this.scene.add(castleWall);
+
+                // Các lỗ châu mai trang trí trên đỉnh tường thành
+                const battlementMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.65 });
+                for (let x = -7.2; x <= 7.2; x += 1.6) {
+                    const merlon = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 0.96), battlementMat);
+                    merlon.position.set(x, 6.1, -1.2);
+                    merlon.castShadow = true;
+                    this.scene.add(merlon);
+                }
+
+                // Hai tháp canh mái chóp đỏ hai bên tường thành
+                this.createCastleTower(-8.5, -1.2, 0xf43f5e);
+                this.createCastleTower(8.5, -1.2, 0x3b82f6);
+
+                // Mây trắng bồng bềnh trên bầu trời
+                for (let i = 0; i < 6; i++) {
+                    const cloud = this.createCloud();
+                    cloud.position.set(-20 + i * 8, 9.2 + (i % 2) * 1.2, -12 - (i % 3) * 3);
+                    this.scene.add(cloud);
+                    this.clouds.push({ mesh: cloud, speed: 0.24 + (i % 3) * 0.08 });
+                }
+            }
+
+            createCastleTower(x, z, roofColor) {
+                const tower = new THREE.Group();
+                const body = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.15, 1.25, 6.8, 20),
+                    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65 })
+                );
+                body.position.y = 3.4;
+                body.castShadow = true;
+                tower.add(body);
+
+                const roof = new THREE.Mesh(
+                    new THREE.ConeGeometry(1.45, 2.3, 20),
+                    new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.4 })
+                );
+                roof.position.y = 7.95;
+                roof.castShadow = true;
+                tower.add(roof);
+
+                // Lá cờ vàng bay trên đỉnh tháp
+                const flag = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.65, 0.35, 0.05),
+                    new THREE.MeshStandardMaterial({ color: 0xfacc15 })
+                );
+                flag.position.set(0.32, 9.25, 0);
+                tower.add(flag);
+
+                tower.position.set(x, 0, z);
+                this.scene.add(tower);
+            }
+
+            createCloud() {
+                const group = new THREE.Group();
+                const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+                [
+                    { x: 0, y: 0, z: 0, r: 1.1 },
+                    { x: -0.9, y: -0.15, z: 0.1, r: 0.8 },
+                    { x: 0.9, y: -0.1, z: -0.1, r: 0.85 },
+                    { x: 0.35, y: 0.35, z: 0.15, r: 0.72 }
+                ].forEach(p => {
+                    const m = new THREE.Mesh(new THREE.SphereGeometry(p.r, 16, 16), mat);
+                    m.position.set(p.x, p.y, p.z);
+                    group.add(m);
+                });
+                return group;
+            }
+
+            /**
+             * TẠO MỘT CÁNH CỬA PHÉP THUẬT 3D VỚI BẢNG HÌNH ẢNH CẶP NHÓM ĐỐI TƯỢNG & KHO BÁU NGÔI SAO BÊN TRONG
+             */
+            createMagicDoor3D(doorIdx, doorCfg, posX) {
+                const doorStation = new THREE.Group();
+                doorStation.position.set(posX, 0.14, -0.68);
+
+                const frameMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 });
+                const doorMat = new THREE.MeshStandardMaterial({ color: doorCfg.doorColor, roughness: 0.4 });
+                const knobMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.25, metalness: 0.6 });
+
+                const doorW = 2.45;
+                const doorH = 3.95;
+
+                // Khung bao cửa cố định
+                const leftJamb = new THREE.Mesh(new THREE.BoxGeometry(0.22, doorH + 0.2, 0.36), frameMat);
+                leftJamb.position.set(-doorW / 2 - 0.1, doorH / 2, 0);
+                const rightJamb = new THREE.Mesh(new THREE.BoxGeometry(0.22, doorH + 0.2, 0.36), frameMat);
+                rightJamb.position.set(doorW / 2 + 0.1, doorH / 2, 0);
+                const topLintel = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.44, 0.26, 0.4), frameMat);
+                topLintel.position.set(0, doorH + 0.12, 0);
+                doorStation.add(leftJamb, rightJamb, topLintel);
+
+                // Khoang sáng rực rỡ & Ngôi sao vàng lấp lánh ẩn phía sau cánh cửa (lộ ra khi cánh cửa xoay mở!)
+                const innerChamber = new THREE.Mesh(
+                    new THREE.PlaneGeometry(doorW, doorH),
+                    new THREE.MeshBasicMaterial({ color: 0xfef08a })
+                );
+                innerChamber.position.set(0, doorH / 2, -0.05);
+                doorStation.add(innerChamber);
+
+                const rewardStar = this.createStar3D(0.68, 0.32, 0.18, 0xf59e0b);
+                rewardStar.position.set(0, doorH / 2, 0.12);
+                doorStation.add(rewardStar);
+
+                // Trục bản lề bên trái của cánh cửa (-doorW / 2) để cánh cửa xoay mở mượt mà
+                const doorLeafPivot = new THREE.Group();
+                doorLeafPivot.position.set(-doorW / 2, 0, 0.08);
+
+                const leafPanel = new THREE.Mesh(new THREE.BoxGeometry(doorW, doorH, 0.16), doorMat);
+                leafPanel.position.set(doorW / 2, doorH / 2, 0);
+                leafPanel.castShadow = true;
+                leafPanel.receiveShadow = true;
+                doorLeafPivot.add(leafPanel);
+
+                // Tay nắm cửa vàng ánh kim bên mép phải
+                const doorKnob = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), knobMat);
+                doorKnob.position.set(doorW - 0.24, doorH * 0.48, 0.14);
+                doorLeafPivot.add(doorKnob);
+
+                // Tấm bảng hình ảnh cặp nhóm đối tượng gắn lớn ở mặt trước cánh cửa
+                const plaqueTex = createDoorPlaqueTexture(doorCfg, 'closed');
+                const plaqueMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.02, 2.9, 0.08),
+                    new THREE.MeshStandardMaterial({ map: plaqueTex, roughness: 0.3 })
+                );
+                plaqueMesh.position.set(doorW / 2, doorH * 0.52, 0.1);
+                doorLeafPivot.add(plaqueMesh);
+
+                doorStation.add(doorLeafPivot);
+
+                // Khối chạm vô hình lớn bao trùm cánh cửa giúp trẻ chạm cực kỳ nhạy
+                const hitMesh = new THREE.Mesh(
+                    new THREE.BoxGeometry(doorW + 0.3, doorH + 0.3, 0.8),
+                    new THREE.MeshBasicMaterial({ visible: false })
+                );
+                hitMesh.position.set(0, doorH / 2, 0.2);
+                doorStation.add(hitMesh);
+
+                this.scene.add(doorStation);
+
+                const sum = doorCfg.leftCount + doorCfg.rightCount;
+                return {
+                    index: doorIdx,
+                    config: doorCfg,
+                    sum,
+                    isTargetFive: sum === 5,
+                    isOpened: false,
+                    station: doorStation,
+                    leafPivot: doorLeafPivot,
+                    plaqueMesh,
+                    rewardStar,
+                    hitMesh,
+                    targetOpenAngle: 0,
+                    shakeTimer: 0,
+                    baseX: posX
+                };
+            }
+
+            createStar3D(outerR, innerR, depth, colorHex) {
+                const shape = new THREE.Shape();
+                for (let i = 0; i < 10; i++) {
+                    const r = i % 2 === 0 ? outerR : innerR;
+                    const a = (i * Math.PI) / 5 + Math.PI / 2;
+                    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+                    else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+                }
+                shape.closePath();
+                return new THREE.Mesh(
+                    new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false }),
+                    new THREE.MeshStandardMaterial({
+                        color: colorHex,
+                        emissive: colorHex,
+                        emissiveIntensity: 0.35,
+                        roughness: 0.25
+                    })
+                );
+            }
+
+            /**
+             * NẠP MÀN CHƠI MỚI
+             */
+            loadStage(stageIdx) {
+                this.currentStageIdx = stageIdx;
+                this.isStageCleared = false;
+                const stage = STAGES[stageIdx];
+
+                // Xóa các cánh cửa cũ
+                this.doors.forEach(d => this.scene.remove(d.station));
+                this.doors = [];
+
+                // Dàn 4 cánh cửa thành hàng ngang trên tường lâu đài
+                const spacing = 3.35;
+                const startX = -((stage.doors.length - 1) * spacing) / 2;
+                stage.doors.forEach((dCfg, idx) => {
+                    const door = this.createMagicDoor3D(idx, dCfg, startX + idx * spacing);
+                    this.doors.push(door);
+                });
+
+                // Cập nhật UI HUD
+                this.renderProgressStars();
+                this.renderDoorLocksHUD();
+                document.getElementById('question-text').textContent = stage.introPrompt;
+                document.getElementById('doors-status-row').classList.remove('hidden');
+                document.getElementById('next-round-row').classList.add('hidden');
+
+                // Đọc hướng dẫn tiếng Việt
+                this.audio.speak(stage.introPrompt, true);
+            }
+
+            renderProgressStars() {
+                const container = document.getElementById('progress-stars');
+                container.innerHTML = '';
+                STAGES.forEach((_, idx) => {
+                    const star = document.createElement('span');
+                    star.className = 'text-base sm:text-xl transition-transform duration-300';
+                    if (idx < this.currentStageIdx || (idx === this.currentStageIdx && this.isStageCleared)) {
+                        star.textContent = '⭐';
+                    } else if (idx === this.currentStageIdx) {
+                        star.textContent = '🚪';
+                        star.classList.add('scale-125');
+                    } else {
+                        star.textContent = '⚪';
+                        star.classList.add('opacity-40', 'text-xs');
+                    }
+                    container.appendChild(star);
+                });
+            }
+
+            renderDoorLocksHUD() {
+                const container = document.getElementById('door-locks-container');
+                container.innerHTML = '';
+
+                const targetDoors = this.doors.filter(d => d.isTargetFive);
+                targetDoors.forEach((door, idx) => {
+                    const pill = document.createElement('span');
+                    if (door.isOpened) {
+                        pill.className = 'inline-flex items-center gap-1 bg-emerald-500 text-white font-extrabold text-xs sm:text-sm px-3 py-1 rounded-full shadow';
+                        pill.textContent = `🔓 Cửa ${door.config.leftCount} + ${door.config.rightCount} = 5`;
+                    } else {
+                        pill.className = 'inline-flex items-center gap-1 bg-slate-200 text-slate-600 font-extrabold text-xs sm:text-sm px-3 py-1 rounded-full';
+                        pill.textContent = `🔒 Cánh cửa #${idx + 1}`;
+                    }
+                    container.appendChild(pill);
+                });
+            }
+
+            showDoorResultBadge(door, text, isSuccess) {
+                const worldPos = new THREE.Vector3(door.baseX, 4.35, -0.4);
+                const projected = worldPos.project(this.camera);
+                const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+
+                const badge = document.createElement('div');
+                const themeClass = isSuccess
+                    ? 'bg-emerald-500 border-white text-white'
+                    : 'bg-rose-500 border-white text-white';
+                badge.className = `count-badge-anim ${themeClass} border-4 rounded-full px-4 py-1.5 flex items-center justify-center text-lg sm:text-2xl font-black shadow-xl whitespace-nowrap`;
+                badge.style.left = `${x}px`;
+                badge.style.top = `${y}px`;
+                badge.textContent = text;
+
+                document.getElementById('floating-badges-layer').appendChild(badge);
+                setTimeout(() => badge.remove(), 1050);
+            }
+
+            spawnDoorSparkles(center, count = 28) {
+                const colors = [0xfef08a, 0xfacc15, 0x38bdf8, 0x4ade80, 0xf43f5e];
+                for (let i = 0; i < count; i++) {
+                    const geo = new THREE.OctahedronGeometry(0.16, 0);
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: colors[i % colors.length],
+                        transparent: true,
+                        opacity: 1
+                    });
+                    const mesh = new THREE.Mesh(geo, mat);
+                    mesh.position.copy(center);
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2.2 + Math.random() * 3.4;
+                    const vy = 4.0 + Math.random() * 3.2;
+
+                    this.scene.add(mesh);
+                    this.particles.push({
+                        mesh,
+                        vx: Math.cos(angle) * speed,
+                        vy,
+                        vz: Math.sin(angle) * speed,
+                        life: 1.0,
+                        decay: 0.65
+                    });
+                }
+            }
+
+            /**
+             * XỬ LÝ CHẠM VÀO TỪNG CÁNH CỬA 3D ĐỂ PHÂN TÍCH & MỞ CỬA
+             */
+            handleSceneTap(clientX, clientY) {
+                if (this.isStageCleared) return;
+
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+                this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+                this.raycaster.setFromCamera(this.pointer, this.camera);
+
+                const hits = this.raycaster.intersectObjects(this.doors.map(d => d.hitMesh), false);
+                if (hits.length === 0) return;
+
+                const hitObj = hits[0].object;
+                const door = this.doors.find(d => d.hitMesh === hitObj);
+                if (!door || door.isOpened) return;
+
+                const { leftCount, rightCount } = door.config;
+                const total = door.sum;
+
+                if (door.isTargetFive) {
+                    // ĐÚNG RỒI! Cánh cửa có tổng bằng 5 -> Mở cánh cửa xoay vào trong & tỏa sáng!
+                    door.isOpened = true;
+                    door.targetOpenAngle = -Math.PI * 0.58; // Cánh cửa xoay mở rộng
+                    door.plaqueMesh.material.map = createDoorPlaqueTexture(door.config, 'opened');
+                    door.plaqueMesh.material.needsUpdate = true;
+
+                    this.audio.playDoorOpenSparkle();
+                    this.renderDoorLocksHUD();
+                    this.showDoorResultBadge(door, `${leftCount} + ${rightCount} = 5 ✔`, true);
+                    this.spawnDoorSparkles(new THREE.Vector3(door.baseX, 2.5, 0.2), 30);
+
+                    const remainingTargetDoors = this.doors.filter(d => d.isTargetFive && !d.isOpened);
+                    if (remainingTargetDoors.length === 0) {
+                        // Đã tìm mở được TẤT CẢ các cánh cửa có tổng bằng 5 trong màn!
+                        this.completeCurrentStage(leftCount, rightCount);
+                    } else {
+                        const msg = `Tuyệt vời! ${leftCount} gộp với ${rightCount} bằng 5! Cánh cửa đã mở! Vẫn còn ${remainingTargetDoors.length} cánh cửa có tổng bằng 5 nữa, hãy tìm tiếp nhé!`;
+                        document.getElementById('question-text').textContent = msg;
+                        this.audio.speak(msg, true);
+                    }
+                } else {
+                    // KHÔNG BẰNG 5 -> Cánh cửa rung nhẹ báo hiệu chưa mở được & giải thích tổng số lượng của cửa đó
+                    door.shakeTimer = 0.48;
+                    this.audio.playDoorKnock();
+                    this.showDoorResultBadge(door, `${leftCount} + ${rightCount} = ${total}`, false);
+
+                    const hint = `Cánh cửa này có ${leftCount} và ${rightCount}, gộp lại bằng ${total}, không phải bằng 5 nên chưa mở được! Hãy tìm cánh cửa có tổng bằng 5 nhé!`;
+                    document.getElementById('question-text').textContent = hint;
+                    this.audio.speak(hint, false);
+                }
+            }
+
+            completeCurrentStage(lastL, lastR) {
+                this.isStageCleared = true;
+                this.audio.playCelebrationMelody();
+                this.renderProgressStars();
+
+                this.spawnDoorSparkles(new THREE.Vector3(-3.0, 3.2, 0.5), 32);
+                this.spawnDoorSparkles(new THREE.Vector3(3.0, 3.2, 0.5), 32);
+                this.spawnDoorSparkles(new THREE.Vector3(0, 3.8, 0.5), 36);
+
+                const openedDescriptions = this.doors
+                    .filter(d => d.isTargetFive)
+                    .map(d => `${d.config.leftCount} và ${d.config.rightCount}`)
+                    .join(', ');
+
+                const praise = `Hoan hô! Đã mở được tất cả các cánh cửa có tổng bằng 5: ${openedDescriptions}!`;
+                document.getElementById('question-text').textContent = praise;
+                this.audio.speak(praise, true);
+
+                document.getElementById('doors-status-row').classList.add('hidden');
+
+                if (this.currentStageIdx < STAGES.length - 1) {
+                    document.getElementById('next-round-row').classList.remove('hidden');
+                } else {
+                    setTimeout(() => {
+                        document.getElementById('victory-overlay').classList.remove('hidden');
+                    }, 2200);
+                }
+            }
+
+            /**
+             * GẮN SỰ KIỆN GIAO DIỆN & TƯƠNG TÁC
+             */
+            setupEvents() {
+                const canvas = this.renderer.domElement;
+
+                canvas.addEventListener('pointerdown', e => {
+                    this.audio.initAudio();
+                    this.handleSceneTap(e.clientX, e.clientY);
+                });
+
+                document.getElementById('start-game-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('start-overlay').classList.add('hidden');
+                    this.loadStage(0);
+                });
+
+                const replayFn = () => {
+                    this.audio.initAudio();
+                    this.audio.replayPrompt();
+                };
+                document.getElementById('replay-voice-btn').addEventListener('click', replayFn);
+                document.getElementById('prompt-speak-btn').addEventListener('click', replayFn);
+
+                document.getElementById('mute-toggle-btn').addEventListener('click', () => {
+                    const muted = this.audio.toggleMute();
+                    document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+                    document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+                });
+
+                document.getElementById('next-round-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    this.loadStage(this.currentStageIdx + 1);
+                });
+
+                document.getElementById('restart-all-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('victory-overlay').classList.add('hidden');
+                    this.loadStage(0);
+                });
+            }
+
+            onWindowResize() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const aspect = w / h;
+                this.camera.aspect = aspect;
+
+                if (aspect < 0.75) {
+                    this.camera.position.set(0, 7.6, 22.8);
+                } else if (aspect < 1.15) {
+                    this.camera.position.set(0, 6.8, 18.2);
+                } else {
+                    this.camera.position.set(0, 6.2, 15.2);
+                }
+                this.camera.lookAt(0, 2.6, 0);
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(w, h);
+            }
+
+            /**
+             * VÒNG LẶP HOẠT HỌA 3D
+             */
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                const dt = Math.min(this.clock.getDelta(), 0.05);
+                const elapsed = this.clock.getElapsedTime();
+
+                // 1. Mây trôi nhẹ nhàng
+                this.clouds.forEach(c => {
+                    c.mesh.position.x += c.speed * dt;
+                    if (c.mesh.position.x > 25) c.mesh.position.x = -25;
+                });
+
+                // 2. Hoạt họa các cánh cửa (xoay mở mượt mà, ngôi sao kho báu xoay lấp lánh, lắc nhẹ khi gõ cửa sai)
+                this.doors.forEach(door => {
+                    door.leafPivot.rotation.y = THREE.MathUtils.lerp(
+                        door.leafPivot.rotation.y,
+                        door.targetOpenAngle,
+                        0.12
+                    );
+
+                    door.rewardStar.rotation.y += dt * 2.2;
+
+                    if (door.shakeTimer > 0) {
+                        door.shakeTimer -= dt;
+                        door.station.position.x = door.baseX + Math.sin(elapsed * 48) * 0.14;
+                    } else {
+                        door.station.position.x = door.baseX;
+                    }
+                });
+
+                // 3. Hiệu ứng hạt pháo hoa lấp lánh
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.life -= p.decay * dt;
+                    if (p.life <= 0) {
+                        this.scene.remove(p.mesh);
+                        this.particles.splice(i, 1);
+                    } else {
+                        p.vy -= 7.0 * dt;
+                        p.mesh.position.x += p.vx * dt;
+                        p.mesh.position.y += p.vy * dt;
+                        p.mesh.position.z += p.vz * dt;
+                        p.mesh.rotation.x += 4.5 * dt;
+                        p.mesh.rotation.y += 4.5 * dt;
+                        p.mesh.material.opacity = p.life;
+                    }
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Khởi chạy trò chơi sau khi trang tải xong
+        window.onload = function () {
+            const game = new MagicDoors3DGame();
+            game.animate();
+        };
+    </script>
+</body>
+</html>
