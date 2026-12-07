@@ -1,0 +1,1341 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Game 13: Hai đoàn tàu vui nhộn</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: linear-gradient(180deg, #BAE6FD 0%, #E0F2FE 48%, #BBF7D0 48%, #86EFAC 100%);
+            height: 100dvh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Mây trôi nhẹ nhàng */
+        @keyframes cloudDrift {
+            0% { transform: translateX(-16vw); }
+            100% { transform: translateX(116vw); }
+        }
+        .cloud-drift-1 { animation: cloudDrift 45s linear infinite; }
+        .cloud-drift-2 { animation: cloudDrift 62s linear infinite; animation-delay: -24s; }
+
+        /* Hoạt ảnh nhân vật Gà Trống Đeo Khăn Đỏ */
+        @keyframes roosterBob {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-3px) rotate(1.2deg); }
+        }
+        @keyframes roosterCelebrate {
+            0%, 100% { transform: translateY(0) scale(1); }
+            25% { transform: translateY(-10px) scale(1.07) rotate(-4deg); }
+            50% { transform: translateY(0) scale(1.02) rotate(4deg); }
+            75% { transform: translateY(-8px) scale(1.05) rotate(-2deg); }
+        }
+        @keyframes roosterEncourage {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-5deg); }
+            75% { transform: rotate(5deg); }
+        }
+        @keyframes wingFlap {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(-12deg); }
+        }
+        @keyframes scarfFlutter {
+            0%, 100% { transform: rotate(0deg); }
+            50% { transform: rotate(6deg); }
+        }
+        @keyframes eyeBlink {
+            0%, 92%, 100% { transform: scaleY(1); }
+            96% { transform: scaleY(0.08); }
+        }
+
+        .rooster-idle { animation: roosterBob 2.6s ease-in-out infinite; }
+        .rooster-happy { animation: roosterCelebrate 0.72s ease-in-out infinite; }
+        .rooster-encourage { animation: roosterEncourage 0.48s ease-in-out 2; }
+
+        .wing-flap-anim {
+            transform-box: fill-box;
+            transform-origin: 20% 35%;
+            animation: wingFlap 1.9s ease-in-out infinite;
+        }
+        .scarf-flutter-anim {
+            transform-box: fill-box;
+            transform-origin: 20% 30%;
+            animation: scarfFlutter 1.5s ease-in-out infinite;
+        }
+        .eye-blink-anim {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: eyeBlink 4.1s ease-in-out infinite;
+        }
+
+        /* Nhún nhẹ khi chạm đếm toa hoặc gắn/tháo toa */
+        @keyframes carHop {
+            0% { transform: scale(1) translateY(0); }
+            35% { transform: scale(1.14) translateY(-9px); }
+            70% { transform: scale(0.97) translateY(1px); }
+            100% { transform: scale(1) translateY(0); }
+        }
+        .car-hop-anim {
+            animation: carHop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Bánh xe quay nhẹ hoặc quay nhanh khi đoàn tàu reo vui */
+        @keyframes wheelSpinSlow {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .wheel-spin-happy {
+            transform-box: fill-box;
+            transform-origin: center;
+            animation: wheelSpinSlow 0.9s linear infinite;
+        }
+
+        /* Huy hiệu số đếm 1..5 */
+        @keyframes badgePop {
+            0% { transform: scale(0); opacity: 0; }
+            70% { transform: scale(1.25); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .badge-pop-anim {
+            animation: badgePop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Rung nhẹ khi chọn chưa đúng */
+        @keyframes softShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+        .shake-soft {
+            animation: softShake 0.4s ease-in-out;
+        }
+
+        /* Nút 3D thân thiện mầm non */
+        .btn-3d {
+            transition: all 0.12s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18), 0 8px 16px rgba(0, 0, 0, 0.14);
+        }
+        .btn-3d:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18), 0 4px 8px rgba(0, 0, 0, 0.12);
+        }
+
+        /* Bóng toa tàu khi kéo-thả */
+        #drag-car-ghost {
+            position: fixed;
+            pointer-events: none;
+            z-index: 100;
+            transform: translate(-50%, -50%) scale(1.12);
+            filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.3));
+        }
+
+        /* Pháo giấy & ngôi sao ở hai rìa màn hình */
+        .celebration-item {
+            position: fixed;
+            pointer-events: none;
+            z-index: 45;
+            animation: itemFall 2.4s ease-out forwards;
+        }
+        @keyframes itemFall {
+            0% { transform: translateY(-20px) rotate(0deg) scale(1); opacity: 1; }
+            100% { transform: translateY(105vh) rotate(720deg) scale(0.75); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- BỐI CẢNH MÂY TRỜI, MẶT TRỜI VÀ TRANG TRÍ RÌA -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <svg class="absolute top-12 right-6 w-16 h-16 sm:w-20 sm:h-20 opacity-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="25" fill="#FDE047"/>
+            <g stroke="#FACC15" stroke-width="5" stroke-linecap="round">
+                <line x1="50" y1="8" x2="50" y2="18"/><line x1="50" y1="82" x2="50" y2="92"/>
+                <line x1="8" y1="50" x2="18" y2="50"/><line x1="82" y1="50" x2="92" y2="50"/>
+                <line x1="20" y1="20" x2="27" y2="27"/><line x1="73" y1="73" x2="80" y2="80"/>
+                <line x1="80" y1="20" x2="73" y2="27"/><line x1="27" y1="73" x2="20" y2="80"/>
+            </g>
+        </svg>
+
+        <svg class="cloud-drift-1 absolute top-14 left-0 w-32 h-14 opacity-85" viewBox="0 0 140 70">
+            <path d="M30,55 H110 A20,20 0 0,0 110,15 A28,28 0 0,0 58,12 A22,22 0 0,0 30,55 Z" fill="#FFFFFF"/>
+        </svg>
+        <svg class="cloud-drift-2 absolute top-24 left-0 w-24 h-12 opacity-75" viewBox="0 0 140 70">
+            <path d="M30,55 H110 A20,20 0 0,0 110,15 A28,28 0 0,0 58,12 A22,22 0 0,0 30,55 Z" fill="#FFFFFF"/>
+        </svg>
+    </div>
+
+    <!-- THANH ĐIỀU KHIỂN RÌA TRÊN: TÊN GAME, MÀN CHƠI, SAO, NHẠC NỀN, ÂM THANH, NGHE LẠI -->
+    <header class="relative z-20 flex items-center justify-between px-3 py-1.5 sm:px-6 bg-white/90 backdrop-blur-md shadow-sm border-b-2 border-emerald-200">
+        <div class="flex items-center gap-2 sm:gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-teal-400 to-amber-500 text-white font-black text-lg shadow">🚂</span>
+            <div>
+                <h1 class="text-base sm:text-xl font-black text-slate-900 leading-tight">Game 13: Hai đoàn tàu vui nhộn</h1>
+                <div class="flex items-center gap-2 mt-0.5">
+                    <span class="text-xs sm:text-sm font-extrabold px-2.5 py-0.2 rounded-full bg-teal-100 text-teal-950">
+                        Màn <span id="round-num">1</span>/<span id="total-rounds">6</span>
+                    </span>
+                    <span id="star-badge" class="inline-flex items-center gap-1 px-2.5 py-0.2 rounded-full bg-amber-100 text-amber-950 font-black text-xs sm:text-sm border border-amber-300">
+                        ⭐ 0 sao
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <button id="btn-auto-count" onclick="runAutoCountTrains()" aria-label="Đếm tự động" title="Đếm tự động cả hai đoàn tàu"
+                class="btn-3d flex items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-extrabold text-xs sm:text-sm cursor-pointer">
+                <span>🔢</span>
+                <span class="hidden md:inline">Đếm tự động</span>
+            </button>
+
+            <button id="btn-toggle-music" onclick="toggleMusic()" aria-label="Bật hoặc tắt nhạc nền" title="Nhạc nền"
+                class="btn-3d flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-900 font-black cursor-pointer border border-purple-300">
+                <span id="music-icon" class="text-lg">🎵</span>
+            </button>
+
+            <button id="btn-toggle-sound" onclick="toggleSound()" aria-label="Bật hoặc tắt âm thanh và giọng đọc" title="Âm thanh / Giọng đọc"
+                class="btn-3d flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-400 hover:bg-amber-300 text-amber-950 font-black cursor-pointer">
+                <span id="sound-icon" class="text-lg">🔊</span>
+            </button>
+
+            <button id="btn-replay-guide" onclick="replayGuidance()" aria-label="Nghe lại hướng dẫn" title="Nghe lại hướng dẫn"
+                class="btn-3d flex items-center gap-1 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-xs sm:text-sm cursor-pointer">
+                <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                </svg>
+                <span class="hidden sm:inline">Nghe lại</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MÀN HÌNH CHÀO MỪNG BẮT ĐẦU -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-slate-900/45 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl border-4 border-teal-400">
+            <div class="flex justify-center items-center gap-3 text-5xl mb-3">
+                <span>🐓</span><span>🚆</span><span>🚃</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-teal-900 mb-2">Hai Đoàn Tàu Vui Nhộn</h2>
+            <p class="text-slate-600 font-bold text-base sm:text-lg mb-6 leading-relaxed">
+                Chúng mình hãy cùng <span class="text-rose-600 font-black">Bạn Gà Trống Đeo Khăn Đỏ</span> đếm số toa của <span class="text-teal-700 font-black">Đoàn Tàu Xanh</span> và <span class="text-amber-600 font-black">Đoàn Tàu Vàng</span>, chọn đoàn tàu theo yêu cầu rồi kéo thêm hoặc bớt toa để hai đoàn tàu có số toa <span class="text-emerald-700 font-black">bằng nhau</span> nhé!
+            </p>
+            <button onclick="startGame()" class="btn-3d w-full py-4 px-6 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-500 hover:to-green-700 text-white font-black text-xl sm:text-2xl tracking-wide flex items-center justify-center gap-3 cursor-pointer">
+                <span>▶</span> BẮT ĐẦU CHƠI
+            </button>
+        </div>
+    </div>
+
+    <!-- KHU VỰC NHÂN VẬT GÀ TRỐNG ĐEO KHĂN ĐỎ & LỜI HƯỚNG DẪN (NẰM GỌN PHÍA TRÊN) -->
+    <section class="relative z-10 flex items-center justify-center px-3 pt-1.5 pb-1 sm:pt-2 sm:pb-1.5 max-w-6xl mx-auto w-full">
+        <div class="flex items-center gap-2.5 sm:gap-4 w-full bg-white/95 rounded-2xl sm:rounded-3xl px-3 py-1.5 sm:px-5 sm:py-2 shadow-md border-2 border-teal-300">
+            <!-- Nhân vật Bạn Gà Trống Đeo Khăn Đỏ SVG -->
+            <div id="rooster-avatar" class="rooster-idle shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative">
+                <svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+                    <!-- Mào đỏ rực rỡ trên đỉnh đầu -->
+                    <path d="M46,34 C42,16 54,14 57,28 C60,12 73,14 70,32 C78,22 86,29 77,40 Z" fill="#EF4444" stroke="#991B1B" stroke-width="2.2" stroke-linejoin="round"/>
+                    <!-- Thân gà trống -->
+                    <ellipse cx="60" cy="78" rx="25" ry="24" fill="#FFFBEB" stroke="#B45309" stroke-width="2.2"/>
+                    <!-- Cánh chuyển động nhẹ -->
+                    <g class="wing-flap-anim">
+                        <path d="M36,70 C24,72 24,90 42,90 C48,90 48,74 36,70 Z" fill="#FDE68A" stroke="#B45309" stroke-width="2"/>
+                    </g>
+                    <!-- Khăn quàng cổ đỏ bay nhẹ -->
+                    <g class="scarf-flutter-anim">
+                        <path d="M40,63 Q60,72 80,63 L76,72 Q60,79 44,72 Z" fill="#EF4444" stroke="#991B1B" stroke-width="2"/>
+                        <path d="M72,70 L82,86 L73,88 L67,72 Z" fill="#DC2626" stroke="#991B1B" stroke-width="1.8"/>
+                    </g>
+                    <!-- Đầu gà trống -->
+                    <circle cx="60" cy="48" r="20" fill="#FFFBEB" stroke="#B45309" stroke-width="2.2"/>
+                    <!-- Mắt chớp -->
+                    <g class="eye-blink-anim">
+                        <circle cx="52" cy="45" r="4" fill="#1E293B"/>
+                        <circle cx="50.8" cy="43.6" r="1.3" fill="#FFFFFF"/>
+                        <circle cx="68" cy="45" r="4" fill="#1E293B"/>
+                        <circle cx="66.8" cy="43.6" r="1.3" fill="#FFFFFF"/>
+                    </g>
+                    <!-- Mỏ vàng & Yếm đỏ -->
+                    <polygon points="55,51 65,51 60,60" fill="#FBBF24" stroke="#B45309" stroke-width="1.8" stroke-linejoin="round"/>
+                    <ellipse cx="60" cy="63" rx="5" ry="6" fill="#EF4444" stroke="#991B1B" stroke-width="1.6"/>
+                </svg>
+            </div>
+
+            <!-- Bong bóng lời thoại ngắn gọn, rõ nghĩa -->
+            <div class="flex-1 min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 mb-0.5">
+                    <span class="text-xs font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-900">
+                        Gà Trống Khăn Đỏ
+                    </span>
+                    <span id="step-indicator" class="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-950">
+                        Bước 1 & 2: Đếm toa và chọn đoàn tàu
+                    </span>
+                </div>
+                <p id="speech-text" class="text-base sm:text-xl md:text-2xl font-black text-slate-800 leading-snug">
+                    Hãy đếm số toa và chọn <span class="text-rose-600 underline">Đoàn tàu có NHIỀU toa hơn</span> nhé!
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- KHU VỰC TRUNG TÂM: HAI ĐƯỜNG RAY SONG SONG NẰM NGANG (ĐOÀN TÀU XANH & ĐOÀN TÀU VÀNG) -->
+    <main class="relative z-10 flex-1 flex flex-col justify-between gap-2 px-3 py-1 sm:px-6 max-w-6xl mx-auto w-full min-h-0">
+
+        <!-- KHUNG ĐƯỜNG RAY -->
+        <div class="flex-1 flex flex-col justify-between gap-2 bg-white/75 backdrop-blur-sm rounded-3xl p-2 sm:p-3.5 shadow-xl border-3 border-emerald-300 min-h-[195px]">
+
+            <!-- ĐƯỜNG RAY TRÊN: ĐOÀN TÀU XANH -->
+            <div id="track-zone-blue" data-drop-train="blue"
+                class="flex-1 rounded-2xl bg-sky-50/90 border-2 border-teal-300 px-2 py-1 sm:px-3 sm:py-1.5 flex flex-col justify-between relative overflow-hidden transition">
+                <div class="flex items-center justify-between gap-2 z-10">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full bg-teal-600 text-white font-black text-xs sm:text-sm shadow-sm">
+                            🚆 Đoàn Tàu Xanh
+                        </span>
+                        <span id="pill-blue" class="px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-950 font-extrabold text-xs sm:text-sm">
+                            <span id="count-blue-label">0 toa</span>
+                        </span>
+                    </div>
+                    <span id="hint-blue" class="text-[11px] sm:text-xs font-extrabold text-teal-800 hidden sm:inline">
+                        Chạm từng toa để đếm
+                    </span>
+                </div>
+
+                <!-- Đường ray nằm ngang + Đầu máy Xanh Ngọc + Các toa Xanh nối khớp -->
+                <div class="relative flex-1 flex items-center min-h-[78px] sm:min-h-[90px]">
+                    <!-- Thanh ray ngang -->
+                    <div class="absolute inset-x-0 bottom-1.5 h-3 flex flex-col justify-between pointer-events-none">
+                        <div class="w-full h-1 bg-slate-500 rounded-full"></div>
+                        <div class="w-full h-1 bg-slate-400 rounded-full"></div>
+                    </div>
+
+                    <!-- Dãy đầu máy + toa nối liền -->
+                    <div id="train-line-blue" class="relative z-10 flex items-end justify-start gap-1 sm:gap-1.5 pb-2 overflow-x-auto no-scrollbar w-full">
+                        <!-- Đầu máy xanh ngọc & các toa xanh được tạo bằng JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- ĐƯỜNG RAY DƯỚI: ĐOÀN TÀU VÀNG -->
+            <div id="track-zone-gold" data-drop-train="gold"
+                class="flex-1 rounded-2xl bg-amber-50/90 border-2 border-amber-300 px-2 py-1 sm:px-3 sm:py-1.5 flex flex-col justify-between relative overflow-hidden transition">
+                <div class="flex items-center justify-between gap-2 z-10">
+                    <div class="flex items-center gap-2">
+                        <span class="px-2.5 py-0.5 rounded-full bg-amber-500 text-white font-black text-xs sm:text-sm shadow-sm">
+                            🚂 Đoàn Tàu Vàng
+                        </span>
+                        <span id="pill-gold" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-950 font-extrabold text-xs sm:text-sm">
+                            <span id="count-gold-label">0 toa</span>
+                        </span>
+                    </div>
+                    <span id="hint-gold" class="text-[11px] sm:text-xs font-extrabold text-amber-800 hidden sm:inline">
+                        Chạm từng toa để đếm
+                    </span>
+                </div>
+
+                <!-- Đường ray nằm ngang + Đầu máy Vàng Cam + Các toa Vàng nối khớp -->
+                <div class="relative flex-1 flex items-center min-h-[78px] sm:min-h-[90px]">
+                    <!-- Thanh ray ngang -->
+                    <div class="absolute inset-x-0 bottom-1.5 h-3 flex flex-col justify-between pointer-events-none">
+                        <div class="w-full h-1 bg-slate-500 rounded-full"></div>
+                        <div class="w-full h-1 bg-slate-400 rounded-full"></div>
+                    </div>
+
+                    <!-- Dãy đầu máy + toa nối liền -->
+                    <div id="train-line-gold" class="relative z-10 flex items-end justify-start gap-1 sm:gap-1.5 pb-2 overflow-x-auto no-scrollbar w-full">
+                        <!-- Đầu máy vàng cam & các toa vàng được tạo bằng JS -->
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- KHU VỰC THAO TÁC DƯỚI ĐƯỜNG RAY: BƯỚC 2 (CHỌN ĐOÀN TÀU) HOẶC BƯỚC 3 (TOA DỰ PHÒNG & KHU VỰC CẤT TOA) -->
+        <div id="action-dock" class="bg-white/95 rounded-2xl sm:rounded-3xl px-3 py-2 sm:px-5 sm:py-2.5 shadow-lg border-2 border-amber-300 min-h-[84px] flex items-center justify-center">
+
+            <!-- BƯỚC 2: HAI NÚT CHỌN LỚN "ĐOÀN TÀU XANH" VÀ "ĐOÀN TÀU VÀNG" -->
+            <div id="panel-step2-choose" class="w-full grid grid-cols-2 gap-3 sm:gap-6">
+                <button id="btn-select-blue" onclick="selectTrainTeam('blue')" type="button"
+                    class="btn-3d py-2.5 sm:py-3.5 px-3 rounded-2xl bg-gradient-to-b from-teal-400 to-teal-600 hover:from-teal-500 hover:to-teal-700 text-white font-black text-base sm:text-xl flex items-center justify-center gap-2 cursor-pointer">
+                    <span class="text-xl sm:text-2xl">🚆</span>
+                    <span>Đoàn Tàu Xanh</span>
+                </button>
+
+                <button id="btn-select-gold" onclick="selectTrainTeam('gold')" type="button"
+                    class="btn-3d py-2.5 sm:py-3.5 px-3 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-black text-base sm:text-xl flex items-center justify-center gap-2 cursor-pointer">
+                    <span class="text-xl sm:text-2xl">🚂</span>
+                    <span>Đoàn Tàu Vàng</span>
+                </button>
+            </div>
+
+            <!-- BƯỚC 3: ĐIỀU CHỈNH BẰNG NHAU ("TOA DỰ PHÒNG" & "KHU VỰC CẤT TOA") -->
+            <div id="panel-step3-adjust" class="hidden w-full flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4">
+                <!-- Khay Toa dự phòng (kéo-thả vào đoàn tàu hoặc chạm để nối thêm toa) -->
+                <div class="flex-1 w-full flex items-center justify-between sm:justify-start gap-2 bg-teal-50/90 px-2.5 py-1.5 rounded-2xl border-2 border-dashed border-teal-400">
+                    <div class="flex flex-col">
+                        <span class="text-xs sm:text-sm font-black text-teal-950">➕ Toa dự phòng</span>
+                        <span class="text-[10px] sm:text-xs font-bold text-teal-700">Kéo hoặc chạm nối toa</span>
+                    </div>
+                    <div id="spare-cars-box" class="flex items-center gap-1.5">
+                        <!-- Các toa dự phòng tạo bằng JS -->
+                    </div>
+                </div>
+
+                <!-- Khu vực cất toa / Thùng cất toa (kéo toa cuối vào hoặc chạm để tháo bớt toa) -->
+                <div id="depot-storage-zone" data-drop-depot="true" onclick="handleDepotTap()"
+                    class="flex-1 w-full flex items-center justify-between sm:justify-end gap-2 bg-rose-50/90 hover:bg-rose-100/90 px-2.5 py-1.5 rounded-2xl border-2 border-dashed border-rose-400 cursor-pointer transition">
+                    <div class="flex flex-col text-left sm:text-right">
+                        <span class="text-xs sm:text-sm font-black text-rose-900">📦 Khu vực cất toa</span>
+                        <span class="text-[10px] sm:text-xs font-bold text-rose-700">Kéo hoặc chạm tháo toa cuối</span>
+                    </div>
+                    <div id="depot-badge" class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-rose-500 text-white font-black text-lg flex items-center justify-center shadow shrink-0">
+                        📥
+                    </div>
+                </div>
+            </div>
+
+            <!-- KẾT THÚC BƯỚC 3: HAI ĐOÀN TÀU ĐÃ BẰNG NHAU -->
+            <div id="panel-completed" class="hidden w-full flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2 font-black text-sm sm:text-lg md:text-xl text-emerald-700">
+                    <span class="text-2xl">🎉</span>
+                    <span id="complete-banner">Tuyệt vời! Hai đoàn tàu đã có số toa BẰNG NHAU rồi!</span>
+                </div>
+                <button id="btn-next-round" onclick="goNextRound()" type="button"
+                    class="btn-3d shrink-0 px-5 py-2.5 sm:px-7 sm:py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 hover:from-emerald-500 hover:to-green-700 text-white font-black text-base sm:text-xl cursor-pointer flex items-center gap-2">
+                    <span id="btn-next-label">Màn tiếp theo</span> <span>➔</span>
+                </button>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- Bóng toa tàu khi kéo thả -->
+    <div id="drag-car-ghost" class="hidden w-16 h-14 sm:w-20 sm:h-16"></div>
+
+    <script>
+        /* =========================================================================
+           1. ĐỒ HỌA SVG TỰ VẼ ĐẦU MÁY & TOA TÀU (XANH NGỌC & VÀNG CAM)
+           ========================================================================= */
+        function createLocomotiveSvg(team, happyWheels) {
+            const isBlue = team === 'blue';
+            const bodyFill = isBlue ? '#0D9488' : '#F59E0B';
+            const bodyStroke = isBlue ? '#115E59' : '#B45309';
+            const cabFill = isBlue ? '#14B8A6' : '#FBBF24';
+            const trimColor = isBlue ? '#FDE047' : '#FEF08A';
+            const spinClass = happyWheels ? 'wheel-spin-happy' : '';
+
+            return `<svg viewBox="0 0 96 74" class="w-full h-full drop-shadow">
+                <!-- Ống khói & mũi tàu -->
+                <rect x="64" y="12" width="12" height="16" rx="3" fill="${bodyStroke}"/>
+                <ellipse cx="70" cy="11" rx="8" ry="3.5" fill="${trimColor}"/>
+                <!-- Thân đầu máy -->
+                <rect x="36" y="28" width="48" height="28" rx="7" fill="${bodyFill}" stroke="${bodyStroke}" stroke-width="2.6"/>
+                <!-- Cabin lái tàu phía sau -->
+                <rect x="14" y="18" width="26" height="38" rx="6" fill="${cabFill}" stroke="${bodyStroke}" stroke-width="2.6"/>
+                <rect x="19" y="23" width="16" height="12" rx="3" fill="#E0F2FE" stroke="${bodyStroke}" stroke-width="2"/>
+                <!-- Đèn pha trước đầu máy -->
+                <circle cx="85" cy="40" r="5" fill="#FEF08A" stroke="${bodyStroke}" stroke-width="2"/>
+                <!-- Nẹp trang trí -->
+                <line x1="40" y1="48" x2="80" y2="48" stroke="${trimColor}" stroke-width="3" stroke-linecap="round"/>
+                <!-- Khớp nối đuôi đầu máy -->
+                <rect x="4" y="42" width="10" height="6" rx="2" fill="#64748B"/>
+                <!-- Bánh xe -->
+                <g class="${spinClass}">
+                    <circle cx="26" cy="60" r="8.5" fill="#334155" stroke="#0F172A" stroke-width="2.2"/>
+                    <circle cx="26" cy="60" r="3.5" fill="#CBD5E1"/>
+                </g>
+                <g class="${spinClass}">
+                    <circle cx="52" cy="60" r="8.5" fill="#334155" stroke="#0F172A" stroke-width="2.2"/>
+                    <circle cx="52" cy="60" r="3.5" fill="#CBD5E1"/>
+                </g>
+                <g class="${spinClass}">
+                    <circle cx="74" cy="60" r="8.5" fill="#334155" stroke="#0F172A" stroke-width="2.2"/>
+                    <circle cx="74" cy="60" r="3.5" fill="#CBD5E1"/>
+                </g>
+            </svg>`;
+        }
+
+        function createCarSvg(team, happyWheels) {
+            const isBlue = team === 'blue';
+            const carFill = isBlue ? '#2DD4BF' : '#FBBF24';
+            const carStroke = isBlue ? '#0F766E' : '#B45309';
+            const roofFill = isBlue ? '#0D9488' : '#EA580C';
+            const winFill = '#FEF9C3';
+            const spinClass = happyWheels ? 'wheel-spin-happy' : '';
+
+            return `<svg viewBox="0 0 88 70" class="w-full h-full drop-shadow">
+                <!-- Khớp nối hai bên toa -->
+                <rect x="0" y="38" width="9" height="6" rx="2" fill="#475569"/>
+                <rect x="79" y="38" width="9" height="6" rx="2" fill="#475569"/>
+                <!-- Mái toa -->
+                <rect x="11" y="16" width="66" height="8" rx="4" fill="${roofFill}" stroke="${carStroke}" stroke-width="2.2"/>
+                <!-- Thân toa -->
+                <rect x="8" y="23" width="72" height="29" rx="6" fill="${carFill}" stroke="${carStroke}" stroke-width="2.5"/>
+                <!-- Hai cửa sổ sáng -->
+                <rect x="17" y="29" width="20" height="14" rx="4" fill="${winFill}" stroke="${carStroke}" stroke-width="2"/>
+                <rect x="51" y="29" width="20" height="14" rx="4" fill="${winFill}" stroke="${carStroke}" stroke-width="2"/>
+                <!-- Bánh xe quay -->
+                <g class="${spinClass}">
+                    <circle cx="25" cy="57" r="8" fill="#334155" stroke="#0F172A" stroke-width="2.2"/>
+                    <circle cx="25" cy="57" r="3.2" fill="#E2E8F0"/>
+                </g>
+                <g class="${spinClass}">
+                    <circle cx="63" cy="57" r="8" fill="#334155" stroke="#0F172A" stroke-width="2.2"/>
+                    <circle cx="63" cy="57" r="3.2" fill="#E2E8F0"/>
+                </g>
+            </svg>`;
+        }
+
+        const COUNT_WORDS_VI = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm'];
+
+        /* =========================================================================
+           2. HỆ THỐNG ÂM THANH WEB AUDIO API & GIỌNG ĐỌC CHỐNG LẶP GIỌNG SAI
+           ========================================================================= */
+        let audioCtx = null;
+        let soundEnabled = true;
+        let musicEnabled = true;
+        let bgMusicInterval = null;
+        let bgStepIdx = 0;
+
+        // Quản lý phiên giọng đọc nghiêm ngặt bằng biến speechSeq:
+        // Mỗi lần gọi nói đều tăng speechSeq++, hủy hàng đợi speechSynthesis trước đó,
+        // và kiểm tra `if (mySeq !== speechSeq) return;` trong mọi setTimeout, onend, onerror.
+        let speechSeq = 0;
+        let viVoice = null;
+        let lastPromptSpeech = '';
+
+        function ensureAudioReady() {
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContextClass();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+                pickVietnameseVoice();
+                if (musicEnabled && !bgMusicInterval) {
+                    startSoftMusic();
+                }
+            } catch (e) {}
+        }
+
+        function pickVietnameseVoice() {
+            if (!('speechSynthesis' in window)) return;
+            const voices = window.speechSynthesis.getVoices();
+            viVoice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Female') || v.name.includes('HoaiMy') || v.name.includes('Linh') || v.name.includes('Google')))
+                   || voices.find(v => v.lang.includes('vi'))
+                   || null;
+        }
+
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = pickVietnameseVoice;
+        }
+
+        function startSoftMusic() {
+            if (bgMusicInterval) clearInterval(bgMusicInterval);
+            const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 783.99, 880.00, 783.99];
+            bgMusicInterval = setInterval(() => {
+                if (!musicEnabled || !soundEnabled || !audioCtx || audioCtx.state !== 'running') return;
+                if ('speechSynthesis' in window && window.speechSynthesis.speaking) return;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(melody[bgStepIdx % melody.length], now);
+                    gain.gain.setValueAtTime(0.02, now);
+                    gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.38);
+                    osc.start(now);
+                    osc.stop(now + 0.4);
+                    bgStepIdx++;
+                } catch (e) {}
+            }, 680);
+        }
+
+        function toggleMusic() {
+            musicEnabled = !musicEnabled;
+            document.getElementById('music-icon').textContent = musicEnabled ? '🎵' : '🔇';
+            if (musicEnabled) ensureAudioReady();
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔊' : '🔇';
+            if (!soundEnabled) {
+                speechSeq++;
+                if ('speechSynthesis' in window) {
+                    try { window.speechSynthesis.cancel(); } catch (e) {}
+                }
+            } else {
+                ensureAudioReady();
+                replayGuidance();
+            }
+        }
+
+        function playEffect(kind, n = 1) {
+            if (!soundEnabled) return;
+            try {
+                ensureAudioReady();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+
+                if (kind === 'count') {
+                    // Tiếng chạm đếm từng toa
+                    const freq = 450 + n * 55;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 1.24, now + 0.13);
+                    gain.gain.setValueAtTime(0.21, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.16);
+                } else if (kind === 'couple') {
+                    // Tiếng nối toa vui nhộn
+                    const freq = 480 + n * 50;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 1.3, now + 0.15);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                } else if (kind === 'uncouple') {
+                    // Tiếng tháo bớt toa
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(540, now);
+                    osc.frequency.exponentialRampToValueAtTime(310, now + 0.15);
+                    gain.gain.setValueAtTime(0.17, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+                    osc.start(now);
+                    osc.stop(now + 0.18);
+                } else if (kind === 'whistle_train') {
+                    // Tiếng còi tàu vui nhộn ("tu-tu!")
+                    [0, 0.17].forEach((off, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.type = 'sawtooth';
+                        const base = idx === 0 ? 587.33 : 783.99;
+                        osc.frequency.setValueAtTime(base, now + off);
+                        osc.frequency.linearRampToValueAtTime(base * 1.05, now + off + 0.13);
+                        gain.gain.setValueAtTime(0.09, now + off);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + off + 0.14);
+                        osc.start(now + off);
+                        osc.stop(now + off + 0.15);
+                    });
+                } else if (kind === 'encourage') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(340, now);
+                    osc.frequency.linearRampToValueAtTime(260, now + 0.22);
+                    gain.gain.setValueAtTime(0.15, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+                    osc.start(now);
+                    osc.stop(now + 0.25);
+                } else if (kind === 'win_fanfare') {
+                    const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                    notes.forEach((f, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(f, now + idx * 0.075);
+                        gain.gain.setValueAtTime(0.2, now + idx * 0.075);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.075 + 0.35);
+                        osc.start(now + idx * 0.075);
+                        osc.stop(now + idx * 0.075 + 0.37);
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function speakVietnamese(text, rate = 0.96, savePrompt = true) {
+            if (savePrompt) lastPromptSpeech = text;
+            if (!soundEnabled || !('speechSynthesis' in window)) return;
+
+            speechSeq++;
+            const mySeq = speechSeq;
+
+            try {
+                window.speechSynthesis.cancel();
+            } catch (e) {}
+
+            setTimeout(() => {
+                if (mySeq !== speechSeq || !soundEnabled) return;
+                try {
+                    const utter = new SpeechSynthesisUtterance(text);
+                    utter.lang = 'vi-VN';
+                    if (viVoice) utter.voice = viVoice;
+                    utter.rate = rate;
+                    utter.pitch = 1.12;
+
+                    utter.onstart = () => {
+                        if (mySeq !== speechSeq) return;
+                    };
+                    utter.onend = () => {
+                        if (mySeq !== speechSeq) return;
+                    };
+                    utter.onerror = () => {
+                        if (mySeq !== speechSeq) return;
+                    };
+
+                    window.speechSynthesis.speak(utter);
+                } catch (e) {}
+            }, 45);
+        }
+
+        function replayGuidance() {
+            ensureAudioReady();
+            if (lastPromptSpeech) {
+                speakVietnamese(lastPromptSpeech, 0.95, false);
+            }
+        }
+
+        /* =========================================================================
+           3. DỮ LIỆU CÁC MÀN CHƠI (PHẠM VI 1–5, SỐ TOA KHÁC NHAU, LUÂN PHIÊN YÊU CẦU)
+           ========================================================================= */
+        const TOTAL_ROUNDS = 6;
+        const MAX_CARS = 5;
+
+        let roundDeck = [];
+        let roundIndex = 0;
+        let starCount = 0;
+        let autoCountTimer = null;
+        let autoNextTimer = null;
+
+        let trainState = {
+            blueCars: [],         // Mảng các toa của Đoàn Tàu Xanh: [{ id, justChanged }]
+            goldCars: [],         // Mảng các toa của Đoàn Tàu Vàng: [{ id, justChanged }]
+            askMode: 'more',      // 'more' | 'less'
+            countedBlue: new Set(),
+            countedGold: new Set(),
+            step: 1               // 1 & 2: Đếm & Chọn đoàn tàu | 3: Điều chỉnh bằng nhau | 4: Đã bằng nhau
+        };
+
+        function createTrainRoundDeck() {
+            const presets = [
+                { blue: 2, gold: 4, askMode: 'more' },
+                { blue: 4, gold: 2, askMode: 'less' },
+                { blue: 1, gold: 3, askMode: 'more' },
+                { blue: 5, gold: 3, askMode: 'less' },
+                { blue: 3, gold: 5, askMode: 'more' },
+                { blue: 2, gold: 5, askMode: 'less' }
+            ];
+            return presets.sort(() => Math.random() - 0.5);
+        }
+
+        function startGame() {
+            ensureAudioReady();
+            document.getElementById('start-screen').classList.add('hidden');
+            roundDeck = createTrainRoundDeck();
+            roundIndex = 0;
+            starCount = 0;
+            loadTrainRound(roundIndex);
+        }
+
+        function goNextRound() {
+            ensureAudioReady();
+            clearTrainTimers();
+            if (roundIndex + 1 >= TOTAL_ROUNDS) {
+                roundDeck = createTrainRoundDeck();
+                roundIndex = 0;
+            } else {
+                roundIndex++;
+            }
+            loadTrainRound(roundIndex);
+        }
+
+        function clearTrainTimers() {
+            if (autoCountTimer) {
+                clearTimeout(autoCountTimer);
+                autoCountTimer = null;
+            }
+            if (autoNextTimer) {
+                clearTimeout(autoNextTimer);
+                autoNextTimer = null;
+            }
+        }
+
+        function loadTrainRound(idx) {
+            clearTrainTimers();
+            const spec = roundDeck[idx];
+
+            const blueCars = [];
+            for (let i = 0; i < spec.blue; i++) {
+                blueCars.push({ id: `b-${idx}-${i}`, justChanged: false });
+            }
+
+            const goldCars = [];
+            for (let j = 0; j < spec.gold; j++) {
+                goldCars.push({ id: `g-${idx}-${j}`, justChanged: false });
+            }
+
+            trainState = {
+                blueCars,
+                goldCars,
+                askMode: spec.askMode,
+                countedBlue: new Set(),
+                countedGold: new Set(),
+                step: 1
+            };
+
+            document.getElementById('round-num').textContent = idx + 1;
+            document.getElementById('total-rounds').textContent = TOTAL_ROUNDS;
+            document.getElementById('star-badge').textContent = `⭐ ${starCount} sao`;
+
+            const rooster = document.getElementById('rooster-avatar');
+            rooster.className = 'rooster-idle shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative';
+
+            document.getElementById('track-zone-blue').classList.remove('shake-soft');
+            document.getElementById('track-zone-gold').classList.remove('shake-soft');
+
+            document.getElementById('step-indicator').textContent = 'Bước 1 & 2: Đếm toa và chọn đoàn tàu';
+            document.getElementById('step-indicator').className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-teal-100 text-teal-950';
+
+            const isMore = spec.askMode === 'more';
+            const askText = isMore ? 'Đoàn tàu có NHIỀU toa hơn' : 'Đoàn tàu có ÍT toa hơn';
+            const highlightClass = isMore ? 'text-rose-600' : 'text-sky-700';
+
+            document.getElementById('speech-text').innerHTML =
+                `Hãy đếm số toa và chọn <span class="${highlightClass} underline">${askText}</span> nhé!`;
+
+            showDockPanel('panel-step2-choose');
+            renderTrains();
+
+            const voiceAsk = isMore
+                ? 'Chúng mình hãy đếm số toa của Đoàn Tàu Xanh và Đoàn Tàu Vàng, rồi chọn đoàn tàu có nhiều toa hơn nhé!'
+                : 'Chúng mình hãy đếm số toa của Đoàn Tàu Xanh và Đoàn Tàu Vàng, rồi chọn đoàn tàu có ít toa hơn nhé!';
+            speakVietnamese(voiceAsk, 0.95, true);
+        }
+
+        function showDockPanel(panelId) {
+            ['panel-step2-choose', 'panel-step3-adjust', 'panel-completed'].forEach(id => {
+                const el = document.getElementById(id);
+                if (id === panelId) el.classList.remove('hidden');
+                else el.classList.add('hidden');
+            });
+        }
+
+        /* =========================================================================
+           4. VẼ HAI ĐOÀN TÀU TRÊN ĐƯỜNG RAY & TOA DỰ PHÒNG
+           ========================================================================= */
+        function renderTrains() {
+            updateTrainCountBadges();
+            renderSingleTrainLine('blue', trainState.blueCars, trainState.countedBlue);
+            renderSingleTrainLine('gold', trainState.goldCars, trainState.countedGold);
+
+            if (trainState.step === 3) {
+                renderSpareCars();
+            }
+        }
+
+        function updateTrainCountBadges() {
+            const bTotal = trainState.blueCars.length;
+            const gTotal = trainState.goldCars.length;
+
+            document.getElementById('count-blue-label').textContent =
+                trainState.countedBlue.size > 0
+                    ? `Đếm: ${trainState.countedBlue.size}/${bTotal} toa`
+                    : `${bTotal} toa`;
+
+            document.getElementById('count-gold-label').textContent =
+                trainState.countedGold.size > 0
+                    ? `Đếm: ${trainState.countedGold.size}/${gTotal} toa`
+                    : `${gTotal} toa`;
+        }
+
+        function renderSingleTrainLine(team, carsArr, countedSet) {
+            const lineEl = document.getElementById(`train-line-${team}`);
+            lineEl.innerHTML = '';
+
+            const happyWheels = (trainState.step === 4);
+
+            // Đầu máy dẫn đầu bên trái
+            const locoEl = document.createElement('div');
+            locoEl.className = 'w-16 h-13 sm:w-20 sm:h-16 md:w-22 md:h-17 shrink-0 flex items-end justify-center select-none';
+            locoEl.innerHTML = createLocomotiveSvg(team, happyWheels);
+            lineEl.appendChild(locoEl);
+
+            // Các toa nối liền theo hàng ngang
+            carsArr.forEach((car, idx) => {
+                const isCounted = countedSet.has(idx);
+                const isLastCar = (idx === carsArr.length - 1);
+
+                const carEl = document.createElement('button');
+                carEl.type = 'button';
+                carEl.id = `car-${team}-${idx}`;
+                carEl.className = `relative w-14 h-12 sm:w-18 sm:h-15 md:w-20 md:h-16 shrink-0 flex items-end justify-center cursor-pointer focus:outline-none transition-transform ${car.justChanged ? 'car-hop-anim' : 'hover:-translate-y-1'} ${isCounted ? 'ring-2 ring-amber-400 rounded-xl bg-white/40' : ''}`;
+
+                const badgeVal = isCounted ? (Array.from(countedSet).indexOf(idx) + 1) : '';
+
+                carEl.innerHTML = `
+                    ${createCarSvg(team, happyWheels)}
+                    <span id="car-badge-${team}-${idx}" class="${isCounted ? '' : 'hidden'} badge-pop-anim absolute -top-2 right-0.5 w-6 h-6 rounded-full bg-amber-400 border-2 border-white text-slate-950 font-black text-xs flex items-center justify-center shadow">
+                        ${badgeVal}
+                    </span>
+                `;
+
+                if (trainState.step === 3 && isLastCar) {
+                    // Ở Bước 3: cho phép kéo toa cuối ra khu vực cất toa hoặc chạm để tháo bớt toa
+                    attachLastCarDragOrTap(carEl, team, idx);
+                } else {
+                    // Chạm vào từng toa để đếm (1, 2, 3...)
+                    carEl.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        handleCarCountTap(team, idx);
+                    });
+                }
+
+                lineEl.appendChild(carEl);
+                car.justChanged = false;
+            });
+        }
+
+        function renderSpareCars() {
+            const box = document.getElementById('spare-cars-box');
+            box.innerHTML = '';
+
+            // Hiển thị tối đa 3 toa dự phòng lớn rõ ràng để trẻ kéo-thả hoặc chạm nối vào đoàn tàu
+            for (let k = 0; k < 3; k++) {
+                const spareBtn = document.createElement('button');
+                spareBtn.type = 'button';
+                spareBtn.id = `spare-car-${k}`;
+                spareBtn.dataset.spareCar = 'true';
+                spareBtn.className = 'w-12 h-10 sm:w-14 sm:h-11 rounded-xl bg-white/90 hover:bg-white border-2 border-teal-400 shadow flex items-center justify-center cursor-grab active:cursor-grabbing hover:scale-105 transition shrink-0';
+                spareBtn.innerHTML = `<span class="text-base sm:text-lg font-black text-teal-800">+🚃</span>`;
+
+                attachSpareCarPointer(spareBtn);
+                box.appendChild(spareBtn);
+            }
+        }
+
+        /* =========================================================================
+           5. BƯỚC 1: ĐẾM TỪNG ĐOÀN TÀU & ĐẾM TỰ ĐỘNG
+           ========================================================================= */
+        function handleCarCountTap(team, idx) {
+            if (trainState.step === 4) return;
+            ensureAudioReady();
+
+            const set = team === 'blue' ? trainState.countedBlue : trainState.countedGold;
+            if (!set.has(idx)) {
+                set.add(idx);
+            }
+
+            const orderArr = Array.from(set);
+            const num = orderArr.indexOf(idx) + 1;
+
+            const badge = document.getElementById(`car-badge-${team}-${idx}`);
+            const carEl = document.getElementById(`car-${team}-${idx}`);
+
+            if (badge) {
+                badge.textContent = num;
+                badge.classList.remove('hidden');
+                badge.classList.remove('badge-pop-anim');
+                void badge.offsetWidth;
+                badge.classList.add('badge-pop-anim');
+            }
+            if (carEl) {
+                carEl.classList.add('ring-2', 'ring-amber-400', 'rounded-xl', 'bg-white/40');
+                carEl.classList.remove('car-hop-anim');
+                void carEl.offsetWidth;
+                carEl.classList.add('car-hop-anim');
+            }
+
+            updateTrainCountBadges();
+            playEffect('count', num);
+            speakVietnamese(COUNT_WORDS_VI[num], 1.05, false);
+        }
+
+        function runAutoCountTrains() {
+            if (trainState.step === 4) return;
+            ensureAudioReady();
+            if (autoCountTimer) {
+                clearTimeout(autoCountTimer);
+                autoCountTimer = null;
+            }
+
+            trainState.countedBlue.clear();
+            trainState.countedGold.clear();
+            renderTrains();
+
+            const steps = [];
+            for (let i = 0; i < trainState.blueCars.length; i++) {
+                steps.push({ team: 'blue', idx: i });
+            }
+            for (let j = 0; j < trainState.goldCars.length; j++) {
+                steps.push({ team: 'gold', idx: j });
+            }
+
+            let ptr = 0;
+            function nextStep() {
+                if (ptr >= steps.length || trainState.step === 4) return;
+                const s = steps[ptr];
+                handleCarCountTap(s.team, s.idx);
+                ptr++;
+                autoCountTimer = setTimeout(nextStep, 650);
+            }
+            nextStep();
+        }
+
+        /* =========================================================================
+           6. BƯỚC 2: XÁC ĐỊNH ĐOÀN TÀU CÓ NHIỀU TOA HƠN / ÍT TOA HƠN
+           ========================================================================= */
+        function selectTrainTeam(chosenTeam) {
+            if (trainState.step !== 1) return;
+            ensureAudioReady();
+            if (autoCountTimer) {
+                clearTimeout(autoCountTimer);
+                autoCountTimer = null;
+            }
+
+            const bLen = trainState.blueCars.length;
+            const gLen = trainState.goldCars.length;
+
+            const correctTeam = trainState.askMode === 'more'
+                ? (bLen > gLen ? 'blue' : 'gold')
+                : (bLen < gLen ? 'blue' : 'gold');
+
+            const rooster = document.getElementById('rooster-avatar');
+
+            if (chosenTeam === correctTeam) {
+                // CHỌN ĐÚNG -> CỘNG SAO & CHUYỂN SANG BƯỚC 3 ĐIỀU CHỈNH BẰNG NHAU
+                trainState.step = 3;
+                starCount++;
+                document.getElementById('star-badge').textContent = `⭐ ${starCount} sao`;
+
+                rooster.className = 'rooster-happy shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative';
+                playEffect('whistle_train');
+
+                const chosenLabel = chosenTeam === 'blue' ? 'Đoàn Tàu Xanh' : 'Đoàn Tàu Vàng';
+                const cmpLabel = trainState.askMode === 'more' ? 'nhiều toa hơn' : 'ít toa hơn';
+
+                document.getElementById('step-indicator').textContent = 'Bước 3: Điều chỉnh cho hai đoàn tàu BẰNG NHAU';
+                document.getElementById('step-indicator').className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900';
+
+                const adjustPrompt = `Hoan hô! ${chosenLabel} có ${cmpLabel}! Bây giờ chúng mình kéo thêm hoặc bớt toa để hai đoàn tàu có số toa bằng nhau nhé!`;
+                document.getElementById('speech-text').innerHTML =
+                    `<span class="text-emerald-700">Hoan hô!</span> Hãy thêm hoặc bớt toa để <span class="text-teal-800">Đoàn Tàu Xanh</span> và <span class="text-amber-700">Đoàn Tàu Vàng</span> có số toa <span class="text-rose-600 underline">BẰNG NHAU</span> nhé!`;
+
+                showDockPanel('panel-step3-adjust');
+                renderTrains();
+                speakVietnamese(adjustPrompt, 0.96, true);
+            } else {
+                // CHỌN CHƯA ĐÚNG -> GÀ TRỐNG KHÍCH LỆ NHẸ NHÀNG
+                playEffect('encourage');
+                rooster.className = 'rooster-encourage shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative';
+
+                const zone = document.getElementById(chosenTeam === 'blue' ? 'track-zone-blue' : 'track-zone-gold');
+                if (zone) {
+                    zone.classList.remove('shake-soft');
+                    void zone.offsetWidth;
+                    zone.classList.add('shake-soft');
+                }
+
+                const retryText = 'Chưa đúng rồi, chúng mình cùng đếm lại số toa của mỗi đoàn tàu rồi chọn lại nhé!';
+                document.getElementById('speech-text').innerHTML =
+                    `<span class="text-rose-600">${retryText}</span>`;
+                speakVietnamese(retryText, 0.96, false);
+            }
+        }
+
+        /* =========================================================================
+           7. BƯỚC 3: KÉO THÊM HOẶC BỚT TOA (HỖ TRỢ CẢ KÉO-THẢ & CHẠM-CHỌN)
+           ========================================================================= */
+        let dragTrainAction = {
+            active: false,
+            mode: null,     // 'add_spare' | 'remove_last'
+            sourceTeam: null,
+            startX: 0,
+            startY: 0,
+            moved: false
+        };
+
+        function attachSpareCarPointer(el) {
+            el.addEventListener('pointerdown', (e) => {
+                if (trainState.step !== 3) return;
+                ensureAudioReady();
+
+                dragTrainAction = {
+                    active: true,
+                    mode: 'add_spare',
+                    sourceTeam: null,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    moved: false
+                };
+            });
+
+            el.addEventListener('click', () => {
+                if (dragTrainAction.moved) {
+                    dragTrainAction.moved = false;
+                    return;
+                }
+                if (trainState.step !== 3) return;
+                ensureAudioReady();
+
+                // Chạm trực tiếp vào toa dự phòng sẽ tự động gắn thêm 1 toa vào đoàn tàu ít toa hơn
+                const bLen = trainState.blueCars.length;
+                const gLen = trainState.goldCars.length;
+                if (bLen < gLen) {
+                    addCarToTrain('blue');
+                } else if (gLen < bLen) {
+                    addCarToTrain('gold');
+                } else {
+                    addCarToTrain('blue');
+                }
+            });
+        }
+
+        function attachLastCarDragOrTap(el, team, idx) {
+            el.addEventListener('pointerdown', (e) => {
+                if (trainState.step !== 3) return;
+                ensureAudioReady();
+
+                dragTrainAction = {
+                    active: true,
+                    mode: 'remove_last',
+                    sourceTeam: team,
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    moved: false
+                };
+            });
+
+            el.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (dragTrainAction.moved) {
+                    dragTrainAction.moved = false;
+                    return;
+                }
+                if (trainState.step !== 3) return;
+                ensureAudioReady();
+
+                const bLen = trainState.blueCars.length;
+                const gLen = trainState.goldCars.length;
+
+                // Nếu chạm vào toa cuối của đoàn tàu nhiều toa hơn -> tháo bớt toa đó vào khu vực cất toa
+                if ((team === 'blue' && bLen > gLen) || (team === 'gold' && gLen > bLen)) {
+                    removeLastCarFromTrain(team);
+                } else {
+                    // Nếu chạm đếm bình thường
+                    handleCarCountTap(team, idx);
+                }
+            });
+        }
+
+        function handleDepotTap() {
+            if (trainState.step !== 3) return;
+            ensureAudioReady();
+
+            const bLen = trainState.blueCars.length;
+            const gLen = trainState.goldCars.length;
+
+            if (bLen > gLen) {
+                removeLastCarFromTrain('blue');
+            } else if (gLen > bLen) {
+                removeLastCarFromTrain('gold');
+            } else {
+                const msg = 'Hai đoàn tàu đã bằng nhau rồi, không cần cất thêm toa nào nữa!';
+                speakVietnamese(msg, 0.96, false);
+            }
+        }
+
+        window.addEventListener('pointermove', (e) => {
+            if (!dragTrainAction.active) return;
+
+            const dx = Math.abs(e.clientX - dragTrainAction.startX);
+            const dy = Math.abs(e.clientY - dragTrainAction.startY);
+
+            if (dx > 10 || dy > 10) {
+                dragTrainAction.moved = true;
+                const ghost = document.getElementById('drag-car-ghost');
+                if (dragTrainAction.mode === 'add_spare') {
+                    ghost.innerHTML = createCarSvg('blue', false);
+                } else {
+                    ghost.innerHTML = createCarSvg(dragTrainAction.sourceTeam || 'gold', false);
+                }
+                ghost.style.left = `${e.clientX}px`;
+                ghost.style.top = `${e.clientY}px`;
+                ghost.classList.remove('hidden');
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if (!dragTrainAction.active) return;
+
+            const ghost = document.getElementById('drag-car-ghost');
+            ghost.classList.add('hidden');
+
+            if (dragTrainAction.moved) {
+                const hit = document.elementFromPoint(e.clientX, e.clientY);
+
+                if (dragTrainAction.mode === 'add_spare' && hit) {
+                    const dropTrain = hit.closest('[data-drop-train]');
+                    if (dropTrain) {
+                        const targetTeam = dropTrain.dataset.dropTrain;
+                        addCarToTrain(targetTeam);
+                    }
+                } else if (dragTrainAction.mode === 'remove_last' && hit) {
+                    const dropDepot = hit.closest('[data-drop-depot]');
+                    if (dropDepot && dragTrainAction.sourceTeam) {
+                        removeLastCarFromTrain(dragTrainAction.sourceTeam);
+                    }
+                }
+            }
+
+            dragTrainAction.active = false;
+        });
+
+        function addCarToTrain(team) {
+            if (trainState.step !== 3) return;
+            const list = team === 'blue' ? trainState.blueCars : trainState.goldCars;
+
+            if (list.length >= MAX_CARS) {
+                const zone = document.getElementById(`track-zone-${team}`);
+                zone.classList.remove('shake-soft');
+                void zone.offsetWidth;
+                zone.classList.add('shake-soft');
+                playEffect('encourage');
+                speakVietnamese('Mỗi đoàn tàu chỉ có tối đa năm toa thôi nhé!', 0.96, false);
+                return;
+            }
+
+            list.push({
+                id: `${team}-extra-${Date.now()}-${list.length}`,
+                justChanged: true
+            });
+
+            trainState.countedBlue.clear();
+            trainState.countedGold.clear();
+
+            playEffect('couple', list.length);
+            renderTrains();
+            checkEqualAndCelebrate();
+        }
+
+        function removeLastCarFromTrain(team) {
+            if (trainState.step !== 3) return;
+            const list = team === 'blue' ? trainState.blueCars : trainState.goldCars;
+
+            if (list.length <= 1) {
+                const zone = document.getElementById(`track-zone-${team}`);
+                zone.classList.remove('shake-soft');
+                void zone.offsetWidth;
+                zone.classList.add('shake-soft');
+                playEffect('encourage');
+                speakVietnamese('Đoàn tàu cần giữ lại ít nhất một toa nhé!', 0.96, false);
+                return;
+            }
+
+            list.pop();
+            trainState.countedBlue.clear();
+            trainState.countedGold.clear();
+
+            playEffect('uncouple');
+            renderTrains();
+            checkEqualAndCelebrate();
+        }
+
+        function checkEqualAndCelebrate() {
+            const bLen = trainState.blueCars.length;
+            const gLen = trainState.goldCars.length;
+
+            if (bLen === gLen) {
+                trainState.step = 4;
+                starCount++;
+                document.getElementById('star-badge').textContent = `⭐ ${starCount} sao`;
+
+                // Tự động hiển thị nhãn số đếm 1..bLen cho cả hai đoàn tàu đã bằng nhau
+                for (let i = 0; i < bLen; i++) {
+                    trainState.countedBlue.add(i);
+                    trainState.countedGold.add(i);
+                }
+                renderTrains();
+
+                playEffect('whistle_train');
+                setTimeout(() => {
+                    if (trainState.step === 4) playEffect('win_fanfare');
+                }, 280);
+                launchEdgeCelebration();
+
+                const rooster = document.getElementById('rooster-avatar');
+                rooster.className = 'rooster-happy shrink-0 w-14 h-14 sm:w-18 sm:h-18 md:w-20 md:h-20 relative';
+
+                const doneSpeech = `Tuyệt vời! Hai đoàn tàu đã có số toa BẰNG NHAU rồi! Mỗi đoàn tàu đều có ${bLen} toa!`;
+                document.getElementById('step-indicator').textContent = 'Hoàn thành: Hai đoàn tàu BẰNG NHAU!';
+                document.getElementById('step-indicator').className = 'text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900';
+
+                document.getElementById('speech-text').innerHTML =
+                    `<span class="text-emerald-700">${doneSpeech}</span>`;
+
+                showDockPanel('panel-completed');
+                document.getElementById('complete-banner').textContent =
+                    `Tuyệt vời! Hai đoàn tàu đã có số toa BẰNG NHAU rồi (${bLen} toa mỗi đoàn)!`;
+                document.getElementById('btn-next-label').textContent =
+                    (roundIndex + 1 >= TOTAL_ROUNDS) ? 'Chơi lại từ đầu' : 'Màn tiếp theo';
+
+                speakVietnamese(doneSpeech, 0.96, true);
+            } else {
+                const diff = Math.abs(bLen - gLen);
+                const moreName = bLen > gLen ? 'Đoàn Tàu Xanh' : 'Đoàn Tàu Vàng';
+                const lessName = bLen < gLen ? 'Đoàn Tàu Xanh' : 'Đoàn Tàu Vàng';
+
+                const progressText = `Hiện có ${bLen} toa xanh và ${gLen} toa vàng. Còn lệch ${diff} toa giữa ${moreName} và ${lessName}!`;
+                document.getElementById('speech-text').innerHTML =
+                    `Đoàn Tàu Xanh: <span class="text-teal-700 font-black">${bLen} toa</span> · Đoàn Tàu Vàng: <span class="text-amber-700 font-black">${gLen} toa</span>. Hãy điều chỉnh thêm <span class="text-rose-600">${diff} toa</span> nữa nhé!`;
+                speakVietnamese(progressText, 0.96, false);
+            }
+        }
+
+        function launchEdgeCelebration() {
+            const icons = ['⭐', '🚂', '🎉', '🌟', '🎊'];
+            for (let i = 0; i < 24; i++) {
+                const el = document.createElement('div');
+                el.className = 'celebration-item text-xl sm:text-2xl';
+                el.textContent = icons[i % icons.length];
+                const isLeft = i % 2 === 0;
+                const xPos = isLeft ? (Math.random() * 15 + 1) : (Math.random() * 15 + 83);
+                el.style.left = `${xPos}vw`;
+                el.style.top = `-18px`;
+                el.style.animationDelay = `${Math.random() * 0.45}s`;
+                document.body.appendChild(el);
+                setTimeout(() => el.remove(), 2600);
+            }
+        }
+    </script>
+</body>
+</html>
