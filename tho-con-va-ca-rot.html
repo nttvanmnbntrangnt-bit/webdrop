@@ -1,0 +1,1571 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Thỏ Con và Cà Rốt</title>
+  <!-- Nạp Tailwind CSS cho bố cục linh hoạt, nút lớn và dễ thao tác trên mọi màn hình -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Nạp Three.js để dựng sân khấu 3D mềm mại, thỏ con, cà rốt và tương tác chuột/cảm ứng -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Nạp Font Fredoka & Nunito hỗ trợ tiếng Việt rõ ràng, bo tròn thân thiện -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --ink-main: #1e3a2f;
+      --ink-soft: #466858;
+      --meadow-top: #ecfdf5;
+      --meadow-bottom: #f7fee7;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Nunito', 'Fredoka', system-ui, -apple-system, sans-serif;
+      color: var(--ink-main);
+      background:
+        radial-gradient(circle at 12% 12%, rgba(254, 240, 138, 0.55) 0%, transparent 36%),
+        radial-gradient(circle at 88% 14%, rgba(186, 230, 253, 0.6) 0%, transparent 36%),
+        radial-gradient(circle at 50% 100%, rgba(167, 243, 208, 0.65) 0%, transparent 48%),
+        linear-gradient(180deg, #f0f9ff 0%, var(--meadow-top) 52%, var(--meadow-bottom) 100%);
+      overflow-x: hidden;
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Nút & thẻ nổi khối 3D mềm mại, chạm thoải mái cho trẻ 4–5 tuổi */
+    .toy-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      border: 3px solid #cbd5e1;
+      border-bottom-width: 7px;
+      border-radius: 22px;
+      box-shadow: 0 10px 20px -8px rgba(30, 58, 47, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+      transition: transform 0.15s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .toy-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 24px -8px rgba(30, 58, 47, 0.22);
+    }
+
+    .toy-btn:active {
+      transform: translateY(3px);
+      border-bottom-width: 3px;
+    }
+
+    .toy-btn.is-selected {
+      border-color: #0284c7;
+      background: linear-gradient(180deg, #f0f9ff 0%, #e0f2fe 100%);
+      box-shadow: 0 0 0 4px rgba(2, 132, 199, 0.22), 0 10px 18px -6px rgba(2, 132, 199, 0.24);
+    }
+
+    .toy-btn.is-correct {
+      border-color: #16a34a;
+      background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%);
+      box-shadow: 0 0 0 5px rgba(22, 163, 74, 0.28), 0 14px 24px -8px rgba(22, 163, 74, 0.32);
+    }
+
+    .toy-btn.is-gentle-retry {
+      animation: gentleShake 0.42s ease-in-out;
+      border-color: #f59e0b;
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px) rotate(-1.5deg); }
+      75% { transform: translateX(6px) rotate(1.5deg); }
+    }
+
+    /* Thẻ cà rốt 2D tương tác trên khay đất bên dưới */
+    .carrot-card {
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border: 3px solid #fdba74;
+      border-bottom-width: 7px;
+      border-radius: 22px;
+      box-shadow: 0 10px 18px -8px rgba(154, 52, 18, 0.2);
+      transition: transform 0.15s ease, opacity 0.2s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .carrot-card:hover:not(.is-used) {
+      transform: translateY(-3px);
+      border-color: #fb923c;
+    }
+
+    .carrot-card.is-selected:not(.is-used) {
+      border-color: #ea580c;
+      background: linear-gradient(180deg, #ffedd5 0%, #fed7aa 100%);
+      box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.25), 0 12px 20px -6px rgba(234, 88, 12, 0.28);
+    }
+
+    .carrot-card.is-used {
+      opacity: 0.42;
+      border-style: dashed;
+      border-bottom-width: 3px;
+      background: #f1f5f9;
+      box-shadow: none;
+      cursor: default;
+    }
+
+    .carrot-ghost {
+      position: fixed;
+      z-index: 70;
+      pointer-events: none;
+      transform: scale(1.14) rotate(-4deg);
+      filter: drop-shadow(0 16px 24px rgba(154, 52, 18, 0.32));
+    }
+
+    /* Sân khấu 3D chính */
+    #threeWrap {
+      position: relative;
+      width: 100%;
+      height: 310px;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 3px solid #bbf7d0;
+      background: linear-gradient(180deg, #e0f2fe 0%, #ecfdf5 62%, #dcfce7 100%);
+      box-shadow: inset 0 2px 12px rgba(255, 255, 255, 0.85), 0 12px 24px -10px rgba(30, 58, 47, 0.2);
+      touch-action: none;
+    }
+
+    @media (min-width: 640px) {
+      #threeWrap {
+        height: 350px;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      #threeWrap {
+        height: 380px;
+      }
+    }
+
+    #threeCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #threeCanvas:active {
+      cursor: grabbing;
+    }
+
+    .speaking-ring {
+      animation: speakPulse 1.35s infinite;
+    }
+
+    @keyframes speakPulse {
+      0% { box-shadow: 0 0 0 0 rgba(2, 132, 199, 0.45); }
+      70% { box-shadow: 0 0 0 12px rgba(2, 132, 199, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(2, 132, 199, 0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Thanh điều khiển phía trên: Tên trò chơi, Nghe lại, Âm thanh Bật/Tắt, Đặt lại màn -->
+  <header class="w-full max-w-6xl mx-auto px-3 sm:px-6 pt-3 pb-2">
+    <div class="bg-white/92 backdrop-blur-md border-2 border-emerald-200 rounded-3xl p-3 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br from-orange-400 to-amber-500 text-white flex items-center justify-center shadow-md border-b-4 border-orange-700 shrink-0">
+          <!-- Biểu tượng cà rốt & thỏ nhỏ SVG -->
+          <svg viewBox="0 0 48 48" class="w-8 h-8">
+            <path d="M26 6 C22 10, 22 14, 25 16" stroke="#16a34a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+            <path d="M31 8 C28 11, 27 14, 28 16" stroke="#22c55e" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+            <path d="M12 36 L23 16 L32 25 Z" fill="#fff7ed" stroke="#ea580c" stroke-width="2.5" stroke-linejoin="round"/>
+            <path d="M12 36 L23 16 L32 25 Z" fill="#fb923c"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-display font-bold text-emerald-950 leading-tight">
+            Thỏ Con và Cà Rốt
+          </h1>
+          <p class="text-xs sm:text-sm text-emerald-700 font-bold">
+            Ghép tương ứng 1–1 &amp; so sánh số lượng trong phạm vi 1–5
+          </p>
+        </div>
+      </div>
+
+      <!-- Các nút điều khiển: Nghe lại, Âm thanh Bật/Tắt, Đặt lại màn -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <button
+          id="btnReplay"
+          type="button"
+          class="toy-btn px-3.5 py-2.5 text-xs sm:text-sm font-extrabold text-sky-950 bg-sky-50 border-sky-300 flex items-center gap-1.5 cursor-pointer"
+        >
+          <span>🔁</span>
+          <span>Nghe lại</span>
+        </button>
+
+        <button
+          id="btnToggleSound"
+          type="button"
+          class="toy-btn px-3.5 py-2.5 text-xs sm:text-sm font-extrabold text-emerald-950 border-emerald-300 flex items-center gap-1.5 cursor-pointer"
+        >
+          <span id="soundIcon">🔊</span>
+          <span id="soundLabel">Âm thanh: Bật</span>
+        </button>
+
+        <button
+          id="btnResetRound"
+          type="button"
+          class="toy-btn px-3.5 py-2.5 text-xs sm:text-sm font-extrabold text-amber-950 bg-amber-50 border-amber-300 flex items-center gap-1.5 cursor-pointer"
+        >
+          <span>↺</span>
+          <span>Đặt lại màn</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Nội dung chính -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-2 sm:py-3 flex flex-col gap-3 sm:gap-4">
+
+    <!-- Bảng hướng dẫn nhiệm vụ & phản hồi khích lệ -->
+    <section class="bg-white/95 border-2 border-emerald-200 rounded-3xl p-3.5 sm:p-4 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3">
+        <div
+          id="guideBadge"
+          class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-600 text-white flex items-center justify-center text-xl font-display font-bold shadow border-b-4 border-blue-800 shrink-0"
+        >
+          🐰
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-0.5">
+            <span id="stepPill" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800">
+              Bước 1: Ghép tương ứng 1–1
+            </span>
+            <span id="pairSummaryPill" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900">
+              Đã tặng cà rốt: 0 chú thỏ
+            </span>
+            <span id="voiceStatusText" class="text-[11px] font-bold text-slate-500">
+              Tiếng Việt (vi-VN)
+            </span>
+          </div>
+          <p id="instructionHeading" class="text-base sm:text-xl font-extrabold text-slate-900 leading-snug">
+            Hãy kéo từng củ cà rốt đến cho mỗi chú thỏ.
+          </p>
+        </div>
+      </div>
+
+      <!-- Biểu tượng ngôi sao dịu nhẹ khi hoàn thành so sánh -->
+      <div id="starAwardBox" class="hidden items-center gap-2 bg-amber-50 border-2 border-amber-300 px-3.5 py-2 rounded-2xl shrink-0 self-end sm:self-center">
+        <span class="text-2xl">⭐</span>
+        <span class="text-xs sm:text-sm font-extrabold text-amber-900">Hoàn thành lượt này</span>
+      </div>
+    </section>
+
+    <!-- Lưới chính: Cột trái Sân khấu 3D bãi cỏ & các chú thỏ; Cột phải Khay cà rốt & Bảng so sánh -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- Sân khấu 3D thỏ con & ổ đón cà rốt trên bãi cỏ xanh -->
+      <section class="lg:col-span-7 bg-white/92 border-2 border-emerald-200 rounded-3xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base sm:text-lg font-display font-bold text-emerald-950">
+              Bãi Cỏ 3D Của Các Chú Thỏ
+            </h2>
+            <p class="text-xs text-emerald-700 font-bold">
+              Kéo thả hoặc chạm chọn cà rốt rồi chạm vào vị trí trước chú thỏ. Có thể xoay góc nhìn 3D.
+            </p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button
+              id="btnTurnLeft"
+              type="button"
+              class="toy-btn w-10 h-10 flex items-center justify-center text-base font-bold text-emerald-900 cursor-pointer"
+              aria-label="Xoay góc nhìn sang trái"
+            >
+              ↺
+            </button>
+            <button
+              id="btnTurnRight"
+              type="button"
+              class="toy-btn w-10 h-10 flex items-center justify-center text-base font-bold text-emerald-900 cursor-pointer"
+              aria-label="Xoay góc nhìn sang phải"
+            >
+              ↻
+            </button>
+          </div>
+        </div>
+
+        <div id="threeWrap">
+          <canvas id="threeCanvas"></canvas>
+
+          <!-- Nhãn trạng thái trên sân khấu 3D -->
+          <div class="absolute top-3 left-3 bg-white/90 backdrop-blur-sm border border-emerald-200 px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-extrabold text-emerald-950 shadow-sm pointer-events-none">
+            <span id="stageStatusTag">Kéo cà rốt đến trước chú thỏ</span>
+          </div>
+
+          <!-- Đáp án trực quan sau khi so sánh đúng -->
+          <div
+            id="comparisonResultBanner"
+            class="hidden absolute bottom-3 left-3 right-3 bg-emerald-900/90 text-white backdrop-blur-sm px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold shadow-lg pointer-events-none"
+          >
+            <span id="comparisonResultDetail"></span>
+          </div>
+        </div>
+
+        <!-- Thanh ghi chú trực quan số lượng hai nhóm (chỉ hiển thị số đếm rõ ràng sau khi ghép để trẻ tự quan sát trước) -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-bold text-emerald-900 px-1">
+          <span id="rabbitGroupNote">Nhóm thỏ con trên bãi cỏ xanh</span>
+          <span id="carrotGroupNote">Nhóm cà rốt trên khay đất bên dưới</span>
+        </div>
+      </section>
+
+      <!-- Khay cà rốt bên dưới (Bước 1) & Khu vực 3 lựa chọn so sánh (Bước 2) -->
+      <section class="lg:col-span-5 bg-white/92 border-2 border-amber-200 rounded-3xl p-3.5 sm:p-4 shadow-sm flex flex-col justify-between gap-4">
+
+        <!-- Bước 1: Khay / bãi đất chứa các củ cà rốt có thể kéo hoặc chạm -->
+        <div class="bg-amber-50/75 border-2 border-amber-200 rounded-3xl p-3.5 sm:p-4">
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <span class="text-sm sm:text-base font-display font-bold text-amber-950">
+              Khay Cà Rốt Tươi Ngon
+            </span>
+            <span id="carrotTrayHint" class="text-xs font-extrabold text-orange-700">
+              Kéo hoặc chạm chọn củ cà rốt
+            </span>
+          </div>
+
+          <div id="carrotTrayGrid" class="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-3 gap-2.5">
+            <!-- Các thẻ cà rốt được tạo động theo số lượng lượt chơi (1–5) -->
+          </div>
+        </div>
+
+        <!-- Bước 2: 3 lựa chọn so sánh số lượng (mở khóa rõ ràng sau khi ghép tương ứng 1–1) -->
+        <div id="compareSection" class="bg-sky-50/70 border-2 border-sky-200 rounded-3xl p-3.5 sm:p-4 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-sm sm:text-base font-display font-bold text-sky-950">
+              So Sánh Số Lượng Hai Nhóm
+            </span>
+            <span id="compareLockTag" class="text-xs font-extrabold text-sky-700">
+              Ghép cà rốt cho thỏ trước
+            </span>
+          </div>
+
+          <div id="compareChoices" class="flex flex-col gap-2.5">
+            <button
+              type="button"
+              data-choice="rabbit_more"
+              class="compare-btn toy-btn w-full py-3.5 px-4 text-left text-sm sm:text-base font-extrabold text-emerald-950 flex items-center justify-between gap-2 cursor-pointer"
+            >
+              <span>Nhóm thỏ nhiều hơn</span>
+              <span class="text-lg">🐰↑</span>
+            </button>
+
+            <button
+              type="button"
+              data-choice="carrot_more"
+              class="compare-btn toy-btn w-full py-3.5 px-4 text-left text-sm sm:text-base font-extrabold text-orange-950 flex items-center justify-between gap-2 cursor-pointer"
+            >
+              <span>Nhóm cà rốt nhiều hơn</span>
+              <span class="text-lg">🥕↑</span>
+            </button>
+
+            <button
+              type="button"
+              data-choice="equal"
+              class="compare-btn toy-btn w-full py-3.5 px-4 text-left text-sm sm:text-base font-extrabold text-sky-950 flex items-center justify-between gap-2 cursor-pointer"
+            >
+              <span>Hai nhóm bằng nhau</span>
+              <span class="text-lg">⚖️</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Hộp phản hồi nhẹ nhàng & nút "Màn tiếp theo" -->
+        <div class="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-3 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span id="feedbackIcon" class="text-2xl shrink-0">🌿</span>
+            <p id="feedbackMessage" class="text-xs sm:text-sm font-extrabold text-emerald-950 leading-snug">
+              Hãy kéo từng củ cà rốt đến cho mỗi chú thỏ.
+            </p>
+          </div>
+
+          <button
+            id="btnNextLevel"
+            type="button"
+            class="hidden toy-btn px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white bg-gradient-to-b from-emerald-500 to-green-600 border-green-800 shrink-0 cursor-pointer"
+          >
+            Màn tiếp theo →
+          </button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Thông báo nổi nhẹ nhàng (không dùng alert/confirm) -->
+  <div
+    id="gentleNotice"
+    class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 translate-y-3 transition-all duration-300 bg-slate-900/90 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-2xl shadow-xl max-w-[90vw] text-center"
+  ></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * TRÒ CHƠI TOÁN HỌC 3D TƯƠNG TÁC: "THỎ CON VÀ CÀ RỐT" (PHẠM VI 1–5)
+     * - Bước 1: Ghép tương ứng 1-1 từng củ cà rốt đến cho từng chú thỏ trên bãi cỏ 3D.
+     * - Bước 2: So sánh số lượng hai nhóm (Nhóm thỏ nhiều hơn / Nhóm cà rốt nhiều hơn /
+     *           Hai nhóm bằng nhau).
+     * - Âm thanh tiếng Việt (vi-VN) qua Web Speech API + dự phòng Web Audio API.
+     * - Ngôn ngữ trực tiếp, khích lệ, bắt đầu câu hướng dẫn bằng "Hãy", không dùng "Bé".
+     * ============================================================================
+     */
+
+    const game = {
+      rabbitCount: 3,
+      carrotCount: 5,
+      // Mảng độ dài bằng rabbitCount: lưu chỉ số củ cà rốt đã ghép vào chú thỏ i (hoặc null)
+      assignedCarrots: [],
+      // Theo dõi từng củ cà rốt j đã được dùng cho chú thỏ nào chưa
+      usedCarrots: [],
+      // Củ cà rốt đang được chọn bằng thao tác chạm (hỗ trợ chạm cà rốt -> chạm thỏ)
+      selectedCarrotIndex: null,
+      // Bước hiện tại: 'match' (ghép 1-1) | 'compare' (so sánh) | 'done' (hoàn thành lượt)
+      phase: 'match',
+      soundEnabled: true,
+      dragState: null,
+      lastPairKey: '',
+      roundIndex: 1
+    };
+
+    // --- 1. HỆ THỐNG ÂM THANH TIẾNG VIỆT (vi-VN) + DỰ PHÒNG WEB AUDIO API ---
+    const audioCoach = {
+      synth: typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null,
+      viVoice: null,
+      ctx: null,
+      speakingTimer: null,
+
+      init() {
+        if (!this.synth) {
+          this.updateStatusLabel('Âm thanh dự phòng Web Audio');
+          return;
+        }
+        this.pickVietnameseVoice();
+        if (typeof this.synth.onvoiceschanged !== 'undefined') {
+          this.synth.onvoiceschanged = () => this.pickVietnameseVoice();
+        }
+      },
+
+      pickVietnameseVoice() {
+        if (!this.synth) return;
+        try {
+          const voices = this.synth.getVoices() || [];
+          this.viVoice =
+            voices.find((v) => v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+            voices.find((v) => v.lang && v.lang.toLowerCase().startsWith('vi')) ||
+            null;
+
+          if (this.viVoice) {
+            this.updateStatusLabel(`Giọng đọc: ${this.viVoice.name}`);
+          } else {
+            this.updateStatusLabel('Dự phòng Web Audio (thiếu giọng vi-VN)');
+          }
+        } catch (err) {
+          this.updateStatusLabel('Dự phòng Web Audio');
+        }
+      },
+
+      updateStatusLabel(text) {
+        const el = document.getElementById('voiceStatusText');
+        if (el) el.textContent = text;
+      },
+
+      ensureCtx() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+        return this.ctx;
+      },
+
+      // Tạo hiệu ứng âm thanh tổng hợp nhẹ nhàng bằng Web Audio API
+      playToneCue(kind = 'tap') {
+        if (!game.soundEnabled) return;
+        try {
+          const ctx = this.ensureCtx();
+          if (!ctx) return;
+
+          const now = ctx.currentTime;
+          if (kind === 'match') {
+            // Hai nốt đi lên ấm áp khi ghép 1 củ cà rốt cho chú thỏ
+            [523.25, 659.25].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, now + i * 0.09);
+              gain.gain.setValueAtTime(0.001, now + i * 0.09);
+              gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.09 + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.25);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + i * 0.09);
+              osc.stop(now + i * 0.09 + 0.26);
+            });
+            return;
+          }
+
+          if (kind === 'win') {
+            // Hợp âm 4 nốt dịu dàng, rạng rỡ
+            [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, now + i * 0.11);
+              gain.gain.setValueAtTime(0.001, now + i * 0.11);
+              gain.gain.exponentialRampToValueAtTime(0.12, now + i * 0.11 + 0.025);
+              gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.11 + 0.36);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + i * 0.11);
+              osc.stop(now + i * 0.11 + 0.37);
+            });
+            return;
+          }
+
+          if (kind === 'hint') {
+            // Âm thanh nhắc nhở nhẹ nhàng, không gay gắt
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(349.23, now);
+            osc.frequency.linearRampToValueAtTime(311.13, now + 0.18);
+            gain.gain.setValueAtTime(0.085, now);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.23);
+            return;
+          }
+
+          // Âm chạm nhẹ
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, now);
+          gain.gain.setValueAtTime(0.07, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        } catch (err) {
+          // Bỏ qua nếu trình duyệt chặn audio context
+        }
+      },
+
+      stop() {
+        clearTimeout(this.speakingTimer);
+        if (this.synth) {
+          try {
+            this.synth.cancel();
+          } catch (err) {}
+        }
+        this.setActiveVisual(false);
+      },
+
+      setActiveVisual(isSpeaking) {
+        const badge = document.getElementById('guideBadge');
+        if (badge) {
+          badge.classList.toggle('speaking-ring', isSpeaking);
+        }
+      },
+
+      // Phát hướng dẫn bằng Web Speech API (vi-VN) và tự động dự phòng Web Audio API
+      speak(sentence, { toneCue = 'tap' } = {}) {
+        if (!game.soundEnabled || !sentence) return;
+        this.ensureCtx();
+        this.stop();
+        this.playToneCue(toneCue);
+
+        if (!this.synth) {
+          this.pulseAudioFallback(sentence);
+          return;
+        }
+
+        if (!this.viVoice) {
+          this.pickVietnameseVoice();
+        }
+
+        try {
+          const utter = new SpeechSynthesisUtterance(sentence);
+          utter.lang = 'vi-VN';
+          utter.rate = 0.94;
+          utter.pitch = 1.06;
+          utter.volume = 1.0;
+
+          if (this.viVoice) {
+            utter.voice = this.viVoice;
+          }
+
+          let finished = false;
+          const safetyMs = Math.min(8000, Math.max(2400, sentence.length * 95));
+
+          utter.onstart = () => {
+            this.setActiveVisual(true);
+          };
+
+          utter.onend = () => {
+            finished = true;
+            clearTimeout(this.speakingTimer);
+            this.setActiveVisual(false);
+          };
+
+          utter.onerror = () => {
+            finished = true;
+            clearTimeout(this.speakingTimer);
+            this.setActiveVisual(false);
+            this.pulseAudioFallback(sentence);
+          };
+
+          this.setActiveVisual(true);
+          this.synth.speak(utter);
+
+          // Nếu trình duyệt chặn hoặc không hỗ trợ giọng vi-VN và im lặng quá lâu, dùng nhịp âm thanh dự phòng
+          this.speakingTimer = setTimeout(() => {
+            if (!finished) {
+              this.setActiveVisual(false);
+              if (!this.viVoice) {
+                this.pulseAudioFallback(sentence);
+              }
+            }
+          }, safetyMs);
+        } catch (err) {
+          this.pulseAudioFallback(sentence);
+        }
+      },
+
+      pulseAudioFallback(sentence) {
+        if (!game.soundEnabled) return;
+        const ctx = this.ensureCtx();
+        if (!ctx) return;
+        // Phát chuỗi 2 nốt chuông êm dịu báo hiệu hướng dẫn mới khi không có TTS giọng nói
+        const syllables = Math.min(4, Math.max(2, Math.round(sentence.length / 26)));
+        const now = ctx.currentTime;
+        for (let i = 0; i < syllables; i++) {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(440 + i * 55, now + i * 0.14);
+          gain.gain.setValueAtTime(0.001, now + i * 0.14);
+          gain.gain.exponentialRampToValueAtTime(0.065, now + i * 0.14 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.14 + 0.16);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.14);
+          osc.stop(now + i * 0.14 + 0.17);
+        }
+      }
+    };
+
+    // --- 2. SÂN KHẤU 3D MỀM MẠI THREE.JS (THỎ CON, Ổ ĐÓN CÀ RỐT, CÀ RỐT 3D, BÃI CỎ) ---
+    const scene3D = {
+      scene: null,
+      camera: null,
+      renderer: null,
+      worldGroup: null,
+      rabbitEntries: [], // { group, body, head, leftEar, rightEar, tail, spotGroup, ringMesh, happyUntil, baseX, baseZ, carrotMesh }
+      raycaster: new THREE.Raycaster(),
+      ndc: new THREE.Vector2(),
+      isDraggingCamera: false,
+      lastX: 0,
+      lastY: 0,
+      movedCamera: false,
+      targetYaw: 0,
+      currentYaw: 0,
+      targetPitch: 0.44,
+      currentPitch: 0.44,
+      clock: new THREE.Clock(),
+
+      init() {
+        const wrap = document.getElementById('threeWrap');
+        const canvas = document.getElementById('threeCanvas');
+        if (!wrap || !canvas || typeof THREE === 'undefined') return;
+
+        try {
+          this.scene = new THREE.Scene();
+
+          const w = Math.max(240, wrap.clientWidth);
+          const h = Math.max(220, wrap.clientHeight);
+
+          this.camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+          this.updateCameraTransform(1);
+
+          this.renderer = new THREE.WebGLRenderer({
+            canvas,
+            antialias: true,
+            alpha: true
+          });
+          this.renderer.setSize(w, h, false);
+          this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+          this.renderer.shadowMap.enabled = true;
+          this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+          // Ánh sáng mềm mại, ấm áp như đồ chơi gỗ/nhựa nhám cao cấp
+          const hemi = new THREE.HemisphereLight(0xffffff, 0xbbf7d0, 1.25);
+          hemi.position.set(0, 14, 0);
+          this.scene.add(hemi);
+
+          const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+          keyLight.position.set(5, 11, 7);
+          keyLight.castShadow = true;
+          keyLight.shadow.mapSize.width = 1024;
+          keyLight.shadow.mapSize.height = 1024;
+          keyLight.shadow.camera.near = 2;
+          keyLight.shadow.camera.far = 28;
+          const d = 7;
+          keyLight.shadow.camera.left = -d;
+          keyLight.shadow.camera.right = d;
+          keyLight.shadow.camera.top = d;
+          keyLight.shadow.camera.bottom = -d;
+          this.scene.add(keyLight);
+
+          const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.5);
+          fillLight.position.set(-6, 5, -5);
+          this.scene.add(fillLight);
+
+          this.worldGroup = new THREE.Group();
+          this.buildMeadowBase();
+          this.scene.add(this.worldGroup);
+
+          this.bindCameraAndTap(canvas);
+          window.addEventListener('resize', () => this.resize());
+        } catch (err) {
+          console.warn('Lỗi khởi tạo Three.js:', err);
+        }
+      },
+
+      buildMeadowBase() {
+        // Thảm cỏ xanh tròn mềm mại
+        const grassGeo = new THREE.CylinderGeometry(5.2, 4.9, 0.42, 48);
+        const grassMat = new THREE.MeshStandardMaterial({
+          color: 0x86efac,
+          roughness: 0.85,
+          metalness: 0.02
+        });
+        const grass = new THREE.Mesh(grassGeo, grassMat);
+        grass.position.y = -0.35;
+        grass.receiveShadow = true;
+        this.worldGroup.add(grass);
+
+        // Viền đất ấm áp phía dưới bãi cỏ
+        const rimGeo = new THREE.CylinderGeometry(5.0, 4.7, 0.24, 48);
+        const rimMat = new THREE.MeshStandardMaterial({
+          color: 0xd97706,
+          roughness: 0.82
+        });
+        const rim = new THREE.Mesh(rimGeo, rimMat);
+        rim.position.y = -0.62;
+        rim.receiveShadow = true;
+        this.worldGroup.add(rim);
+
+        // Những cụm cỏ nhỏ xinh quanh rìa
+        const tuftMat = new THREE.MeshStandardMaterial({
+          color: 0x22c55e,
+          roughness: 0.7
+        });
+        for (let i = 0; i < 12; i++) {
+          const angle = (i / 12) * Math.PI * 2;
+          const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 7), tuftMat);
+          tuft.position.set(Math.cos(angle) * 4.65, -0.05, Math.sin(angle) * 4.65);
+          tuft.castShadow = true;
+          this.worldGroup.add(tuft);
+        }
+      },
+
+      // Tạo một chú thỏ 3D đáng yêu kèm ổ/vị trí đón cà rốt ngay phía trước
+      createRabbitWithSpot(index, x, z) {
+        const group = new THREE.Group();
+        group.position.set(x, 0, z);
+
+        const furColor = index % 2 === 0 ? 0xffffff : 0xfff7ed;
+        const furMat = new THREE.MeshStandardMaterial({
+          color: furColor,
+          roughness: 0.65,
+          metalness: 0.02
+        });
+        const pinkMat = new THREE.MeshStandardMaterial({
+          color: 0xfda4af,
+          roughness: 0.55
+        });
+        const eyeMat = new THREE.MeshStandardMaterial({
+          color: 0x1e293b,
+          roughness: 0.25
+        });
+
+        // Thân thỏ tròn mềm mại
+        const bodyGeo = new THREE.SphereGeometry(0.56, 24, 20);
+        bodyGeo.scale(1.02, 0.96, 1.12);
+        const body = new THREE.Mesh(bodyGeo, furMat);
+        body.position.set(0, 0.46, 0);
+        body.castShadow = true;
+        body.receiveShadow = true;
+        group.add(body);
+
+        // Đầu thỏ
+        const headGeo = new THREE.SphereGeometry(0.45, 24, 20);
+        const head = new THREE.Mesh(headGeo, furMat);
+        head.position.set(0, 1.08, 0.12);
+        head.castShadow = true;
+        group.add(head);
+
+        // Hai tai dài dễ thương
+        const earGeo = new THREE.CapsuleGeometry(0.12, 0.54, 8, 12);
+        const leftEar = new THREE.Mesh(earGeo, furMat);
+        leftEar.position.set(-0.2, 1.66, 0.06);
+        leftEar.rotation.z = 0.14;
+        leftEar.rotation.x = -0.08;
+        leftEar.castShadow = true;
+        group.add(leftEar);
+
+        const rightEar = new THREE.Mesh(earGeo, furMat);
+        rightEar.position.set(0.2, 1.66, 0.06);
+        rightEar.rotation.z = -0.14;
+        rightEar.rotation.x = -0.08;
+        rightEar.castShadow = true;
+        group.add(rightEar);
+
+        // Lòng tai hồng
+        const innerEarGeo = new THREE.CapsuleGeometry(0.065, 0.36, 6, 10);
+        const leftInner = new THREE.Mesh(innerEarGeo, pinkMat);
+        leftInner.position.set(-0.2, 1.66, 0.13);
+        leftInner.rotation.z = 0.14;
+        group.add(leftInner);
+
+        const rightInner = new THREE.Mesh(innerEarGeo, pinkMat);
+        rightInner.position.set(0.2, 1.66, 0.13);
+        rightInner.rotation.z = -0.14;
+        group.add(rightInner);
+
+        // Mắt & má hồng
+        const eyeGeo = new THREE.SphereGeometry(0.065, 12, 12);
+        const leftEye = new THREE.Mesh(eyeGeo, eyeMat);
+        leftEye.position.set(-0.16, 1.14, 0.51);
+        group.add(leftEye);
+
+        const rightEye = new THREE.Mesh(eyeGeo, eyeMat);
+        rightEye.position.set(0.16, 1.14, 0.51);
+        group.add(rightEye);
+
+        const cheekGeo = new THREE.SphereGeometry(0.09, 12, 10);
+        cheekGeo.scale(1.2, 0.75, 0.5);
+        const leftCheek = new THREE.Mesh(cheekGeo, pinkMat);
+        leftCheek.position.set(-0.27, 1.01, 0.47);
+        group.add(leftCheek);
+
+        const rightCheek = new THREE.Mesh(cheekGeo, pinkMat);
+        rightCheek.position.set(0.27, 1.01, 0.47);
+        group.add(rightCheek);
+
+        // Mũi hồng nhỏ
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), pinkMat);
+        nose.position.set(0, 1.04, 0.56);
+        group.add(nose);
+
+        // Đuôi bông phía sau
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.19, 14, 12), furMat);
+        tail.position.set(0, 0.45, -0.58);
+        tail.castShadow = true;
+        group.add(tail);
+
+        // Ổ / vòng đón cà rốt rõ ràng ngay phía trước chú thỏ (+Z)
+        const spotGroup = new THREE.Group();
+        spotGroup.position.set(0, 0.02, 1.15);
+
+        const padGeo = new THREE.CylinderGeometry(0.56, 0.62, 0.08, 28);
+        const padMat = new THREE.MeshStandardMaterial({
+          color: 0xfef3c7,
+          roughness: 0.75
+        });
+        const padMesh = new THREE.Mesh(padGeo, padMat);
+        padMesh.receiveShadow = true;
+        padMesh.userData.rabbitIndex = index;
+        spotGroup.add(padMesh);
+
+        const ringGeo = new THREE.RingGeometry(0.46, 0.58, 28);
+        ringGeo.rotateX(-Math.PI / 2);
+        const ringMat = new THREE.MeshStandardMaterial({
+          color: 0xf59e0b,
+          roughness: 0.5,
+          side: THREE.DoubleSide
+        });
+        const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+        ringMesh.position.y = 0.05;
+        ringMesh.userData.rabbitIndex = index;
+        spotGroup.add(ringMesh);
+
+        // Gắn thẻ chỉ số vào toàn bộ mesh của chú thỏ để chạm trực tiếp vào thỏ cũng đón được cà rốt
+        group.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.userData.rabbitIndex = index;
+          }
+        });
+
+        group.add(spotGroup);
+        this.worldGroup.add(group);
+
+        return {
+          index,
+          group,
+          body,
+          head,
+          leftEar,
+          rightEar,
+          tail,
+          spotGroup,
+          ringMesh,
+          happyUntil: 0,
+          carrotMesh: null
+        };
+      },
+
+      // Tạo mô hình củ cà rốt 3D màu cam tươi với lá xanh 3D nằm gọn trên ổ đón
+      createCarrot3DMesh() {
+        const cGroup = new THREE.Group();
+        cGroup.position.set(0, 0.24, 0);
+
+        const carrotGeo = new THREE.ConeGeometry(0.24, 0.76, 16);
+        carrotGeo.rotateX(Math.PI / 2.2);
+        const carrotMat = new THREE.MeshStandardMaterial({
+          color: 0xf97316,
+          roughness: 0.42
+        });
+        const carrotBody = new THREE.Mesh(carrotGeo, carrotMat);
+        carrotBody.castShadow = true;
+        cGroup.add(carrotBody);
+
+        const leafMat = new THREE.MeshStandardMaterial({
+          color: 0x16a34a,
+          roughness: 0.55
+        });
+        [-0.25, 0, 0.25].forEach((ang, idx) => {
+          const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.34, 8), leafMat);
+          leaf.position.set(ang * 0.45, 0.12 + (idx % 2) * 0.04, -0.38);
+          leaf.rotation.x = -Math.PI / 2.4;
+          leaf.rotation.z = ang;
+          leaf.castShadow = true;
+          cGroup.add(leaf);
+        });
+
+        return cGroup;
+      },
+
+      rebuildRabbits(count) {
+        if (!this.worldGroup) return;
+
+        // Xóa các chú thỏ cũ
+        this.rabbitEntries.forEach((entry) => {
+          this.worldGroup.remove(entry.group);
+        });
+        this.rabbitEntries = [];
+
+        const spacing = count === 1 ? 0 : Math.min(1.65, 6.2 / Math.max(1, count - 1));
+        const totalWidth = (count - 1) * spacing;
+        const startX = -totalWidth / 2;
+
+        for (let i = 0; i < count; i++) {
+          const x = startX + i * spacing;
+          const z = -0.35;
+          const entry = this.createRabbitWithSpot(i, x, z);
+          this.rabbitEntries.push(entry);
+        }
+      },
+
+      attachCarrotToRabbit(rabbitIndex) {
+        const entry = this.rabbitEntries[rabbitIndex];
+        if (!entry) return;
+        if (!entry.carrotMesh) {
+          const cMesh = this.createCarrot3DMesh();
+          entry.spotGroup.add(cMesh);
+          entry.carrotMesh = cMesh;
+        }
+        entry.happyUntil = this.clock.getElapsedTime() + 1.4;
+      },
+
+      triggerAllHappy(durationSec = 2.4) {
+        const until = this.clock.getElapsedTime() + durationSec;
+        this.rabbitEntries.forEach((entry) => {
+          entry.happyUntil = until;
+        });
+      },
+
+      updateCameraTransform(instantFactor = 0.12) {
+        if (!this.camera) return;
+        this.currentYaw += (this.targetYaw - this.currentYaw) * instantFactor;
+        this.currentPitch += (this.targetPitch - this.currentPitch) * instantFactor;
+
+        const radius = 10.6;
+        this.camera.position.x = Math.sin(this.currentYaw) * Math.cos(this.currentPitch) * radius;
+        this.camera.position.y = Math.sin(this.currentPitch) * radius + 1.3;
+        this.camera.position.z = Math.cos(this.currentYaw) * Math.cos(this.currentPitch) * radius;
+        this.camera.lookAt(0, 0.55, 0.25);
+      },
+
+      bindCameraAndTap(canvas) {
+        canvas.addEventListener('pointerdown', (e) => {
+          this.isDraggingCamera = true;
+          this.movedCamera = false;
+          this.lastX = e.clientX;
+          this.lastY = e.clientY;
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (!this.isDraggingCamera) return;
+          const dx = e.clientX - this.lastX;
+          const dy = e.clientY - this.lastY;
+          if (Math.hypot(dx, dy) > 6) {
+            this.movedCamera = true;
+            this.targetYaw += dx * 0.01;
+            this.targetPitch = Math.max(0.24, Math.min(0.85, this.targetPitch + dy * 0.007));
+            this.lastX = e.clientX;
+            this.lastY = e.clientY;
+          }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+          if (!this.isDraggingCamera) return;
+          const wasTap = !this.movedCamera;
+          this.isDraggingCamera = false;
+
+          if (wasTap && this.camera) {
+            const rect = canvas.getBoundingClientRect();
+            this.ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            this.ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            this.raycaster.setFromCamera(this.ndc, this.camera);
+
+            const targets = this.rabbitEntries.map((r) => r.group);
+            const hits = this.raycaster.intersectObjects(targets, true);
+            if (hits.length > 0) {
+              const rIdx = hits[0].object.userData.rabbitIndex;
+              if (typeof rIdx === 'number') {
+                handleTapRabbitIn3D(rIdx);
+              }
+            }
+          }
+        });
+
+        document.getElementById('btnTurnLeft')?.addEventListener('click', () => {
+          this.targetYaw -= 0.4;
+          audioCoach.playToneCue('tap');
+        });
+
+        document.getElementById('btnTurnRight')?.addEventListener('click', () => {
+          this.targetYaw += 0.4;
+          audioCoach.playToneCue('tap');
+        });
+      },
+
+      resize() {
+        const wrap = document.getElementById('threeWrap');
+        if (!wrap || !this.renderer || !this.camera) return;
+        const w = Math.max(240, wrap.clientWidth);
+        const h = Math.max(220, wrap.clientHeight);
+        this.camera.aspect = w / h;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(w, h, false);
+      },
+
+      animate() {
+        requestAnimationFrame(() => this.animate());
+        if (!this.renderer || !this.scene || !this.camera) return;
+
+        const t = this.clock.getElapsedTime();
+        this.updateCameraTransform(0.11);
+
+        // Chuyển động thở, nhún nhảy vui vẻ và vẫy tai cho từng chú thỏ
+        this.rabbitEntries.forEach((entry, idx) => {
+          const isHappy = t < entry.happyUntil;
+          const hop = isHappy
+            ? Math.abs(Math.sin(t * 11 + idx)) * 0.42
+            : Math.abs(Math.sin(t * 2.1 + idx * 0.8)) * 0.06;
+
+          entry.group.position.y = hop;
+          const earSwing = isHappy
+            ? Math.sin(t * 16 + idx) * 0.28
+            : Math.sin(t * 2.5 + idx) * 0.05;
+
+          entry.leftEar.rotation.z = 0.14 + earSwing;
+          entry.rightEar.rotation.z = -0.14 - earSwing;
+
+          // Đổi màu viền ổ đón nhẹ nhàng khi thỏ đã có cà rốt
+          if (entry.ringMesh && entry.ringMesh.material) {
+            entry.ringMesh.material.color.setHex(entry.carrotMesh ? 0x16a34a : 0xf59e0b);
+          }
+        });
+
+        this.renderer.render(this.scene, this.camera);
+      }
+    };
+
+    // --- 3. SVG CỦ CÀ RỐT DỄ THƯƠNG CHO KHAY KÉO THẢ ---
+    function createCarrotSvg() {
+      return `<svg viewBox="0 0 64 64" class="w-11 h-11 sm:w-12 sm:h-12">
+        <path d="M36 8 C31 12, 31 17, 35 20" stroke="#16a34a" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path d="M43 10 C39 14, 38 17, 40 20" stroke="#22c55e" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+        <path d="M29 12 C26 15, 27 18, 30 20" stroke="#4ade80" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+        <path d="M14 50 L29 21 L43 35 Z" fill="#f97316" stroke="#c2410c" stroke-width="2.8" stroke-linejoin="round"/>
+        <path d="M24 31 L31 37 M20 39 L26 44" stroke="#ffedd5" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>`;
+    }
+
+    function showNotice(text) {
+      const el = document.getElementById('gentleNotice');
+      if (!el) return;
+      el.textContent = text;
+      el.classList.remove('opacity-0', 'translate-y-3');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(showNotice._timer);
+      showNotice._timer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', 'translate-y-3');
+      }, 2500);
+    }
+
+    // --- 4. SINH LƯỢT CHƠI MỚI TRONG PHẠM VI 1–5 (HAI NHÓM LUÔN KHÁC SỐ LƯỢNG) ---
+    function generateUnequalCounts() {
+      let r = 1 + Math.floor(Math.random() * 5);
+      let c = 1 + Math.floor(Math.random() * 5);
+      if (r === c) {
+        c = r < 5 ? r + 1 : r - 1;
+      }
+      const key = `${r}-${c}`;
+      if (key === game.lastPairKey) {
+        return generateUnequalCounts();
+      }
+      game.lastPairKey = key;
+      return { rabbitCount: r, carrotCount: c };
+    }
+
+    function setupRound({ speakGuide = true, keepCurrentCounts = false } = {}) {
+      if (!keepCurrentCounts) {
+        const counts = generateUnequalCounts();
+        game.rabbitCount = counts.rabbitCount;
+        game.carrotCount = counts.carrotCount;
+      }
+
+      game.assignedCarrots = new Array(game.rabbitCount).fill(null);
+      game.usedCarrots = new Array(game.carrotCount).fill(false);
+      game.selectedCarrotIndex = null;
+      game.phase = 'match';
+
+      scene3D.rebuildRabbits(game.rabbitCount);
+      renderCarrotTray();
+      updateStepAndCompareUI();
+
+      document.getElementById('starAwardBox').classList.add('hidden');
+      document.getElementById('starAwardBox').classList.remove('flex');
+      document.getElementById('btnNextLevel').classList.add('hidden');
+      document.getElementById('comparisonResultBanner').classList.add('hidden');
+
+      document.getElementById('rabbitGroupNote').textContent = 'Nhóm thỏ con trên bãi cỏ xanh';
+      document.getElementById('carrotGroupNote').textContent = 'Nhóm cà rốt trên khay đất bên dưới';
+
+      const prompt = 'Hãy kéo từng củ cà rốt đến cho mỗi chú thỏ.';
+      setInstructionAndFeedback(
+        prompt,
+        'Hãy kéo từng củ cà rốt đến cho mỗi chú thỏ.',
+        '🐰'
+      );
+
+      if (speakGuide) {
+        audioCoach.speak(prompt, { toneCue: 'tap' });
+      }
+    }
+
+    function setInstructionAndFeedback(heading, feedback, icon = '🌿') {
+      document.getElementById('instructionHeading').textContent = heading;
+      document.getElementById('feedbackMessage').textContent = feedback;
+      document.getElementById('feedbackIcon').textContent = icon;
+    }
+
+    // --- 5. KHAY CÀ RỐT: KÉO THẢ & CHẠM CHỌN ---
+    function renderCarrotTray() {
+      const grid = document.getElementById('carrotTrayGrid');
+      grid.innerHTML = '';
+
+      for (let i = 0; i < game.carrotCount; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.carrotIndex = String(i);
+        const isUsed = game.usedCarrots[i];
+        const isSelected = !isUsed && game.selectedCarrotIndex === i;
+
+        btn.className = `carrot-card py-2.5 px-2 flex flex-col items-center justify-center gap-1 cursor-pointer touch-none ${
+          isUsed ? 'is-used' : ''
+        } ${isSelected ? 'is-selected' : ''}`;
+
+        btn.innerHTML = `
+          ${createCarrotSvg()}
+          <span class="text-[11px] font-extrabold text-orange-950">
+            ${isUsed ? 'Đã tặng' : `Cà rốt ${i + 1}`}
+          </span>
+        `;
+
+        if (!isUsed) {
+          btn.addEventListener('pointerdown', (e) => startCarrotPointer(e, i, btn));
+        }
+
+        grid.appendChild(btn);
+      }
+
+      const matchedCount = game.assignedCarrots.filter((x) => x !== null).length;
+      document.getElementById('pairSummaryPill').textContent =
+        `Đã tặng cà rốt: ${matchedCount}/${game.rabbitCount} chú thỏ`;
+    }
+
+    function startCarrotPointer(e, carrotIdx, cardEl) {
+      if (game.phase !== 'match' || game.usedCarrots[carrotIdx]) return;
+      audioCoach.ensureCtx();
+      audioCoach.playToneCue('tap');
+
+      game.selectedCarrotIndex = carrotIdx;
+      renderCarrotTray();
+
+      game.dragState = {
+        carrotIdx,
+        originEl: cardEl,
+        startX: e.clientX,
+        startY: e.clientY,
+        hasMoved: false,
+        ghostEl: null
+      };
+
+      window.addEventListener('pointermove', moveCarrotPointer);
+      window.addEventListener('pointerup', releaseCarrotPointer);
+    }
+
+    function moveCarrotPointer(e) {
+      const drag = game.dragState;
+      if (!drag) return;
+
+      const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+      if (!drag.hasMoved && dist > 10) {
+        drag.hasMoved = true;
+        const ghost = document.createElement('div');
+        ghost.className = 'carrot-ghost bg-amber-100/95 border-2 border-orange-400 rounded-2xl p-2';
+        ghost.innerHTML = createCarrotSvg();
+        document.body.appendChild(ghost);
+        drag.ghostEl = ghost;
+      }
+
+      if (drag.hasMoved && drag.ghostEl) {
+        drag.ghostEl.style.left = `${e.clientX - 28}px`;
+        drag.ghostEl.style.top = `${e.clientY - 28}px`;
+      }
+    }
+
+    function releaseCarrotPointer(e) {
+      window.removeEventListener('pointermove', moveCarrotPointer);
+      window.removeEventListener('pointerup', releaseCarrotPointer);
+
+      const drag = game.dragState;
+      game.dragState = null;
+      if (!drag) return;
+
+      if (drag.ghostEl) {
+        drag.ghostEl.remove();
+      }
+
+      if (drag.hasMoved) {
+        // Kiểm tra xem có thả vào sân khấu 3D không
+        const wrap = document.getElementById('threeWrap');
+        if (wrap) {
+          const rect = wrap.getBoundingClientRect();
+          const insideStage =
+            e.clientX >= rect.left &&
+            e.clientX <= rect.right &&
+            e.clientY >= rect.top &&
+            e.clientY <= rect.bottom;
+
+          if (insideStage) {
+            const targetRabbit = pickTargetRabbitAtPointer(e.clientX, e.clientY, rect);
+            assignCarrotToRabbit(drag.carrotIdx, targetRabbit);
+            return;
+          }
+        }
+        const msg = 'Hãy kéo củ cà rốt đến trước chú thỏ trên bãi cỏ nhé.';
+        setInstructionAndFeedback(msg, msg, '🥕');
+        audioCoach.speak(msg, { toneCue: 'hint' });
+      } else {
+        // Chạm chọn cà rốt: hướng dẫn chạm vào chú thỏ
+        const msg = 'Hãy chạm vào chú thỏ trên bãi cỏ để tặng củ cà rốt này nhé.';
+        setInstructionAndFeedback(msg, msg, '👆');
+        audioCoach.speak(msg, { toneCue: 'tap' });
+      }
+    }
+
+    // Tìm chú thỏ gần vị trí thả nhất (hoặc chú thỏ đầu tiên chưa có cà rốt nếu thả chung vào vùng thỏ)
+    function pickTargetRabbitAtPointer(clientX, clientY, stageRect) {
+      if (scene3D.camera && scene3D.rabbitEntries.length > 0) {
+        const ndcX = ((clientX - stageRect.left) / stageRect.width) * 2 - 1;
+        const ndcY = -((clientY - stageRect.top) / stageRect.height) * 2 + 1;
+        scene3D.ndc.set(ndcX, ndcY);
+        scene3D.raycaster.setFromCamera(scene3D.ndc, scene3D.camera);
+        const hits = scene3D.raycaster.intersectObjects(
+          scene3D.rabbitEntries.map((r) => r.group),
+          true
+        );
+        if (hits.length > 0 && typeof hits[0].object.userData.rabbitIndex === 'number') {
+          return hits[0].object.userData.rabbitIndex;
+        }
+      }
+
+      // Dự phòng theo chiều ngang trên bãi cỏ
+      const ratio = Math.max(0, Math.min(0.999, (clientX - stageRect.left) / stageRect.width));
+      const approxIdx = Math.min(
+        game.rabbitCount - 1,
+        Math.floor(ratio * game.rabbitCount)
+      );
+      if (game.assignedCarrots[approxIdx] === null) {
+        return approxIdx;
+      }
+      const firstEmpty = game.assignedCarrots.findIndex((val) => val === null);
+      return firstEmpty !== -1 ? firstEmpty : approxIdx;
+    }
+
+    // Chạm trực tiếp vào một chú thỏ trên sân khấu 3D
+    function handleTapRabbitIn3D(rabbitIdx) {
+      if (game.phase !== 'match') return;
+      audioCoach.ensureCtx();
+
+      if (game.selectedCarrotIndex !== null && !game.usedCarrots[game.selectedCarrotIndex]) {
+        assignCarrotToRabbit(game.selectedCarrotIndex, rabbitIdx);
+        return;
+      }
+
+      const nextUnused = game.usedCarrots.findIndex((used) => !used);
+      if (nextUnused !== -1) {
+        assignCarrotToRabbit(nextUnused, rabbitIdx);
+      } else {
+        handleExtraCarrotAttempt();
+      }
+    }
+
+    // Xử lý khi kéo/tặng thêm cà rốt lúc mọi chú thỏ đều đã có 1 củ cà rốt
+    function handleExtraCarrotAttempt() {
+      const msg = 'Mỗi chú thỏ đã có một củ cà rốt rồi. Hãy sang bước so sánh số lượng hai nhóm nhé.';
+      setInstructionAndFeedback(msg, msg, '✨');
+      showNotice(msg);
+      audioCoach.speak(msg, { toneCue: 'hint' });
+      moveToComparisonPhaseIfReady(true);
+    }
+
+    // Ghép 1 củ cà rốt vào đúng vị trí đón của một chú thỏ
+    function assignCarrotToRabbit(carrotIdx, preferredRabbitIdx) {
+      if (game.usedCarrots[carrotIdx]) return;
+
+      const allRabbitsHaveCarrot = game.assignedCarrots.every((val) => val !== null);
+      if (allRabbitsHaveCarrot) {
+        game.selectedCarrotIndex = null;
+        renderCarrotTray();
+        handleExtraCarrotAttempt();
+        return;
+      }
+
+      let targetIdx = preferredRabbitIdx;
+      if (targetIdx < 0 || targetIdx >= game.rabbitCount || game.assignedCarrots[targetIdx] !== null) {
+        targetIdx = game.assignedCarrots.findIndex((val) => val === null);
+      }
+      if (targetIdx === -1) {
+        handleExtraCarrotAttempt();
+        return;
+      }
+
+      game.assignedCarrots[targetIdx] = carrotIdx;
+      game.usedCarrots[carrotIdx] = true;
+      game.selectedCarrotIndex = null;
+
+      scene3D.attachCarrotToRabbit(targetIdx);
+      renderCarrotTray();
+
+      const matchedNow = game.assignedCarrots.filter((x) => x !== null).length;
+      const unusedNow = game.usedCarrots.filter((u) => !u).length;
+
+      // Kiểm tra xem đã kết thúc bước ghép tương ứng 1-1 chưa:
+      // Hoặc tất cả chú thỏ đã có cà rốt, hoặc đã dùng hết toàn bộ cà rốt trên khay
+      if (matchedNow === game.rabbitCount || unusedNow === 0) {
+        moveToComparisonPhaseIfReady(true);
+      } else {
+        const stepMsg = `Hãy kéo tiếp củ cà rốt đến cho chú thỏ tiếp theo.`;
+        setInstructionAndFeedback(stepMsg, `Đã tặng cà rốt cho ${matchedNow} chú thỏ. ${stepMsg}`, '🐰');
+        audioCoach.speak(`Đã tặng cà rốt cho chú thỏ. ${stepMsg}`, { toneCue: 'match' });
+      }
+    }
+
+    // --- 6. BƯỚC 2: SO SÁNH SỐ LƯỢNG HAI NHÓM ---
+    function moveToComparisonPhaseIfReady(shouldSpeak = true) {
+      game.phase = 'compare';
+      updateStepAndCompareUI();
+
+      // Hiển thị số lượng cụ thể của từng nhóm để trẻ đối chiếu sau khi ghép 1-1
+      document.getElementById('rabbitGroupNote').textContent = `Nhóm thỏ con: ${game.rabbitCount} chú thỏ`;
+      document.getElementById('carrotGroupNote').textContent = `Nhóm cà rốt: ${game.carrotCount} củ cà rốt`;
+
+      const comparePrompt = 'Hãy chọn đáp án đúng về số lượng của hai nhóm.';
+      const detail =
+        game.carrotCount > game.rabbitCount
+          ? `Mỗi chú thỏ có 1 củ cà rốt và còn dư ${game.carrotCount - game.rabbitCount} củ cà rốt.`
+          : `Có ${game.rabbitCount} chú thỏ nhưng chỉ có ${game.carrotCount} củ cà rốt, còn ${game.rabbitCount - game.carrotCount} chú thỏ chưa có cà rốt.`;
+
+      setInstructionAndFeedback(comparePrompt, `${detail} ${comparePrompt}`, '🔍');
+      if (shouldSpeak) {
+        audioCoach.speak(`${detail} ${comparePrompt}`, { toneCue: 'match' });
+      }
+    }
+
+    function updateStepAndCompareUI() {
+      const stepPill = document.getElementById('stepPill');
+      const lockTag = document.getElementById('compareLockTag');
+      const btns = document.querySelectorAll('.compare-btn');
+
+      if (game.phase === 'match') {
+        stepPill.textContent = 'Bước 1: Ghép tương ứng 1–1';
+        stepPill.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
+        lockTag.textContent = 'Hoàn tất ghép để so sánh';
+        btns.forEach((b) => {
+          b.classList.remove('is-correct', 'is-gentle-retry');
+          b.style.opacity = '0.78';
+        });
+      } else {
+        stepPill.textContent = 'Bước 2: So sánh số lượng hai nhóm';
+        stepPill.className = 'px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-sky-100 text-sky-900';
+        lockTag.textContent = 'Hãy chọn một đáp án';
+        btns.forEach((b) => {
+          b.style.opacity = '1';
+        });
+      }
+    }
+
+    function getCorrectComparisonKey() {
+      if (game.rabbitCount > game.carrotCount) return 'rabbit_more';
+      if (game.carrotCount > game.rabbitCount) return 'carrot_more';
+      return 'equal';
+    }
+
+    function handleSelectComparison(choiceKey, btnEl) {
+      audioCoach.ensureCtx();
+
+      if (game.phase === 'match') {
+        const msg = 'Hãy kéo từng củ cà rốt đến cho mỗi chú thỏ trước đã nhé.';
+        setInstructionAndFeedback(msg, msg, '🥕');
+        audioCoach.speak(msg, { toneCue: 'hint' });
+        return;
+      }
+
+      if (game.phase === 'done') return;
+
+      const correctKey = getCorrectComparisonKey();
+      document.querySelectorAll('.compare-btn').forEach((b) => {
+        b.classList.remove('is-gentle-retry');
+      });
+
+      if (choiceKey === correctKey) {
+        game.phase = 'done';
+        btnEl.classList.add('is-correct');
+        scene3D.triggerAllHappy(2.6);
+
+        const labelText =
+          correctKey === 'rabbit_more'
+            ? `Nhóm thỏ nhiều hơn (${game.rabbitCount} thỏ nhiều hơn ${game.carrotCount} cà rốt).`
+            : `Nhóm cà rốt nhiều hơn (${game.carrotCount} cà rốt nhiều hơn ${game.rabbitCount} thỏ).`;
+
+        const praise = `Hãy tự hào vì đã quan sát rất giỏi! ${labelText}`;
+        setInstructionAndFeedback(praise, 'Hãy bấm nút "Màn tiếp theo" để khám phá số lượng mới nhé.', '⭐');
+
+        document.getElementById('starAwardBox').classList.remove('hidden');
+        document.getElementById('starAwardBox').classList.add('flex');
+        document.getElementById('btnNextLevel').classList.remove('hidden');
+
+        const banner = document.getElementById('comparisonResultBanner');
+        document.getElementById('comparisonResultDetail').textContent = labelText;
+        banner.classList.remove('hidden');
+
+        audioCoach.speak(praise, { toneCue: 'win' });
+      } else {
+        btnEl.classList.add('is-gentle-retry');
+        const gentleHint =
+          'Hãy đếm lại số thỏ con và số củ cà rốt trên màn hình rồi chọn lại nhé.';
+        setInstructionAndFeedback(gentleHint, gentleHint, '🌱');
+        audioCoach.speak(gentleHint, { toneCue: 'hint' });
+      }
+    }
+
+    // --- 7. GẮN KẾT SỰ KIỆN GIAO DIỆN ---
+    function bindControls() {
+      document.getElementById('btnReplay').addEventListener('click', () => {
+        const currentHeading = document.getElementById('instructionHeading').textContent;
+        audioCoach.speak(currentHeading, { toneCue: 'tap' });
+      });
+
+      document.getElementById('btnToggleSound').addEventListener('click', () => {
+        game.soundEnabled = !game.soundEnabled;
+        const icon = document.getElementById('soundIcon');
+        const label = document.getElementById('soundLabel');
+
+        if (game.soundEnabled) {
+          icon.textContent = '🔊';
+          label.textContent = 'Âm thanh: Bật';
+          audioCoach.ensureCtx();
+          showNotice('Đã bật âm thanh hướng dẫn.');
+          audioCoach.speak(document.getElementById('instructionHeading').textContent, { toneCue: 'tap' });
+        } else {
+          audioCoach.stop();
+          icon.textContent = '🔇';
+          label.textContent = 'Âm thanh: Tắt';
+          showNotice('Đã tắt âm thanh hướng dẫn.');
+        }
+      });
+
+      document.getElementById('btnResetRound').addEventListener('click', () => {
+        audioCoach.ensureCtx();
+        setupRound({ speakGuide: true, keepCurrentCounts: true });
+        showNotice('Đã đặt lại lượt chơi hiện tại.');
+      });
+
+      document.querySelectorAll('.compare-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-choice');
+          handleSelectComparison(key, btn);
+        });
+      });
+
+      document.getElementById('btnNextLevel').addEventListener('click', () => {
+        audioCoach.ensureCtx();
+        game.roundIndex += 1;
+        setupRound({ speakGuide: true, keepCurrentCounts: false });
+      });
+    }
+
+    // --- 8. KHỞI TẠO TRÒ CHƠI ---
+    window.addEventListener('DOMContentLoaded', () => {
+      audioCoach.init();
+      scene3D.init();
+      scene3D.animate();
+      bindControls();
+      setupRound({ speakGuide: false, keepCurrentCounts: false });
+    });
+
+    window.addEventListener('load', () => {
+      scene3D.resize();
+    });
+  </script>
+</body>
+</html>
