@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Game 6: Hai giỏ trái cây</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: 'Nunito', sans-serif;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: linear-gradient(180deg, #87CEEB 0%, #B8E9FF 52%, #8CE070 52%, #68C149 100%);
+            height: 100dvh;
+            width: 100vw;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Hiệu ứng mây trôi */
+        @keyframes floatCloud {
+            0% { transform: translateX(-10vw); }
+            100% { transform: translateX(110vw); }
+        }
+        .cloud-1 { animation: floatCloud 38s linear infinite; }
+        .cloud-2 { animation: floatCloud 52s linear infinite; animation-delay: -18s; }
+
+        /* Hiệu ứng nhân vật Sóc Nâu */
+        @keyframes squirrelIdle {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-4px) rotate(1.5deg); }
+        }
+        @keyframes squirrelHappy {
+            0%, 100% { transform: translateY(0) scale(1); }
+            25% { transform: translateY(-14px) scale(1.06) rotate(-4deg); }
+            50% { transform: translateY(0) scale(1.02) rotate(4deg); }
+            75% { transform: translateY(-10px) scale(1.05) rotate(-2deg); }
+        }
+        @keyframes squirrelEncourage {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-6deg); }
+            75% { transform: rotate(6deg); }
+        }
+
+        .squirrel-idle { animation: squirrelIdle 2.8s ease-in-out infinite; }
+        .squirrel-happy { animation: squirrelHappy 0.75s ease-in-out infinite; }
+        .squirrel-encourage { animation: squirrelEncourage 0.5s ease-in-out 2; }
+
+        /* Hiệu ứng trái cây khi chạm để đếm */
+        @keyframes fruitPop {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.32) rotate(-6deg); }
+            70% { transform: scale(0.95) rotate(4deg); }
+            100% { transform: scale(1.08) rotate(0deg); }
+        }
+        .fruit-counted {
+            animation: fruitPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+            filter: drop-shadow(0 0 10px rgba(255, 230, 0, 0.95));
+        }
+
+        /* Hiệu ứng giỏ trái cây */
+        .basket-card {
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.25s ease;
+        }
+        .basket-card:active {
+            transform: scale(0.98);
+        }
+        .basket-correct {
+            box-shadow: 0 0 0 6px #22c55e, 0 20px 35px -5px rgba(34, 197, 94, 0.45) !important;
+            transform: scale(1.03);
+        }
+        @keyframes shakeBasket {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-10px); }
+            40% { transform: translateX(10px); }
+            60% { transform: translateX(-7px); }
+            80% { transform: translateX(7px); }
+        }
+        .basket-wrong {
+            animation: shakeBasket 0.45s ease-in-out;
+            box-shadow: 0 0 0 5px #f97316 !important;
+        }
+
+        /* Nút bấm 3D nổi bật */
+        .btn-3d {
+            transition: all 0.12s ease;
+            box-shadow: 0 6px 0 rgba(0,0,0,0.18), 0 10px 18px rgba(0,0,0,0.15);
+        }
+        .btn-3d:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0,0,0,0.18), 0 4px 8px rgba(0,0,0,0.15);
+        }
+
+        /* Huy hiệu số đếm trên từng quả */
+        @keyframes badgePop {
+            0% { transform: scale(0) translateY(8px); opacity: 0; }
+            70% { transform: scale(1.2) translateY(-2px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .count-badge {
+            animation: badgePop 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* Pháo giấy ở rìa màn hình */
+        .confetti-piece {
+            position: fixed;
+            width: 12px;
+            height: 12px;
+            border-radius: 3px;
+            pointer-events: none;
+            z-index: 40;
+            animation: confettiFall 2.4s ease-out forwards;
+        }
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg) scale(1); opacity: 1; }
+            100% { transform: translateY(105vh) rotate(720deg) scale(0.7); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Bối cảnh trang trí nền trời & đồng cỏ -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <!-- Mặt trời vui vẻ -->
+        <svg class="absolute top-12 right-8 w-20 h-20 opacity-90" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="28" fill="#FDE047"/>
+            <g stroke="#FACC15" stroke-width="5" stroke-linecap="round">
+                <line x1="50" y1="8" x2="50" y2="18"/><line x1="50" y1="82" x2="50" y2="92"/>
+                <line x1="8" y1="50" x2="18" y2="50"/><line x1="82" y1="50" x2="92" y2="50"/>
+                <line x1="20" y1="20" x2="27" y2="27"/><line x1="73" y1="73" x2="80" y2="80"/>
+                <line x1="80" y1="20" x2="73" y2="27"/><line x1="27" y1="73" x2="20" y2="80"/>
+            </g>
+        </svg>
+
+        <!-- Mây trắng -->
+        <svg class="cloud-1 absolute top-14 left-0 w-32 h-16 opacity-85" viewBox="0 0 140 70">
+            <path d="M30,55 H110 A20,20 0 0,0 110,15 A28,28 0 0,0 58,12 A22,22 0 0,0 30,55 Z" fill="#FFFFFF"/>
+        </svg>
+        <svg class="cloud-2 absolute top-24 left-0 w-24 h-12 opacity-75" viewBox="0 0 140 70">
+            <path d="M30,55 H110 A20,20 0 0,0 110,15 A28,28 0 0,0 58,12 A22,22 0 0,0 30,55 Z" fill="#FFFFFF"/>
+        </svg>
+
+        <!-- Đồi cỏ nhấp nhô -->
+        <svg class="absolute bottom-0 w-full h-1/2" preserveAspectRatio="none" viewBox="0 0 1440 320">
+            <path fill="#7AD65E" d="M0,64L80,80C160,96,320,128,480,122.7C640,117,800,75,960,69.3C1120,64,1280,96,1360,112L1440,128L1440,320L0,320Z"></path>
+            <path fill="#5BB53D" d="M0,160L120,176C240,192,480,224,720,213.3C960,203,1200,149,1320,122.7L1440,96L1440,320L0,320Z"></path>
+        </svg>
+
+        <!-- Hàng rào gỗ trang trí hai bên rìa -->
+        <svg class="absolute bottom-4 left-2 w-24 h-20 opacity-85 hidden sm:block" viewBox="0 0 120 100">
+            <rect x="10" y="35" width="100" height="12" rx="4" fill="#D97706"/>
+            <rect x="10" y="65" width="100" height="12" rx="4" fill="#B45309"/>
+            <path d="M20,20 L28,10 L36,20 V95 H20 Z" fill="#F59E0B" stroke="#92400E" stroke-width="2"/>
+            <path d="M52,20 L60,10 L68,20 V95 H52 Z" fill="#F59E0B" stroke="#92400E" stroke-width="2"/>
+            <path d="M84,20 L92,10 L100,20 V95 H84 Z" fill="#F59E0B" stroke="#92400E" stroke-width="2"/>
+        </svg>
+        <svg class="absolute bottom-4 right-2 w-24 h-20 opacity-85 hidden sm:block" viewBox="0 0 120 100">
+            <rect x="10" y="35" width="100" height="12" rx="4" fill="#D97706"/>
+            <rect x="10" y="65" width="100" height="12" rx="4" fill="#B45309"/>
+            <path d="M20,20 L28,10 L36,20 V95 H20 Z" fill="#F59E0B" stroke="#92400E" stroke-width="2"/>
+            <path d="M52,20 L60,10 L68,20 V95 H52 Z" fill="#F59E0B" stroke="#92400E" stroke-width="2"/>
+            <path d="M84,20 L92,10 L100,20 V95 H84 Z" fill="#F59E0B" stroke="#92400E" stroke-width="2"/>
+        </svg>
+    </div>
+
+    <!-- THANH ĐIỀU KHIỂN RÌA TRÊN (KHÔNG CHE TRÒ CHƠI) -->
+    <header class="relative z-20 flex items-center justify-between px-3 py-2 sm:px-6 bg-white/85 backdrop-blur-md shadow-sm border-b-2 border-amber-200">
+        <!-- Tên trò chơi & Tiến độ -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <span class="inline-flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-400 text-white font-black text-lg shadow">🍎</span>
+            <div>
+                <h1 class="text-base sm:text-xl font-black text-amber-800 leading-tight">Game 6: Hai giỏ trái cây</h1>
+                <div id="progress-dots" class="flex items-center gap-1 mt-0.5">
+                    <!-- Dấu chấm tiến độ 8 câu hỏi -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Bộ chọn mức độ 1-5 / 1-10 & Nút loa -->
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- Nút chọn phạm vi số lượng cho giáo viên -->
+            <div class="flex items-center bg-amber-100 p-1 rounded-xl border border-amber-300" title="Chọn phạm vi số lượng quả">
+                <button id="mode-5" onclick="setRangeMode(5)" class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-extrabold bg-amber-500 text-white shadow-sm transition">
+                    1–5 quả
+                </button>
+                <button id="mode-10" onclick="setRangeMode(10)" class="px-2.5 py-1 rounded-lg text-xs sm:text-sm font-extrabold text-amber-800 hover:bg-amber-200/70 transition">
+                    1–10 quả
+                </button>
+            </div>
+
+            <!-- Nút Loa nghe lại yêu cầu -->
+            <button id="btn-replay-audio" onclick="replayPrompt()" aria-label="Nghe lại câu hỏi"
+                class="btn-3d flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-extrabold text-sm sm:text-base">
+                <svg class="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                </svg>
+                <span class="hidden sm:inline">Nghe lại</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- MÀN HÌNH BẮT ĐẦU (OVERLAY GỌN ĐẸP) -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex flex-col items-center justify-center bg-sky-900/40 backdrop-blur-sm p-4">
+        <div class="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl border-4 border-amber-300 transform transition">
+            <div class="flex justify-center gap-3 text-5xl mb-3">
+                <span>🧺</span><span>🍎</span><span>🍊</span>
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-black text-amber-700 mb-2">Hai Giỏ Trái Cây</h2>
+            <p class="text-gray-600 font-bold text-base sm:text-lg mb-6 leading-relaxed">
+                Chúng mình hãy cùng bạn Sóc Nâu đếm số quả trong hai giỏ và tìm xem giỏ nào có <span class="text-rose-600 font-black">NHIỀU</span> hoặc <span class="text-sky-600 font-black">ÍT</span> quả hơn nhé!
+            </p>
+            <button onclick="startGame()" class="btn-3d w-full py-4 px-6 rounded-2xl bg-gradient-to-b from-green-400 to-green-600 hover:from-green-500 hover:to-green-700 text-white font-black text-xl sm:text-2xl tracking-wide flex items-center justify-center gap-3 cursor-pointer">
+                <span>▶</span> BẮT ĐẦU CHƠI
+            </button>
+        </div>
+    </div>
+
+    <!-- KHU VỰC NHÂN VẬT & BONG BÓNG THOẠI PHÍA TRÊN (KHÔNG CHE GIỎ) -->
+    <section class="relative z-10 flex items-center justify-center px-3 pt-2 pb-1 sm:pt-3 sm:pb-2 max-w-4xl mx-auto w-full">
+        <div class="flex items-center gap-2 sm:gap-4 w-full bg-white/95 rounded-2xl sm:rounded-3xl px-3 py-2 sm:px-5 sm:py-2.5 shadow-md border-2 border-amber-300">
+            <!-- Nhân vật Sóc Nâu SVG -->
+            <div id="squirrel-avatar" class="squirrel-idle shrink-0 w-14 h-14 sm:w-20 sm:h-20 relative">
+                <svg viewBox="0 0 120 120" class="w-full h-full overflow-visible">
+                    <!-- Đuôi sóc xù to -->
+                    <path d="M85,95 C115,95 122,55 102,38 C90,28 76,42 82,58 C70,58 68,85 85,95 Z" fill="#B45309"/>
+                    <path d="M88,88 C106,86 110,60 98,48 C90,42 82,52 86,62" fill="#F59E0B"/>
+                    <!-- Thân sóc -->
+                    <ellipse cx="56" cy="86" rx="22" ry="24" fill="#D97706"/>
+                    <ellipse cx="52" cy="88" rx="13" ry="17" fill="#FEF3C7"/>
+                    <!-- Tai sóc -->
+                    <ellipse cx="42" cy="24" rx="7" ry="12" transform="rotate(-12 42 24)" fill="#B45309"/>
+                    <ellipse cx="66" cy="24" rx="7" ry="12" transform="rotate(12 66 24)" fill="#B45309"/>
+                    <!-- Đầu sóc -->
+                    <circle cx="54" cy="48" r="24" fill="#D97706"/>
+                    <!-- Má phúng phính -->
+                    <circle cx="38" cy="54" r="5" fill="#FCA5A5" opacity="0.8"/>
+                    <circle cx="70" cy="54" r="5" fill="#FCA5A5" opacity="0.8"/>
+                    <!-- Mắt long lanh -->
+                    <circle cx="44" cy="44" r="4.5" fill="#1F2937"/>
+                    <circle cx="42.5" cy="42.5" r="1.5" fill="#FFFFFF"/>
+                    <circle cx="64" cy="44" r="4.5" fill="#1F2937"/>
+                    <circle cx="62.5" cy="42.5" r="1.5" fill="#FFFFFF"/>
+                    <!-- Mũi & Miệng cười -->
+                    <ellipse cx="54" cy="51" rx="3.5" ry="2.5" fill="#78350F"/>
+                    <path id="squirrel-mouth" d="M47,57 Q54,64 61,57" fill="none" stroke="#78350F" stroke-width="2.8" stroke-linecap="round"/>
+                    <!-- Tay vẫy -->
+                    <ellipse cx="34" cy="78" rx="8" ry="5" transform="rotate(-25 34 78)" fill="#B45309"/>
+                    <ellipse cx="74" cy="78" rx="8" ry="5" transform="rotate(25 74 78)" fill="#B45309"/>
+                </svg>
+            </div>
+
+            <!-- Lời thoại rõ ràng, chữ to dễ đọc -->
+            <div class="flex-1 min-w-0">
+                <div class="flex items-center gap-2 mb-0.5">
+                    <span class="text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                        Câu <span id="question-number">1</span>/<span id="total-questions">8</span>
+                    </span>
+                    <span id="fruit-pair-label" class="text-xs sm:text-sm font-bold text-emerald-700 truncate"></span>
+                </div>
+                <p id="speech-text" class="text-lg sm:text-2xl md:text-[26px] font-black text-slate-800 leading-snug">
+                    Giỏ nào có <span class="text-rose-600 underline decoration-wavy">NHIỀU</span> quả hơn?
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- KHU VỰC TRUNG TÂM: HAI GIỎ TRÁI CÂY (LUÔN HIỂN THỊ RÕ RÀNG, KHÔNG BỊ CHE) -->
+    <main class="relative z-10 flex-1 flex flex-col justify-center px-3 py-1 sm:px-6 max-w-6xl mx-auto w-full min-h-0">
+        <div class="grid grid-cols-2 gap-3 sm:gap-6 md:gap-10 h-full max-h-[540px] items-stretch">
+
+            <!-- GIỎ BÊN TRÁI -->
+            <div id="basket-card-left" class="basket-card bg-white/90 backdrop-blur-sm rounded-3xl p-2.5 sm:p-4 shadow-xl border-4 border-amber-200 flex flex-col justify-between relative">
+                <!-- Nhãn tên loại quả & Huy hiệu đếm -->
+                <div class="flex items-center justify-between px-1">
+                    <span id="label-left" class="text-sm sm:text-lg font-black text-amber-900 bg-amber-100 px-3 py-0.5 rounded-full">
+                        Giỏ Táo
+                    </span>
+                    <span id="counter-pill-left" class="text-sm sm:text-lg font-black text-white bg-amber-500 px-3 py-0.5 rounded-full shadow-sm">
+                        Đã đếm: 0
+                    </span>
+                </div>
+
+                <!-- Vùng bày trái cây tách bạch rõ ràng để trẻ chạm đếm -->
+                <div id="fruits-grid-left" class="flex-1 flex flex-wrap items-center justify-center content-center gap-1.5 sm:gap-3 py-2 min-h-[130px]">
+                    <!-- Các quả sẽ được tạo động bằng JS -->
+                </div>
+
+                <!-- Hình chiếc giỏ mây đan xinh xắn -->
+                <div onclick="selectBasket('left')" class="cursor-pointer group flex flex-col items-center">
+                    <svg class="w-36 h-16 sm:w-52 sm:h-24 drop-shadow-md transition-transform group-hover:scale-105" viewBox="0 0 220 95">
+                        <!-- Miệng giỏ -->
+                        <rect x="10" y="6" width="200" height="16" rx="8" fill="#D97706" stroke="#92400E" stroke-width="3"/>
+                        <!-- Thân giỏ hình thang bo tròn -->
+                        <path d="M22,22 H198 L178,84 C176,89 171,91 165,91 H55 C49,91 44,89 42,84 Z" fill="#F59E0B" stroke="#92400E" stroke-width="3"/>
+                        <!-- Vân đan mây ngang & chéo -->
+                        <line x1="28" y1="44" x2="192" y2="44" stroke="#B45309" stroke-width="3"/>
+                        <line x1="35" y1="67" x2="185" y2="67" stroke="#B45309" stroke-width="3"/>
+                        <line x1="65" y1="22" x2="75" y2="91" stroke="#B45309" stroke-width="3"/>
+                        <line x1="110" y1="22" x2="110" y2="91" stroke="#B45309" stroke-width="3"/>
+                        <line x1="155" y1="22" x2="145" y2="91" stroke="#B45309" stroke-width="3"/>
+                        <!-- Nhãn chữ trên giỏ -->
+                        <rect x="65" y="47" width="90" height="24" rx="12" fill="#FEF3C7" stroke="#B45309" stroke-width="2"/>
+                        <text x="110" y="64" text-anchor="middle" font-size="14" font-weight="900" fill="#92400E">GIỎ TRÁI</text>
+                    </svg>
+
+                    <!-- Nút chọn lớn dễ chạm cho trẻ mầm non -->
+                    <button id="btn-choose-left" type="button"
+                        class="btn-3d mt-1.5 w-full py-2.5 sm:py-3.5 px-3 rounded-2xl bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-black text-base sm:text-xl tracking-wide cursor-pointer">
+                        CHỌN GIỎ NÀY
+                    </button>
+                </div>
+            </div>
+
+            <!-- GIỎ BÊN PHẢI -->
+            <div id="basket-card-right" class="basket-card bg-white/90 backdrop-blur-sm rounded-3xl p-2.5 sm:p-4 shadow-xl border-4 border-sky-200 flex flex-col justify-between relative">
+                <!-- Nhãn tên loại quả & Huy hiệu đếm -->
+                <div class="flex items-center justify-between px-1">
+                    <span id="label-right" class="text-sm sm:text-lg font-black text-sky-900 bg-sky-100 px-3 py-0.5 rounded-full">
+                        Giỏ Cam
+                    </span>
+                    <span id="counter-pill-right" class="text-sm sm:text-lg font-black text-white bg-sky-500 px-3 py-0.5 rounded-full shadow-sm">
+                        Đã đếm: 0
+                    </span>
+                </div>
+
+                <!-- Vùng bày trái cây tách bạch rõ ràng để trẻ chạm đếm -->
+                <div id="fruits-grid-right" class="flex-1 flex flex-wrap items-center justify-center content-center gap-1.5 sm:gap-3 py-2 min-h-[130px]">
+                    <!-- Các quả sẽ được tạo động bằng JS -->
+                </div>
+
+                <!-- Hình chiếc giỏ mây đan xinh xắn -->
+                <div onclick="selectBasket('right')" class="cursor-pointer group flex flex-col items-center">
+                    <svg class="w-36 h-16 sm:w-52 sm:h-24 drop-shadow-md transition-transform group-hover:scale-105" viewBox="0 0 220 95">
+                        <!-- Miệng giỏ -->
+                        <rect x="10" y="6" width="200" height="16" rx="8" fill="#D97706" stroke="#92400E" stroke-width="3"/>
+                        <!-- Thân giỏ -->
+                        <path d="M22,22 H198 L178,84 C176,89 171,91 165,91 H55 C49,91 44,89 42,84 Z" fill="#F59E0B" stroke="#92400E" stroke-width="3"/>
+                        <!-- Vân đan -->
+                        <line x1="28" y1="44" x2="192" y2="44" stroke="#B45309" stroke-width="3"/>
+                        <line x1="35" y1="67" x2="185" y2="67" stroke="#B45309" stroke-width="3"/>
+                        <line x1="65" y1="22" x2="75" y2="91" stroke="#B45309" stroke-width="3"/>
+                        <line x1="110" y1="22" x2="110" y2="91" stroke="#B45309" stroke-width="3"/>
+                        <line x1="155" y1="22" x2="145" y2="91" stroke="#B45309" stroke-width="3"/>
+                        <!-- Nhãn chữ trên giỏ -->
+                        <rect x="65" y="47" width="90" height="24" rx="12" fill="#E0F2FE" stroke="#0369A1" stroke-width="2"/>
+                        <text x="110" y="64" text-anchor="middle" font-size="14" font-weight="900" fill="#0369A1">GIỎ PHẢI</text>
+                    </svg>
+
+                    <!-- Nút chọn lớn dễ chạm cho trẻ mầm non -->
+                    <button id="btn-choose-right" type="button"
+                        class="btn-3d mt-1.5 w-full py-2.5 sm:py-3.5 px-3 rounded-2xl bg-gradient-to-b from-sky-400 to-blue-600 hover:from-sky-500 hover:to-blue-700 text-white font-black text-base sm:text-xl tracking-wide cursor-pointer">
+                        CHỌN GIỎ NÀY
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <!-- THANH THÔNG BÁO & ĐIỀU HƯỚNG RÌA DƯỚI (KHÔNG CHE HAI GIỎ TRÁI CÂY) -->
+    <footer class="relative z-20 px-3 py-2 sm:px-6 sm:py-3 bg-white/90 backdrop-blur-md border-t-2 border-emerald-200 min-h-[64px] flex items-center justify-center">
+        <div id="bottom-bar-content" class="max-w-4xl w-full flex items-center justify-between gap-3">
+            <!-- Gợi ý thao tác mặc định -->
+            <div id="hint-banner" class="flex items-center gap-2 text-emerald-900 font-bold text-sm sm:text-lg mx-auto">
+                <span class="text-xl">👆</span>
+                <span>Chạm vào từng quả để cùng đếm, rồi chọn giỏ đúng nhé!</span>
+            </div>
+
+            <!-- Thanh kết quả khi hoàn thành câu hoặc hoàn thành lượt chơi -->
+            <div id="action-banner" class="hidden w-full flex items-center justify-between gap-3">
+                <div id="feedback-badge" class="flex items-center gap-2 font-black text-base sm:text-xl text-emerald-700">
+                    <span>🎉</span>
+                    <span id="feedback-detail">Giỏi lắm! 5 quả táo nhiều hơn 3 quả cam!</span>
+                </div>
+                <button id="btn-next" onclick="nextQuestion()"
+                    class="btn-3d shrink-0 px-5 py-2.5 sm:px-7 sm:py-3 rounded-2xl bg-gradient-to-b from-emerald-400 to-green-600 text-white font-black text-base sm:text-xl cursor-pointer flex items-center gap-2">
+                    <span id="btn-next-text">Câu tiếp theo</span> <span>➔</span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        /* =========================================================================
+           1. DỮ LIỆU CÁC LOẠI TRÁI CÂY (VẼ SVG SẮC NÉT, TƯƠI SÁNG)
+           ========================================================================= */
+        const FRUITS = [
+            {
+                id: 'apple',
+                name: 'Táo đỏ',
+                unitName: 'quả táo',
+                svg: `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow-sm">
+                        <path d="M40,22 Q42,10 50,8" stroke="#78350F" stroke-width="4" stroke-linecap="round" fill="none"/>
+                        <path d="M42,16 Q56,10 60,20 Q50,25 42,16 Z" fill="#22C55E"/>
+                        <path d="M40,24 C22,18 12,35 16,54 C20,70 33,74 40,68 C47,74 60,70 64,54 C68,35 58,18 40,24 Z" fill="#EF4444"/>
+                        <path d="M25,32 C22,38 22,46 25,52" stroke="#FCA5A5" stroke-width="4" stroke-linecap="round" fill="none"/>
+                      </svg>`
+            },
+            {
+                id: 'orange',
+                name: 'Cam vàng',
+                unitName: 'quả cam',
+                svg: `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow-sm">
+                        <circle cx="40" cy="44" r="26" fill="#F97316"/>
+                        <circle cx="40" cy="44" r="23" fill="#FB923C"/>
+                        <path d="M40,18 L40,11" stroke="#15803D" stroke-width="4" stroke-linecap="round"/>
+                        <path d="M40,15 Q54,9 58,18 Q48,22 40,15 Z" fill="#22C55E"/>
+                        <circle cx="30" cy="34" r="2.2" fill="#FED7AA"/>
+                        <circle cx="49" cy="52" r="1.8" fill="#EA580C"/>
+                        <circle cx="33" cy="55" r="1.8" fill="#EA580C"/>
+                      </svg>`
+            },
+            {
+                id: 'strawberry',
+                name: 'Dâu tây',
+                unitName: 'quả dâu tây',
+                svg: `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow-sm">
+                        <path d="M20,28 C16,44 30,68 40,72 C50,68 64,44 60,28 C54,20 26,20 20,28 Z" fill="#E11D48"/>
+                        <path d="M22,25 L32,31 L40,22 L48,31 L58,25 L50,18 L30,18 Z" fill="#16A34A"/>
+                        <circle cx="32" cy="38" r="2" fill="#FDE047"/>
+                        <circle cx="48" cy="38" r="2" fill="#FDE047"/>
+                        <circle cx="40" cy="47" r="2" fill="#FDE047"/>
+                        <circle cx="33" cy="56" r="2" fill="#FDE047"/>
+                        <circle cx="47" cy="56" r="2" fill="#FDE047"/>
+                      </svg>`
+            },
+            {
+                id: 'banana',
+                name: 'Chuối chín',
+                unitName: 'quả chuối',
+                svg: `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow-sm">
+                        <path d="M22,18 C18,45 34,66 64,62 C68,61 68,55 63,53 C42,52 30,38 29,18 C29,14 23,14 22,18 Z" fill="#FACC15" stroke="#EAB308" stroke-width="2"/>
+                        <path d="M25,15 L26,19" stroke="#78350F" stroke-width="4" stroke-linecap="round"/>
+                        <circle cx="65" cy="58" r="2.5" fill="#78350F"/>
+                      </svg>`
+            },
+            {
+                id: 'watermelon',
+                name: 'Dưa hấu',
+                unitName: 'miếng dưa hấu',
+                svg: `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow-sm">
+                        <path d="M12,34 A28,28 0 0,0 68,34 Z" fill="#16A34A"/>
+                        <path d="M16,34 A24,24 0 0,0 64,34 Z" fill="#DCFCE7"/>
+                        <path d="M19,34 A21,21 0 0,0 61,34 Z" fill="#EF4444"/>
+                        <circle cx="32" cy="42" r="2" fill="#1F2937"/>
+                        <circle cx="40" cy="46" r="2" fill="#1F2937"/>
+                        <circle cx="48" cy="42" r="2" fill="#1F2937"/>
+                      </svg>`
+            },
+            {
+                id: 'mango',
+                name: 'Xoài vàng',
+                unitName: 'quả xoài',
+                svg: `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow-sm">
+                        <path d="M44,16 C24,16 16,38 24,56 C30,68 48,70 56,56 C64,42 58,16 44,16 Z" fill="#FBBF24"/>
+                        <path d="M44,16 L46,10" stroke="#78350F" stroke-width="3.5" stroke-linecap="round"/>
+                        <path d="M46,13 Q58,10 60,18 Q51,20 46,13 Z" fill="#22C55E"/>
+                        <path d="M28,32 Q25,44 30,52" stroke="#FEF08A" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+                      </svg>`
+            },
+            {
+                id: 'grape',
+                name: 'Nho tím',
+                unitName: 'chùm nho',
+                svg: `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow-sm">
+                        <path d="M40,22 L40,12" stroke="#78350F" stroke-width="3.5" stroke-linecap="round"/>
+                        <path d="M40,16 Q53,11 56,19 Q47,22 40,16 Z" fill="#22C55E"/>
+                        <circle cx="31" cy="30" r="8" fill="#9333EA"/>
+                        <circle cx="49" cy="30" r="8" fill="#9333EA"/>
+                        <circle cx="40" cy="32" r="8" fill="#A855F7"/>
+                        <circle cx="34" cy="44" r="8" fill="#A855F7"/>
+                        <circle cx="46" cy="44" r="8" fill="#9333EA"/>
+                        <circle cx="40" cy="56" r="8" fill="#A855F7"/>
+                      </svg>`
+            },
+            {
+                id: 'peach',
+                name: 'Đào hồng',
+                unitName: 'quả đào',
+                svg: `<svg viewBox="0 0 80 80" class="w-full h-full drop-shadow-sm">
+                        <path d="M40,22 Q54,12 60,21 Q50,26 40,22 Z" fill="#22C55E"/>
+                        <path d="M40,24 C22,20 14,38 22,55 C28,66 37,69 40,69 C43,69 52,66 58,55 C66,38 58,20 40,24 Z" fill="#FB7185"/>
+                        <path d="M40,24 C36,36 36,52 40,68" stroke="#F43F5E" stroke-width="3" fill="none" stroke-linecap="round"/>
+                      </svg>`
+            }
+        ];
+
+        /* =========================================================================
+           2. HỆ THỐNG ÂM THANH & GIỌNG ĐỌC THÔNG MINH (KHÔNG LẶP GIỌNG SAI)
+           ========================================================================= */
+        let audioCtx = null;
+        let speechToken = 0; // Mã định danh câu đọc hiện tại để loại bỏ hoàn toàn tình trạng kẹt/lặp queue
+        let viVoice = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContextClass();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            loadVietnameseVoice();
+        }
+
+        function loadVietnameseVoice() {
+            if (!('speechSynthesis' in window)) return;
+            const voices = window.speechSynthesis.getVoices();
+            viVoice = voices.find(v => v.lang.includes('vi') && (v.name.includes('Female') || v.name.includes('HoaiMy') || v.name.includes('Linh') || v.name.includes('Google')))
+                   || voices.find(v => v.lang.includes('vi'))
+                   || null;
+        }
+
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.onvoiceschanged = loadVietnameseVoice;
+        }
+
+        // Âm thanh phản hồi bằng Web Audio API (nhanh, nhạy, không bao giờ trễ)
+        function playTone(type, stepIndex = 1) {
+            try {
+                initAudio();
+                if (!audioCtx) return;
+
+                const now = audioCtx.currentTime;
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (type === 'count') {
+                    // Cao độ tăng dần theo số đếm 1 -> 10 tạo cảm giác hào hứng
+                    const baseFreq = 420 + (stepIndex * 38);
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(baseFreq, now);
+                    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.12);
+                    gain.gain.setValueAtTime(0.22, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } else if (type === 'success') {
+                    // Hợp âm vui tươi khi chọn đúng
+                    const notes = [523.25, 659.25, 783.99, 1046.50];
+                    notes.forEach((freq, idx) => {
+                        const o = audioCtx.createOscillator();
+                        const g = audioCtx.createGain();
+                        o.connect(g);
+                        g.connect(audioCtx.destination);
+                        o.type = 'triangle';
+                        o.frequency.setValueAtTime(freq, now + idx * 0.08);
+                        g.gain.setValueAtTime(0.2, now + idx * 0.08);
+                        g.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.35);
+                        o.start(now + idx * 0.08);
+                        o.stop(now + idx * 0.08 + 0.36);
+                    });
+                } else if (type === 'gentle') {
+                    // Âm thanh nhẹ nhàng khích lệ khi chưa đúng
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(330, now);
+                    osc.frequency.linearRampToValueAtTime(260, now + 0.25);
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    osc.start(now);
+                    osc.stop(now + 0.3);
+                }
+            } catch (e) {
+                // Bỏ qua lỗi âm thanh nếu trình duyệt chặn
+            }
+        }
+
+        // Hàm đọc tiếng Việt an toàn: Hủy ngay lập tức câu đọc cũ trước khi phát câu mới
+        function speakClean(text, rate = 0.96) {
+            if (!('speechSynthesis' in window)) return;
+            try {
+                speechToken++;
+                const currentToken = speechToken;
+                window.speechSynthesis.cancel(); // Xóa sạch hàng đợi cũ ngay lập tức
+
+                // Độ trễ cực nhỏ 35ms để trình duyệt reset bộ tổng hợp giọng nói triệt để
+                setTimeout(() => {
+                    if (currentToken !== speechToken) return; // Nếu trẻ đã bấm tiếp thì bỏ qua câu này
+                    const utterance = new SpeechSynthesisUtterance(text);
+                    utterance.lang = 'vi-VN';
+                    if (viVoice) utterance.voice = viVoice;
+                    utterance.rate = rate;
+                    utterance.pitch = 1.12; // Giọng vui tươi, thân thiện
+                    window.speechSynthesis.speak(utterance);
+                }, 35);
+            } catch (e) {
+                // Fallback an toàn
+            }
+        }
+
+        /* =========================================================================
+           3. TRẠNG THÁI TRÒ CHƠI & LOGIC SINH CÂU HỎI
+           ========================================================================= */
+        const TOTAL_QUESTIONS = 8;
+        let maxFruits = 5; // Mặc định 1-5 quả (có thể chuyển 1-10 quả ở góc trên phải)
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let questionSolved = false;
+        let currentRound = null;
+
+        // Trạng thái đếm độc lập cho từng giỏ
+        let countState = {
+            left: { total: 0, countedSet: new Set() },
+            right: { total: 0, countedSet: new Set() }
+        };
+
+        function setRangeMode(maxVal) {
+            maxFruits = maxVal;
+            const btn5 = document.getElementById('mode-5');
+            const btn10 = document.getElementById('mode-10');
+            if (maxVal === 5) {
+                btn5.className = "px-2.5 py-1 rounded-lg text-xs sm:text-sm font-extrabold bg-amber-500 text-white shadow-sm transition";
+                btn10.className = "px-2.5 py-1 rounded-lg text-xs sm:text-sm font-extrabold text-amber-800 hover:bg-amber-200/70 transition";
+            } else {
+                btn10.className = "px-2.5 py-1 rounded-lg text-xs sm:text-sm font-extrabold bg-amber-500 text-white shadow-sm transition";
+                btn5.className = "px-2.5 py-1 rounded-lg text-xs sm:text-sm font-extrabold text-amber-800 hover:bg-amber-200/70 transition";
+            }
+            // Nếu đang chơi thì tạo lại câu hỏi hiện tại theo mức mới
+            if (document.getElementById('start-screen').classList.contains('hidden')) {
+                generateQuestion();
+            }
+        }
+
+        function renderProgressDots() {
+            const container = document.getElementById('progress-dots');
+            container.innerHTML = '';
+            for (let i = 0; i < TOTAL_QUESTIONS; i++) {
+                const dot = document.createElement('span');
+                if (i < currentQuestionIndex) {
+                    dot.className = 'w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-green-500 transition-all';
+                } else if (i === currentQuestionIndex) {
+                    dot.className = 'w-4 h-2.5 sm:w-5 sm:h-3 rounded-full bg-amber-500 transition-all';
+                } else {
+                    dot.className = 'w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-200 transition-all';
+                }
+                container.appendChild(dot);
+            }
+        }
+
+        function startGame() {
+            initAudio();
+            document.getElementById('start-screen').classList.add('hidden');
+            currentQuestionIndex = 0;
+            score = 0;
+            generateQuestion();
+        }
+
+        function generateQuestion() {
+            questionSolved = false;
+            renderProgressDots();
+            document.getElementById('question-number').textContent = currentQuestionIndex + 1;
+            document.getElementById('total-questions').textContent = TOTAL_QUESTIONS;
+
+            // Đặt lại giao diện nhân vật & hai giỏ
+            const squirrel = document.getElementById('squirrel-avatar');
+            squirrel.className = 'squirrel-idle shrink-0 w-14 h-14 sm:w-20 sm:h-20 relative';
+
+            const cardLeft = document.getElementById('basket-card-left');
+            const cardRight = document.getElementById('basket-card-right');
+            cardLeft.classList.remove('basket-correct', 'basket-wrong');
+            cardRight.classList.remove('basket-correct', 'basket-wrong');
+
+            document.getElementById('hint-banner').classList.remove('hidden');
+            document.getElementById('action-banner').classList.add('hidden');
+
+            // Chọn ngẫu nhiên 2 loại quả khác nhau
+            const shuffledFruits = [...FRUITS].sort(() => Math.random() - 0.5);
+            const leftFruit = shuffledFruits[0];
+            const rightFruit = shuffledFruits[1];
+
+            // Sinh 2 số lượng khác nhau trong phạm vi 1..maxFruits
+            let leftCount = Math.floor(Math.random() * maxFruits) + 1;
+            let rightCount = Math.floor(Math.random() * maxFruits) + 1;
+            while (rightCount === leftCount) {
+                rightCount = Math.floor(Math.random() * maxFruits) + 1;
+            }
+
+            // Ngẫu nhiên yêu cầu tìm NHIỀU hơn hoặc ÍT hơn
+            const targetType = Math.random() < 0.5 ? 'more' : 'less';
+
+            currentRound = {
+                leftFruit,
+                rightFruit,
+                leftCount,
+                rightCount,
+                targetType
+            };
+
+            countState = {
+                left: { total: leftCount, countedSet: new Set() },
+                right: { total: rightCount, countedSet: new Set() }
+            };
+
+            // Cập nhật nhãn & câu hỏi
+            document.getElementById('label-left').textContent = `Giỏ ${leftFruit.name}`;
+            document.getElementById('label-right').textContent = `Giỏ ${rightFruit.name}`;
+            document.getElementById('counter-pill-left').textContent = `Đã đếm: 0`;
+            document.getElementById('counter-pill-right').textContent = `Đã đếm: 0`;
+            document.getElementById('fruit-pair-label').textContent = `${leftFruit.name} & ${rightFruit.name}`;
+
+            const speechEl = document.getElementById('speech-text');
+            if (targetType === 'more') {
+                speechEl.innerHTML = `Giỏ nào có <span class="text-rose-600 bg-rose-100 px-2 py-0.5 rounded-lg underline decoration-wavy">NHIỀU</span> quả hơn?`;
+            } else {
+                speechEl.innerHTML = `Giỏ nào có <span class="text-sky-600 bg-sky-100 px-2 py-0.5 rounded-lg underline decoration-wavy">ÍT</span> quả hơn?`;
+            }
+
+            // Vẽ các quả tách bạch trong hai giỏ
+            renderFruitsInBasket('left', leftFruit, leftCount);
+            renderFruitsInBasket('right', rightFruit, rightCount);
+
+            // Đọc lời hướng dẫn ngắn gọn, rõ ràng (không dùng từ "bé")
+            replayPrompt();
+        }
+
+        function replayPrompt() {
+            if (!currentRound) return;
+            const promptText = currentRound.targetType === 'more'
+                ? 'Giỏ nào có nhiều quả hơn?'
+                : 'Giỏ nào có ít quả hơn?';
+            speakClean(promptText, 0.94);
+        }
+
+        /* =========================================================================
+           4. HIỂN THỊ TRÁI CÂY & TƯƠNG TÁC ĐẾM TỪNG QUẢ (KHÔNG LẶP GIỌNG SAI)
+           ========================================================================= */
+        function renderFruitsInBasket(side, fruitObj, count) {
+            const container = document.getElementById(`fruits-grid-${side}`);
+            container.innerHTML = '';
+
+            // Điều chỉnh kích thước quả linh hoạt theo số lượng (1-5 to hơn, 6-10 vừa vặn tách bạch)
+            const sizeClass = count <= 5
+                ? 'w-14 h-14 sm:w-20 sm:h-20 md:w-22 md:h-22'
+                : 'w-11 h-11 sm:w-14 sm:h-14 md:w-16 md:h-16';
+
+            for (let i = 0; i < count; i++) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.id = `fruit-${side}-${i}`;
+                btn.className = `relative ${sizeClass} p-1 rounded-2xl transition-transform hover:scale-110 active:scale-95 focus:outline-none cursor-pointer flex items-center justify-center`;
+                btn.innerHTML = `
+                    ${fruitObj.svg}
+                    <span id="badge-${side}-${i}" class="hidden count-badge absolute -top-1.5 -right-1.5 w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-amber-500 border-2 border-white text-white font-black text-xs sm:text-sm flex items-center justify-center shadow"></span>
+                `;
+
+                // Sự kiện chạm/click đếm quả
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    handleFruitTap(side, i);
+                });
+
+                container.appendChild(btn);
+            }
+        }
+
+        function handleFruitTap(side, index) {
+            const state = countState[side];
+            const fruitBtn = document.getElementById(`fruit-${side}-${index}`);
+            const badge = document.getElementById(`badge-${side}-${index}`);
+
+            // Nếu giỏ bên kia đang được đếm dở và trẻ chuyển sang đếm giỏ mới, giữ nguyên số đã đếm của giỏ này
+            if (!state.countedSet.has(index)) {
+                state.countedSet.add(index);
+                const currentNum = state.countedSet.size;
+
+                // Hiển thị số thứ tự 1, 2, 3... rõ ràng bên cạnh quả
+                badge.textContent = currentNum;
+                badge.classList.remove('hidden');
+
+                // Hiệu ứng nảy & phát sáng
+                fruitBtn.classList.remove('fruit-counted');
+                void fruitBtn.offsetWidth; // Kích hoạt lại animation mượt mà
+                fruitBtn.classList.add('fruit-counted');
+
+                // Cập nhật bộ đếm trên đầu giỏ
+                document.getElementById(`counter-pill-${side}`).textContent = `Đã đếm: ${currentNum}`;
+
+                // Phát âm thanh "tinh" và đọc chuẩn xác số vừa đếm (hủy ngay giọng cũ nếu bấm nhanh)
+                playTone('count', currentNum);
+                speakClean(String(currentNum), 1.05);
+            } else {
+                // Nếu trẻ chạm lại quả đã đếm rồi: chỉ phát nhẹ hiệu ứng nảy và đọc lại số của quả đó
+                const assignedNum = badge.textContent;
+                fruitBtn.classList.remove('fruit-counted');
+                void fruitBtn.offsetWidth;
+                fruitBtn.classList.add('fruit-counted');
+                playTone('count', Number(assignedNum));
+                speakClean(String(assignedNum), 1.05);
+            }
+        }
+
+        /* =========================================================================
+           5. KIỂM TRA ĐÁP ÁN & PHẢN HỒI TRỰC QUAN
+           ========================================================================= */
+        function selectBasket(chosenSide) {
+            if (questionSolved) return;
+            initAudio();
+
+            const { leftCount, rightCount, leftFruit, rightFruit, targetType } = currentRound;
+            const correctSide = targetType === 'more'
+                ? (leftCount > rightCount ? 'left' : 'right')
+                : (leftCount < rightCount ? 'left' : 'right');
+
+            const squirrel = document.getElementById('squirrel-avatar');
+            const chosenCard = document.getElementById(`basket-card-${chosenSide}`);
+
+            if (chosenSide === correctSide) {
+                // TRẢ LỜI ĐÚNG!
+                questionSolved = true;
+                score++;
+                playTone('success');
+                launchSideConfetti();
+
+                squirrel.className = 'squirrel-happy shrink-0 w-14 h-14 sm:w-20 sm:h-20 relative';
+                chosenCard.classList.add('basket-correct');
+
+                // Tự động đánh số nốt các quả chưa chạm để trẻ đối chiếu số lượng trực quan
+                revealAllNumbers('left');
+                revealAllNumbers('right');
+
+                const comparisonWord = targetType === 'more' ? 'nhiều quả hơn' : 'ít quả hơn';
+                const winnerFruit = chosenSide === 'left' ? leftFruit.unitName : rightFruit.unitName;
+                const loserFruit = chosenSide === 'left' ? rightFruit.unitName : leftFruit.unitName;
+                const winnerCount = chosenSide === 'left' ? leftCount : rightCount;
+                const loserCount = chosenSide === 'left' ? rightCount : leftCount;
+
+                const praiseText = `Hoan hô! ${winnerCount} ${winnerFruit} ${comparisonWord} ${loserCount} ${loserFruit}!`;
+
+                document.getElementById('speech-text').innerHTML =
+                    `<span class="text-emerald-600">Hoan hô! Giỏ ${chosenSide === 'left' ? leftFruit.name : rightFruit.name} có ${comparisonWord}!</span>`;
+
+                document.getElementById('hint-banner').classList.add('hidden');
+                document.getElementById('action-banner').classList.remove('hidden');
+                document.getElementById('feedback-detail').textContent =
+                    `${winnerCount} ${winnerFruit} ${comparisonWord} ${loserCount} ${loserFruit}!`;
+
+                const nextBtnText = document.getElementById('btn-next-text');
+                nextBtnText.textContent = (currentQuestionIndex + 1 >= TOTAL_QUESTIONS) ? 'Chơi lại từ đầu' : 'Câu tiếp theo';
+
+                speakClean(praiseText, 0.96);
+            } else {
+                // CHỌN CHƯA ĐÚNG -> ĐỘNG VIÊN NHẸ NHÀNG & CHO CHỌN LẠI
+                playTone('gentle');
+                squirrel.className = 'squirrel-encourage shrink-0 w-14 h-14 sm:w-20 sm:h-20 relative';
+
+                chosenCard.classList.remove('basket-wrong');
+                void chosenCard.offsetWidth;
+                chosenCard.classList.add('basket-wrong');
+
+                const goalText = targetType === 'more' ? 'nhiều quả hơn' : 'ít quả hơn';
+                const encourageSpeech = `Chưa đúng rồi, chúng mình hãy đếm lại số quả ở hai giỏ và tìm giỏ có ${goalText} nhé!`;
+
+                document.getElementById('speech-text').innerHTML =
+                    `Chưa đúng rồi! Chúng mình hãy đếm lại để tìm giỏ <span class="text-rose-600 underline">${goalText.toUpperCase()}</span> nhé!`;
+
+                speakClean(encourageSpeech, 0.95);
+            }
+        }
+
+        function revealAllNumbers(side) {
+            const total = countState[side].total;
+            document.getElementById(`counter-pill-${side}`).textContent = `Tổng: ${total} quả`;
+            for (let i = 0; i < total; i++) {
+                const badge = document.getElementById(`badge-${side}-${i}`);
+                if (badge && badge.classList.contains('hidden')) {
+                    badge.textContent = i + 1;
+                    badge.classList.remove('hidden');
+                }
+            }
+        }
+
+        function nextQuestion() {
+            if (currentQuestionIndex + 1 >= TOTAL_QUESTIONS) {
+                // Hoàn thành trọn vẹn 8 câu -> Bắt đầu lượt mới vui vẻ
+                currentQuestionIndex = 0;
+                score = 0;
+                generateQuestion();
+            } else {
+                currentQuestionIndex++;
+                generateQuestion();
+            }
+        }
+
+        // Hiệu ứng pháo giấy nhẹ ở hai bên rìa màn hình (không che vùng trung tâm)
+        function launchSideConfetti() {
+            const colors = ['#F43F5E', '#F59E0B', '#10B981', '#3B82F6', '#A855F7'];
+            for (let i = 0; i < 24; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece';
+                piece.style.backgroundColor = colors[i % colors.length];
+                // Phân bố ở rìa trái (0-18vw) hoặc rìa phải (82-98vw)
+                const isLeftEdge = i % 2 === 0;
+                const posX = isLeftEdge ? (Math.random() * 16 + 1) : (Math.random() * 16 + 82);
+                piece.style.left = `${posX}vw`;
+                piece.style.top = `-15px`;
+                piece.style.animationDelay = `${Math.random() * 0.4}s`;
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 2600);
+            }
+        }
+    </script>
+</body>
+</html>
