@@ -1,0 +1,1437 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mật Mã Kho Báu - Trò Chơi Toán Học 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Baloo 2 & Nunito thân thiện cho trẻ 4-5 tuổi -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Baloo 2', 'Nunito', sans-serif;
+            background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 100%);
+            touch-action: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .bubble-btn {
+            transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background-color 0.2s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.18), 0 8px 16px rgba(0, 0, 0, 0.14);
+        }
+        .bubble-btn:hover {
+            transform: translateY(-2px) scale(1.02);
+        }
+        .bubble-btn:active {
+            transform: translateY(3px) scale(0.98);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.18), 0 4px 8px rgba(0, 0, 0, 0.12);
+        }
+        @keyframes floatGentle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float {
+            animation: floatGentle 2.4s ease-in-out infinite;
+        }
+        @keyframes speakerPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.75); }
+            50% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+        }
+        .speaker-pulse {
+            animation: speakerPulse 2.2s infinite;
+        }
+        @keyframes popNumberBadge {
+            0% { transform: translate(-50%, -40%) scale(0.45); opacity: 0; }
+            55% { transform: translate(-50%, -90%) scale(1.18); opacity: 1; }
+            100% { transform: translate(-50%, -115%) scale(1); opacity: 0; }
+        }
+        .count-badge-anim {
+            position: fixed;
+            pointer-events: none;
+            z-index: 20;
+            animation: popNumberBadge 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Khung cảnh 3D Đảo Kho Báu toàn màn hình -->
+    <div id="canvas-container"></div>
+
+    <!-- Lớp bong bóng số đếm nổi lên khi chạm vào viên ngọc -->
+    <div id="floating-badges-layer" class="fixed inset-0 z-20 pointer-events-none"></div>
+
+    <!-- Giao diện điều khiển gọn nhẹ ở 2 mép trên & dưới, giữ trống trọn vẹn khung cảnh 3D ở giữa -->
+    <div id="hud-layer" class="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2 sm:p-3.5">
+        
+        <!-- THANH TRÊN CÙNG (SLIM TOP BAR) -->
+        <header class="w-full flex items-center justify-between gap-2">
+            <!-- Tên trò chơi & Tiến độ các rương kho báu -->
+            <div class="pointer-events-auto flex items-center gap-2 sm:gap-3 bg-white/92 backdrop-blur-md border-3 border-amber-400 rounded-full px-3 py-1 sm:px-4 sm:py-1.5 shadow-lg">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-lg sm:text-2xl">💎</span>
+                    <h1 class="text-sm sm:text-lg lg:text-xl font-extrabold text-amber-700 tracking-tight whitespace-nowrap">
+                        Mật Mã Kho Báu
+                    </h1>
+                </div>
+                <div class="h-4 sm:h-5 w-0.5 bg-amber-200 rounded-full"></div>
+                <div id="progress-chests" class="flex items-center gap-1 sm:gap-1.5" aria-label="Tiến độ mở rương">
+                    <!-- Biểu tượng tiến độ các rương tạo bằng JS -->
+                </div>
+            </div>
+
+            <!-- Nút Loa nghe lại hướng dẫn & Nút Bật/Tắt âm thanh -->
+            <div class="pointer-events-auto flex items-center gap-2">
+                <button id="replay-voice-btn" title="Nghe lại hướng dẫn" aria-label="Nghe lại hướng dẫn"
+                    class="bubble-btn speaker-pulse w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-400 border-3 border-white text-white flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                    </svg>
+                </button>
+                <button id="mute-toggle-btn" title="Bật hoặc tắt âm thanh" aria-label="Bật hoặc tắt âm thanh"
+                    class="bubble-btn w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-sky-500 border-3 border-white text-white flex items-center justify-center">
+                    <svg id="icon-sound-on" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- THANH DƯỚI CÙNG (SLIM BOTTOM ACTION BAR) -->
+        <footer class="w-full flex flex-col items-center">
+            <div id="bottom-action-dock" class="pointer-events-auto w-full max-w-4xl bg-white/94 backdrop-blur-md border-4 border-amber-300 rounded-3xl px-3 py-2 sm:px-5 sm:py-2.5 shadow-2xl">
+                
+                <!-- Dòng hướng dẫn giọng nói -->
+                <div class="flex items-center justify-center gap-2 mb-1.5">
+                    <button id="prompt-speak-btn" aria-label="Đọc hướng dẫn" class="w-8 h-8 rounded-full bg-amber-400 hover:bg-amber-300 text-white flex items-center justify-center shrink-0 shadow transition-transform active:scale-90">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                    </button>
+                    <p id="question-text" class="text-sm sm:text-lg lg:text-xl font-extrabold text-slate-800 text-center leading-tight">
+                        Hãy chọn hai nhóm viên ngọc có tổng bằng số trên rương để mở khóa nhé!
+                    </p>
+                </div>
+
+                <!-- Khu vực hiển thị trạng thái chọn 2 nhóm ngọc & bộ sưu tập cách gộp của rương hiện tại -->
+                <div id="selection-status-row" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 py-0.5">
+                    <!-- Ô ổ khóa 1 -->
+                    <div id="slot-box-1" class="flex items-center gap-1.5 bg-slate-100 border-2 border-dashed border-slate-400 rounded-2xl px-3 py-1 text-sm sm:text-base font-extrabold text-slate-500">
+                        <span>Nhóm 1:</span>
+                        <span id="slot-val-1">?</span>
+                    </div>
+
+                    <span class="text-xl sm:text-2xl font-black text-amber-600">+</span>
+
+                    <!-- Ô ổ khóa 2 -->
+                    <div id="slot-box-2" class="flex items-center gap-1.5 bg-slate-100 border-2 border-dashed border-slate-400 rounded-2xl px-3 py-1 text-sm sm:text-base font-extrabold text-slate-500">
+                        <span>Nhóm 2:</span>
+                        <span id="slot-val-2">?</span>
+                    </div>
+
+                    <span class="text-xl sm:text-2xl font-black text-slate-700">=</span>
+
+                    <!-- Thẻ số mục tiêu của rương -->
+                    <div class="flex items-center gap-1.5 bg-amber-100 border-2 border-amber-400 rounded-2xl px-3.5 py-1 text-base sm:text-lg font-black text-amber-800">
+                        <span>🔐</span>
+                        <span id="target-badge-text">Mật mã: 3</span>
+                    </div>
+
+                    <!-- Các ổ khóa cách gộp khác nhau của cùng một rương (nếu rương có 2 cách gộp) -->
+                    <div id="combo-lock-pills" class="flex items-center gap-1.5 ml-1">
+                        <!-- Các ổ khóa cách gộp tạo bằng JS -->
+                    </div>
+                </div>
+
+                <!-- Nút Rương tiếp theo sau khi đã mở khóa xong rương hiện tại -->
+                <div id="next-chest-row" class="hidden flex items-center justify-center py-0.5">
+                    <button id="next-chest-btn" class="bubble-btn animate-float bg-gradient-to-b from-lime-400 to-green-500 hover:from-lime-300 hover:to-green-400 border-3 border-white text-white text-xl sm:text-2xl font-extrabold px-8 py-2 rounded-full shadow-lg flex items-center gap-2.5">
+                        <span>Mở rương tiếp theo</span>
+                        <span class="text-2xl">➔</span>
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Màn hình chào mừng bắt đầu -->
+    <div id="start-overlay" class="fixed inset-0 z-30 bg-sky-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-amber-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🏝️💎🗝️</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-amber-600 mb-3">
+                Mật Mã Kho Báu
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Hãy chạm vào hai nhóm viên ngọc có tổng bằng số mật mã trên rương để khám phá các cách gộp và mở khóa kho báu nhé!
+            </p>
+            <button id="start-game-btn" class="bubble-btn w-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Bắt đầu khám phá</span>
+                <span class="text-3xl">▶</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Màn hình chúc mừng mở hết toàn bộ kho báu -->
+    <div id="victory-overlay" class="hidden fixed inset-0 z-30 bg-sky-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-lime-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🏆👑💎</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-green-600 mb-3">
+                Mở Hết Kho Báu Rồi!
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Tất cả các rương kho báu trên đảo đều đã được giải mã bằng nhiều cách gộp thật tài tình!
+            </p>
+            <button id="restart-all-btn" class="bubble-btn w-full bg-gradient-to-b from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Chơi lại từ đầu</span>
+                <span class="text-3xl">↻</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT
+         * (Web Speech API vi-VN + Google TTS Fallback + Web Audio API tổng hợp)
+         */
+        class TreasureAudioSystem {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.viVoice = null;
+                this.fallbackAudio = null;
+                this.lastPrompt = "";
+                this.speakTimer = null;
+
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            }
+
+            initAudio() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.isMuted) this.stopSpeech();
+                return this.isMuted;
+            }
+
+            stopSpeech() {
+                if (this.speakTimer) {
+                    clearTimeout(this.speakTimer);
+                    this.speakTimer = null;
+                }
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.fallbackAudio) {
+                    this.fallbackAudio.pause();
+                    this.fallbackAudio.currentTime = 0;
+                    this.fallbackAudio = null;
+                }
+            }
+
+            speak(text, saveAsPrompt = false, isShortPhrase = false) {
+                if (saveAsPrompt) this.lastPrompt = text;
+                if (this.isMuted || !text) return;
+
+                this.stopSpeech();
+
+                this.speakTimer = setTimeout(() => {
+                    let spokeNative = false;
+                    if ('speechSynthesis' in window) {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                        if (this.viVoice) {
+                            spokeNative = true;
+                            const utter = new SpeechSynthesisUtterance(text);
+                            utter.voice = this.viVoice;
+                            utter.lang = 'vi-VN';
+                            utter.rate = isShortPhrase ? 0.92 : 0.96;
+                            utter.pitch = 1.08;
+                            utter.onerror = () => this.playFallbackTTS(text);
+                            window.speechSynthesis.speak(utter);
+                        }
+                    }
+                    if (!spokeNative) {
+                        this.playFallbackTTS(text);
+                    }
+                }, 45);
+            }
+
+            playFallbackTTS(text) {
+                if (this.isMuted) return;
+                try {
+                    const encoded = encodeURIComponent(text);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encoded}`;
+                    this.fallbackAudio = new Audio(url);
+                    this.fallbackAudio.play().catch(() => {});
+                } catch (e) {}
+            }
+
+            replayPrompt() {
+                if (this.lastPrompt) {
+                    this.speak(this.lastPrompt, false);
+                }
+            }
+
+            // Tiếng chạm chọn nhóm viên ngọc (pha lê lấp lánh)
+            playGemSelectChime(gemCount) {
+                if (this.isMuted) return;
+                this.initAudio();
+                const scale = [523.25, 587.33, 659.25, 783.99, 880.00];
+                const freq = scale[Math.max(0, Math.min(4, gemCount - 1))];
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const overtone = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                overtone.type = 'triangle';
+                overtone.frequency.setValueAtTime(freq * 2, now);
+
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+                osc.connect(gain);
+                overtone.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                osc.start(now);
+                overtone.start(now);
+                osc.stop(now + 0.37);
+                overtone.stop(now + 0.37);
+            }
+
+            // Tiếng mở được một chốt khóa mật mã (tiến tới mở rương)
+            playLockClick() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                [659.25, 880.00, 1046.50].forEach((f, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(f, now + idx * 0.06);
+                    gain.gain.setValueAtTime(0.18, now + idx * 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.32);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + idx * 0.06);
+                    osc.stop(now + idx * 0.06 + 0.33);
+                });
+            }
+
+            // Tiếng phản hồi nhẹ nhàng khi tổng hai nhóm chưa khớp
+            playGentleBounce() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(210, now + 0.24);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.27);
+            }
+
+            // Nhạc mở nắp rương kho báu lấp lánh rộn ràng
+            playChestOpenFanfare() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const notes = [
+                    { f: 523.25, t: 0.0, d: 0.14 },
+                    { f: 659.25, t: 0.12, d: 0.14 },
+                    { f: 783.99, t: 0.24, d: 0.14 },
+                    { f: 1046.50, t: 0.36, d: 0.45 },
+                    { f: 987.77, t: 0.56, d: 0.14 },
+                    { f: 1046.50, t: 0.70, d: 0.55 }
+                ];
+                notes.forEach(n => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    gain.gain.setValueAtTime(0.19, now + n.t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + n.t);
+                    osc.stop(now + n.t + n.d + 0.02);
+                });
+            }
+        }
+
+        /**
+         * CẤU HÌNH 5 RƯƠNG KHO BÁU (THẺ SỐ TỪ 2 ĐẾN 5)
+         * Rèn kỹ năng: Xác định NHIỀU CÁCH GỘP khác nhau tạo thành một số lượng cho trước!
+         */
+        const GEM_STYLES = [
+            { name: 'Hồng Ngọc', color: 0xf43f5e, emissive: 0x9f1239, badgeBg: 'bg-rose-500' },
+            { name: 'Lam Ngọc', color: 0x0ea5e9, emissive: 0x075985, badgeBg: 'bg-sky-500' },
+            { name: 'Lục Bảo', color: 0x10b981, emissive: 0x065f46, badgeBg: 'bg-emerald-500' },
+            { name: 'Hoàng Ngọc', color: 0xf59e0b, emissive: 0x92400e, badgeBg: 'bg-amber-500' }
+        ];
+
+        const COUNT_PHRASES = ["", "Một viên ngọc.", "Hai viên ngọc.", "Ba viên ngọc.", "Bốn viên ngọc."];
+
+        const CHEST_STAGES = [
+            // Rương 1: Mật mã số 2 (1 cách gộp: 1 và 1)
+            {
+                target: 2,
+                trays: [1, 1, 2],
+                requiredCombinations: 1,
+                introPrompt: "Rương kho báu mang số 2! Hãy chọn hai nhóm viên ngọc gộp lại bằng 2 để mở rương nhé!"
+            },
+            // Rương 2: Mật mã số 3 (1 cách gộp: 1 và 2)
+            {
+                target: 3,
+                trays: [1, 2, 3, 1],
+                requiredCombinations: 1,
+                introPrompt: "Rương kho báu mang số 3! Hãy chọn hai nhóm viên ngọc có tổng bằng 3 để mở rương nhé!"
+            },
+            // Rương 3: Mật mã số 4 -> Khám phá 2 cách gộp khác nhau: (1 và 3) và (2 và 2)!
+            {
+                target: 4,
+                trays: [1, 3, 2, 2],
+                requiredCombinations: 2,
+                introPrompt: "Rương số 4 có hai ổ khóa mật mã! Hãy tìm hai cách gộp khác nhau đều có tổng bằng 4 nhé!"
+            },
+            // Rương 4: Mật mã số 5 -> Khám phá 2 cách gộp khác nhau: (1 và 4) và (2 và 3)!
+            {
+                target: 5,
+                trays: [1, 4, 2, 3],
+                requiredCombinations: 2,
+                introPrompt: "Rương số 5 có hai ổ khóa mật mã! Hãy tìm hai cách gộp khác nhau đều có tổng bằng 5 nhé!"
+            },
+            // Rương 5: Rương Vua Kho Báu số 5 (thử thách tổng hợp với 4 khay ngọc đảo vị trí)
+            {
+                target: 5,
+                trays: [3, 1, 2, 4],
+                requiredCombinations: 2,
+                introPrompt: "Rương kho báu cuối cùng mang số 5! Hãy giải mã cả hai cách gộp bằng 5 để mở kho báu lớn nhé!"
+            }
+        ];
+
+        /**
+         * BỘ TẠO VÂN BỀ MẶT 3D CHÂN THỰC (Gỗ rương báu, cát vàng, thẻ số mật mã)
+         */
+        const IslandTextures = {
+            createChestWoodTexture() {
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 256;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#8b4513';
+                ctx.fillRect(0, 0, 512, 256);
+
+                for (let i = 0; i < 60; i++) {
+                    const y = (i / 60) * 256;
+                    ctx.strokeStyle = i % 3 === 0 ? 'rgba(58, 24, 6, 0.35)' : 'rgba(180, 105, 45, 0.25)';
+                    ctx.lineWidth = 2 + (i % 3);
+                    ctx.beginPath();
+                    ctx.moveTo(0, y);
+                    ctx.bezierCurveTo(170, y + Math.sin(i) * 5, 340, y - Math.cos(i) * 5, 512, y);
+                    ctx.stroke();
+                }
+                ctx.fillStyle = 'rgba(42, 16, 4, 0.5)';
+                ctx.fillRect(0, 64, 512, 4);
+                ctx.fillRect(0, 128, 512, 4);
+                ctx.fillRect(0, 192, 512, 4);
+
+                const tex = new THREE.CanvasTexture(canvas);
+                tex.encoding = THREE.sRGBEncoding;
+                return tex;
+            },
+
+            createSandTexture() {
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 512;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = '#fde68a';
+                ctx.fillRect(0, 0, 512, 512);
+
+                const grains = ['#fcd34d', '#fef3c7', '#f59e0b', '#fbbf24'];
+                for (let i = 0; i < 2500; i++) {
+                    ctx.fillStyle = grains[i % grains.length];
+                    ctx.fillRect(Math.random() * 512, Math.random() * 512, 2.5, 2.5);
+                }
+                const tex = new THREE.CanvasTexture(canvas);
+                tex.wrapS = THREE.RepeatWrapping;
+                tex.wrapT = THREE.RepeatWrapping;
+                tex.repeat.set(10, 10);
+                tex.encoding = THREE.sRGBEncoding;
+                return tex;
+            },
+
+            createNumberTagTexture(numberVal) {
+                const canvas = document.createElement('canvas');
+                canvas.width = 256;
+                canvas.height = 256;
+                const ctx = canvas.getContext('2d');
+
+                // Nền tấm khiên vàng ánh kim sang trọng
+                const grad = ctx.createRadialGradient(128, 128, 20, 128, 128, 125);
+                grad.addColorStop(0, '#fffbeb');
+                grad.addColorStop(0.75, '#fef08a');
+                grad.addColorStop(1, '#f59e0b');
+                ctx.fillStyle = grad;
+                ctx.beginPath();
+                ctx.arc(128, 128, 122, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.lineWidth = 14;
+                ctx.strokeStyle = '#b45309';
+                ctx.stroke();
+
+                // Chữ số mật mã to rõ nét
+                ctx.fillStyle = '#b91c1c';
+                ctx.font = '900 155px "Baloo 2", Arial, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(String(numberVal), 128, 138);
+
+                const tex = new THREE.CanvasTexture(canvas);
+                tex.encoding = THREE.sRGBEncoding;
+                return tex;
+            }
+        };
+
+        /**
+         * TỌA ĐỘ CÁC VIÊN NGỌC TRÊN MỖI ĐĨA ĐÁ (1 ĐẾN 4 VIÊN NGỌC TÁCH BIỆT RÕ NÉT)
+         */
+        function getGemPositionsOnTray(count) {
+            switch (count) {
+                case 1:
+                    return [{ x: 0, z: 0 }];
+                case 2:
+                    return [{ x: -0.45, z: 0 }, { x: 0.45, z: 0 }];
+                case 3:
+                    return [
+                        { x: -0.48, z: 0.34 },
+                        { x: 0, z: -0.38 },
+                        { x: 0.48, z: 0.34 }
+                    ];
+                case 4:
+                default:
+                    return [
+                        { x: -0.44, z: -0.36 },
+                        { x: 0.44, z: -0.36 },
+                        { x: -0.44, z: 0.38 },
+                        { x: 0.44, z: 0.38 }
+                    ];
+            }
+        }
+
+        /**
+         * LỚP QUẢN LÝ TRÒ CHƠI 3D MẬT MÃ KHO BÁU
+         */
+        class TreasureCode3DGame {
+            constructor() {
+                this.audio = new TreasureAudioSystem();
+                this.container = document.getElementById('canvas-container');
+                this.currentStageIdx = 0;
+                this.isChestOpened = false;
+
+                // Trạng thái chọn hai nhóm ngọc & lưu các cách gộp đã tìm được
+                this.selectedTrayIndices = [];
+                this.discoveredCombos = []; // Mảng lưu chuỗi chuẩn hóa ví dụ "1+3", "2+2"
+                this.trays = [];
+
+                // Đối tượng 3D chính
+                this.chestGroup = null;
+                this.chestLidPivot = null;
+                this.numberTagMesh = null;
+                this.chestInnerGlow = null;
+                this.targetLidAngle = 0;
+
+                this.clouds = [];
+                this.particles = [];
+                this.flyingGems = [];
+
+                this.raycaster = new THREE.Raycaster();
+                this.pointer = new THREE.Vector2();
+                this.clock = new THREE.Clock();
+
+                this.initThree();
+                this.buildTreasureIslandScene();
+                this.buildTreasureChest3D();
+                this.setupEvents();
+                this.renderProgressChests();
+                this.onWindowResize();
+
+                window.addEventListener('resize', () => this.onWindowResize());
+            }
+
+            initThree() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x38bdf8);
+                this.scene.fog = new THREE.FogExp2(0xbae6fd, 0.011);
+
+                this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+                this.camera.position.set(0, 10.2, 13.0);
+                this.camera.lookAt(0, 1.2, 0.4);
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.renderer.outputEncoding = THREE.sRGBEncoding;
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.08;
+                this.container.appendChild(this.renderer.domElement);
+
+                this.textures = {
+                    chestWood: IslandTextures.createChestWoodTexture(),
+                    sand: IslandTextures.createSandTexture()
+                };
+
+                // Ánh sáng đảo nhiệt đới ngập nắng & phản chiếu lấp lánh trên viên ngọc
+                const hemiLight = new THREE.HemisphereLight(0xf0f9ff, 0xd97706, 0.9);
+                hemiLight.position.set(0, 22, 0);
+                this.scene.add(hemiLight);
+
+                const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.18);
+                sunLight.position.set(8, 18, 12);
+                sunLight.castShadow = true;
+                sunLight.shadow.mapSize.width = 2048;
+                sunLight.shadow.mapSize.height = 2048;
+                sunLight.shadow.camera.near = 2;
+                sunLight.shadow.camera.far = 45;
+                const d = 14;
+                sunLight.shadow.camera.left = -d;
+                sunLight.shadow.camera.right = d;
+                sunLight.shadow.camera.top = d;
+                sunLight.shadow.camera.bottom = -d;
+                sunLight.shadow.bias = -0.0005;
+                this.scene.add(sunLight);
+            }
+
+            /**
+             * XÂY DỰNG BỐI CẢNH ĐẢO KHO BÁU 3D (Bãi cát vàng, biển xanh, cây dừa, đồng tiền vàng)
+             */
+            buildTreasureIslandScene() {
+                // Mặt biển xanh ngọc bao quanh đảo
+                const seaMesh = new THREE.Mesh(
+                    new THREE.PlaneGeometry(140, 140),
+                    new THREE.MeshStandardMaterial({
+                        color: 0x0284c7,
+                        roughness: 0.25,
+                        metalness: 0.1
+                    })
+                );
+                seaMesh.rotation.x = -Math.PI / 2;
+                seaMesh.position.y = -0.25;
+                this.scene.add(seaMesh);
+
+                // Bãi cát vàng hình tròn của hòn đảo kho báu
+                const islandMesh = new THREE.Mesh(
+                    new THREE.CylinderGeometry(13.5, 15.2, 0.55, 64),
+                    new THREE.MeshStandardMaterial({
+                        map: this.textures.sand,
+                        roughness: 0.85
+                    })
+                );
+                islandMesh.position.y = 0.0;
+                islandMesh.receiveShadow = true;
+                this.scene.add(islandMesh);
+
+                // Thảm đá cổ xưa hình tròn dưới chân rương báu
+                const pedestal = new THREE.Mesh(
+                    new THREE.CylinderGeometry(3.1, 3.4, 0.22, 36),
+                    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75 })
+                );
+                pedestal.position.set(0, 0.35, -1.9);
+                pedestal.receiveShadow = true;
+                this.scene.add(pedestal);
+
+                // Hai cây dừa nhiệt đới nghiêng bóng hai bên đảo
+                this.createPalmTree(-8.6, -4.8, 0.18);
+                this.createPalmTree(8.6, -4.8, -0.18);
+
+                // Vài tảng đá cuội & sao biển đỏ trang trí trên bãi cát
+                const rockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.85 });
+                [
+                    { x: -7.5, z: 1.5, s: 0.7 },
+                    { x: 7.8, z: 1.8, s: 0.65 },
+                    { x: -5.8, z: -5.5, s: 0.9 },
+                    { x: 6.2, z: -5.2, s: 0.85 }
+                ].forEach(r => {
+                    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(r.s, 1), rockMat);
+                    rock.scale.set(1.2, 0.7, 1.0);
+                    rock.position.set(r.x, 0.35, r.z);
+                    rock.castShadow = true;
+                    this.scene.add(rock);
+                });
+
+                // Mây trắng bồng bềnh trên bầu trời
+                for (let i = 0; i < 6; i++) {
+                    const cloud = this.createCloud();
+                    cloud.position.set(-20 + i * 8, 9.2 + (i % 2) * 1.3, -13 - (i % 3) * 3);
+                    this.scene.add(cloud);
+                    this.clouds.push({ mesh: cloud, speed: 0.24 + (i % 3) * 0.08 });
+                }
+            }
+
+            createPalmTree(x, z, tiltZ) {
+                const tree = new THREE.Group();
+                const trunkMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.85 });
+
+                // Thân cây dừa gồm nhiều đốt xếp cong nhẹ
+                for (let i = 0; i < 7; i++) {
+                    const seg = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.28 - i * 0.018, 0.33 - i * 0.018, 0.68, 12),
+                        trunkMat
+                    );
+                    seg.position.set(Math.sin(i * 0.18) * 0.35, 0.55 + i * 0.62, 0);
+                    seg.rotation.z = -Math.cos(i * 0.18) * 0.14;
+                    seg.castShadow = true;
+                    tree.add(seg);
+                }
+
+                // Tán lá dừa xanh mướt tỏa ra 6 hướng
+                const leafMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.6 });
+                const topX = Math.sin(6 * 0.18) * 0.35;
+                const topY = 0.55 + 6 * 0.62 + 0.25;
+
+                for (let i = 0; i < 6; i++) {
+                    const angle = (i / 6) * Math.PI * 2;
+                    const frondGeo = new THREE.SphereGeometry(1.15, 12, 10);
+                    frondGeo.scale(1.65, 0.14, 0.45);
+                    const frond = new THREE.Mesh(frondGeo, leafMat);
+                    frond.position.set(
+                        topX + Math.cos(angle) * 1.25,
+                        topY - 0.12,
+                        Math.sin(angle) * 1.25
+                    );
+                    frond.rotation.y = -angle;
+                    frond.rotation.z = -0.32;
+                    frond.castShadow = true;
+                    tree.add(frond);
+                }
+
+                tree.position.set(x, 0.2, z);
+                tree.rotation.z = tiltZ;
+                this.scene.add(tree);
+            }
+
+            createCloud() {
+                const group = new THREE.Group();
+                const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+                [
+                    { x: 0, y: 0, z: 0, r: 1.1 },
+                    { x: -0.9, y: -0.15, z: 0.1, r: 0.8 },
+                    { x: 0.9, y: -0.1, z: -0.1, r: 0.85 },
+                    { x: 0.35, y: 0.35, z: 0.15, r: 0.72 }
+                ].forEach(p => {
+                    const m = new THREE.Mesh(new THREE.SphereGeometry(p.r, 16, 16), mat);
+                    m.position.set(p.x, p.y, p.z);
+                    group.add(m);
+                });
+                return group;
+            }
+
+            /**
+             * XÂY DỰNG RƯƠNG KHO BÁU 3D NẸP VÀNG ÁNH KIM & THẺ SỐ MẬT MÃ
+             */
+            buildTreasureChest3D() {
+                this.chestGroup = new THREE.Group();
+                this.chestGroup.position.set(0, 0.46, -1.9);
+
+                const woodMat = new THREE.MeshStandardMaterial({
+                    map: this.textures.chestWood,
+                    roughness: 0.65
+                });
+                const goldMat = new THREE.MeshStandardMaterial({
+                    color: 0xfbbf24,
+                    roughness: 0.25,
+                    metalness: 0.75
+                });
+
+                // Thân dưới của rương báu
+                const baseBox = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.35, 2.05), woodMat);
+                baseBox.position.y = 0.675;
+                baseBox.castShadow = true;
+                baseBox.receiveShadow = true;
+                this.chestGroup.add(baseBox);
+
+                // Đai vàng nẹp quanh thân rương
+                [-1.35, 0, 1.35].forEach(xOff => {
+                    const strap = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.39, 2.12), goldMat);
+                    strap.position.set(xOff, 0.68, 0);
+                    strap.castShadow = true;
+                    this.chestGroup.add(strap);
+                });
+
+                // Kho báu đồng tiền vàng lấp lánh bên trong rương (lộ ra khi nắp rương bật mở!)
+                const goldPile = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.3, 1.35, 0.45, 24),
+                    new THREE.MeshStandardMaterial({
+                        color: 0xfacc15,
+                        emissive: 0xf59e0b,
+                        emissiveIntensity: 0.35,
+                        roughness: 0.2,
+                        metalness: 0.8
+                    })
+                );
+                goldPile.scale.set(1.05, 1, 0.65);
+                goldPile.position.set(0, 1.28, 0);
+                this.chestGroup.add(goldPile);
+
+                // Ánh sáng vàng rực rỡ tỏa ra từ bên trong rương khi mở
+                this.chestInnerGlow = new THREE.PointLight(0xfef08a, 0, 8);
+                this.chestInnerGlow.position.set(0, 1.8, 0.3);
+                this.chestGroup.add(this.chestInnerGlow);
+
+                // Nắp rương hình vòm có bản lề phía sau (-Z) để bật mở lên trên
+                this.chestLidPivot = new THREE.Group();
+                this.chestLidPivot.position.set(0, 1.35, -1.02);
+
+                const lidCylinder = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.025, 1.025, 3.1, 24, 1, false, 0, Math.PI),
+                    woodMat
+                );
+                lidCylinder.rotation.z = Math.PI / 2;
+                lidCylinder.position.set(0, 0, 1.02);
+                lidCylinder.castShadow = true;
+                this.chestLidPivot.add(lidCylinder);
+
+                // Đai vàng trên nắp rương
+                [-1.35, 0, 1.35].forEach(xOff => {
+                    const lidStrap = new THREE.Mesh(
+                        new THREE.CylinderGeometry(1.05, 1.05, 0.18, 24, 1, false, 0, Math.PI),
+                        goldMat
+                    );
+                    lidStrap.rotation.z = Math.PI / 2;
+                    lidStrap.position.set(xOff, 0, 1.02);
+                    this.chestLidPivot.add(lidStrap);
+                });
+
+                this.chestGroup.add(this.chestLidPivot);
+
+                // THẺ SỐ MẬT MÃ TO RÕ Ở MẶT TRƯỚC RƯƠNG (+Z)
+                const tagDisc = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.68, 0.68, 0.14, 32),
+                    new THREE.MeshStandardMaterial({
+                        map: IslandTextures.createNumberTagTexture(3),
+                        roughness: 0.3
+                    })
+                );
+                tagDisc.rotation.x = Math.PI / 2;
+                tagDisc.rotation.y = Math.PI / 2;
+                tagDisc.position.set(0, 0.95, 1.08);
+                tagDisc.castShadow = true;
+                this.numberTagMesh = tagDisc;
+                this.chestGroup.add(tagDisc);
+
+                this.scene.add(this.chestGroup);
+            }
+
+            /**
+             * TẠO KHAY ĐÁ CHỨA NHÓM VIÊN NGỌC LUNG LINH (1 - 4 VIÊN NGỌC)
+             */
+            createGemTray3D(trayIndex, gemCount, gemStyle, posX, posZ) {
+                const trayGroup = new THREE.Group();
+                trayGroup.position.set(posX, 0.28, posZ);
+
+                // Đĩa khay đá chạm khắc viền vàng sang trọng
+                const baseMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.45 });
+                const rimMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.35, metalness: 0.4 });
+
+                const trayDisc = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.02, 0.22, 32), baseMat);
+                trayDisc.position.y = 0.11;
+                trayDisc.castShadow = true;
+                trayDisc.receiveShadow = true;
+                trayGroup.add(trayDisc);
+
+                const trayRim = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.07, 12, 32), rimMat);
+                trayRim.rotation.x = Math.PI / 2;
+                trayRim.position.y = 0.22;
+                trayGroup.add(trayRim);
+
+                // Vòng sáng chọn khay ngọc
+                const selectRing = new THREE.Mesh(
+                    new THREE.RingGeometry(1.24, 1.5, 36),
+                    new THREE.MeshBasicMaterial({
+                        color: 0xfef08a,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.0
+                    })
+                );
+                selectRing.rotation.x = -Math.PI / 2;
+                selectRing.position.y = 0.02;
+                trayGroup.add(selectRing);
+
+                // Tạo các viên ngọc cắt giác lấp lánh trên khay
+                const gemMat = new THREE.MeshPhysicalMaterial({
+                    color: gemStyle.color,
+                    emissive: gemStyle.emissive,
+                    emissiveIntensity: 0.25,
+                    roughness: 0.12,
+                    metalness: 0.1,
+                    clearcoat: 1.0,
+                    clearcoatRoughness: 0.08
+                });
+
+                const gemMeshes = [];
+                const offsets = getGemPositionsOnTray(gemCount);
+                offsets.forEach((off, idx) => {
+                    const gemGeo = new THREE.OctahedronGeometry(0.32, 0);
+                    gemGeo.scale(1.0, 1.15, 1.0);
+                    const gem = new THREE.Mesh(gemGeo, gemMat);
+                    gem.position.set(off.x, 0.54, off.z);
+                    gem.rotation.y = idx * 0.7;
+                    gem.castShadow = true;
+                    trayGroup.add(gem);
+                    gemMeshes.push(gem);
+                });
+
+                // Vùng chạm vô hình lớn bao trùm cả khay ngọc để trẻ chạm ngón tay cực nhạy
+                const hitMesh = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.35, 1.35, 1.1, 20),
+                    new THREE.MeshBasicMaterial({ visible: false })
+                );
+                hitMesh.position.y = 0.55;
+                trayGroup.add(hitMesh);
+
+                this.scene.add(trayGroup);
+
+                return {
+                    index: trayIndex,
+                    count: gemCount,
+                    style: gemStyle,
+                    mesh: trayGroup,
+                    gemMeshes,
+                    selectRing,
+                    hitMesh,
+                    isSelected: false,
+                    bounceTimer: 0,
+                    phaseOffset: trayIndex * 1.3
+                };
+            }
+
+            /**
+             * NẠP MÀN RƯƠNG KHO BÁU MỚI
+             */
+            loadChestStage(stageIdx) {
+                this.currentStageIdx = stageIdx;
+                this.isChestOpened = false;
+                this.selectedTrayIndices = [];
+                this.discoveredCombos = [];
+                this.targetLidAngle = 0;
+                this.chestInnerGlow.intensity = 0;
+
+                const stage = CHEST_STAGES[stageIdx];
+
+                // Cập nhật thẻ số trên rương kho báu
+                this.numberTagMesh.material.map = IslandTextures.createNumberTagTexture(stage.target);
+                this.numberTagMesh.material.needsUpdate = true;
+
+                // Xóa các khay ngọc cũ
+                this.trays.forEach(t => this.scene.remove(t.mesh));
+                this.trays = [];
+
+                // Xếp các khay ngọc thành vòng cung phía trước rương báu (z = 1.65)
+                const count = stage.trays.length;
+                const spacing = count === 3 ? 3.2 : 2.75;
+                const startX = -((count - 1) * spacing) / 2;
+
+                stage.trays.forEach((gemCount, idx) => {
+                    const style = GEM_STYLES[(idx + stageIdx) % GEM_STYLES.length];
+                    const x = startX + idx * spacing;
+                    const z = 1.65 + Math.abs(x) * 0.08;
+                    const tray = this.createGemTray3D(idx, gemCount, style, x, z);
+                    this.trays.push(tray);
+                });
+
+                // Cập nhật UI
+                this.renderProgressChests();
+                this.updateSelectionSlotsUI();
+                this.renderComboLockPills();
+                document.getElementById('target-badge-text').textContent = `Mật mã: ${stage.target}`;
+                document.getElementById('question-text').textContent = stage.introPrompt;
+                document.getElementById('selection-status-row').classList.remove('hidden');
+                document.getElementById('next-chest-row').classList.add('hidden');
+
+                // Đọc hướng dẫn tiếng Việt
+                this.audio.speak(stage.introPrompt, true);
+            }
+
+            renderProgressChests() {
+                const container = document.getElementById('progress-chests');
+                container.innerHTML = '';
+                CHEST_STAGES.forEach((st, idx) => {
+                    const badge = document.createElement('span');
+                    badge.className = 'text-sm sm:text-lg transition-transform duration-300';
+                    if (idx < this.currentStageIdx || (idx === this.currentStageIdx && this.isChestOpened)) {
+                        badge.textContent = '👑';
+                    } else if (idx === this.currentStageIdx) {
+                        badge.textContent = '🧰';
+                        badge.classList.add('scale-125');
+                    } else {
+                        badge.textContent = '🔒';
+                        badge.classList.add('opacity-45', 'text-xs', 'sm:text-sm');
+                    }
+                    container.appendChild(badge);
+                });
+            }
+
+            renderComboLockPills() {
+                const stage = CHEST_STAGES[this.currentStageIdx];
+                const container = document.getElementById('combo-lock-pills');
+                container.innerHTML = '';
+
+                if (stage.requiredCombinations <= 1) return;
+
+                for (let i = 0; i < stage.requiredCombinations; i++) {
+                    const pill = document.createElement('span');
+                    const unlockedCombo = this.discoveredCombos[i];
+                    if (unlockedCombo) {
+                        pill.className = 'inline-flex items-center gap-1 bg-emerald-500 text-white font-extrabold text-xs sm:text-sm px-2.5 py-1 rounded-full shadow';
+                        pill.textContent = `🔓 ${unlockedCombo}`;
+                    } else {
+                        pill.className = 'inline-flex items-center gap-1 bg-slate-200 text-slate-600 font-extrabold text-xs sm:text-sm px-2.5 py-1 rounded-full';
+                        pill.textContent = `🔒 Cách ${i + 1}`;
+                    }
+                    container.appendChild(pill);
+                }
+            }
+
+            updateSelectionSlotsUI() {
+                const s1Box = document.getElementById('slot-box-1');
+                const s2Box = document.getElementById('slot-box-2');
+                const s1Val = document.getElementById('slot-val-1');
+                const s2Val = document.getElementById('slot-val-2');
+
+                if (this.selectedTrayIndices.length >= 1) {
+                    const t1 = this.trays[this.selectedTrayIndices[0]];
+                    s1Box.className = 'flex items-center gap-1.5 bg-amber-300 border-2 border-amber-600 rounded-2xl px-3 py-1 text-sm sm:text-base font-black text-slate-900 shadow-sm';
+                    s1Val.textContent = `${t1.count} 💎`;
+                } else {
+                    s1Box.className = 'flex items-center gap-1.5 bg-slate-100 border-2 border-dashed border-slate-400 rounded-2xl px-3 py-1 text-sm sm:text-base font-extrabold text-slate-500';
+                    s1Val.textContent = '?';
+                }
+
+                if (this.selectedTrayIndices.length >= 2) {
+                    const t2 = this.trays[this.selectedTrayIndices[1]];
+                    s2Box.className = 'flex items-center gap-1.5 bg-sky-300 border-2 border-sky-600 rounded-2xl px-3 py-1 text-sm sm:text-base font-black text-slate-900 shadow-sm';
+                    s2Val.textContent = `${t2.count} 💎`;
+                } else {
+                    s2Box.className = 'flex items-center gap-1.5 bg-slate-100 border-2 border-dashed border-slate-400 rounded-2xl px-3 py-1 text-sm sm:text-base font-extrabold text-slate-500';
+                    s2Val.textContent = '?';
+                }
+            }
+
+            /**
+             * HIỆU ỨNG BONG BÓNG SỐ LƯỢNG NGỌC & TIA SÁNG BAY VÀO Ổ KHÓA RƯƠNG
+             */
+            showTrayCountBadge(tray) {
+                const worldPos = tray.mesh.position.clone();
+                worldPos.y += 1.05;
+
+                const projected = worldPos.project(this.camera);
+                const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+
+                const badge = document.createElement('div');
+                badge.className = `count-badge-anim ${tray.style.badgeBg} border-4 border-white text-white rounded-full w-13 h-13 sm:w-15 sm:h-15 flex items-center justify-center text-2xl sm:text-3xl font-black shadow-xl`;
+                badge.style.left = `${x}px`;
+                badge.style.top = `${y}px`;
+                badge.textContent = tray.count;
+
+                document.getElementById('floating-badges-layer').appendChild(badge);
+                setTimeout(() => badge.remove(), 920);
+            }
+
+            launchEnergyOrbsToChest(tray) {
+                for (let i = 0; i < tray.count; i++) {
+                    const orb = new THREE.Mesh(
+                        new THREE.OctahedronGeometry(0.18, 0),
+                        new THREE.MeshBasicMaterial({ color: tray.style.color })
+                    );
+                    orb.position.copy(tray.mesh.position);
+                    orb.position.y += 0.6;
+                    this.scene.add(orb);
+
+                    this.flyingGems.push({
+                        mesh: orb,
+                        startPos: orb.position.clone(),
+                        endPos: new THREE.Vector3(0, 1.4, -0.82),
+                        progress: -i * 0.12
+                    });
+                }
+            }
+
+            spawnTreasureSparkles(center, count = 35) {
+                const colors = [0xfef08a, 0xfacc15, 0xf43f5e, 0x38bdf8, 0x4ade80];
+                for (let i = 0; i < count; i++) {
+                    const geo = new THREE.OctahedronGeometry(0.16, 0);
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: colors[i % colors.length],
+                        transparent: true,
+                        opacity: 1
+                    });
+                    const mesh = new THREE.Mesh(geo, mat);
+                    mesh.position.copy(center);
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2.4 + Math.random() * 3.5;
+                    const vy = 4.5 + Math.random() * 3.5;
+
+                    this.scene.add(mesh);
+                    this.particles.push({
+                        mesh,
+                        vx: Math.cos(angle) * speed,
+                        vy,
+                        vz: Math.sin(angle) * speed,
+                        life: 1.0,
+                        decay: 0.62
+                    });
+                }
+            }
+
+            /**
+             * XỬ LÝ CHẠM CHỌN KHAY VIÊN NGỌC TRONG KHÔNG GIAN 3D
+             */
+            handleSceneTap(clientX, clientY) {
+                if (this.isChestOpened) return;
+
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+                this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+                this.raycaster.setFromCamera(this.pointer, this.camera);
+
+                const hits = this.raycaster.intersectObjects(this.trays.map(t => t.hitMesh), false);
+                if (hits.length === 0) return;
+
+                const hitObj = hits[0].object;
+                const tray = this.trays.find(t => t.hitMesh === hitObj);
+                if (!tray) return;
+
+                // Nếu chạm vào khay đang được chọn -> Bỏ chọn khay đó để trẻ dễ đổi ý
+                const existingIdx = this.selectedTrayIndices.indexOf(tray.index);
+                if (existingIdx !== -1) {
+                    this.selectedTrayIndices.splice(existingIdx, 1);
+                    tray.isSelected = false;
+                    tray.selectRing.material.opacity = 0;
+                    this.updateSelectionSlotsUI();
+                    return;
+                }
+
+                // Nếu đã chọn đủ 2 khay và đang chờ kiểm tra thì bỏ qua cú chạm thừa
+                if (this.selectedTrayIndices.length >= 2) return;
+
+                // Chọn khay ngọc này!
+                this.selectedTrayIndices.push(tray.index);
+                tray.isSelected = true;
+                tray.bounceTimer = 0.65;
+                tray.selectRing.material.opacity = 0.95;
+
+                // Đọc số lượng viên ngọc trên khay vừa chạm & phát âm thanh pha lê
+                this.audio.playGemSelectChime(tray.count);
+                const countPhrase = COUNT_PHRASES[tray.count] || `${tray.count} viên ngọc.`;
+                this.audio.speak(countPhrase, false, true);
+                this.showTrayCountBadge(tray);
+                this.updateSelectionSlotsUI();
+
+                // Khi đã chọn đủ 2 nhóm viên ngọc -> Kiểm tra phép gộp!
+                if (this.selectedTrayIndices.length === 2) {
+                    setTimeout(() => this.evaluateSelectedPair(), 650);
+                }
+            }
+
+            /**
+             * KIỂM TRA TỔNG HAI NHÓM VIÊN NGỌC VỪA CHỌN
+             */
+            evaluateSelectedPair() {
+                if (this.selectedTrayIndices.length < 2) return;
+
+                const stage = CHEST_STAGES[this.currentStageIdx];
+                const trayA = this.trays[this.selectedTrayIndices[0]];
+                const trayB = this.trays[this.selectedTrayIndices[1]];
+                const sum = trayA.count + trayB.count;
+
+                // Chuẩn hóa cặp số lượng (ví dụ: 1 và 3 -> "1 và 3") để phân biệt các cách gộp khác nhau
+                const minVal = Math.min(trayA.count, trayB.count);
+                const maxVal = Math.max(trayA.count, trayB.count);
+                const comboKey = `${minVal} và ${maxVal}`;
+
+                if (sum === stage.target) {
+                    // Kiểm tra xem cách gộp này đã được mở khóa trước đó chưa
+                    if (this.discoveredCombos.includes(comboKey)) {
+                        this.audio.playGentleBounce();
+                        const duplicateMsg = `${trayA.count} và ${trayB.count} gộp lại bằng ${stage.target} rồi! Hãy thử tìm một cách gộp khác nữa nhé!`;
+                        document.getElementById('question-text').textContent = duplicateMsg;
+                        this.audio.speak(duplicateMsg, true);
+                        this.clearTraySelection();
+                        return;
+                    }
+
+                    // Ghi nhận cách gộp mới thành công!
+                    this.discoveredCombos.push(comboKey);
+                    this.renderComboLockPills();
+                    this.launchEnergyOrbsToChest(trayA);
+                    this.launchEnergyOrbsToChest(trayB);
+
+                    if (this.discoveredCombos.length >= stage.requiredCombinations) {
+                        // Đã giải mã đủ tất cả các ổ khóa của rương -> Bật mở rương kho báu!
+                        this.openCurrentTreasureChest(trayA.count, trayB.count, stage.target);
+                    } else {
+                        // Mở được ổ khóa thứ nhất -> Mời trẻ tìm tiếp cách gộp thứ hai!
+                        this.audio.playLockClick();
+                        const nextWayMsg = `Tuyệt vời! ${trayA.count} gộp với ${trayB.count} bằng ${stage.target}! Hãy tìm thêm một cách gộp khác cũng bằng ${stage.target} để mở rương nhé!`;
+                        document.getElementById('question-text').textContent = nextWayMsg;
+                        this.audio.speak(nextWayMsg, true);
+                        this.clearTraySelection();
+                    }
+                } else {
+                    // Tổng chưa bằng thẻ số trên rương -> Khích lệ nhẹ nhàng và cho chọn lại
+                    this.audio.playGentleBounce();
+                    const hintMsg = `${trayA.count} gộp với ${trayB.count} bằng ${sum}, chưa bằng ${stage.target}. Hãy thử chọn hai nhóm khác nhé!`;
+                    document.getElementById('question-text').textContent = hintMsg;
+                    this.audio.speak(hintMsg, false);
+                    this.clearTraySelection();
+                }
+            }
+
+            clearTraySelection() {
+                this.selectedTrayIndices = [];
+                this.trays.forEach(t => {
+                    t.isSelected = false;
+                    t.selectRing.material.opacity = 0;
+                });
+                this.updateSelectionSlotsUI();
+            }
+
+            /**
+             * MỞ NẮP RƯƠNG KHO BÁU & TỎA ÁNH SÁNG VÀNG RỰC RỠ
+             */
+            openCurrentTreasureChest(c1, c2, target) {
+                this.isChestOpened = true;
+                this.targetLidAngle = -Math.PI * 0.58; // Nắp rương bật mở lên
+                this.chestInnerGlow.intensity = 2.8;
+                this.audio.playChestOpenFanfare();
+                this.renderProgressChests();
+
+                // Pháo hoa kho báu tỏa ra từ miệng rương
+                this.spawnTreasureSparkles(new THREE.Vector3(0, 2.2, -1.9), 42);
+                this.spawnTreasureSparkles(new THREE.Vector3(-1.5, 2.5, -1.5), 25);
+                this.spawnTreasureSparkles(new THREE.Vector3(1.5, 2.5, -1.5), 25);
+
+                const praise = this.discoveredCombos.length > 1
+                    ? `Hoan hô! Đã mở được rương kho báu số ${target} với cả hai cách gộp: ${this.discoveredCombos[0]} và ${this.discoveredCombos[1]}!`
+                    : `Hoan hô! ${c1} gộp với ${c2} bằng ${target}! Rương kho báu đã mở rồi!`;
+
+                document.getElementById('question-text').textContent = praise;
+                this.audio.speak(praise, true);
+
+                document.getElementById('selection-status-row').classList.add('hidden');
+
+                if (this.currentStageIdx < CHEST_STAGES.length - 1) {
+                    document.getElementById('next-chest-row').classList.remove('hidden');
+                } else {
+                    setTimeout(() => {
+                        document.getElementById('victory-overlay').classList.remove('hidden');
+                    }, 2200);
+                }
+            }
+
+            /**
+             * GẮN SỰ KIỆN GIAO DIỆN & TƯƠNG TÁC
+             */
+            setupEvents() {
+                const canvas = this.renderer.domElement;
+
+                canvas.addEventListener('pointerdown', e => {
+                    this.audio.initAudio();
+                    this.handleSceneTap(e.clientX, e.clientY);
+                });
+
+                document.getElementById('start-game-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('start-overlay').classList.add('hidden');
+                    this.loadChestStage(0);
+                });
+
+                const replayFn = () => {
+                    this.audio.initAudio();
+                    this.audio.replayPrompt();
+                };
+                document.getElementById('replay-voice-btn').addEventListener('click', replayFn);
+                document.getElementById('prompt-speak-btn').addEventListener('click', replayFn);
+
+                document.getElementById('mute-toggle-btn').addEventListener('click', () => {
+                    const muted = this.audio.toggleMute();
+                    document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+                    document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+                });
+
+                document.getElementById('next-chest-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    this.loadChestStage(this.currentStageIdx + 1);
+                });
+
+                document.getElementById('restart-all-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('victory-overlay').classList.add('hidden');
+                    this.loadChestStage(0);
+                });
+            }
+
+            onWindowResize() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const aspect = w / h;
+                this.camera.aspect = aspect;
+
+                if (aspect < 0.75) {
+                    this.camera.position.set(0, 15.2, 19.2);
+                } else if (aspect < 1.15) {
+                    this.camera.position.set(0, 12.6, 15.8);
+                } else {
+                    this.camera.position.set(0, 10.2, 13.0);
+                }
+                this.camera.lookAt(0, 1.2, 0.3);
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(w, h);
+            }
+
+            /**
+             * VÒNG LẶP HOẠT HỌA 3D
+             */
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                const dt = Math.min(this.clock.getDelta(), 0.05);
+                const elapsed = this.clock.getElapsedTime();
+
+                // 1. Mây trôi nhẹ nhàng
+                this.clouds.forEach(c => {
+                    c.mesh.position.x += c.speed * dt;
+                    if (c.mesh.position.x > 25) c.mesh.position.x = -25;
+                });
+
+                // 2. Nắp rương kho báu bật mở mượt mà
+                if (this.chestLidPivot) {
+                    this.chestLidPivot.rotation.x = THREE.MathUtils.lerp(
+                        this.chestLidPivot.rotation.x,
+                        this.targetLidAngle,
+                        0.12
+                    );
+                }
+
+                // 3. Hoạt họa các viên ngọc xoay nhẹ lấp lánh trên đĩa
+                this.trays.forEach(tray => {
+                    tray.gemMeshes.forEach((gem, idx) => {
+                        gem.rotation.y += dt * 1.4;
+                        gem.position.y = 0.54 + Math.sin(elapsed * 3.2 + tray.phaseOffset + idx) * 0.04;
+                    });
+
+                    if (tray.bounceTimer > 0) {
+                        tray.bounceTimer -= dt;
+                        const p = Math.max(0, tray.bounceTimer / 0.65);
+                        tray.mesh.position.y = 0.28 + Math.sin(p * Math.PI) * 0.28;
+                        tray.mesh.scale.setScalar(1 + Math.sin(p * Math.PI) * 0.14);
+                    } else {
+                        tray.mesh.position.y = 0.28;
+                        tray.mesh.scale.setScalar(tray.isSelected ? 1.08 : 1.0);
+                    }
+
+                    if (tray.isSelected) {
+                        tray.selectRing.material.opacity = 0.65 + Math.sin(elapsed * 6) * 0.3;
+                    }
+                });
+
+                // 4. Các tia năng lượng ngọc bay từ khay vào ổ khóa rương
+                for (let i = this.flyingGems.length - 1; i >= 0; i--) {
+                    const fg = this.flyingGems[i];
+                    fg.progress += dt * 2.4;
+                    if (fg.progress >= 1) {
+                        this.scene.remove(fg.mesh);
+                        this.flyingGems.splice(i, 1);
+                    } else if (fg.progress > 0) {
+                        fg.mesh.position.lerpVectors(fg.startPos, fg.endPos, fg.progress);
+                        fg.mesh.position.y += Math.sin(fg.progress * Math.PI) * 1.5;
+                        fg.mesh.rotation.y += 8 * dt;
+                    }
+                }
+
+                // 5. Hiệu ứng pháo hoa vàng lấp lánh
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.life -= p.decay * dt;
+                    if (p.life <= 0) {
+                        this.scene.remove(p.mesh);
+                        this.particles.splice(i, 1);
+                    } else {
+                        p.vy -= 7.0 * dt;
+                        p.mesh.position.x += p.vx * dt;
+                        p.mesh.position.y += p.vy * dt;
+                        p.mesh.position.z += p.vz * dt;
+                        p.mesh.rotation.x += 4.5 * dt;
+                        p.mesh.rotation.y += 4.5 * dt;
+                        p.mesh.material.opacity = p.life;
+                    }
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Khởi chạy ứng dụng khi trang tải hoàn tất
+        window.onload = function () {
+            const game = new TreasureCode3DGame();
+            game.animate();
+        };
+    </script>
+</body>
+</html>
