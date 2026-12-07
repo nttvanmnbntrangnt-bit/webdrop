@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Những Chú Chim Đổi Chỗ - Trò Chơi Toán Học 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Baloo 2 & Nunito thân thiện cho trẻ 4-5 tuổi -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Baloo 2', 'Nunito', sans-serif;
+            background: linear-gradient(180deg, #38bdf8 0%, #bae6fd 100%);
+            touch-action: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .bubble-btn {
+            transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background-color 0.2s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16), 0 8px 16px rgba(0, 0, 0, 0.14);
+        }
+        .bubble-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+        }
+        .bubble-btn:active {
+            transform: translateY(3px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16), 0 4px 8px rgba(0, 0, 0, 0.12);
+        }
+        @keyframes floatGentle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float {
+            animation: floatGentle 2.4s ease-in-out infinite;
+        }
+        @keyframes speakerPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.75); }
+            50% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+        }
+        .speaker-pulse {
+            animation: speakerPulse 2.2s infinite;
+        }
+        @keyframes shakeSoft {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            50% { transform: translateX(7px); }
+            75% { transform: translateX(-4px); }
+        }
+        .shake-soft {
+            animation: shakeSoft 0.42s ease-in-out;
+        }
+        @keyframes popNumberBadge {
+            0% { transform: translate(-50%, -40%) scale(0.45); opacity: 0; }
+            55% { transform: translate(-50%, -90%) scale(1.18); opacity: 1; }
+            100% { transform: translate(-50%, -115%) scale(1); opacity: 0; }
+        }
+        .count-badge-anim {
+            position: fixed;
+            pointer-events: none;
+            z-index: 20;
+            animation: popNumberBadge 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Khung cảnh 3D Khu Rừng & Cành Cây Chim Đậu toàn màn hình -->
+    <div id="canvas-container"></div>
+
+    <!-- Lớp bong bóng số đếm nổi lên khi trẻ chạm kiểm tra từng chú chim -->
+    <div id="floating-badges-layer" class="fixed inset-0 z-20 pointer-events-none"></div>
+
+    <!-- Giao diện điều khiển gọn nhẹ ở 2 mép trên & dưới, giữ trống trọn vẹn khung cảnh 3D ở giữa -->
+    <div id="hud-layer" class="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2 sm:p-3.5">
+        
+        <!-- THANH TRÊN CÙNG (SLIM TOP BAR) -->
+        <header class="w-full flex items-center justify-between gap-2">
+            <!-- Tên trò chơi & Tiến độ các màn chơi -->
+            <div class="pointer-events-auto flex items-center gap-2 sm:gap-3 bg-white/92 backdrop-blur-md border-3 border-emerald-400 rounded-full px-3 py-1 sm:px-4 sm:py-1.5 shadow-lg">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-lg sm:text-2xl">🐦</span>
+                    <h1 class="text-sm sm:text-lg lg:text-xl font-extrabold text-emerald-700 tracking-tight whitespace-nowrap">
+                        Những Chú Chim Đổi Chỗ
+                    </h1>
+                </div>
+                <div class="h-4 sm:h-5 w-0.5 bg-emerald-200 rounded-full"></div>
+                <div id="progress-stars" class="flex items-center gap-1 sm:gap-1.5" aria-label="Tiến độ các màn chơi">
+                    <!-- Các ngôi sao tiến độ tạo bằng JS -->
+                </div>
+            </div>
+
+            <!-- Nút Loa nghe lại hướng dẫn & Nút Bật/Tắt âm thanh -->
+            <div class="pointer-events-auto flex items-center gap-2">
+                <button id="replay-voice-btn" title="Nghe lại hướng dẫn" aria-label="Nghe lại hướng dẫn"
+                    class="bubble-btn speaker-pulse w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-400 border-3 border-white text-white flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                    </svg>
+                </button>
+                <button id="mute-toggle-btn" title="Bật hoặc tắt âm thanh" aria-label="Bật hoặc tắt âm thanh"
+                    class="bubble-btn w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-sky-500 border-3 border-white text-white flex items-center justify-center">
+                    <svg id="icon-sound-on" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- THANH DƯỚI CÙNG (SLIM BOTTOM ACTION BAR) -->
+        <footer class="w-full flex flex-col items-center">
+            <div id="bottom-action-dock" class="pointer-events-auto w-full max-w-4xl bg-white/94 backdrop-blur-md border-4 border-emerald-300 rounded-3xl px-3 py-2 sm:px-5 sm:py-2.5 shadow-2xl">
+                
+                <!-- Dòng hướng dẫn & câu hỏi giọng nói -->
+                <div class="flex items-center justify-center gap-2 mb-1.5">
+                    <button id="prompt-speak-btn" aria-label="Đọc hướng dẫn" class="w-8 h-8 rounded-full bg-amber-400 hover:bg-amber-300 text-white flex items-center justify-center shrink-0 shadow transition-transform active:scale-90">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                    </button>
+                    <p id="question-text" class="text-sm sm:text-lg lg:text-xl font-extrabold text-slate-800 text-center leading-tight">
+                        Có 2 chú chim Vàng và 3 chú chim Xanh cùng đậu trên cành. Tất cả có 5 chú chim!
+                    </p>
+                </div>
+
+                <!-- BƯỚC 1: Nút mời các chú chim bay đổi chỗ cho nhau -->
+                <div id="step1-swap-row" class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-4 py-0.5">
+                    <div id="before-swap-formula" class="inline-flex items-center gap-1.5 bg-amber-100 border-2 border-amber-300 text-amber-900 font-extrabold text-sm sm:text-base px-3.5 py-1 rounded-full">
+                        <span>2 🐤 + 3 🐦 = 5 chú chim</span>
+                    </div>
+                    <button id="trigger-swap-btn" class="bubble-btn bg-gradient-to-b from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 border-3 border-white text-white text-base sm:text-xl font-extrabold px-6 py-2 rounded-full shadow-lg flex items-center gap-2">
+                        <span class="text-xl sm:text-2xl">🔄</span>
+                        <span>Cho hai nhóm chim đổi chỗ!</span>
+                    </button>
+                </div>
+
+                <!-- BƯỚC 2: Sau khi đổi chỗ -> Trẻ dự đoán tổng số chim (thẻ số 1..5) và chạm vào chim để kiểm tra -->
+                <div id="step2-predict-row" class="hidden flex flex-col items-center gap-1.5">
+                    <div id="after-swap-formula" class="inline-flex items-center gap-1.5 bg-sky-100 border-2 border-sky-300 text-sky-900 font-extrabold text-xs sm:text-base px-3.5 py-0.5 rounded-full">
+                        <span>Sau khi đổi chỗ: 3 🐦 + 2 🐤 = ? chú chim</span>
+                    </div>
+                    <div class="grid grid-cols-5 gap-2 sm:gap-3.5 w-full max-w-xl">
+                        <button data-num="1" class="predict-num-btn bubble-btn bg-gradient-to-b from-amber-200 to-amber-300 hover:from-amber-100 hover:to-amber-200 border-3 border-amber-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-amber-800 leading-none">1</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-amber-700">●</span>
+                        </button>
+                        <button data-num="2" class="predict-num-btn bubble-btn bg-gradient-to-b from-sky-200 to-sky-300 hover:from-sky-100 hover:to-sky-200 border-3 border-sky-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-sky-800 leading-none">2</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-sky-700">●●</span>
+                        </button>
+                        <button data-num="3" class="predict-num-btn bubble-btn bg-gradient-to-b from-emerald-200 to-emerald-300 hover:from-emerald-100 hover:to-emerald-200 border-3 border-emerald-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-emerald-800 leading-none">3</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-emerald-700">●●●</span>
+                        </button>
+                        <button data-num="4" class="predict-num-btn bubble-btn bg-gradient-to-b from-purple-200 to-purple-300 hover:from-purple-100 hover:to-purple-200 border-3 border-purple-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-purple-800 leading-none">4</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-purple-700">●●●●</span>
+                        </button>
+                        <button data-num="5" class="predict-num-btn bubble-btn bg-gradient-to-b from-rose-200 to-rose-300 hover:from-rose-100 hover:to-rose-200 border-3 border-rose-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-rose-800 leading-none">5</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-rose-700">●●●●●</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- HOÀN THÀNH MÀN: Nút Chơi tiếp -->
+                <div id="next-round-row" class="hidden flex items-center justify-center py-0.5">
+                    <button id="next-round-btn" class="bubble-btn animate-float bg-gradient-to-b from-lime-400 to-green-500 hover:from-lime-300 hover:to-green-400 border-3 border-white text-white text-xl sm:text-2xl font-extrabold px-8 py-2 rounded-full shadow-lg flex items-center gap-2.5">
+                        <span>Đàn chim tiếp theo</span>
+                        <span class="text-2xl">➔</span>
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Màn hình chào mừng bắt đầu -->
+    <div id="start-overlay" class="fixed inset-0 z-30 bg-sky-950/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-emerald-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🌳🐤🔄🐦</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-emerald-600 mb-3">
+                Những Chú Chim Đổi Chỗ
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Hãy quan sát hai nhóm chim xinh xắn bay về đậu trên cành cây, xem chúng đổi chỗ cho nhau rồi dự đoán và chạm đếm xem tổng số chim có thay đổi không nhé!
+            </p>
+            <button id="start-game-btn" class="bubble-btn w-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Bắt đầu chơi</span>
+                <span class="text-3xl">▶</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Màn hình chúc mừng hoàn thành tất cả các màn -->
+    <div id="victory-overlay" class="hidden fixed inset-0 z-30 bg-sky-950/45 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-amber-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🏆🎶🐦</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-amber-600 mb-3">
+                Thật Là Tuyệt Vời!
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Khi hai nhóm chim đổi chỗ cho nhau, vị trí thay đổi nhưng tổng số chim trên cành vẫn luôn giữ nguyên không đổi!
+            </p>
+            <button id="restart-all-btn" class="bubble-btn w-full bg-gradient-to-b from-emerald-400 to-green-500 hover:from-emerald-300 hover:to-green-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Chơi lại từ đầu</span>
+                <span class="text-3xl">↻</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT
+         * (Web Speech API vi-VN + Google TTS Fallback + Web Audio API tổng hợp tiếng chim hót)
+         */
+        class WoodlandAudioSystem {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.viVoice = null;
+                this.fallbackAudio = null;
+                this.lastPrompt = "";
+                this.speakTimer = null;
+
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            }
+
+            initAudio() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.isMuted) this.stopSpeech();
+                return this.isMuted;
+            }
+
+            stopSpeech() {
+                if (this.speakTimer) {
+                    clearTimeout(this.speakTimer);
+                    this.speakTimer = null;
+                }
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.fallbackAudio) {
+                    this.fallbackAudio.pause();
+                    this.fallbackAudio.currentTime = 0;
+                    this.fallbackAudio = null;
+                }
+            }
+
+            speak(text, saveAsPrompt = false, isShortPhrase = false) {
+                if (saveAsPrompt) this.lastPrompt = text;
+                if (this.isMuted || !text) return;
+
+                this.stopSpeech();
+
+                this.speakTimer = setTimeout(() => {
+                    let spokeNative = false;
+                    if ('speechSynthesis' in window) {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                        if (this.viVoice) {
+                            spokeNative = true;
+                            const utter = new SpeechSynthesisUtterance(text);
+                            utter.voice = this.viVoice;
+                            utter.lang = 'vi-VN';
+                            utter.rate = isShortPhrase ? 0.92 : 0.96;
+                            utter.pitch = 1.10;
+                            utter.onerror = () => this.playFallbackTTS(text);
+                            window.speechSynthesis.speak(utter);
+                        }
+                    }
+                    if (!spokeNative) {
+                        this.playFallbackTTS(text);
+                    }
+                }, 45);
+            }
+
+            playFallbackTTS(text) {
+                if (this.isMuted) return;
+                try {
+                    const encoded = encodeURIComponent(text);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encoded}`;
+                    this.fallbackAudio = new Audio(url);
+                    this.fallbackAudio.play().catch(() => {});
+                } catch (e) {}
+            }
+
+            replayPrompt() {
+                if (this.lastPrompt) {
+                    this.speak(this.lastPrompt, false);
+                }
+            }
+
+            // Tiếng chim hót líu lo & nốt nhạc đếm 1 -> 5
+            playBirdCountChirp(countNum) {
+                if (this.isMuted) return;
+                this.initAudio();
+                const scale = [523.25, 587.33, 659.25, 783.99, 880.00];
+                const freq = scale[Math.max(0, Math.min(4, countNum - 1))];
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.18, now + 0.14);
+
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            }
+
+            // Tiếng vỗ cánh & hót ríu rít khi hai nhóm chim bay đổi chỗ
+            playWingFlutterChirp() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                [0, 0.16, 0.34].forEach((offset, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    const startF = 1400 + i * 260;
+                    osc.frequency.setValueAtTime(startF, now + offset);
+                    osc.frequency.exponentialRampToValueAtTime(startF + 480, now + offset + 0.08);
+                    osc.frequency.exponentialRampToValueAtTime(startF - 120, now + offset + 0.14);
+
+                    gain.gain.setValueAtTime(0.08, now + offset);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.15);
+
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + offset);
+                    osc.stop(now + offset + 0.16);
+                });
+            }
+
+            // Phản hồi nhẹ nhàng khi dự đoán chưa khớp
+            playGentleEncourage() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.24);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.27);
+            }
+
+            // Nhạc chúc mừng vui tươi
+            playCelebrationMelody() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const notes = [
+                    { f: 523.25, t: 0.0, d: 0.14 },
+                    { f: 659.25, t: 0.12, d: 0.14 },
+                    { f: 783.99, t: 0.24, d: 0.14 },
+                    { f: 1046.50, t: 0.36, d: 0.42 },
+                    { f: 880.00, t: 0.56, d: 0.14 },
+                    { f: 1046.50, t: 0.70, d: 0.50 }
+                ];
+                notes.forEach(n => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    gain.gain.setValueAtTime(0.18, now + n.t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + n.t);
+                    osc.stop(now + n.t + n.d + 0.02);
+                });
+            }
+        }
+
+        /**
+         * CẤU HÌNH 6 MÀN CHƠI (TÍNH GIAO HOÁN TRONG PHẠM VI 5: ĐỔI VỊ TRÍ HAI NHÓM, TỔNG KHÔNG ĐỔI)
+         */
+        const BIRD_SPECIES = {
+            yellow: { name: 'chim Vàng', emoji: '🐤', bodyColor: 0xfacc15, bellyColor: 0xfef08a, wingColor: 0xeab308 },
+            blue: { name: 'chim Xanh', emoji: '🐦', bodyColor: 0x38bdf8, bellyColor: 0xe0f2fe, wingColor: 0x0284c7 },
+            pink: { name: 'chim Hồng', emoji: '🦩', bodyColor: 0xf43f5e, bellyColor: 0xffe4e6, wingColor: 0xe11d48 },
+            purple: { name: 'chim Tím', emoji: '🦜', bodyColor: 0xa855f7, bellyColor: 0xf3e8ff, wingColor: 0x7e22ce }
+        };
+
+        const COUNT_WORDS = ["", "Một chú chim.", "Hai chú chim.", "Ba chú chim.", "Bốn chú chim.", "Năm chú chim."];
+
+        const STAGES = [
+            // Màn 1 (đúng theo mô tả đề bài): 2 chú chim Vàng và 3 chú chim Xanh -> Tổng là 5!
+            {
+                groupA: { type: 'yellow', count: 2 },
+                groupB: { type: 'blue', count: 3 },
+                total: 5
+            },
+            // Màn 2: 1 chú chim Hồng và 2 chú chim Vàng -> Tổng là 3!
+            {
+                groupA: { type: 'pink', count: 1 },
+                groupB: { type: 'yellow', count: 2 },
+                total: 3
+            },
+            // Màn 3: 3 chú chim Xanh và 1 chú chim Hồng -> Tổng là 4!
+            {
+                groupA: { type: 'blue', count: 3 },
+                groupB: { type: 'pink', count: 1 },
+                total: 4
+            },
+            // Màn 4: 4 chú chim Vàng và 1 chú chim Tím -> Tổng là 5!
+            {
+                groupA: { type: 'yellow', count: 4 },
+                groupB: { type: 'purple', count: 1 },
+                total: 5
+            },
+            // Màn 5: 1 chú chim Xanh và 1 chú chim Hồng -> Tổng là 2!
+            {
+                groupA: { type: 'blue', count: 1 },
+                groupB: { type: 'pink', count: 1 },
+                total: 2
+            },
+            // Màn 6: 3 chú chim Tím và 2 chú chim Vàng -> Tổng là 5!
+            {
+                groupA: { type: 'purple', count: 3 },
+                groupB: { type: 'yellow', count: 2 },
+                total: 5
+            }
+        ];
+
+        /**
+         * LỚP QUẢN LÝ TRÒ CHƠI 3D NHỮNG CHÚ CHIM ĐỔI CHỖ
+         */
+        class SwappingBirds3DGame {
+            constructor() {
+                this.audio = new WoodlandAudioSystem();
+                this.container = document.getElementById('canvas-container');
+                this.currentStageIdx = 0;
+                this.phase = 'intro'; // 'intro' | 'arriving' | 'ready_to_swap' | 'swapping' | 'predicting' | 'solved'
+                this.isSwapped = false;
+
+                this.birds = [];
+                this.countedOrderList = [];
+                this.clouds = [];
+                this.particles = [];
+
+                this.raycaster = new THREE.Raycaster();
+                this.pointer = new THREE.Vector2();
+                this.clock = new THREE.Clock();
+
+                this.initThree();
+                this.buildWoodlandAndBranchScene();
+                this.setupEvents();
+                this.renderProgressStars();
+                this.onWindowResize();
+
+                window.addEventListener('resize', () => this.onWindowResize());
+            }
+
+            initThree() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0x7dd3fc);
+                this.scene.fog = new THREE.FogExp2(0xbae6fd, 0.011);
+
+                this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+                this.camera.position.set(0, 7.6, 14.5);
+                this.camera.lookAt(0, 2.7, 0);
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.renderer.outputEncoding = THREE.sRGBEncoding;
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.06;
+                this.container.appendChild(this.renderer.domElement);
+
+                // Ánh sáng khu rừng bình minh trong lành
+                const hemiLight = new THREE.HemisphereLight(0xffffff, 0x65a30d, 0.88);
+                hemiLight.position.set(0, 22, 0);
+                this.scene.add(hemiLight);
+
+                const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
+                sunLight.position.set(8, 18, 12);
+                sunLight.castShadow = true;
+                sunLight.shadow.mapSize.width = 2048;
+                sunLight.shadow.mapSize.height = 2048;
+                sunLight.shadow.camera.near = 2;
+                sunLight.shadow.camera.far = 45;
+                const d = 14;
+                sunLight.shadow.camera.left = -d;
+                sunLight.shadow.camera.right = d;
+                sunLight.shadow.camera.top = d;
+                sunLight.shadow.camera.bottom = -d;
+                sunLight.shadow.bias = -0.0005;
+                this.scene.add(sunLight);
+            }
+
+            /**
+             * XÂY DỰNG BỐI CẢNH KHU RỪNG & CÀNH CÂY LỚN Ở TRUNG TÂM ĐỂ HAI NHÓM CHIM ĐẬU
+             */
+            buildWoodlandAndBranchScene() {
+                // Thảm cỏ xanh phía dưới
+                const ground = new THREE.Mesh(
+                    new THREE.CircleGeometry(50, 64),
+                    new THREE.MeshStandardMaterial({ color: 0x65c938, roughness: 0.85 })
+                );
+                ground.rotation.x = -Math.PI / 2;
+                ground.receiveShadow = true;
+                this.scene.add(ground);
+
+                // Những ngọn đồi xanh xa xa
+                const hillMat = new THREE.MeshStandardMaterial({ color: 0x4eb528, roughness: 0.9 });
+                [
+                    { x: -17, z: -15, r: 9.5, sx: 1.5, sy: 0.55 },
+                    { x: 17, z: -15, r: 10.5, sx: 1.4, sy: 0.6 },
+                    { x: 0, z: -20, r: 13, sx: 1.8, sy: 0.65 }
+                ].forEach(h => {
+                    const hill = new THREE.Mesh(new THREE.SphereGeometry(h.r, 24, 16), hillMat);
+                    hill.scale.set(h.sx, h.sy, 1);
+                    hill.position.set(h.x, -1.6, h.z);
+                    this.scene.add(hill);
+                });
+
+                // THÂN CÂY CỔ THỤ BÊN TRÁI & CÀNH CÂY LỚN VƯƠN NGANG TRUNG TÂM
+                const barkMat = new THREE.MeshStandardMaterial({ color: 0x854d27, roughness: 0.82 });
+                const leafMat1 = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.72 });
+                const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.68 });
+
+                // Thân cây chính vững chãi ở bên trái (x = -7.6)
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.35, 9.5, 18), barkMat);
+                trunk.position.set(-7.6, 4.75, -0.3);
+                trunk.castShadow = true;
+                trunk.receiveShadow = true;
+                this.scene.add(trunk);
+
+                // Cành cây ngang chắc chắn (y = 2.4) trải dài từ x = -7.0 sang x = +6.5 để tối đa 5 chú chim đậu thoải mái
+                const mainBranch = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.44, 13.6, 20), barkMat);
+                mainBranch.rotation.z = -Math.PI / 2;
+                mainBranch.position.set(-0.2, 2.4, 0);
+                mainBranch.castShadow = true;
+                mainBranch.receiveShadow = true;
+                this.scene.add(mainBranch);
+
+                // Chạc cây phụ & các cụm lá xanh tươi tắn ở hai đầu cành
+                const subBranch = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 2.4, 12), barkMat);
+                subBranch.position.set(4.8, 3.2, -0.2);
+                subBranch.rotation.z = -0.65;
+                subBranch.castShadow = true;
+                this.scene.add(subBranch);
+
+                // Tán lá xanh ở đầu phải cành cây & trên ngọn cây trái
+                [
+                    { x: 6.2, y: 3.6, z: -0.2, r: 1.25, m: leafMat1 },
+                    { x: 5.3, y: 4.1, z: 0.1, r: 0.95, m: leafMat2 },
+                    { x: -7.2, y: 7.8, z: 0, r: 2.6, m: leafMat1 },
+                    { x: -5.5, y: 7.0, z: 0.4, r: 1.9, m: leafMat2 }
+                ].forEach(c => {
+                    const foliage = new THREE.Mesh(new THREE.SphereGeometry(c.r, 18, 18), c.m);
+                    foliage.position.set(c.x, c.y, c.z);
+                    foliage.castShadow = true;
+                    this.scene.add(foliage);
+                });
+
+                // Hoa dại nhỏ xinh mọc trên cành cây và dưới thảm cỏ
+                const blossomMat = new THREE.MeshStandardMaterial({ color: 0xff8fa3, roughness: 0.4 });
+                [
+                    { x: -5.6, y: 2.75, z: 0.1 },
+                    { x: 5.5, y: 2.75, z: 0.15 }
+                ].forEach(bp => {
+                    const blossom = new THREE.Mesh(new THREE.SphereGeometry(0.22, 12, 12), blossomMat);
+                    blossom.position.set(bp.x, bp.y, bp.z);
+                    this.scene.add(blossom);
+                });
+
+                // Mây trắng bồng bềnh trên bầu trời
+                for (let i = 0; i < 6; i++) {
+                    const cloud = this.createCloud();
+                    cloud.position.set(-20 + i * 8, 8.8 + (i % 2) * 1.2, -13 - (i % 3) * 3);
+                    this.scene.add(cloud);
+                    this.clouds.push({ mesh: cloud, speed: 0.24 + (i % 3) * 0.08 });
+                }
+            }
+
+            createCloud() {
+                const group = new THREE.Group();
+                const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+                [
+                    { x: 0, y: 0, z: 0, r: 1.1 },
+                    { x: -0.9, y: -0.15, z: 0.1, r: 0.8 },
+                    { x: 0.9, y: -0.1, z: -0.1, r: 0.85 },
+                    { x: 0.35, y: 0.35, z: 0.15, r: 0.72 }
+                ].forEach(p => {
+                    const m = new THREE.Mesh(new THREE.SphereGeometry(p.r, 16, 16), mat);
+                    m.position.set(p.x, p.y, p.z);
+                    group.add(m);
+                });
+                return group;
+            }
+
+            /**
+             * TẠO MÔ HÌNH CHÚ CHIM 3D TRÒN TRĨNH XINH XẮN VỚI ĐÔI CÁNH VỖ NHỊP NHÀNG
+             */
+            createCuteBird3D(speciesKey, groupTag, index) {
+                const birdGroup = new THREE.Group();
+                const sp = BIRD_SPECIES[speciesKey];
+
+                const bodyMat = new THREE.MeshStandardMaterial({ color: sp.bodyColor, roughness: 0.35 });
+                const bellyMat = new THREE.MeshStandardMaterial({ color: sp.bellyColor, roughness: 0.45 });
+                const wingMat = new THREE.MeshStandardMaterial({ color: sp.wingColor, roughness: 0.35 });
+                const beakMat = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.3 });
+
+                // Thân chim tròn bầu bĩnh
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.54, 24, 24), bodyMat);
+                body.scale.set(1.02, 1.05, 1.12);
+                body.position.y = 0.62;
+                body.castShadow = true;
+                birdGroup.add(body);
+
+                // Bụng sáng màu phía trước (+Z)
+                const belly = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 18), bellyMat);
+                belly.scale.set(0.95, 0.95, 0.65);
+                belly.position.set(0, 0.56, 0.32);
+                birdGroup.add(belly);
+
+                // Chỏm lông nhỏ xinh trên đỉnh đầu
+                const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.28, 10), wingMat);
+                tuft.position.set(0, 1.24, 0.05);
+                tuft.rotation.x = -0.25;
+                birdGroup.add(tuft);
+
+                // Đôi mắt to tròn long lanh
+                const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+                const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
+                [-0.22, 0.22].forEach(xOff => {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), whiteMat);
+                    eye.position.set(xOff, 0.80, 0.46);
+                    birdGroup.add(eye);
+
+                    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.085, 12, 12), pupilMat);
+                    pupil.position.set(xOff * 0.96, 0.80, 0.57);
+                    birdGroup.add(pupil);
+
+                    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 8), whiteMat);
+                    shine.position.set(xOff * 0.96 + 0.03, 0.83, 0.63);
+                    birdGroup.add(shine);
+                });
+
+                // Chiếc mỏ cam nhỏ xinh
+                const beak = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.26, 12), beakMat);
+                beak.rotation.x = Math.PI / 2;
+                beak.position.set(0, 0.68, 0.64);
+                birdGroup.add(beak);
+
+                // Đuôi chim phía sau (-Z)
+                const tail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.38), wingMat);
+                tail.position.set(0, 0.58, -0.62);
+                tail.rotation.x = 0.25;
+                birdGroup.add(tail);
+
+                // Đôi cánh hai bên có trục xoay để vỗ cánh khi bay
+                const leftWingPivot = new THREE.Group();
+                leftWingPivot.position.set(-0.5, 0.72, 0);
+                const leftWing = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), wingMat);
+                leftWing.scale.set(0.35, 0.85, 1.25);
+                leftWing.position.set(-0.12, -0.1, -0.05);
+                leftWingPivot.add(leftWing);
+
+                const rightWingPivot = new THREE.Group();
+                rightWingPivot.position.set(0.5, 0.72, 0);
+                const rightWing = new THREE.Mesh(new THREE.SphereGeometry(0.32, 14, 14), wingMat);
+                rightWing.scale.set(0.35, 0.85, 1.25);
+                rightWing.position.set(0.12, -0.1, -0.05);
+                rightWingPivot.add(rightWing);
+
+                birdGroup.add(leftWingPivot, rightWingPivot);
+
+                // Đôi chân nhỏ bám vào cành cây
+                [-0.16, 0.16].forEach(xOff => {
+                    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.22, 8), beakMat);
+                    leg.position.set(xOff, 0.08, 0.05);
+                    birdGroup.add(leg);
+                });
+
+                // Vòng sáng vàng dưới chân chim khi được chạm đếm kiểm tra
+                const glowRing = new THREE.Mesh(
+                    new THREE.RingGeometry(0.45, 0.64, 24),
+                    new THREE.MeshBasicMaterial({
+                        color: 0xfef08a,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.0
+                    })
+                );
+                glowRing.rotation.x = -Math.PI / 2;
+                glowRing.position.y = 0.02;
+                birdGroup.add(glowRing);
+
+                // Khối chạm vô hình lớn giúp ngón tay trẻ chạm cực kỳ nhạy
+                const hitMesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.75, 12, 12),
+                    new THREE.MeshBasicMaterial({ visible: false })
+                );
+                hitMesh.position.y = 0.65;
+                birdGroup.add(hitMesh);
+
+                return {
+                    id: `${groupTag}_${index}`,
+                    groupTag,
+                    speciesKey,
+                    mesh: birdGroup,
+                    leftWingPivot,
+                    rightWingPivot,
+                    glowRing,
+                    hitMesh,
+                    isCounted: false,
+                    bounceTimer: 0,
+                    phaseOffset: index * 1.15 + (groupTag === 'B' ? 0.6 : 0),
+                    // Thuộc tính phục vụ hiệu ứng bay đến cành & bay đổi chỗ 3D
+                    flyStart: new THREE.Vector3(),
+                    flyTarget: new THREE.Vector3(),
+                    flyArcHeight: 1.5,
+                    flyProgress: 1.0,
+                    isFlying: false
+                };
+            }
+
+            /**
+             * TÍNH TOÁN TỌA ĐỘ ĐẬU TRÊN CÀNH CÂY CHO HAI NHÓM CHIM (TÁCH BIỆT RÕ RÀNG)
+             */
+            computePerchPositions(stage, swapped) {
+                const spacing = 1.65;
+                const groupGap = 0.85; // Khoảng trống nhỏ giữa 2 nhóm giúp trẻ nhận diện rõ từng nhóm
+
+                const firstGroup = swapped ? stage.groupB : stage.groupA;
+                const secondGroup = swapped ? stage.groupA : stage.groupB;
+
+                const totalWidth = (stage.total - 1) * spacing + groupGap;
+                const startX = -totalWidth / 2;
+
+                const posMap = {};
+                let cursorX = startX;
+
+                // Vị trí nhóm bên trái
+                for (let i = 0; i < firstGroup.count; i++) {
+                    const key = `${swapped ? 'B' : 'A'}_${i}`;
+                    posMap[key] = new THREE.Vector3(cursorX, 2.68, 0.05);
+                    cursorX += spacing;
+                }
+
+                cursorX += groupGap;
+
+                // Vị trí nhóm bên phải
+                for (let i = 0; i < secondGroup.count; i++) {
+                    const key = `${swapped ? 'A' : 'B'}_${i}`;
+                    posMap[key] = new THREE.Vector3(cursorX, 2.68, 0.05);
+                    cursorX += spacing;
+                }
+
+                return posMap;
+            }
+
+            /**
+             * NẠP MÀN CHƠI MỚI
+             */
+            loadStage(stageIdx) {
+                this.currentStageIdx = stageIdx;
+                this.isSwapped = false;
+                this.phase = 'arriving';
+                const stage = STAGES[stageIdx];
+
+                // Xóa đàn chim cũ
+                this.birds.forEach(b => this.scene.remove(b.mesh));
+                this.birds = [];
+                this.countedOrderList = [];
+
+                const initialPerchMap = this.computePerchPositions(stage, false);
+
+                // Tạo Nhóm A bay từ bầu trời bên trái vào đậu trên cành
+                for (let i = 0; i < stage.groupA.count; i++) {
+                    const bird = this.createCuteBird3D(stage.groupA.type, 'A', i);
+                    const target = initialPerchMap[`A_${i}`];
+                    bird.flyStart.set(-10.5 - i * 1.2, 6.2 + i * 0.5, -2.5);
+                    bird.flyTarget.copy(target);
+                    bird.flyArcHeight = 1.6;
+                    bird.flyProgress = -i * 0.14;
+                    bird.isFlying = true;
+                    bird.mesh.position.copy(bird.flyStart);
+                    this.scene.add(bird.mesh);
+                    this.birds.push(bird);
+                }
+
+                // Tạo Nhóm B bay từ bầu trời bên phải vào đậu trên cành
+                for (let i = 0; i < stage.groupB.count; i++) {
+                    const bird = this.createCuteBird3D(stage.groupB.type, 'B', i);
+                    const target = initialPerchMap[`B_${i}`];
+                    bird.flyStart.set(10.5 + i * 1.2, 6.2 + i * 0.5, -2.5);
+                    bird.flyTarget.copy(target);
+                    bird.flyArcHeight = 1.6;
+                    bird.flyProgress = -(stage.groupA.count + i) * 0.14;
+                    bird.isFlying = true;
+                    bird.mesh.position.copy(bird.flyStart);
+                    this.scene.add(bird.mesh);
+                    this.birds.push(bird);
+                }
+
+                // Cập nhật UI HUD
+                this.renderProgressStars();
+                const spA = BIRD_SPECIES[stage.groupA.type];
+                const spB = BIRD_SPECIES[stage.groupB.type];
+
+                document.getElementById('before-swap-formula').textContent =
+                    `${stage.groupA.count} ${spA.emoji} + ${stage.groupB.count} ${spB.emoji} = ${stage.total} chú chim`;
+                document.getElementById('after-swap-formula').textContent =
+                    `Sau khi đổi chỗ: ${stage.groupB.count} ${spB.emoji} + ${stage.groupA.count} ${spA.emoji} = ? chú chim`;
+
+                const introMsg = `Có ${stage.groupA.count} ${spA.name} và ${stage.groupB.count} ${spB.name} cùng đậu trên cành, tất cả có ${stage.total} chú chim! Hãy bấm nút cho hai nhóm chim đổi chỗ nhé!`;
+                document.getElementById('question-text').textContent = introMsg;
+
+                document.getElementById('step1-swap-row').classList.remove('hidden');
+                document.getElementById('step2-predict-row').classList.add('hidden');
+                document.getElementById('next-round-row').classList.add('hidden');
+
+                this.audio.playWingFlutterChirp();
+                this.audio.speak(introMsg, true);
+            }
+
+            /**
+             * THỰC HIỆN HIỆU ỨNG HAI NHÓM CHIM BAY ĐỔI VỊ TRÍ CHO NHAU TRONG KHÔNG GIAN 3D
+             */
+            triggerGroupSwap() {
+                if (this.phase === 'swapping' || this.phase === 'solved') return;
+                this.phase = 'swapping';
+                this.isSwapped = true;
+                this.audio.playWingFlutterChirp();
+
+                // Reset trạng thái đếm cũ để trẻ kiểm tra lại sau khi đổi chỗ
+                this.countedOrderList = [];
+                this.birds.forEach(b => {
+                    b.isCounted = false;
+                    b.glowRing.material.opacity = 0;
+                });
+
+                const stage = STAGES[this.currentStageIdx];
+                const swappedPerchMap = this.computePerchPositions(stage, true);
+
+                // Nhóm A bay vòng cung cao sang bên phải, Nhóm B bay vòng cung thấp hơn sang bên trái để không va nhau!
+                this.birds.forEach((bird, idx) => {
+                    bird.flyStart.copy(bird.mesh.position);
+                    bird.flyTarget.copy(swappedPerchMap[bird.id]);
+                    bird.flyArcHeight = bird.groupTag === 'A' ? 2.5 : 1.15;
+                    bird.flyProgress = -(idx % 3) * 0.08;
+                    bird.isFlying = true;
+                });
+
+                document.getElementById('step1-swap-row').classList.add('hidden');
+
+                setTimeout(() => {
+                    this.phase = 'predicting';
+                    const spA = BIRD_SPECIES[stage.groupA.type];
+                    const spB = BIRD_SPECIES[stage.groupB.type];
+                    const askMsg = `Bây giờ ${stage.groupB.count} ${spB.name} ở bên trái và ${stage.groupA.count} ${spA.name} ở bên phải! Hãy dự đoán và chạm đếm xem tất cả có mấy chú chim nhé!`;
+                    document.getElementById('question-text').textContent = askMsg;
+                    document.getElementById('step2-predict-row').classList.remove('hidden');
+                    this.audio.speak(askMsg, true);
+                }, 1150);
+            }
+
+            renderProgressStars() {
+                const container = document.getElementById('progress-stars');
+                container.innerHTML = '';
+                STAGES.forEach((_, idx) => {
+                    const star = document.createElement('span');
+                    star.className = 'text-base sm:text-xl transition-transform duration-300';
+                    if (idx < this.currentStageIdx || (idx === this.currentStageIdx && this.phase === 'solved')) {
+                        star.textContent = '⭐';
+                    } else if (idx === this.currentStageIdx) {
+                        star.textContent = '🐦';
+                        star.classList.add('scale-125');
+                    } else {
+                        star.textContent = '⚪';
+                        star.classList.add('opacity-40', 'text-xs');
+                    }
+                    container.appendChild(star);
+                });
+            }
+
+            showBirdCountBadge(birdObj, countNumber) {
+                const worldPos = birdObj.mesh.position.clone();
+                worldPos.y += 1.45;
+
+                const projected = worldPos.project(this.camera);
+                const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+
+                const badge = document.createElement('div');
+                badge.className = 'count-badge-anim bg-amber-400 border-4 border-white text-slate-900 rounded-full w-13 h-13 sm:w-15 sm:h-15 flex items-center justify-center text-2xl sm:text-3xl font-black shadow-xl';
+                badge.style.left = `${x}px`;
+                badge.style.top = `${y}px`;
+                badge.textContent = countNumber;
+
+                document.getElementById('floating-badges-layer').appendChild(badge);
+                setTimeout(() => badge.remove(), 940);
+            }
+
+            spawnCelebrationParticles(center, count = 34) {
+                const colors = [0xfef08a, 0xf43f5e, 0x38bdf8, 0x4ade80, 0xa855f7];
+                for (let i = 0; i < count; i++) {
+                    const geo = new THREE.OctahedronGeometry(0.16, 0);
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: colors[i % colors.length],
+                        transparent: true,
+                        opacity: 1
+                    });
+                    const mesh = new THREE.Mesh(geo, mat);
+                    mesh.position.copy(center);
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2.4 + Math.random() * 3.4;
+                    const vy = 4.2 + Math.random() * 3.2;
+
+                    this.scene.add(mesh);
+                    this.particles.push({
+                        mesh,
+                        vx: Math.cos(angle) * speed,
+                        vy,
+                        vz: Math.sin(angle) * speed,
+                        life: 1.0,
+                        decay: 0.65
+                    });
+                }
+            }
+
+            /**
+             * XỬ LÝ CHẠM VÀO TỪNG CHÚ CHIM TRÊN CÀNH ĐỂ ĐẾM KIỂM TRA
+             */
+            handleSceneTap(clientX, clientY) {
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+                this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+                this.raycaster.setFromCamera(this.pointer, this.camera);
+
+                const hits = this.raycaster.intersectObjects(this.birds.map(b => b.hitMesh), false);
+                if (hits.length === 0) return;
+
+                const hitObj = hits[0].object;
+                const bird = this.birds.find(b => b.hitMesh === hitObj);
+                if (!bird || bird.isFlying) return;
+
+                // Nếu đã đếm hết cả đàn chim và chạm tiếp -> Bắt đầu lượt đếm mới từ 1
+                if (this.countedOrderList.length >= this.birds.length) {
+                    this.countedOrderList = [];
+                    this.birds.forEach(b => {
+                        b.isCounted = false;
+                        b.glowRing.material.opacity = 0;
+                    });
+                }
+
+                if (!this.countedOrderList.includes(bird)) {
+                    this.countedOrderList.push(bird);
+                    bird.isCounted = true;
+                }
+
+                const countNum = this.countedOrderList.indexOf(bird) + 1;
+                bird.bounceTimer = 0.65;
+                bird.glowRing.material.opacity = 0.9;
+
+                this.audio.playBirdCountChirp(countNum);
+                const word = COUNT_WORDS[countNum] || `${countNum} chú chim.`;
+                this.audio.speak(word, false, true);
+                this.showBirdCountBadge(bird, countNum);
+            }
+
+            /**
+             * KIỂM TRA DỰ ĐOÁN TỔNG SỐ CHIM SAU KHI ĐỔI CHỖ
+             */
+            evaluatePrediction(chosenNum, btnEl) {
+                if (this.phase !== 'predicting') return;
+                const stage = STAGES[this.currentStageIdx];
+
+                if (chosenNum === stage.total) {
+                    // Đúng rồi! Nhấn mạnh quy luật: đổi vị trí hai nhóm thì tổng số lượng vẫn không đổi!
+                    this.phase = 'solved';
+                    this.audio.playCelebrationMelody();
+                    this.renderProgressStars();
+
+                    this.birds.forEach(b => {
+                        b.bounceTimer = 0.9;
+                        b.glowRing.material.opacity = 0.85;
+                    });
+
+                    this.spawnCelebrationParticles(new THREE.Vector3(-2.0, 4.2, 0), 28);
+                    this.spawnCelebrationParticles(new THREE.Vector3(2.0, 4.2, 0), 28);
+                    this.spawnCelebrationParticles(new THREE.Vector3(0, 4.8, 0), 34);
+
+                    const praise = `Hoan hô! Đúng rồi! Dù hai nhóm chim đổi chỗ cho nhau nhưng tất cả vẫn có ${stage.total} chú chim, tổng số lượng không hề thay đổi!`;
+                    document.getElementById('question-text').textContent = praise;
+                    this.audio.speak(praise, true);
+
+                    document.getElementById('step2-predict-row').classList.add('hidden');
+
+                    if (this.currentStageIdx < STAGES.length - 1) {
+                        document.getElementById('next-round-row').classList.remove('hidden');
+                    } else {
+                        setTimeout(() => {
+                            document.getElementById('victory-overlay').classList.remove('hidden');
+                        }, 2300);
+                    }
+                } else {
+                    // Chưa đúng -> Khích lệ chạm vào từng chú chim để đếm kiểm tra lại
+                    this.audio.playGentleEncourage();
+                    if (btnEl) {
+                        btnEl.classList.remove('shake-soft');
+                        void btnEl.offsetWidth;
+                        btnEl.classList.add('shake-soft');
+                    }
+
+                    this.countedOrderList = [];
+                    this.birds.forEach(b => {
+                        b.isCounted = false;
+                        b.glowRing.material.opacity = 0;
+                    });
+
+                    const retryMsg = `Chưa phải ${chosenNum} rồi! Hãy chạm vào từng chú chim trên cành để đếm kiểm tra lại xem tất cả có mấy chú chim nhé!`;
+                    document.getElementById('question-text').textContent = retryMsg;
+                    this.audio.speak(retryMsg, false);
+                }
+            }
+
+            /**
+             * GẮN SỰ KIỆN GIAO DIỆN & TƯƠNG TÁC
+             */
+            setupEvents() {
+                const canvas = this.renderer.domElement;
+
+                canvas.addEventListener('pointerdown', e => {
+                    this.audio.initAudio();
+                    this.handleSceneTap(e.clientX, e.clientY);
+                });
+
+                document.getElementById('start-game-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('start-overlay').classList.add('hidden');
+                    this.loadStage(0);
+                });
+
+                const replayFn = () => {
+                    this.audio.initAudio();
+                    this.audio.replayPrompt();
+                };
+                document.getElementById('replay-voice-btn').addEventListener('click', replayFn);
+                document.getElementById('prompt-speak-btn').addEventListener('click', replayFn);
+
+                document.getElementById('mute-toggle-btn').addEventListener('click', () => {
+                    const muted = this.audio.toggleMute();
+                    document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+                    document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+                });
+
+                // Nút Bước 1: Cho hai nhóm chim đổi chỗ
+                document.getElementById('trigger-swap-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    this.triggerGroupSwap();
+                });
+
+                // Các nút số 1..5 dự đoán tổng số chim ở Bước 2
+                document.querySelectorAll('.predict-num-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.audio.initAudio();
+                        const num = parseInt(btn.getAttribute('data-num'), 10);
+                        this.evaluatePrediction(num, btn);
+                    });
+                });
+
+                // Nút Chơi tiếp
+                document.getElementById('next-round-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    this.loadStage(this.currentStageIdx + 1);
+                });
+
+                // Nút Chơi lại từ đầu
+                document.getElementById('restart-all-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('victory-overlay').classList.add('hidden');
+                    this.loadStage(0);
+                });
+            }
+
+            onWindowResize() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const aspect = w / h;
+                this.camera.aspect = aspect;
+
+                if (aspect < 0.75) {
+                    this.camera.position.set(0, 10.5, 21.0);
+                } else if (aspect < 1.15) {
+                    this.camera.position.set(0, 8.8, 17.2);
+                } else {
+                    this.camera.position.set(0, 7.6, 14.5);
+                }
+                this.camera.lookAt(0, 2.7, 0);
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(w, h);
+            }
+
+            /**
+             * VÒNG LẶP HOẠT HỌA 3D
+             */
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                const dt = Math.min(this.clock.getDelta(), 0.05);
+                const elapsed = this.clock.getElapsedTime();
+
+                // 1. Mây trôi nhẹ nhàng
+                this.clouds.forEach(c => {
+                    c.mesh.position.x += c.speed * dt;
+                    if (c.mesh.position.x > 25) c.mesh.position.x = -25;
+                });
+
+                // 2. Hoạt họa đàn chim (bay đến cành, bay đổi chỗ vòng cung, nhún nhảy hót vui)
+                this.birds.forEach(bird => {
+                    if (bird.isFlying) {
+                        bird.flyProgress += dt * 1.15;
+                        // Vỗ cánh liên tục khi đang bay
+                        const flap = Math.sin(elapsed * 28 + bird.phaseOffset) * 0.75;
+                        bird.leftWingPivot.rotation.z = flap;
+                        bird.rightWingPivot.rotation.z = -flap;
+
+                        if (bird.flyProgress >= 1.0) {
+                            bird.flyProgress = 1.0;
+                            bird.isFlying = false;
+                            bird.mesh.position.copy(bird.flyTarget);
+                            bird.leftWingPivot.rotation.z = 0;
+                            bird.rightWingPivot.rotation.z = 0;
+                        } else if (bird.flyProgress > 0) {
+                            bird.mesh.position.lerpVectors(bird.flyStart, bird.flyTarget, bird.flyProgress);
+                            bird.mesh.position.y += Math.sin(bird.flyProgress * Math.PI) * bird.flyArcHeight;
+                        }
+                    } else {
+                        // Đang đậu trên cành cây: khép cánh nhẹ nhàng, nghiêng đầu hót líu lo
+                        bird.leftWingPivot.rotation.z = Math.sin(elapsed * 3.5 + bird.phaseOffset) * 0.08;
+                        bird.rightWingPivot.rotation.z = -Math.sin(elapsed * 3.5 + bird.phaseOffset) * 0.08;
+                        bird.mesh.rotation.z = Math.sin(elapsed * 2.5 + bird.phaseOffset) * 0.06;
+
+                        if (bird.bounceTimer > 0) {
+                            bird.bounceTimer -= dt;
+                            const p = Math.max(0, bird.bounceTimer / 0.65);
+                            bird.mesh.position.y = 2.68 + Math.sin(p * Math.PI) * 0.36;
+                            bird.mesh.scale.setScalar(1 + Math.sin(p * Math.PI) * 0.18);
+                        } else {
+                            bird.mesh.position.y = 2.68;
+                            bird.mesh.scale.setScalar(1.0);
+                        }
+
+                        if (bird.isCounted) {
+                            bird.glowRing.material.opacity = 0.55 + Math.sin(elapsed * 5 + bird.phaseOffset) * 0.25;
+                        }
+                    }
+                });
+
+                // 3. Hiệu ứng hạt pháo hoa
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.life -= p.decay * dt;
+                    if (p.life <= 0) {
+                        this.scene.remove(p.mesh);
+                        this.particles.splice(i, 1);
+                    } else {
+                        p.vy -= 7.0 * dt;
+                        p.mesh.position.x += p.vx * dt;
+                        p.mesh.position.y += p.vy * dt;
+                        p.mesh.position.z += p.vz * dt;
+                        p.mesh.rotation.x += 4.5 * dt;
+                        p.mesh.rotation.y += 4.5 * dt;
+                        p.mesh.material.opacity = p.life;
+                    }
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Khởi chạy trò chơi sau khi trang tải hoàn tất
+        window.onload = function () {
+            const game = new SwappingBirds3DGame();
+            game.animate();
+        };
+    </script>
+</body>
+</html>
