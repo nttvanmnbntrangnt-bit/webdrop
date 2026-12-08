@@ -1,0 +1,2088 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Soi Lỗi - Trò Chơi Toán Mầm Non</title>
+  <style>
+    :root {
+      --cream-bg: #FAF6EE;
+      --mint-soft: #EAF4EE;
+      --sun-soft: #FEF9E7;
+      --meadow-top: #A7F3D0;
+      --meadow-bottom: #6EE7B7;
+      --wood-light: #FDE68A;
+      --wood-mid: #EAB308;
+      --wood-dark: #92400E;
+      --ink-main: #1E293B;
+      --ink-soft: #475569;
+      --ok-green: #16A34A;
+      --ok-deep: #15803D;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Arial Rounded MT Bold', 'Nunito', 'Quicksand', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(
+        180deg,
+        var(--sun-soft) 0%,
+        var(--cream-bg) 32%,
+        var(--mint-soft) 64%,
+        var(--meadow-top) 88%,
+        var(--meadow-bottom) 100%
+      );
+      color: var(--ink-main);
+      touch-action: manipulation;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Chuyển động dịu mắt: nắng ấm, mây trôi, đèn ăng-ten robot, nhún đếm, rung nhẹ khi sai, nhảy mừng khi đúng */
+    @keyframes sunWarmPulse {
+      0%, 100% { transform: scale(1); opacity: 0.86; }
+      50% { transform: scale(1.07); opacity: 1; }
+    }
+
+    @keyframes cloudDriftCalm {
+      0% { transform: translateX(-180px); }
+      100% { transform: translateX(calc(100vw + 180px)); }
+    }
+
+    @keyframes antennaBeaconBlink {
+      0%, 100% { opacity: 0.55; transform: scale(0.92); }
+      50% { opacity: 1; transform: scale(1.18); }
+    }
+
+    @keyframes flowerCountHop {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      38% { transform: translateY(-11px) scale(1.08); }
+      72% { transform: translateY(-3px) scale(1.02); }
+    }
+
+    @keyframes flowerCelebrateJump {
+      0% { transform: scale(1) translateY(0); }
+      35% { transform: scale(1.15) translateY(-12px); }
+      68% { transform: scale(0.96) translateY(0); }
+      100% { transform: scale(1.07) translateY(-4px); }
+    }
+
+    @keyframes gentleErrorShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-2deg); }
+      40% { transform: translateX(8px) rotate(2deg); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    @keyframes badgePopIn {
+      0% { transform: scale(0.45); opacity: 0; }
+      65% { transform: scale(1.22); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .antenna-blink {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: antennaBeaconBlink 1.7s ease-in-out infinite;
+    }
+
+    .flower-count-hop {
+      animation: flowerCountHop 0.44s ease-in-out;
+    }
+
+    .flower-celebrate-jump {
+      animation: flowerCelebrateJump 0.54s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .gentle-error-shake {
+      animation: gentleErrorShake 0.44s ease-in-out;
+    }
+
+    .badge-pop-in {
+      animation: badgePopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Bối cảnh mùa xuân ấm áp dịu mắt */
+    .spring-backdrop {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .warm-sun-orb {
+      position: absolute;
+      top: 74px;
+      right: clamp(20px, 5vw, 76px);
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #FEF08A 0%, #FDE047 52%, rgba(253, 224, 71, 0) 76%);
+      animation: sunWarmPulse 4.4s ease-in-out infinite;
+    }
+
+    .soft-cloud {
+      position: absolute;
+      opacity: 0.76;
+      animation: cloudDriftCalm 76s linear infinite;
+    }
+
+    .meadow-decor-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Thanh điều khiển phía trên */
+    .top-header {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 12px;
+      background: rgba(255, 253, 249, 0.96);
+      border-bottom: 3px solid #F59E0B;
+      box-shadow: 0 3px 10px rgba(180, 83, 9, 0.13);
+      flex-shrink: 0;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-emblem {
+      width: 48px;
+      height: 48px;
+      border-radius: 15px;
+      background: linear-gradient(135deg, #FEF3C7, #DCFCE7);
+      border: 2.5px solid #F59E0B;
+      box-shadow: 0 3px 0 #B45309;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .title-progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .title-and-round {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(18px, 2.2vw, 26px);
+      font-weight: 900;
+      color: #B45309;
+      line-height: 1.08;
+    }
+
+    .round-badge {
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      border: 2px solid #F59E0B;
+      color: #92400E;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .five-stars-track {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .round-star-icon {
+      font-size: 15px;
+      line-height: 1;
+      opacity: 0.32;
+      filter: grayscale(0.75);
+      transition: all 0.22s ease;
+    }
+
+    .round-star-icon.active {
+      opacity: 1;
+      filter: none;
+      transform: scale(1.22);
+    }
+
+    .round-star-icon.done {
+      opacity: 1;
+      filter: none;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hdr-btn {
+      min-width: 52px;
+      min-height: 52px;
+      padding: 5px 10px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.14s ease;
+    }
+
+    .hdr-btn:active {
+      transform: scale(0.94) translateY(2px);
+    }
+
+    .btn-count-flowers {
+      background: linear-gradient(180deg, #38BDF8, #0284C7);
+      color: #ffffff;
+      border: 2px solid #BAE6FD;
+      box-shadow: 0 3px 0 #075985;
+    }
+
+    .btn-repeat-ask {
+      background: linear-gradient(180deg, #FB7185, #E11D48);
+      color: #ffffff;
+      border: 2px solid #FFE4E6;
+      box-shadow: 0 3px 0 #9F1239;
+    }
+
+    .btn-gentle-hint {
+      background: linear-gradient(180deg, #FDE047, #F59E0B);
+      color: #451A03;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 #B45309;
+    }
+
+    .btn-voice-toggle {
+      background: linear-gradient(180deg, #A78BFA, #7C3AED);
+      color: #ffffff;
+      border: 2px solid #EDE9FE;
+      box-shadow: 0 3px 0 #5B21B6;
+    }
+
+    .btn-sound-toggle {
+      background: linear-gradient(180deg, #34D399, #059669);
+      color: #ffffff;
+      border: 2px solid #D1FAE5;
+      box-shadow: 0 3px 0 #065F46;
+    }
+
+    .btn-restart-all {
+      background: linear-gradient(180deg, #60A5FA, #2563EB);
+      color: #ffffff;
+      border: 2px solid #DBEAFE;
+      box-shadow: 0 3px 0 #1E40AF;
+    }
+
+    /* Băng rôn câu hỏi & chỉ báo Bước 1 (Soi lỗi) / Bước 2 (Sửa cho đúng) */
+    .mission-banner {
+      position: relative;
+      z-index: 20;
+      width: min(98vw, 1320px);
+      margin: 4px auto 2px;
+      padding: 6px 14px;
+      border-radius: 18px;
+      background: rgba(255, 253, 249, 0.96);
+      border: 2.5px solid #F59E0B;
+      box-shadow: 0 3px 9px rgba(180, 83, 9, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .mission-banner-text {
+      margin: 0;
+      font-size: clamp(14px, 1.75vw, 18.5px);
+      font-weight: 900;
+      color: var(--ink-main);
+      line-height: 1.24;
+    }
+
+    .step-badge-pill {
+      padding: 4px 13px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .step-badge-pill.step-detect {
+      background: #FEF3C7;
+      border: 2px solid #D97706;
+      color: #92400E;
+    }
+
+    .step-badge-pill.step-fix {
+      background: #E0F2FE;
+      border: 2px solid #0284C7;
+      color: #075985;
+    }
+
+    .step-badge-pill.step-done {
+      background: #DCFCE7;
+      border: 2px solid #16A34A;
+      color: #14532D;
+    }
+
+    /* Sân khấu chính: Vườn hoa mùa xuân + Bạn Robot trợ giảng cầm/đặt thẻ số lượng + Bảng tương tác Bước 1/Bước 2 */
+    .detective-stage {
+      position: relative;
+      z-index: 15;
+      width: min(99vw, 1340px);
+      margin: 2px auto;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 6px;
+    }
+
+    .garden-robot-split {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1.52fr 1fr;
+      gap: clamp(8px, 1.4vw, 18px);
+    }
+
+    /* Vườn hoa mùa xuân bên trái */
+    .flower-garden-board {
+      position: relative;
+      height: 100%;
+      min-height: 0;
+      border-radius: 26px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.84) 0%, rgba(236, 253, 245, 0.82) 100%);
+      border: 3px solid #16A34A;
+      box-shadow: 0 6px 0 #15803D, 0 10px 20px rgba(21, 128, 61, 0.13);
+      padding: 8px 12px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .flower-garden-board.all-flowers-glow {
+      border-color: #15803D;
+      box-shadow: 0 6px 0 #14532D, 0 0 0 5px rgba(250, 204, 21, 0.84);
+    }
+
+    .garden-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+
+    .garden-start-sign {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 12px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #FDE047, #F59E0B);
+      color: #451A03;
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 5px rgba(180, 83, 9, 0.2);
+      font-size: 12.5px;
+      font-weight: 900;
+    }
+
+    .garden-tip-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: #166534;
+    }
+
+    .flowers-row-grid {
+      position: relative;
+      z-index: 5;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(6px, 1.3vw, 18px);
+      padding: 12px 4px 4px;
+    }
+
+    .flower-item-card {
+      position: relative;
+      flex: 1;
+      max-width: 138px;
+      height: 100%;
+      max-height: 185px;
+      border-radius: 20px;
+      background: rgba(255, 253, 249, 0.92);
+      border: 2.5px solid #BBF7D0;
+      box-shadow: 0 4px 8px rgba(21, 128, 61, 0.1);
+      padding: 6px 4px 4px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .flower-item-card:hover {
+      transform: translateY(-2px);
+      border-color: #22C55E;
+    }
+
+    .flower-item-card.counted-flower {
+      background: #E0F2FE;
+      border-color: #0284C7;
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.65);
+    }
+
+    .flower-item-card.celebrate-flower {
+      background: #DCFCE7;
+      border-color: #16A34A;
+      box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.72);
+    }
+
+    .flower-svg-box {
+      width: clamp(58px, 7.6vw, 100px);
+      height: clamp(64px, 8.6vw, 108px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .flower-svg-box svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.15));
+    }
+
+    .flower-ordinal-pill {
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      border: 1.5px solid #F59E0B;
+      color: #92400E;
+      font-size: 11px;
+      font-weight: 900;
+      pointer-events: none;
+    }
+
+    .flower-count-badge {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: linear-gradient(180deg, #38BDF8, #0284C7);
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      font-size: 11.5px;
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.22);
+      z-index: 15;
+      pointer-events: none;
+    }
+
+    .flower-item-card.celebrate-flower .flower-count-badge {
+      background: linear-gradient(180deg, #34D399, #16A34A);
+    }
+
+    /* Khu vực Bạn Robot trợ giảng & Bệ thẻ số lượng / Ô sửa lỗi bên phải */
+    .robot-workbench-board {
+      position: relative;
+      height: 100%;
+      min-height: 0;
+      border-radius: 26px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.88) 0%, rgba(254, 243, 199, 0.84) 100%);
+      border: 3px solid #D97706;
+      box-shadow: 0 6px 0 #92400E, 0 10px 20px rgba(146, 64, 14, 0.14);
+      padding: 8px 12px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      overflow: hidden;
+    }
+
+    .robot-and-badge-row {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 8px;
+    }
+
+    .robot-svg-frame {
+      width: clamp(92px, 11.5vw, 136px);
+      height: clamp(102px, 14.5vh, 152px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .robot-svg-frame svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.16));
+    }
+
+    /* Bệ gắn thẻ số lượng của Robot / Ô sửa lỗi hỗ trợ kéo thả Pointer Events + chạm chọn */
+    .robot-card-pedestal {
+      flex: 1;
+      max-width: 175px;
+      min-height: clamp(86px, 12vh, 114px);
+      border-radius: 22px;
+      background: linear-gradient(180deg, var(--wood-light) 0%, var(--wood-mid) 100%);
+      border: 3px solid var(--wood-dark);
+      box-shadow: 0 4px 0 var(--wood-dark);
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .robot-card-pedestal.pedestal-drop-ready {
+      background: linear-gradient(180deg, #E0F2FE 0%, #BAE6FD 100%);
+      border-color: #0284C7;
+      box-shadow: 0 4px 0 #075985, 0 0 0 4px rgba(56, 189, 248, 0.72);
+      transform: scale(1.04);
+    }
+
+    .robot-card-pedestal.pedestal-fixed-ok {
+      background: linear-gradient(180deg, #DCFCE7 0%, #86EFAC 100%);
+      border-color: #15803D;
+      box-shadow: 0 4px 0 #14532D;
+    }
+
+    .pedestal-caption-tag {
+      font-size: 11px;
+      font-weight: 900;
+      color: #78350F;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .robot-card-pedestal.pedestal-fixed-ok .pedestal-caption-tag {
+      color: #14532D;
+    }
+
+    .pedestal-big-number {
+      font-size: clamp(28px, 3.3vw, 38px);
+      font-weight: 900;
+      color: #451A03;
+      line-height: 1;
+    }
+
+    .robot-card-pedestal.pedestal-fixed-ok .pedestal-big-number {
+      color: #14532D;
+    }
+
+    .pedestal-dots-strip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .pedestal-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #92400E;
+      border: 1.5px solid #ffffff;
+    }
+
+    .robot-card-pedestal.pedestal-fixed-ok .pedestal-dot {
+      background: #15803D;
+    }
+
+    .robot-speech-bubble {
+      width: 100%;
+      padding: 5px 10px;
+      border-radius: 14px;
+      background: #ffffff;
+      border: 2px solid #FDE68A;
+      font-size: 12px;
+      font-weight: 800;
+      color: #78350F;
+      text-align: center;
+      line-height: 1.22;
+    }
+
+    /* Bảng điều khiển tương tác phía dưới: Bước 1 (Soi lỗi) & Bước 2 (Sửa cho đúng) */
+    .interaction-panel {
+      width: 100%;
+      border-radius: 22px;
+      background: rgba(255, 253, 249, 0.96);
+      border: 3px solid #0284C7;
+      box-shadow: 0 5px 0 #075985, 0 8px 16px rgba(2, 132, 199, 0.14);
+      padding: 8px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .panel-header-line {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .panel-title-text {
+      font-size: clamp(13px, 1.5vw, 16px);
+      font-weight: 900;
+      color: #075985;
+    }
+
+    .panel-sub-text {
+      font-size: 12px;
+      font-weight: 800;
+      color: #475569;
+    }
+
+    /* Lựa chọn Bước 1: Xác định Robot có gắn nhầm số không & vì sao nhầm */
+    .step1-choices-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(8px, 1.5vw, 18px);
+    }
+
+    .reason-choice-btn {
+      min-height: clamp(62px, 8.8vh, 80px);
+      padding: 6px 10px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #FEF9C3 100%);
+      border: 3px solid #D97706;
+      box-shadow: 0 4px 0 #92400E;
+      font-family: inherit;
+      font-size: clamp(12.5px, 1.45vw, 15.5px);
+      font-weight: 900;
+      color: #451A03;
+      cursor: pointer;
+      line-height: 1.2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      text-align: center;
+      transition: transform 0.14s ease, background 0.16s ease;
+    }
+
+    .reason-choice-btn:active {
+      transform: scale(0.96) translateY(2px);
+    }
+
+    .reason-choice-btn.reason-selected-ok {
+      background: linear-gradient(180deg, #DCFCE7 0%, #BBF7D0 100%);
+      border-color: #15803D;
+      box-shadow: 0 4px 0 #14532D;
+      color: #14532D;
+    }
+
+    /* Lựa chọn Bước 2: Thẻ số lượng đúng (1..5) hỗ trợ kéo thả Pointer Events + chạm chọn */
+    .step2-number-cards-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(8px, 1.5vw, 20px);
+    }
+
+    .fix-number-card {
+      min-height: clamp(64px, 9.2vh, 84px);
+      padding: 5px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, #FFFFFF 0%, var(--n-soft) 100%);
+      border: 3.5px solid var(--n-main);
+      box-shadow: 0 5px 0 var(--n-dark);
+      font-family: inherit;
+      cursor: grab;
+      touch-action: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .fix-number-card[data-num="1"] { --n-main: #E11D48; --n-soft: #FFE4E6; --n-dark: #9F1239; }
+    .fix-number-card[data-num="2"] { --n-main: #0284C7; --n-soft: #E0F2FE; --n-dark: #075985; }
+    .fix-number-card[data-num="3"] { --n-main: #D97706; --n-soft: #FEF3C7; --n-dark: #92400E; }
+    .fix-number-card[data-num="4"] { --n-main: #16A34A; --n-soft: #DCFCE7; --n-dark: #15803D; }
+    .fix-number-card[data-num="5"] { --n-main: #7C3AED; --n-soft: #EDE9FE; --n-dark: #5B21B6; }
+
+    .fix-number-card.fixed-win-card {
+      background: linear-gradient(180deg, #DCFCE7 0%, #BBF7D0 100%);
+      border-color: #15803D;
+      box-shadow: 0 5px 0 #14532D, 0 0 0 5px rgba(250, 204, 21, 0.88);
+      transform: scale(1.04);
+    }
+
+    .fix-card-digit {
+      font-size: clamp(24px, 3vw, 34px);
+      font-weight: 900;
+      color: var(--n-dark);
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    .fix-card-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      pointer-events: none;
+    }
+
+    .fix-card-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--n-main);
+      border: 1.5px solid #ffffff;
+    }
+
+    /* Thẻ số nổi khi kéo thả bằng Pointer Events */
+    .floating-num-ghost {
+      position: fixed;
+      z-index: 160;
+      width: 78px;
+      height: 78px;
+      border-radius: 20px;
+      background: #FEF08A;
+      border: 3.5px solid #D97706;
+      box-shadow: 0 12px 24px rgba(15, 23, 42, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      font-weight: 900;
+      color: #78350F;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.12);
+    }
+
+    /* Thanh kết quả & nút chuyển vòng phía dưới */
+    .bottom-dock {
+      position: relative;
+      z-index: 25;
+      width: 100%;
+      padding: 6px 14px 9px;
+      background: rgba(255, 253, 249, 0.96);
+      border-top: 3px solid #F59E0B;
+      box-shadow: 0 -4px 12px rgba(180, 83, 9, 0.13);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .dock-inner {
+      width: min(98vw, 1320px);
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .status-box {
+      flex: 1;
+      min-width: 240px;
+      padding: 7px 14px;
+      border-radius: 16px;
+      background: #FEF9C3;
+      border: 2px solid #F59E0B;
+      font-size: clamp(13px, 1.55vw, 16.5px);
+      font-weight: 900;
+      color: #78350F;
+      line-height: 1.24;
+    }
+
+    .status-box.ok-status {
+      background: #DCFCE7;
+      border-color: #16A34A;
+      color: #14532D;
+    }
+
+    .dock-buttons {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .big-dock-btn {
+      min-width: 56px;
+      min-height: 52px;
+      padding: 7px 18px;
+      border-radius: 18px;
+      font-family: inherit;
+      font-size: clamp(14.5px, 1.65vw, 18px);
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.14s ease;
+    }
+
+    .big-dock-btn:active {
+      transform: scale(0.95) translateY(2px);
+    }
+
+    .btn-next-round {
+      background: linear-gradient(180deg, #34D399, #16A34A);
+      color: #ffffff;
+      border: 2.5px solid #DCFCE7;
+      box-shadow: 0 5px 0 #15803D;
+    }
+
+    /* Canvas pháo giấy nhẹ */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 120;
+    }
+
+    /* Modal chào mừng & Huy Chương Vàng "Thám Tử Nhí Soi Lỗi Giỏi" */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 140;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-dialog {
+      width: min(94vw, 560px);
+      max-height: 92dvh;
+      overflow-y: auto;
+      border-radius: 30px;
+      background: linear-gradient(180deg, #FFFDF9 0%, #FEF6E4 100%);
+      border: 4px solid #F59E0B;
+      box-shadow: 0 18px 38px rgba(180, 83, 9, 0.25);
+      padding: 22px 24px;
+      text-align: center;
+    }
+
+    .modal-dialog h2 {
+      margin: 8px 0;
+      font-size: clamp(22px, 3.2vw, 31px);
+      font-weight: 900;
+      color: #B45309;
+      line-height: 1.15;
+    }
+
+    .modal-dialog p {
+      margin: 0 0 14px;
+      font-size: clamp(14px, 1.75vw, 17px);
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    .five-rounds-recap {
+      text-align: left;
+      background: #ffffff;
+      border: 2.5px solid #FDE68A;
+      border-radius: 18px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .recap-item-row {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #1E293B;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: #FEFCE8;
+      border: 1px solid #FDE68A;
+    }
+
+    .modal-cta-btn {
+      width: 100%;
+      min-height: 60px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #34D399, #16A34A);
+      color: #ffffff;
+      border: 3px solid #DCFCE7;
+      box-shadow: 0 6px 0 #15803D;
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 820px) {
+      .garden-robot-split {
+        grid-template-columns: 1fr;
+      }
+      .step1-choices-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Bối cảnh mùa xuân ấm áp dịu mắt -->
+    <div class="spring-backdrop" aria-hidden="true">
+      <div class="warm-sun-orb"></div>
+
+      <svg class="soft-cloud" style="top: 9%; width: 126px; animation-duration: 76s;" viewBox="0 0 160 70">
+        <path d="M35 55 H125 C140 55 150 45 150 33 C150 22 141 13 130 13 C126 5 117 0 107 0 C95 0 85 7 81 17 C77 14 72 13 66 13 C54 13 44 21 42 32 C31 33 23 41 23 45 C23 51 28 55 35 55 Z" fill="#ffffff"/>
+      </svg>
+      <svg class="soft-cloud" style="top: 16%; width: 94px; animation-duration: 58s; animation-delay: -24s;" viewBox="0 0 160 70">
+        <path d="M35 55 H125 C140 55 150 45 150 33 C150 22 141 13 130 13 C126 5 117 0 107 0 C95 0 85 7 81 17 C77 14 72 13 66 13 C54 13 44 21 42 32 C31 33 23 41 23 45 C23 51 28 55 35 55 Z" fill="#ffffff"/>
+      </svg>
+
+      <!-- Vạt cỏ xanh mềm mại ở chân trang & hoa lá nhỏ trang trí ở góc dưới màn hình -->
+      <svg class="meadow-decor-svg" viewBox="0 0 1440 800" preserveAspectRatio="none">
+        <path d="M0 734 Q360 706 720 732 T1440 726 L1440 800 L0 800 Z" fill="#86EFAC" opacity="0.52"/>
+        <path d="M0 754 Q480 732 960 752 T1440 746 L1440 800 L0 800 Z" fill="#4ADE80" opacity="0.46"/>
+
+        <g transform="translate(46, 756)" opacity="0.88">
+          <ellipse cx="-11" cy="4" rx="10" ry="5" transform="rotate(-25 -11 4)" fill="#22C55E"/>
+          <ellipse cx="11" cy="4" rx="10" ry="5" transform="rotate(25 11 4)" fill="#16A34A"/>
+          <circle cx="0" cy="-7" r="5.5" fill="#FDA4AF"/><circle cx="7" cy="-2" r="5.5" fill="#FDA4AF"/>
+          <circle cx="4" cy="6" r="5.5" fill="#FDA4AF"/><circle cx="-4" cy="6" r="5.5" fill="#FDA4AF"/>
+          <circle cx="-7" cy="-2" r="5.5" fill="#FDA4AF"/><circle cx="0" cy="-1" r="4.5" fill="#FDE047"/>
+        </g>
+
+        <g transform="translate(1394, 756)" opacity="0.88">
+          <ellipse cx="-11" cy="4" rx="10" ry="5" transform="rotate(-25 -11 4)" fill="#22C55E"/>
+          <ellipse cx="11" cy="4" rx="10" ry="5" transform="rotate(25 11 4)" fill="#16A34A"/>
+          <circle cx="0" cy="-7" r="5.5" fill="#FBCFE8"/><circle cx="7" cy="-2" r="5.5" fill="#FBCFE8"/>
+          <circle cx="4" cy="6" r="5.5" fill="#FBCFE8"/><circle cx="-4" cy="6" r="5.5" fill="#FBCFE8"/>
+          <circle cx="-7" cy="-2" r="5.5" fill="#FBCFE8"/><circle cx="0" cy="-1" r="4.5" fill="#FDE047"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Thanh điều khiển phía trên -->
+    <header class="top-header">
+      <div class="brand-cluster">
+        <div class="brand-emblem" id="header-robot-emblem"></div>
+
+        <div class="title-progress-wrap">
+          <div class="title-and-round">
+            <h1 class="game-title">SOI LỖI</h1>
+            <span class="round-badge" id="round-badge">Vòng 1 / 5</span>
+          </div>
+          <div class="five-stars-track" id="five-stars-track" aria-label="Tiến độ 5 vòng chơi"></div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button id="btn-count-flowers" type="button" class="hdr-btn btn-count-flowers" title="Đếm hoa từ Thứ 1 đến hết nhóm">
+          <span>🔊</span>
+          <span>Đếm hoa</span>
+        </button>
+
+        <button id="btn-repeat-ask" type="button" class="hdr-btn btn-repeat-ask" title="Đọc lại hướng dẫn">
+          <span>🔁</span>
+          <span>Đọc lại</span>
+        </button>
+
+        <button id="btn-gentle-hint" type="button" class="hdr-btn btn-gentle-hint" title="Nhắc nhẹ">
+          <span>💡</span>
+          <span>Nhắc nhẹ</span>
+        </button>
+
+        <button id="btn-voice-toggle" type="button" class="hdr-btn btn-voice-toggle" title="Bật/Tắt giọng đọc">
+          <span id="voice-icon">🗣️</span>
+          <span id="voice-label">Giọng đọc: Bật</span>
+        </button>
+
+        <button id="btn-sound-toggle" type="button" class="hdr-btn btn-sound-toggle" title="Bật/Tắt âm thanh">
+          <span id="sound-icon">🎵</span>
+          <span id="sound-label">Âm thanh: Bật</span>
+        </button>
+
+        <button id="btn-restart-all" type="button" class="hdr-btn btn-restart-all" title="Chơi lại từ đầu">
+          <span>🔄</span>
+          <span>Chơi lại từ đầu</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Băng rôn câu hỏi & chỉ báo Bước 1 / Bước 2 -->
+    <section class="mission-banner" aria-live="polite">
+      <p id="mission-banner-text" class="mission-banner-text">
+        Robot đang gắn thẻ số mấy cho nhóm hoa này? Theo bé, Robot có nhầm không và vì sao?
+      </p>
+      <span id="step-badge-pill" class="step-badge-pill step-detect">
+        🔍 Bước 1 / 2 · Phát hiện lỗi
+      </span>
+    </section>
+
+    <!-- Sân khấu chính: Vườn hoa mùa xuân + Bạn Robot trợ giảng cầm/đặt thẻ số lượng + Bảng tương tác Bước 1/Bước 2 -->
+    <main class="detective-stage">
+      <div class="garden-robot-split">
+        <!-- Vườn hoa mùa xuân bên trái -->
+        <section class="flower-garden-board" id="flower-garden-board" aria-label="Vườn hoa mùa xuân đếm từ trái sang phải">
+          <div class="garden-top-bar">
+            <span class="garden-start-sign">
+              <span>🚩 Bắt đầu đếm từ trái</span>
+              <span>➔</span>
+            </span>
+            <span class="garden-tip-label">
+              Chạm từng bông hoa hoặc bấm "🔊 Đếm hoa" để nghe Thứ 1, Thứ 2...
+            </span>
+          </div>
+
+          <div class="flowers-row-grid" id="flowers-row-grid"></div>
+        </section>
+
+        <!-- Bạn Robot trợ giảng & Bệ gắn thẻ số lượng / Ô sửa lỗi bên phải -->
+        <section class="robot-workbench-board" aria-label="Bạn Robot trợ giảng và thẻ số lượng">
+          <div class="robot-and-badge-row">
+            <div class="robot-svg-frame" id="robot-svg-frame"></div>
+
+            <div class="robot-card-pedestal" id="robot-card-pedestal" title="Thẻ số lượng của Robot (kéo thả hoặc chạm thẻ số đúng vào đây)">
+              <span class="pedestal-caption-tag" id="pedestal-caption-tag">Thẻ số lượng của Robot</span>
+              <span class="pedestal-big-number" id="pedestal-big-number">3</span>
+              <div class="pedestal-dots-strip" id="pedestal-dots-strip"></div>
+            </div>
+          </div>
+
+          <div class="robot-speech-bubble" id="robot-speech-bubble">
+            🤖 Rô-bốt: "Có mấy bông hoa nhỉ? Tớ gắn thẻ số 3 xem sao..."
+          </div>
+        </section>
+      </div>
+
+      <!-- Bảng tương tác: Bước 1 (Xác định lỗi & lý do) -> Bước 2 (Chọn/kéo thả thẻ số đúng để sửa) -->
+      <section class="interaction-panel" id="interaction-panel" aria-label="Bảng soi lỗi và sửa thẻ số">
+        <div class="panel-header-line">
+          <span class="panel-title-text" id="panel-title-text">
+            🔍 Bước 1: Bé hãy chọn xem Robot có nhầm không và vì sao nhầm?
+          </span>
+          <span class="panel-sub-text" id="panel-sub-text">
+            Đếm hết các bông hoa rồi so sánh với thẻ số của Robot nhé
+          </span>
+        </div>
+
+        <div class="step1-choices-grid" id="step1-choices-grid"></div>
+        <div class="step2-number-cards-grid hidden" id="step2-number-cards-grid"></div>
+      </section>
+    </main>
+
+    <!-- Thanh kết quả & nút chuyển vòng phía dưới -->
+    <footer class="bottom-dock">
+      <div class="dock-inner">
+        <div id="status-box" class="status-box">
+          Bé hãy quan sát các bông hoa và thẻ số của Robot rồi chọn lời giải thích đúng ở Bước 1 nhé!
+        </div>
+
+        <div class="dock-buttons">
+          <button id="btn-next-round" type="button" class="big-dock-btn btn-next-round hidden">
+            <span>🌟</span>
+            <span>Vòng tiếp theo</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Thẻ số nổi khi kéo thả bằng Pointer Events -->
+    <div id="floating-num-ghost" class="floating-num-ghost hidden" aria-hidden="true"></div>
+
+    <!-- Canvas pháo giấy nhẹ -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Modal chào mừng -->
+    <div id="welcome-modal" class="modal-overlay">
+      <div class="modal-dialog">
+        <div id="welcome-preview-row" style="display:flex; justify-content:center; align-items:center; gap:6px; margin-bottom:6px;"></div>
+        <h2>SOI LỖI</h2>
+        <p>
+          Bạn <strong>Rô-bốt</strong> đôi khi gắn nhầm thẻ số chỉ số lượng, nhưng có lúc Rô-bốt lại gắn đúng đấy! Bé hãy cùng Rô-bốt <strong>đếm từng bông hoa</strong>, <strong>soi xem Rô-bốt đúng hay nhầm (và vì sao)</strong> rồi <strong>sửa hoặc xác nhận thẻ số</strong> nhé!
+        </p>
+        <button id="btn-start-detective" type="button" class="modal-cta-btn">
+          🔍 BẮT ĐẦU SOI LỖI!
+        </button>
+      </div>
+    </div>
+
+    <!-- Màn hình tổng kết 5/5 vòng: Huy Chương Vàng "Thám Tử Nhí Soi Lỗi Giỏi" -->
+    <div id="medal-modal" class="modal-overlay hidden">
+      <div class="modal-dialog">
+        <svg viewBox="0 0 120 120" width="96" height="96" style="margin:0 auto;">
+          <polygon points="38,72 25,114 46,104 56,116 62,75" fill="#F59E0B" stroke="#92400E" stroke-width="2.5"/>
+          <polygon points="82,72 95,114 74,104 64,116 58,75" fill="#16A34A" stroke="#14532D" stroke-width="2.5"/>
+          <circle cx="60" cy="48" r="37" fill="#FEF08A" stroke="#D97706" stroke-width="4"/>
+          <polygon points="60,22 67,36.5 83,38.8 71.5,50 74.2,66 60,58.5 45.8,66 48.5,50 37,38.8 53,36.5" fill="#FACC15" stroke="#B45309" stroke-width="2.4" stroke-linejoin="round"/>
+        </svg>
+        <h2>HUY CHƯƠNG VÀNG: THÁM TỬ NHÍ SOI LỖI GIỎI</h2>
+        <p>
+          Chúc mừng bé đã hoàn thành xuất sắc cả <strong>5 vòng Soi Lỗi</strong>! Bé phân biệt rất giỏi giữa số lượng cả nhóm hoa và số thứ tự của từng bông hoa!
+        </p>
+        <div class="five-rounds-recap" id="five-rounds-recap"></div>
+        <button id="btn-restart-from-medal" type="button" class="modal-cta-btn">
+          🔄 Chơi lại từ đầu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * TRÒ CHƠI GIÁO DỤC MẦM NON: SOI LỖI
+     * Tệp HTML duy nhất hoàn chỉnh (CSS & JS nội tuyến, không dùng thư viện ngoài)
+     *
+     * Bảng màu mùa xuân ấm áp:
+     *   - Nền kem ngọc trai ấm (#FAF6EE), xanh bạc hà nhẹ (#EAF4EE), vàng nắng dịu (#FEF9E7)
+     *   - Bông hoa cánh tròn nhiều lớp:
+     *       + pink: Hồng phấn (#F472B6 / #FCE7F3 / #9D174D)
+     *       + yellow: Vàng nắng (#FACC15 / #FEF9C3 / #854D0E)
+     *       + teal: Xanh ngọc (#14B8A6 / #CCFBF1 / #115E59)
+     *       + lavender: Tím oải hương (#A78BFA / #EDE9FE / #5B21B6)
+     *       + peach: Cam đào (#FB923C / #FFEDD5 / #9A3412)
+     *
+     * 5 vòng chơi đa dạng (phạm vi 3–5 hoa):
+     *   Vòng 1: 4 bông hoa (Thứ 1–4), Robot gắn nhầm thẻ số 3 -> sửa thành thẻ số 4.
+     *   Vòng 2: 5 bông hoa (Thứ 1–5), Robot gắn nhầm thẻ số 4 -> sửa thành thẻ số 5.
+     *   Vòng 3: 3 bông hoa (Thứ 1–3), Robot gắn nhầm thẻ số 2 -> sửa thành thẻ số 3.
+     *   Vòng 4: 4 bông hoa (Thứ 1–4), Robot lấy số 2 của bông hoa đứng thứ 2 gắn làm số lượng cả nhóm -> sửa thành thẻ số 4.
+     *   Vòng 5: 5 bông hoa (Thứ 1–5), Robot gắn nhầm thẻ số 3 -> sửa thành thẻ số 5.
+     * =========================================================================
+     */
+
+    const ORDINAL_VI_LABELS = ['', 'Thứ 1', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5'];
+    const ORDINAL_VI_SPOKEN = ['', 'thứ nhất', 'thứ hai', 'thứ ba', 'thứ tư', 'thứ năm'];
+
+    const FLOWER_PALETTES = {
+      pink: { petal: '#F472B6', petalLight: '#FCE7F3', outline: '#9D174D', center: '#FACC15' },
+      yellow: { petal: '#FACC15', petalLight: '#FEF9C3', outline: '#854D0E', center: '#FB923C' },
+      teal: { petal: '#14B8A6', petalLight: '#CCFBF1', outline: '#115E59', center: '#FDE047' },
+      lavender: { petal: '#A78BFA', petalLight: '#EDE9FE', outline: '#5B21B6', center: '#FACC15' },
+      peach: { petal: '#FB923C', petalLight: '#FFEDD5', outline: '#9A3412', center: '#FEF08A' }
+    };
+
+    const FIVE_DETECTIVE_ROUNDS = [
+      {
+        flowerCount: 4,
+        flowerColors: ['pink', 'yellow', 'teal', 'lavender'],
+        wrongRobotNum: 3,
+        correctQuantityNum: 4,
+        errorKind: 'confused_order',
+        robotQuote: '🤖 Rô-bốt: "Bông hoa thứ 3 có số 3, vậy cả nhóm có 3 bông hoa nhỉ?"',
+        step1Title: 'Robot nhầm vì lấy số thứ tự bông thứ 3 làm số lượng cả nhóm',
+        wrongHints: {
+          no_error: 'Bé đếm từ Thứ 1 đến hết xem có tất cả mấy bông hoa nhé! Robot đang lấy số 3 của bông hoa thứ 3 làm số lượng cả nhóm đấy!',
+          wrong_qty: 'Gần đúng rồi! Robot lấy số thứ tự của bông hoa thứ 3 gắn làm số lượng cả nhóm — bé chọn dòng "Robot nhầm vì lấy số thứ tự bông thứ 3 làm số lượng cả nhóm" nhé!'
+        },
+        conclusionText: 'Bông hoa thứ 3 chỉ là vị trí thứ 3, còn cả nhóm có tất cả 4 bông hoa nên thẻ số lượng đúng là số 4!'
+      },
+      {
+        flowerCount: 3,
+        flowerColors: ['pink', 'teal', 'peach'],
+        wrongRobotNum: 3,
+        correctQuantityNum: 3,
+        errorKind: 'no_error',
+        robotQuote: '🤖 Rô-bốt: "Tớ đếm 1, 2, 3 bông hoa và gắn thẻ số 3. Lần này tớ gắn đúng chưa bé?"',
+        step1Title: 'Robot gắn đúng rồi, không nhầm lẫn',
+        wrongHints: {
+          confused_order: 'Bé đếm thử xem có mấy bông hoa: 1, 2, 3 bông hoa và Robot đang gắn thẻ số 3 — Robot gắn đúng rồi đấy! Bé chọn "Robot gắn đúng rồi, không nhầm lẫn" nhé!',
+          wrong_qty: 'Vườn hoa có 3 bông hoa và Robot đã gắn thẻ số 3 khớp rồi! Bé chọn "Robot gắn đúng rồi, không nhầm lẫn" nhé!'
+        },
+        conclusionText: 'Chính xác! Có tất cả 3 bông hoa nên Robot gắn thẻ số 3 chỉ số lượng cả nhóm là hoàn toàn đúng!'
+      },
+      {
+        flowerCount: 5,
+        flowerColors: ['pink', 'yellow', 'teal', 'lavender', 'peach'],
+        wrongRobotNum: 4,
+        correctQuantityNum: 5,
+        errorKind: 'confused_order',
+        robotQuote: '🤖 Rô-bốt: "Bông thứ 4 có số 4, tớ gắn thẻ số 4 cho cả 5 bông hoa có đúng không nhỉ?"',
+        step1Title: 'Robot nhầm số thứ tự bông thứ 4 với tổng số lượng 5 bông hoa',
+        wrongHints: {
+          no_error: 'Bé đếm hết 5 bông hoa từ trái sang phải nhé! Robot nhầm số thứ tự bông thứ 4 thành số lượng cả nhóm rồi!',
+          wrong_qty: 'Robot đang nhầm giữa số thứ tự bông thứ 4 và tổng số lượng 5 bông hoa — bé chọn dòng giải thích này nhé!'
+        },
+        conclusionText: 'Bông thứ 4 chỉ là vị trí thứ 4, còn tổng số lượng cả nhóm là 5 bông hoa nên sửa thành thẻ số 5!'
+      },
+      {
+        flowerCount: 4,
+        flowerColors: ['yellow', 'pink', 'lavender', 'teal'],
+        wrongRobotNum: 2,
+        correctQuantityNum: 4,
+        errorKind: 'wrong_qty',
+        robotQuote: '🤖 Rô-bốt: "Tớ đếm mới tới 2 đã gắn thẻ số 2 cho cả nhóm rồi! Bé soi giúp tớ nhé!"',
+        step1Title: 'Robot nhầm vì gắn thiếu số lượng (mới tới 2 thay vì 4)',
+        wrongHints: {
+          no_error: 'Bé đếm từ Thứ 1 đến hết xem có tất cả 4 bông hoa mà Robot mới gắn thẻ số 2 thôi đấy!',
+          confused_order: 'Vườn hoa có 4 bông hoa nhưng Robot mới đếm tới 2 đã gắn thẻ số 2 — bé chọn "Robot nhầm vì gắn thiếu số lượng (mới tới 2 thay vì 4)" nhé!'
+        },
+        conclusionText: 'Có tất cả 4 bông hoa nên thẻ số lượng đúng là số 4, không phải số 2!'
+      },
+      {
+        flowerCount: 5,
+        flowerColors: ['lavender', 'peach', 'pink', 'yellow', 'teal'],
+        wrongRobotNum: 3,
+        correctQuantityNum: 5,
+        errorKind: 'wrong_qty',
+        robotQuote: '🤖 Rô-bốt: "Vòng cuối rồi! Tớ gắn thẻ số 3 vào 5 bông hoa, bé sửa giúp tớ nhé!"',
+        step1Title: 'Robot nhầm vì gắn thiếu số lượng (chỉ gắn 3 thay vì 5)',
+        wrongHints: {
+          no_error: 'Bé đếm đủ 5 bông hoa từ trái sang phải rồi chọn lý do Robot gắn sai số lượng nhé!',
+          confused_order: 'Có 5 bông hoa tất cả nhưng Robot chỉ gắn thẻ số 3 — bé chọn "Robot nhầm vì gắn thiếu số lượng (chỉ gắn 3 thay vì 5)" nhé!'
+        },
+        conclusionText: 'Có tất cả 5 bông hoa nên thẻ số lượng đúng là số 5!'
+      }
+    ];
+
+    /**
+     * Minh họa SVG nhiều lớp: Bạn Robot trợ giảng thân thiện
+     * (đầu bo tròn, ăng-ten có đèn nhấp nháy nhẹ, mắt sáng, miệng cười tươi, bảng ngực phát sáng)
+     */
+    function createFriendlyRobotSVG(isHappy = false) {
+      return `
+        <svg viewBox="0 0 112 124" aria-hidden="true">
+          <!-- Bóng đổ mềm -->
+          <ellipse cx="56" cy="117" rx="30" ry="5.5" fill="rgba(15, 23, 42, 0.16)"/>
+
+          <!-- Ăng-ten có đèn nhấp nháy nhẹ -->
+          <line x1="56" y1="26" x2="56" y2="11" stroke="#64748B" stroke-width="4" stroke-linecap="round"/>
+          <g class="antenna-blink">
+            <circle cx="56" cy="10" r="7.5" fill="#FACC15" stroke="#92400E" stroke-width="2.2"/>
+            <circle cx="53.8" cy="8" r="2.3" fill="#ffffff"/>
+          </g>
+
+          <!-- Hai tay robot -->
+          <rect x="14" y="68" width="14" height="26" rx="7" fill="#CBD5E1" stroke="#334155" stroke-width="2.4"/>
+          <rect x="84" y="68" width="14" height="26" rx="7" fill="#CBD5E1" stroke="#334155" stroke-width="2.4"/>
+
+          <!-- Thân robot bo tròn -->
+          <rect x="30" y="64" width="52" height="44" rx="16" fill="#E2E8F0" stroke="#334155" stroke-width="2.6"/>
+
+          <!-- Bảng ngực phát sáng -->
+          <rect x="40" y="73" width="32" height="22" rx="8" fill="${isHappy ? '#BBF7D0' : '#FEF08A'}" stroke="#D97706" stroke-width="2"/>
+          <circle cx="49" cy="84" r="3" fill="#EF4444"/>
+          <circle cx="56" cy="84" r="3" fill="#0284C7"/>
+          <circle cx="63" cy="84" r="3" fill="#16A34A"/>
+
+          <!-- Đầu robot bo tròn thân thiện -->
+          <rect x="24" y="24" width="64" height="40" rx="18" fill="#F1F5F9" stroke="#334155" stroke-width="2.6"/>
+          <rect x="31" y="31" width="50" height="26" rx="12" fill="#1E293B"/>
+
+          <!-- Mắt sáng -->
+          <circle cx="44" cy="43" r="6" fill="#38BDF8"/>
+          <circle cx="46" cy="41" r="2.2" fill="#ffffff"/>
+          <circle cx="68" cy="43" r="6" fill="#38BDF8"/>
+          <circle cx="70" cy="41" r="2.2" fill="#ffffff"/>
+
+          <!-- Má hồng & miệng cười tươi -->
+          <circle cx="36" cy="49" r="3" fill="#FDA4AF" opacity="0.85"/>
+          <circle cx="76" cy="49" r="3" fill="#FDA4AF" opacity="0.85"/>
+          <path d="M47 51 Q56 58 65 51" fill="none" stroke="#4ADE80" stroke-width="2.8" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    /**
+     * Minh họa SVG nhiều lớp: Bông hoa mùa xuân cánh tròn nhiều lớp, nhụy tươi sáng & lá xanh
+     */
+    function createSpringFlowerSVG(paletteKey) {
+      const p = FLOWER_PALETTES[paletteKey] || FLOWER_PALETTES.pink;
+      const angles = [0, 60, 120, 180, 240, 300];
+      const petalsSvg = angles.map(deg => `
+        <ellipse cx="48" cy="21" rx="12" ry="15" transform="rotate(${deg} 48 42)"
+                 fill="${p.petal}" stroke="${p.outline}" stroke-width="2.2"/>
+        <ellipse cx="48" cy="23" rx="6.5" ry="8.5" transform="rotate(${deg} 48 42)"
+                 fill="${p.petalLight}" opacity="0.58"/>
+      `).join('');
+
+      return `
+        <svg viewBox="0 0 96 106" aria-hidden="true">
+          <!-- Thân & lá xanh tươi -->
+          <path d="M48 56 L48 98" stroke="#16A34A" stroke-width="5" stroke-linecap="round"/>
+          <path d="M48 80 Q28 72 24 84 Q35 90 48 83 Z" fill="#22C55E" stroke="#14532D" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M48 74 Q68 66 72 78 Q61 84 48 77 Z" fill="#4ADE80" stroke="#14532D" stroke-width="2" stroke-linejoin="round"/>
+
+          <!-- 6 cánh hoa tròn nhiều lớp -->
+          ${petalsSvg}
+
+          <!-- Nhụy hoa tươi sáng -->
+          <circle cx="48" cy="42" r="12.5" fill="${p.center}" stroke="${p.outline}" stroke-width="2.2"/>
+          <circle cx="44.5" cy="38.5" r="3.4" fill="#ffffff" opacity="0.72"/>
+        </svg>
+      `;
+    }
+
+    // Trạng thái trò chơi
+    const state = {
+      voiceEnabled: true,
+      soundEnabled: true,
+      roundIdx: 0,
+      step: 1, // 1: Phát hiện lỗi & lý do | 2: Chọn/kéo thả thẻ số đúng để sửa | 3: Hoàn thành vòng
+      wrongStep1Ids: [],
+      wrongStep2Nums: [],
+      fixedNumber: null,
+      countedIndices: [],
+      isCountingAnim: false,
+      countTimer: null,
+      completedRecaps: [],
+      lastSpeechText: ''
+    };
+
+    // =========================================================================
+    // WEB AUDIO API & WEB SPEECH API (vi-VN)
+    // =========================================================================
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!state.soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playSoftTapTone(step = 1) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const scale = [523.25, 587.33, 659.25, 783.99, 880.0];
+        const freq = scale[(Math.max(1, step) - 1) % scale.length];
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.15, now + 0.12);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      } catch (e) {}
+    }
+
+    function playGentleErrorChime() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.linearRampToValueAtTime(215, now + 0.2);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      } catch (e) {}
+    }
+
+    function playSweetBellChime() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        // Chuông báo đúng êm tai
+        const notes = [659.25, 783.99, 1046.5];
+        notes.forEach((f, idx) => {
+          const t = ctx.currentTime + idx * 0.1;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.22, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.45);
+        });
+      } catch (e) {}
+    }
+
+    function playCheerfulCompletionFanfare() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        // Giai điệu vui tươi khi hoàn thành vòng và nhận huy chương
+        const melody = [
+          { f: 523.25, d: 0.13, t: 0 },
+          { f: 659.25, d: 0.13, t: 0.12 },
+          { f: 783.99, d: 0.13, t: 0.24 },
+          { f: 1046.5, d: 0.34, t: 0.36 },
+          { f: 783.99, d: 0.14, t: 0.66 },
+          { f: 1046.5, d: 0.46, t: 0.80 }
+        ];
+        melody.forEach(n => {
+          const start = ctx.currentTime + n.t;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(n.f, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.23, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + n.d);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + n.d + 0.04);
+        });
+      } catch (e) {}
+    }
+
+    let lastSpeechAt = 0;
+    let lastSpeechStr = '';
+
+    function speak(text, forceReplay = false) {
+      state.lastSpeechText = text;
+      if (!state.voiceEnabled || !text) return;
+
+      const now = Date.now();
+      if (!forceReplay && text === lastSpeechStr && now - lastSpeechAt < 1500) {
+        return;
+      }
+      lastSpeechStr = text;
+      lastSpeechAt = now;
+
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'vi-VN';
+        utter.rate = 0.94;
+        utter.pitch = 1.08;
+        const voices = window.speechSynthesis.getVoices();
+        const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('vi'));
+        if (viVoice) {
+          utter.voice = viVoice;
+        }
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        // Fallback an toàn nếu thiết bị không có giọng đọc tiếng Việt
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    // =========================================================================
+    // PHÁO GIẤY NHẸ TRÊN CANVAS
+    // =========================================================================
+    const confCanvas = document.getElementById('confetti-canvas');
+    const confCtx = confCanvas.getContext('2d');
+    let confPieces = [];
+    let confRaf = null;
+
+    function resizeConfCanvas() {
+      confCanvas.width = window.innerWidth;
+      confCanvas.height = window.innerHeight;
+    }
+
+    function launchSoftConfetti() {
+      resizeConfCanvas();
+      const colors = ['#F472B6', '#FACC15', '#14B8A6', '#A78BFA', '#FB923C'];
+      for (let i = 0; i < 88; i++) {
+        confPieces.push({
+          x: confCanvas.width * (0.16 + Math.random() * 0.68),
+          y: confCanvas.height * (0.18 + Math.random() * 0.34),
+          vx: (Math.random() - 0.5) * 7.6,
+          vy: -2.7 - Math.random() * 5,
+          w: 8 + Math.random() * 6,
+          h: 5 + Math.random() * 5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.22,
+          alpha: 0.96,
+          color: colors[i % colors.length]
+        });
+      }
+      if (!confRaf) stepConfetti();
+    }
+
+    function stepConfetti() {
+      confCtx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+      confPieces.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.13;
+        p.rot += p.vRot;
+        p.alpha -= 0.011;
+        if (p.alpha > 0) {
+          confCtx.save();
+          confCtx.globalAlpha = p.alpha;
+          confCtx.translate(p.x, p.y);
+          confCtx.rotate(p.rot);
+          confCtx.fillStyle = p.color;
+          confCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          confCtx.restore();
+        }
+      });
+      confPieces = confPieces.filter(p => p.alpha > 0);
+      if (confPieces.length > 0) {
+        confRaf = requestAnimationFrame(stepConfetti);
+      } else {
+        confRaf = null;
+      }
+    }
+
+    // =========================================================================
+    // QUẢN LÝ 5 VÒNG SOI LỖI & SỬA CHO ĐÚNG
+    // =========================================================================
+    function getRoundSpec() {
+      return FIVE_DETECTIVE_ROUNDS[state.roundIdx];
+    }
+
+    function clearCountTimer() {
+      if (state.countTimer) {
+        clearInterval(state.countTimer);
+        state.countTimer = null;
+      }
+      state.isCountingAnim = false;
+    }
+
+    function renderRoundStars() {
+      const roundNum = state.roundIdx + 1;
+      document.getElementById('round-badge').textContent = `Vòng ${roundNum} / ${FIVE_DETECTIVE_ROUNDS.length}`;
+
+      const track = document.getElementById('five-stars-track');
+      track.innerHTML = '';
+
+      FIVE_DETECTIVE_ROUNDS.forEach((_, idx) => {
+        const star = document.createElement('span');
+        star.className = 'round-star-icon';
+        if (idx < state.roundIdx || (idx === state.roundIdx && state.step === 3)) {
+          star.classList.add('done');
+        } else if (idx === state.roundIdx) {
+          star.classList.add('active');
+        }
+        star.textContent = '⭐';
+        track.appendChild(star);
+      });
+    }
+
+    function loadDetectiveRound(idx, shouldSpeak = true, forceReplay = false) {
+      clearCountTimer();
+      state.roundIdx = idx;
+      state.step = 1;
+      state.wrongStep1Ids = [];
+      state.wrongStep2Nums = [];
+      state.fixedNumber = null;
+      state.countedIndices = [];
+
+      const spec = getRoundSpec();
+      document.getElementById('btn-next-round').classList.add('hidden');
+      document.getElementById('flower-garden-board').classList.remove('all-flowers-glow');
+
+      const askIntro = spec.errorKind === 'no_error'
+        ? `Robot đang gắn thẻ số ${spec.wrongRobotNum} cho ${spec.flowerCount} bông hoa. Theo bé, Robot gắn đúng hay nhầm?`
+        : `Robot đang gắn thẻ số ${spec.wrongRobotNum} cho ${spec.flowerCount} bông hoa. Bé soi xem Robot có nhầm không và vì sao nhầm?`;
+      document.getElementById('mission-banner-text').textContent = askIntro;
+      document.getElementById('robot-speech-bubble').textContent = spec.robotQuote;
+
+      const stepPill = document.getElementById('step-badge-pill');
+      stepPill.classList.remove('step-fix', 'step-done');
+      stepPill.classList.add('step-detect');
+      stepPill.textContent = '🔍 Bước 1 / 2 · Phát hiện lỗi';
+
+      const box = document.getElementById('status-box');
+      box.classList.remove('ok-status');
+      box.textContent = 'Bé hãy đếm các bông hoa rồi chọn nhận xét đúng ở Bước 1 nhé!';
+
+      renderRoundStars();
+      renderFlowersRow();
+      renderRobotAndPedestal();
+      renderStepPanel();
+
+      state.lastSpeechText = askIntro;
+      if (shouldSpeak) speak(askIntro, forceReplay);
+    }
+
+    function renderFlowersRow() {
+      const grid = document.getElementById('flowers-row-grid');
+      grid.innerHTML = '';
+
+      const spec = getRoundSpec();
+      const isSolved = state.step === 3;
+      const boardEl = document.getElementById('flower-garden-board');
+      boardEl.classList.toggle('all-flowers-glow', isSolved);
+
+      spec.flowerColors.forEach((colorKey, idx) => {
+        const posNum = idx + 1;
+        const isCounted = state.countedIndices.includes(idx);
+
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'flower-item-card';
+        card.dataset.flowerIdx = `${idx}`;
+
+        if (isCounted || isSolved) {
+          card.classList.add('counted-flower');
+        }
+        if (isSolved) {
+          card.classList.add('celebrate-flower');
+        }
+
+        if (isCounted || isSolved) {
+          const badge = document.createElement('span');
+          badge.className = 'flower-count-badge badge-pop-in';
+          badge.textContent = `${posNum}`;
+          card.appendChild(badge);
+        }
+
+        const holder = document.createElement('div');
+        holder.className = 'flower-svg-box';
+        if (isSolved) {
+          holder.classList.add('flower-celebrate-jump');
+        }
+        holder.innerHTML = createSpringFlowerSVG(colorKey);
+
+        const ordPill = document.createElement('span');
+        ordPill.className = 'flower-ordinal-pill';
+        ordPill.textContent = ORDINAL_VI_LABELS[posNum];
+
+        card.appendChild(holder);
+        card.appendChild(ordPill);
+
+        card.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          handleTapSingleFlower(idx);
+        });
+
+        grid.appendChild(card);
+      });
+    }
+
+    function handleTapSingleFlower(idx) {
+      if (state.isCountingAnim) return;
+      getAudioCtx();
+
+      const posNum = idx + 1;
+      if (!state.countedIndices.includes(idx)) {
+        state.countedIndices.push(idx);
+      }
+
+      playSoftTapTone(posNum);
+      renderFlowersRow();
+
+      const cardEl = document.querySelector(`.flower-item-card[data-flower-idx="${idx}"]`);
+      if (cardEl) {
+        const holder = cardEl.querySelector('.flower-svg-box');
+        if (holder) {
+          holder.classList.remove('flower-count-hop');
+          void holder.offsetWidth;
+          holder.classList.add('flower-count-hop');
+        }
+      }
+
+      const total = getRoundSpec().flowerCount;
+      const msg = posNum === total
+        ? `${ORDINAL_VI_LABELS[posNum]}! Đếm hết có tất cả ${total} bông hoa!`
+        : `${ORDINAL_VI_LABELS[posNum]}!`;
+      document.getElementById('status-box').textContent = `🌸 Đếm hoa: ${msg}`;
+      speak(msg, true);
+    }
+
+    // Nút "🔊 Đếm hoa": đọc lần lượt "Thứ 1, Thứ 2..." và tổng kết "Có tất cả ... bông hoa"
+    function handleCountAllFlowers() {
+      if (state.isCountingAnim) return;
+      getAudioCtx();
+
+      clearCountTimer();
+      state.isCountingAnim = true;
+      state.countedIndices = [];
+      renderFlowersRow();
+
+      const total = getRoundSpec().flowerCount;
+      let cursor = 0;
+
+      const stepFlower = () => {
+        if (cursor >= total) {
+          clearCountTimer();
+          const summary = `Có tất cả ${total} bông hoa!`;
+          document.getElementById('status-box').textContent = `🌸 ${summary}`;
+          speak(summary, true);
+          return;
+        }
+
+        const idx = cursor;
+        const posNum = idx + 1;
+        state.countedIndices.push(idx);
+        playSoftTapTone(posNum);
+        renderFlowersRow();
+
+        const cardEl = document.querySelector(`.flower-item-card[data-flower-idx="${idx}"]`);
+        if (cardEl) {
+          const holder = cardEl.querySelector('.flower-svg-box');
+          if (holder) {
+            holder.classList.remove('flower-count-hop');
+            void holder.offsetWidth;
+            holder.classList.add('flower-count-hop');
+          }
+        }
+
+        const sayOrd = `${ORDINAL_VI_LABELS[posNum]}!`;
+        document.getElementById('status-box').textContent = `🌸 Đếm hoa: ${sayOrd}`;
+        speak(sayOrd, true);
+        cursor += 1;
+      };
+
+      stepFlower();
+      state.countTimer = setInterval(stepFlower, 620);
+    }
+
+    function renderRobotAndPedestal() {
+      const spec = getRoundSpec();
+      const isSolved = state.step === 3;
+      const shownNum = state.fixedNumber !== null ? state.fixedNumber : spec.wrongRobotNum;
+
+      document.getElementById('robot-svg-frame').innerHTML = createFriendlyRobotSVG(isSolved);
+
+      const ped = document.getElementById('robot-card-pedestal');
+      ped.classList.toggle('pedestal-fixed-ok', isSolved);
+
+      document.getElementById('pedestal-caption-tag').textContent = isSolved
+        ? 'Đã sửa đúng số lượng'
+        : 'Thẻ số lượng của Robot';
+      document.getElementById('pedestal-big-number').textContent = `${shownNum}`;
+
+      const dotsWrap = document.getElementById('pedestal-dots-strip');
+      dotsWrap.innerHTML = Array.from({ length: shownNum }, () => '<span class="pedestal-dot"></span>').join('');
+    }
+
+    // =========================================================================
+    // BƯỚC 1 (PHÁT HIỆN LỖI) & BƯỚC 2 (SỬA THẺ SỐ ĐÚNG — KÉO THẢ + CHẠM CHỌN)
+    // =========================================================================
+    let dragNumSession = null;
+    const floatingNumGhost = document.getElementById('floating-num-ghost');
+
+    function renderStepPanel() {
+      const spec = getRoundSpec();
+      const step1Grid = document.getElementById('step1-choices-grid');
+      const step2Grid = document.getElementById('step2-number-cards-grid');
+      const titleEl = document.getElementById('panel-title-text');
+      const subEl = document.getElementById('panel-sub-text');
+
+      if (state.step === 1) {
+        step1Grid.classList.remove('hidden');
+        step2Grid.classList.add('hidden');
+        titleEl.textContent = '🔍 Bước 1: Robot có nhầm không và vì sao?';
+        subEl.textContent = 'Chạm vào nhận xét đúng để sang Bước 2 nhé';
+
+        const choices = [
+          {
+            id: 'confused_order',
+            label: spec.errorKind === 'confused_order'
+              ? spec.step1Title
+              : 'Nhầm số thứ tự của một bông hoa thành số lượng cả nhóm',
+            sub: 'Lấy số thứ tự gắn làm cả nhóm'
+          },
+          {
+            id: 'wrong_qty',
+            label: spec.errorKind === 'wrong_qty'
+              ? spec.step1Title
+              : 'Gắn sai số lượng so với tổng số bông hoa',
+            sub: 'Số lượng chưa khớp cả nhóm hoa'
+          },
+          {
+            id: 'no_error',
+            label: spec.errorKind === 'no_error'
+              ? spec.step1Title
+              : 'Robot gắn đúng rồi, không nhầm',
+            sub: 'Kiểm tra lại số hoa trên vườn'
+          }
+        ];
+
+        step1Grid.innerHTML = '';
+        choices.forEach(ch => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'reason-choice-btn';
+          if (state.wrongStep1Ids.includes(ch.id)) {
+            btn.classList.add('gentle-error-shake');
+          }
+          btn.innerHTML = `
+            <span>${ch.label}</span>
+            <span style="font-size:11px; opacity:0.78;">${ch.sub}</span>
+          `;
+          btn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            handlePickStep1Reason(ch.id);
+          });
+          step1Grid.appendChild(btn);
+        });
+      } else {
+        step1Grid.classList.add('hidden');
+        step2Grid.classList.remove('hidden');
+        titleEl.textContent = spec.errorKind === 'no_error'
+          ? `✅ Bước 2: Xác nhận giữ nguyên thẻ số ${spec.correctQuantityNum} cho ${spec.flowerCount} bông hoa`
+          : `🛠️ Bước 2: Chọn hoặc kéo thẻ số lượng đúng cho ${spec.flowerCount} bông hoa`;
+        subEl.textContent = spec.errorKind === 'no_error'
+          ? `Chạm hoặc kéo thẻ số ${spec.correctQuantityNum} vào chỗ của Robot để xác nhận nhé`
+          : 'Chạm thẻ số đúng hoặc kéo thả vào "Thẻ của Robot" bên trên nhé';
+
+        step2Grid.innerHTML = '';
+        [1, 2, 3, 4, 5].forEach(num => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'fix-number-card';
+          card.dataset.num = `${num}`;
+
+          if (state.wrongStep2Nums.includes(num)) {
+            card.classList.add('gentle-error-shake');
+          }
+          if (state.step === 3 && num === spec.correctQuantityNum) {
+            card.classList.add('fixed-win-card');
+          }
+
+          const dots = Array.from({ length: num }, () => '<span class="fix-card-dot"></span>').join('');
+          card.innerHTML = `
+            <span class="fix-card-digit">${num}</span>
+            <div class="fix-card-dots">${dots}</div>
+          `;
+
+          card.addEventListener('pointerdown', (e) => handleFixCardPointerDown(e, num, card));
+          step2Grid.appendChild(card);
+        });
+      }
+    }
+
+    function handlePickStep1Reason(choiceId) {
+      if (state.isCountingAnim || state.step !== 1) return;
+      getAudioCtx();
+
+      const spec = getRoundSpec();
+      const box = document.getElementById('status-box');
+
+      if (choiceId !== spec.errorKind) {
+        if (!state.wrongStep1Ids.includes(choiceId)) {
+          state.wrongStep1Ids.push(choiceId);
+        }
+        playGentleErrorChime();
+        renderStepPanel();
+
+        const hint = spec.wrongHints[choiceId] ||
+          `Bé bấm "🔊 Đếm hoa" để đếm hết xem có tất cả ${spec.flowerCount} bông hoa rồi kiểm tra thẻ số của Robot nhé!`;
+        box.classList.remove('ok-status');
+        box.textContent = `💡 ${hint}`;
+        speak(hint, true);
+
+        setTimeout(() => {
+          state.wrongStep1Ids = state.wrongStep1Ids.filter(id => id !== choiceId);
+          renderStepPanel();
+        }, 460);
+        return;
+      }
+
+      // Chuyển sang Bước 2: Xác nhận hoặc sửa thẻ số lượng cho đúng
+      state.step = 2;
+      playSoftTapTone(4);
+
+      const stepPill = document.getElementById('step-badge-pill');
+      stepPill.classList.remove('step-detect');
+      stepPill.classList.add('step-fix');
+      stepPill.textContent = spec.errorKind === 'no_error'
+        ? '✅ Bước 2 / 2 · Xác nhận số'
+        : '🛠️ Bước 2 / 2 · Sửa thẻ số';
+
+      document.getElementById('robot-speech-bubble').textContent = spec.errorKind === 'no_error'
+        ? `🤖 Rô-bốt: "Vui quá! Bé hãy chạm hoặc kéo thẻ số ${spec.correctQuantityNum} để xác nhận giúp tớ nhé!"`
+        : `🤖 Rô-bốt: "À, tớ hiểu rồi! Bé hãy chọn hoặc kéo thẻ số đúng vào chỗ tớ nhé!"`;
+
+      renderStepPanel();
+
+      const step2Msg = spec.errorKind === 'no_error'
+        ? `Đúng rồi! Robot gắn đúng số ${spec.correctQuantityNum} — bé chọn hoặc kéo thẻ số ${spec.correctQuantityNum} để xác nhận nhé!`
+        : `Đúng rồi! Bây giờ bé chọn hoặc kéo thẻ số đúng để sửa lại số lượng cho ${spec.flowerCount} bông hoa nhé!`;
+      box.classList.remove('ok-status');
+      box.textContent = `✨ ${step2Msg}`;
+      speak(step2Msg, true);
+    }
+
+    function handleFixCardPointerDown(e, num, cardEl) {
+      if (state.isCountingAnim || state.step !== 2) return;
+      getAudioCtx();
+      e.preventDefault();
+
+      const startX = e.clientX;
+      const startY = e.clientY;
+      dragNumSession = {
+        num,
+        startX,
+        startY,
+        moved: false,
+        pointerId: e.pointerId
+      };
+
+      try {
+        cardEl.setPointerCapture(e.pointerId);
+      } catch (err) {}
+
+      const pedEl = document.getElementById('robot-card-pedestal');
+
+      const onMove = (moveEv) => {
+        if (!dragNumSession || moveEv.pointerId !== dragNumSession.pointerId) return;
+        const dx = moveEv.clientX - dragNumSession.startX;
+        const dy = moveEv.clientY - dragNumSession.startY;
+        if (!dragNumSession.moved && Math.hypot(dx, dy) > 8) {
+          dragNumSession.moved = true;
+          floatingNumGhost.textContent = `${dragNumSession.num}`;
+          floatingNumGhost.classList.remove('hidden');
+        }
+        if (dragNumSession.moved) {
+          floatingNumGhost.style.left = `${moveEv.clientX}px`;
+          floatingNumGhost.style.top = `${moveEv.clientY}px`;
+          const hoverEl = document.elementFromPoint(moveEv.clientX, moveEv.clientY);
+          const overPed = Boolean(hoverEl && hoverEl.closest('#robot-card-pedestal'));
+          pedEl.classList.toggle('pedestal-drop-ready', overPed);
+        }
+      };
+
+      const onUp = (upEv) => {
+        if (!dragNumSession || upEv.pointerId !== dragNumSession.pointerId) return;
+        try {
+          cardEl.releasePointerCapture(upEv.pointerId);
+        } catch (err) {}
+        cardEl.removeEventListener('pointermove', onMove);
+        cardEl.removeEventListener('pointerup', onUp);
+        cardEl.removeEventListener('pointercancel', onUp);
+
+        const pickedNum = dragNumSession.num;
+        const wasDrag = dragNumSession.moved;
+        dragNumSession = null;
+        floatingNumGhost.classList.add('hidden');
+        pedEl.classList.remove('pedestal-drop-ready');
+
+        if (wasDrag) {
+          const hit = document.elementFromPoint(upEv.clientX, upEv.clientY);
+          const droppedOnRobot = Boolean(
+            hit && (hit.closest('#robot-card-pedestal') || hit.closest('.robot-workbench-board'))
+          );
+          if (!droppedOnRobot) {
+            // Tự động trả thẻ về khay nếu thả sai vị trí và nhắc nhẹ nhàng
+            playGentleErrorChime();
+            const returnMsg = `Bé kéo thẻ số ${pickedNum} thả vào "Thẻ số lượng của Robot" hoặc chạm thẻ số để sửa nhé!`;
+            document.getElementById('status-box').textContent = `💡 ${returnMsg}`;
+            speak(returnMsg, true);
+            return;
+          }
+        }
+
+        evaluateFixNumber(pickedNum);
+      };
+
+      cardEl.addEventListener('pointermove', onMove);
+<!-- ... existing ... -->
+      playSweetBellChime();
+      playCheerfulCompletionFanfare();
+      launchSoftConfetti();
+
+      const stepPill = document.getElementById('step-badge-pill');
+<!-- ... existing ... -->
+      document.getElementById('medal-modal').classList.remove('hidden');
+      playCheerfulCompletionFanfare();
+      launchSoftConfetti();
+      speak('Huy Chương Vàng Thám Tử Nhí Soi Lỗi Giỏi! Chúc mừng bé đã hoàn thành xuất sắc cả 5 vòng Soi Lỗi!');
+    }
+<!-- ... existing ... -->
