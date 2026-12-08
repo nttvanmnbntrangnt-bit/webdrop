@@ -1,0 +1,2172 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sao Biển</title>
+  <!-- Nạp Tailwind CSS cho giao diện kính mờ nổi gọn gàng & thẻ trực quan -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Nạp Three.js r128 qua CDN cho sân khấu Bãi Biển San Hô 3D (tự động dự phòng 2D Canvas nếu WebGL không khả dụng) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Nạp Font Baloo 2 & Nunito bo tròn rõ nét tiếng Việt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --ink-main: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', 'Baloo 2', system-ui, -apple-system, sans-serif;
+      color: var(--ink-main);
+      background: linear-gradient(180deg, #bae6fd 0%, #cffafe 46%, #fef3c7 100%);
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Baloo 2', 'Nunito', sans-serif;
+    }
+
+    /* Nút nổi khối 3D bo tròn mềm mại, nút lớn dễ chạm cho trẻ 4–5 tuổi */
+    .toy-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      border: 3px solid #cbd5e1;
+      border-bottom-width: 6px;
+      border-radius: 20px;
+      box-shadow: 0 8px 18px -6px rgba(15, 23, 42, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.95);
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, border-color 0.14s ease;
+      touch-action: manipulation;
+    }
+
+    .toy-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 22px -6px rgba(15, 23, 42, 0.22);
+    }
+
+    .toy-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      border-bottom-width: 3px;
+    }
+
+    .toy-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    @keyframes pulseSpeak {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .speaking-pulse {
+      animation: pulseSpeak 0.72s ease-in-out infinite;
+    }
+
+    @keyframes ctaGlow {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5), 0 10px 20px -5px rgba(5, 150, 105, 0.32);
+      }
+      50% {
+        transform: scale(1.03);
+        box-shadow: 0 0 0 10px rgba(16, 185, 129, 0), 0 14px 24px -5px rgba(5, 150, 105, 0.42);
+      }
+    }
+
+    .cta-pulse {
+      animation: ctaGlow 1.35s ease-in-out infinite;
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .shake-card {
+      animation: gentleShake 0.45s ease-in-out;
+    }
+
+    @keyframes slotFlash {
+      0%, 100% { transform: scale(1); }
+      35% { transform: scale(1.1); box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.65); }
+      70% { transform: scale(1.06); }
+    }
+
+    .slot-flash-gold {
+      animation: slotFlash 0.9s ease-in-out 2;
+    }
+
+    #appViewport {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #stageContainer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #beachStageCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="appViewport">
+    <!-- SÂN KHẤU BÃI BIỂN SAN HÔ 3D CHIẾM TOÀN MÀN HÌNH -->
+    <main id="stageContainer">
+      <canvas id="beachStageCanvas"></canvas>
+    </main>
+
+    <!-- THANH ĐIỀU KHIỂN & BẢNG SƯU TẬP CÁCH TÁCH GỌN GÀNG Ở MÉP TRÊN -->
+    <header class="fixed top-0 left-0 right-0 px-2.5 sm:px-5 pt-2 pb-1.5 z-20 pointer-events-none">
+      <div class="max-w-6xl mx-auto flex flex-col gap-1.5">
+        <!-- Hàng 1: Tiêu đề + 5 ngôi sao tiến trình màn chơi + Cụm nút tiện ích -->
+        <div class="pointer-events-auto bg-white/90 backdrop-blur-md border-2 border-sky-200 rounded-3xl px-3 py-1.5 sm:px-4 sm:py-2 shadow-sm flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-300 via-orange-400 to-rose-400 text-white flex items-center justify-center text-2xl shadow border-b-4 border-orange-800 shrink-0">
+              ⭐
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h1 class="text-base sm:text-xl font-display font-bold text-slate-900 leading-none">
+                  Sao Biển
+                </h1>
+                <span
+                  id="levelBadgePill"
+                  class="px-2.5 py-0.5 rounded-full text-xs font-display font-bold bg-sky-100 text-sky-950 border border-sky-300"
+                >
+                  Màn 1 / 5
+                </span>
+                <span
+                  id="rendererBadge"
+                  class="hidden lg:inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-teal-100 text-teal-950 border border-teal-300"
+                >
+                  Bãi Biển 3D
+                </span>
+              </div>
+
+              <!-- Thanh 5 ngôi sao tiến trình màn chơi -->
+              <div class="flex items-center gap-1.5 mt-1">
+                <span class="text-[11px] font-extrabold text-slate-600">Tiến trình:</span>
+                <div id="levelStarsBar" class="flex items-center gap-1" aria-label="Tiến trình 5 màn chơi"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cụm nút: Nghe lại, Âm thanh: Bật/Tắt, Đặt lại màn -->
+          <div class="flex items-center gap-1.5 sm:gap-2">
+            <button
+              id="btnReplayVoice"
+              type="button"
+              class="toy-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-sky-950 bg-sky-50 border-sky-300 flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>🔊</span>
+              <span>Nghe lại</span>
+            </button>
+
+            <button
+              id="btnToggleSound"
+              type="button"
+              class="toy-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-emerald-950 bg-emerald-50 border-emerald-300 flex items-center gap-1.5 cursor-pointer"
+            >
+              <span id="soundStateIcon">🎵</span>
+              <span id="soundStateLabel">Âm thanh: Bật</span>
+            </button>
+
+            <button
+              id="btnResetRound"
+              type="button"
+              class="toy-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-amber-950 bg-amber-50 border-amber-300 flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>↺</span>
+              <span>Đặt lại màn</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Hàng 2: Khung hướng dẫn + BẢNG SƯU TẬP CÁCH TÁCH trực quan -->
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-1.5">
+          <div class="pointer-events-auto flex items-center gap-2.5 bg-white/90 backdrop-blur-md border-2 border-amber-200 rounded-2xl px-3 py-1.5 shadow-sm flex-1">
+            <div
+              id="guideAvatarBox"
+              class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-amber-100 to-orange-100 border-2 border-amber-300 flex items-center justify-center text-lg sm:text-xl shrink-0"
+            >
+              🐚
+            </div>
+            <p id="guideInstructionText" class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug flex-1">
+              Màn 1: Tìm đủ 4 cách tách 5 viên ngọc trai không trùng lặp nhé!
+            </p>
+          </div>
+
+          <!-- Bảng Sưu Tập Cách Tách gọn gàng ở góc trên bên phải -->
+          <div class="pointer-events-auto bg-amber-50/95 backdrop-blur-md border-2 border-amber-400 rounded-2xl px-3 py-1.5 shadow-sm flex flex-wrap items-center justify-center gap-2 shrink-0">
+            <span
+              id="targetHeaderBadge"
+              class="px-2.5 py-1 rounded-xl bg-amber-400 text-amber-950 font-display font-bold text-xs sm:text-sm shadow-xs"
+            >
+              TÁCH 5 ĐỒ VẬT
+            </span>
+            <div id="collectionSlotsRow" class="flex flex-wrap items-center justify-center gap-1.5"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- THANH DƯỚI GỌN NHẸ: GỢI Ý CHẠM CHỌN SAO BIỂN & NÚT MÀN TIẾP THEO KHI HOÀN THÀNH -->
+    <footer class="fixed bottom-0 left-0 right-0 px-2.5 sm:px-5 pb-2.5 pt-1 z-20 pointer-events-none">
+      <div class="max-w-4xl mx-auto pointer-events-auto bg-white/90 backdrop-blur-md border-3 border-sky-200 rounded-3xl px-3.5 py-2 sm:px-5 sm:py-2.5 shadow-lg">
+        <!-- Trạng thái đang thu thập sao biển -->
+        <div id="activePromptBar" class="flex flex-col sm:flex-row items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+            <span
+              id="collectedProgressPill"
+              class="px-3 py-1 rounded-xl bg-emerald-100 border-2 border-emerald-400 text-emerald-950 font-display font-bold text-xs sm:text-sm"
+            >
+              Đã sưu tập: 0 / 4 cách
+            </span>
+            <span id="bottomHelperText" class="text-xs sm:text-sm font-extrabold text-slate-700 text-center sm:text-left">
+              Chạm vào chú Sao Biển có hai nhóm gộp lại bằng 5 và chưa trùng lặp nhé!
+            </span>
+          </div>
+
+          <div id="cameraControlsBox" class="hidden md:flex items-center gap-1 shrink-0">
+            <button id="btnCamLeft" type="button" class="toy-btn w-8 h-8 flex items-center justify-center text-xs font-bold text-slate-700 cursor-pointer" aria-label="Xoay trái">↺</button>
+            <button id="btnCamReset" type="button" class="toy-btn px-2 h-8 flex items-center justify-center text-[11px] font-extrabold text-slate-700 cursor-pointer">Góc chuẩn</button>
+            <button id="btnCamRight" type="button" class="toy-btn w-8 h-8 flex items-center justify-center text-xs font-bold text-slate-700 cursor-pointer" aria-label="Xoay phải">↻</button>
+          </div>
+        </div>
+
+        <!-- Trạng thái hoàn thành màn chơi -->
+        <div id="celebrationBar" class="hidden flex flex-col lg:flex-row items-center justify-between gap-2.5">
+          <div id="completedSummaryWrap" class="flex flex-wrap items-center justify-center gap-1.5 bg-emerald-50 border-2 border-emerald-400 rounded-2xl px-3 py-1.5"></div>
+
+          <button
+            id="btnNextLevel"
+            type="button"
+            class="toy-btn cta-pulse px-6 py-2.5 text-sm sm:text-lg font-display font-bold text-white bg-gradient-to-b from-emerald-500 to-teal-600 border-emerald-900 flex items-center gap-2 cursor-pointer shrink-0"
+          >
+            <span>🎉</span>
+            <span id="btnNextLevelLabel">Màn tiếp theo</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Thông báo nổi nhẹ nhàng (không dùng alert/confirm) -->
+  <div
+    id="toastBanner"
+    class="fixed top-32 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-2 transition-all duration-300 bg-slate-900/90 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-2xl shadow-lg max-w-[92vw] text-center"
+  ></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * TRÒ CHƠI GIÁO DỤC TOÁN HỌC TƯƠNG TÁC 3D: "SAO BIỂN"
+     * - Đối tượng: Trẻ mầm non 4–5 tuổi (hệ thống hóa các cách tách trong phạm vi 5).
+     * - Không gian 3D Three.js (r128) + tự động dự phòng 2D Canvas đầy đủ tương tác.
+     * - Tuyệt đối KHÔNG dùng đồng hồ đếm ngược, KHÔNG dùng từ "Bé".
+     * ============================================================================
+     */
+
+    const LEVELS = [
+      {
+        id: 1,
+        target: 5,
+        itemType: 'pearl',
+        itemSingular: 'viên ngọc trai',
+        itemUpper: 'VIÊN NGỌC TRAI',
+        itemEmoji: '🔮',
+        validPairs: [
+          [1, 4],
+          [2, 3],
+          [3, 2],
+          [4, 1]
+        ],
+        starfishCards: [
+          { left: 1, right: 4, colorHex: 0xfb7185, cssBg: '#ffe4e6', cssBorder: '#f43f5e' },
+          { left: 2, right: 3, colorHex: 0xfbbf24, cssBg: '#fef3c7', cssBorder: '#f59e0b' },
+          { left: 2, right: 2, colorHex: 0xa78bfa, cssBg: '#ede9fe', cssBorder: '#8b5cf6' }, // Tổng sai (= 4)
+          { left: 3, right: 2, colorHex: 0x38bdf8, cssBg: '#e0f2fe', cssBorder: '#0284c7' },
+          { left: 2, right: 3, colorHex: 0xfb923c, cssBg: '#ffedd5', cssBorder: '#ea580c' }, // Trùng lặp 2 & 3
+          { left: 4, right: 1, colorHex: 0x34d399, cssBg: '#d1fae5', cssBorder: '#059669' }
+        ],
+        introSpeech:
+          'Màn 1: Hãy tìm đủ bốn cách tách năm viên ngọc trai không trùng lặp. Chạm vào chú sao biển có hai nhóm gộp lại bằng năm nhé!'
+      },
+      {
+        id: 2,
+        target: 5,
+        itemType: 'shell',
+        itemSingular: 'vỏ ốc vàng',
+        itemUpper: 'VỎ ỐC VÀNG',
+        itemEmoji: '🐚',
+        validPairs: [
+          [1, 4],
+          [2, 3],
+          [3, 2],
+          [4, 1]
+        ],
+        starfishCards: [
+          { left: 4, right: 1, colorHex: 0xfb923c, cssBg: '#ffedd5', cssBorder: '#ea580c' },
+          { left: 1, right: 4, colorHex: 0x38bdf8, cssBg: '#e0f2fe', cssBorder: '#0284c7' },
+          { left: 3, right: 3, colorHex: 0xf472b6, cssBg: '#fce7f3', cssBorder: '#db2777' }, // Tổng sai (= 6)
+          { left: 3, right: 2, colorHex: 0xfacc15, cssBg: '#fef9c3', cssBorder: '#ca8a04' },
+          { left: 1, right: 4, colorHex: 0xc084fc, cssBg: '#f3e8ff', cssBorder: '#9333ea' }, // Trùng lặp 1 & 4
+          { left: 2, right: 3, colorHex: 0x2dd4bf, cssBg: '#ccfbf1', cssBorder: '#0d9488' }
+        ],
+        introSpeech:
+          'Màn 2: Hãy hệ thống hóa đủ bốn cách tách năm vỏ ốc vàng. Nhớ loại bỏ thẻ trùng lặp và thẻ có tổng không bằng năm nhé!'
+      },
+      {
+        id: 3,
+        target: 4,
+        itemType: 'crystal',
+        itemSingular: 'viên đá pha lê',
+        itemUpper: 'VIÊN ĐÁ PHA LÊ',
+        itemEmoji: '💎',
+        validPairs: [
+          [1, 3],
+          [2, 2],
+          [3, 1]
+        ],
+        starfishCards: [
+          { left: 1, right: 3, colorHex: 0x38bdf8, cssBg: '#e0f2fe', cssBorder: '#0284c7' },
+          { left: 2, right: 2, colorHex: 0xfb7185, cssBg: '#ffe4e6', cssBorder: '#f43f5e' },
+          { left: 1, right: 2, colorHex: 0xfbbf24, cssBg: '#fef3c7', cssBorder: '#f59e0b' }, // Tổng sai (= 3)
+          { left: 3, right: 1, colorHex: 0x34d399, cssBg: '#d1fae5', cssBorder: '#059669' },
+          { left: 2, right: 2, colorHex: 0xa78bfa, cssBg: '#ede9fe', cssBorder: '#8b5cf6' } // Trùng lặp 2 & 2
+        ],
+        introSpeech:
+          'Màn 3: Hãy tìm đủ ba cách tách bốn viên đá pha lê không trùng lặp nhé!'
+      },
+      {
+        id: 4,
+        target: 3,
+        itemType: 'bubble',
+        itemSingular: 'bong bóng ngọc',
+        itemUpper: 'BONG BÓNG NGỌC',
+        itemEmoji: '🫧',
+        validPairs: [
+          [1, 2],
+          [2, 1]
+        ],
+        starfishCards: [
+          { left: 1, right: 2, colorHex: 0x38bdf8, cssBg: '#e0f2fe', cssBorder: '#0284c7' },
+          { left: 2, right: 2, colorHex: 0xfb7185, cssBg: '#ffe4e6', cssBorder: '#f43f5e' }, // Tổng sai (= 4)
+          { left: 2, right: 1, colorHex: 0xfacc15, cssBg: '#fef9c3', cssBorder: '#ca8a04' },
+          { left: 1, right: 2, colorHex: 0xc084fc, cssBg: '#f3e8ff', cssBorder: '#9333ea' } // Trùng lặp 1 & 2
+        ],
+        introSpeech:
+          'Màn 4: Hãy tìm đủ hai cách tách ba bong bóng ngọc không trùng lặp nhé!'
+      },
+      {
+        id: 5,
+        target: 5,
+        itemType: 'candy',
+        itemSingular: 'ngôi sao kẹo ngọt',
+        itemUpper: 'NGÔI SAO KẸO NGỌT',
+        itemEmoji: '🍬',
+        validPairs: [
+          [1, 4],
+          [2, 3],
+          [3, 2],
+          [4, 1]
+        ],
+        starfishCards: [
+          { left: 3, right: 2, colorHex: 0xf472b6, cssBg: '#fce7f3', cssBorder: '#db2777' },
+          { left: 1, right: 4, colorHex: 0xfbbf24, cssBg: '#fef3c7', cssBorder: '#f59e0b' },
+          { left: 1, right: 3, colorHex: 0x94a3b8, cssBg: '#f1f5f9', cssBorder: '#64748b' }, // Tổng sai (= 4)
+          { left: 4, right: 1, colorHex: 0x38bdf8, cssBg: '#e0f2fe', cssBorder: '#0284c7' },
+          { left: 3, right: 2, colorHex: 0xfb923c, cssBg: '#ffedd5', cssBorder: '#ea580c' }, // Trùng lặp 3 & 2
+          { left: 2, right: 3, colorHex: 0x34d399, cssBg: '#d1fae5', cssBorder: '#059669' }
+        ],
+        introSpeech:
+          'Màn 5: Thử thách cuối cùng! Hãy thu thập đủ bốn cách tách năm ngôi sao kẹo ngọt không trùng lặp nhé!'
+      }
+    ];
+
+    const NUM_CAP = { 0: 'Không', 1: 'Một', 2: 'Hai', 3: 'Ba', 4: 'Bốn', 5: 'Năm', 6: 'Sáu' };
+    const NUM_LOW = { 0: 'không', 1: 'một', 2: 'hai', 3: 'ba', 4: 'bốn', 5: 'năm', 6: 'sáu' };
+
+    const state = {
+      levelIndex: 0,
+      completedLevels: new Set(),
+      // 'playing' | 'celebrate'
+      phase: 'playing',
+      // Danh sách sao biển hiện tại: { id, left, right, colorHex, cssBg, cssBorder, status: 'available'|'collected'|'duplicate'|'wrong', slotIndex: -1 }
+      cards: [],
+      // Danh sách các khóa cặp đã thu thập ví dụ '1-4', '2-3'
+      collectedKeys: new Set(),
+      soundEnabled: true,
+      hasInteracted: false,
+      lastInstruction: ''
+    };
+
+    function getCurrentLevel() {
+      return LEVELS[state.levelIndex] || LEVELS[0];
+    }
+
+    function pairKey(l, r) {
+      return `${l}-${r}`;
+    }
+
+    // --- 1. HỆ THỐNG ÂM THANH TIẾNG VIỆT (vi-VN) & WEB AUDIO API ---
+    const audioSystem = {
+      synth: null,
+      viVoice: null,
+      ctx: null,
+      fallbackTimer: null,
+
+      init() {
+        try {
+          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            this.synth = window.speechSynthesis;
+            this.pickVietnameseVoice();
+            if (typeof this.synth.addEventListener === 'function') {
+              this.synth.addEventListener('voiceschanged', () => this.pickVietnameseVoice());
+            } else if (typeof this.synth.onvoiceschanged !== 'undefined') {
+              this.synth.onvoiceschanged = () => this.pickVietnameseVoice();
+            }
+          }
+        } catch (err) {
+          this.synth = null;
+        }
+      },
+
+      pickVietnameseVoice() {
+        if (!this.synth) return;
+        try {
+          const voices = this.synth.getVoices() || [];
+          this.viVoice =
+            voices.find((v) => v && v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+            voices.find((v) => v && v.lang && (v.lang.toLowerCase().includes('vi') || v.lang.toUpperCase().includes('VN'))) ||
+            null;
+        } catch (err) {}
+      },
+
+      ensureContext() {
+        try {
+          if (!this.ctx) {
+            const AudioCtor = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtor) this.ctx = new AudioCtor();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        } catch (err) {
+          return null;
+        }
+      },
+
+      // 'ocean_wave', 'bubble_tap', 'crystal_chime', 'wood_knock', 'win_fanfare'
+      playSfx(type = 'bubble_tap', pitchStep = 1) {
+        if (!state.soundEnabled) return;
+        try {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          if (type === 'ocean_wave') {
+            // Tiếng sóng biển êm dịu bằng filtered noise
+            const dur = 0.7;
+            const bufferSize = Math.floor(ctx.sampleRate * dur);
+            const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+              data[i] = (Math.random() * 2 - 1) * Math.sin((i / bufferSize) * Math.PI);
+            }
+            const noise = ctx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = ctx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(420, now);
+            filter.frequency.exponentialRampToValueAtTime(190, now + dur);
+
+            const gain = ctx.createGain();
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.08, now + 0.25);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+
+            noise.connect(filter);
+            filter.connect(gain);
+            gain.connect(ctx.destination);
+            noise.start(now);
+            return;
+          }
+
+          if (type === 'bubble_tap') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.exponentialRampToValueAtTime(760, now + 0.11);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.11, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.16);
+            return;
+          }
+
+          if (type === 'crystal_chime') {
+            const bases = [587.33, 659.25, 783.99, 987.77];
+            const base = bases[Math.max(0, Math.min(3, pitchStep - 1))];
+            [base, base * 1.5].forEach((freq, idx) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+              gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+              gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.08 + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.0005, now + idx * 0.08 + 0.36);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + idx * 0.08);
+              osc.stop(now + idx * 0.08 + 0.38);
+            });
+            return;
+          }
+
+          if (type === 'wood_knock') {
+            [330, 265].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, now + i * 0.13);
+              gain.gain.setValueAtTime(0.001, now + i * 0.13);
+              gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.13 + 0.015);
+              gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.13 + 0.16);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + i * 0.13);
+              osc.stop(now + i * 0.13 + 0.18);
+            });
+            return;
+          }
+
+          if (type === 'win_fanfare') {
+            [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, now + i * 0.09);
+              gain.gain.setValueAtTime(0.001, now + i * 0.09);
+              gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.09 + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.09 + 0.44);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + i * 0.09);
+              osc.stop(now + i * 0.09 + 0.46);
+            });
+          }
+        } catch (err) {}
+      },
+
+      stopSpeech() {
+        try {
+          clearTimeout(this.fallbackTimer);
+          if (this.synth) this.synth.cancel();
+        } catch (err) {}
+        this.setSpeakingPulse(false);
+      },
+
+      setSpeakingPulse(active) {
+        try {
+          const box = document.getElementById('guideAvatarBox');
+          if (box) box.classList.toggle('speaking-pulse', Boolean(active));
+        } catch (err) {}
+      },
+
+      speak(text, { sfx = null, pitchStep = 1 } = {}) {
+        if (!state.soundEnabled || !text) return;
+        try {
+          this.ensureContext();
+          this.stopSpeech();
+          if (sfx) this.playSfx(sfx, pitchStep);
+
+          if (!this.synth || typeof SpeechSynthesisUtterance === 'undefined') {
+            this.playFallbackNotes(text);
+            return;
+          }
+
+          if (!this.viVoice) this.pickVietnameseVoice();
+
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'vi-VN';
+          utter.rate = 0.92;
+          utter.pitch = 1.08;
+          utter.volume = 1.0;
+          if (this.viVoice) utter.voice = this.viVoice;
+
+          let done = false;
+          const timeoutMs = Math.min(11500, Math.max(2200, text.length * 95));
+
+          utter.onstart = () => this.setSpeakingPulse(true);
+          utter.onend = () => {
+            done = true;
+            clearTimeout(this.fallbackTimer);
+            this.setSpeakingPulse(false);
+          };
+          utter.onerror = () => {
+            done = true;
+            clearTimeout(this.fallbackTimer);
+            this.setSpeakingPulse(false);
+            this.playFallbackNotes(text);
+          };
+
+          this.setSpeakingPulse(true);
+          this.synth.speak(utter);
+
+          this.fallbackTimer = setTimeout(() => {
+            if (!done) {
+              this.setSpeakingPulse(false);
+              if (!this.viVoice) this.playFallbackNotes(text);
+            }
+          }, timeoutMs);
+        } catch (err) {
+          this.playFallbackNotes(text);
+        }
+      },
+
+      playFallbackNotes(text) {
+        try {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const notes = Math.min(4, Math.max(2, Math.round(String(text).length / 26)));
+          const now = ctx.currentTime;
+          for (let i = 0; i < notes; i++) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(540 + i * 68, now + i * 0.13);
+            gain.gain.setValueAtTime(0.001, now + i * 0.13);
+            gain.gain.exponentialRampToValueAtTime(0.06, now + i * 0.13 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.13 + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.13);
+            osc.stop(now + i * 0.13 + 0.15);
+          }
+        } catch (err) {}
+      }
+    };
+
+    // --- 2. SÂN KHẤU BÃI BIỂN SAN HÔ 3D (THREE.JS R128) & DỰ PHÒNG 2D CANVAS ---
+    function hasWebGLSupport() {
+      try {
+        if (typeof THREE === 'undefined') return false;
+        const c = document.createElement('canvas');
+        return Boolean(
+          c.getContext('webgl2') ||
+          c.getContext('webgl') ||
+          c.getContext('experimental-webgl')
+        );
+      } catch (err) {
+        return false;
+      }
+    }
+
+    const beachStage = {
+      mode: '2d',
+      scene: null,
+      camera: null,
+      renderer: null,
+      world: null,
+
+      // Sóng biển, bọt khí & ánh nắng
+      waveMesh: null,
+      bubbles3D: [],
+      boardSignMesh: null,
+      boardSlots3D: [],
+      starfishObjects3D: new Map(),
+      confetti3D: [],
+
+      // Camera & Pointer
+      raycaster: null,
+      pointerNdc: null,
+      isDraggingCam: false,
+      lastPtrX: 0,
+      lastPtrY: 0,
+      ptrDownX: 0,
+      ptrDownY: 0,
+      targetYaw: 0,
+      currentYaw: 0,
+      targetPitch: 0.42,
+      currentPitch: 0.42,
+      elapsed: 0,
+      lastFrameTime: null,
+
+      // Dự phòng 2D Canvas đầy đủ tương tác
+      ctx2d: null,
+      w2d: 800,
+      h2d: 520,
+      hitStarfish2D: [],
+      confetti2D: [],
+
+      init() {
+        const container = document.getElementById('stageContainer');
+        const canvas = document.getElementById('beachStageCanvas');
+        const badge = document.getElementById('rendererBadge');
+        if (!container || !canvas) return;
+
+        if (hasWebGLSupport()) {
+          try {
+            this.init3D(container, canvas);
+            this.mode = '3d';
+            if (badge) badge.textContent = 'Bãi Biển 3D';
+            this.bindPointerEvents(canvas);
+            this.resize();
+            return;
+          } catch (err) {
+            this.cleanup3D();
+          }
+        }
+
+        this.init2D(container, canvas);
+        this.mode = '2d';
+        if (badge) badge.textContent = 'Bãi Biển 2D';
+        this.bindPointerEvents(canvas);
+        this.resize();
+      },
+
+      cleanup3D() {
+        try {
+          if (this.renderer && typeof this.renderer.dispose === 'function') {
+            this.renderer.dispose();
+          }
+        } catch (err) {}
+        this.scene = null;
+        this.camera = null;
+        this.renderer = null;
+        this.world = null;
+      },
+
+      makeNumberBadgeTexture(num, bgHex, borderHex, inkHex) {
+        const c = document.createElement('canvas');
+        c.width = 160;
+        c.height = 160;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = bgHex;
+        ctx.strokeStyle = borderHex;
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.roundRect(14, 14, 132, 132, 34);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = inkHex;
+        ctx.font = '900 88px Baloo 2, Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(num), 80, 86);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      makeBoardBannerTexture(text) {
+        const c = document.createElement('canvas');
+        c.width = 640;
+        c.height = 110;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#fef3c7';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.roundRect(10, 10, 620, 90, 28);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#78350f';
+        ctx.font = '900 34px Baloo 2, Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 320, 58);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      makeSlotTexture(pair, collected) {
+        const c = document.createElement('canvas');
+        c.width = 220;
+        c.height = 150;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = collected ? '#d1fae5' : '#fffbeb';
+        ctx.strokeStyle = collected ? '#10b981' : '#fbbf24';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.roundRect(10, 10, 200, 130, 28);
+        ctx.fill();
+        ctx.stroke();
+
+        if (collected) {
+          ctx.fillStyle = '#065f46';
+          ctx.font = '900 44px Baloo 2, Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`${pair[0]}  &  ${pair[1]}`, 110, 64);
+
+          ctx.fillStyle = '#059669';
+          ctx.font = '900 22px Nunito, sans-serif';
+          ctx.fillText('✓ ĐÃ SƯU TẬP', 110, 110);
+        } else {
+          ctx.fillStyle = '#d97706';
+          ctx.font = '900 40px Baloo 2, Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('?  &  ?', 110, 64);
+
+          ctx.fillStyle = '#92400e';
+          ctx.font = '800 20px Nunito, sans-serif';
+          ctx.fillText('Ô TRỐNG', 110, 110);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      makeStatusStampTexture(label, bgHex, borderHex, inkHex) {
+        const c = document.createElement('canvas');
+        c.width = 340;
+        c.height = 96;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = bgHex;
+        ctx.strokeStyle = borderHex;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.roundRect(10, 10, 320, 76, 24);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = inkHex;
+        ctx.font = '900 32px Nunito, Baloo 2, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, 170, 50);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      init3D(container, canvas) {
+        const w = Math.max(300, container.clientWidth || 800);
+        const h = Math.max(260, container.clientHeight || 520);
+
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0xbae6fd);
+        this.scene.fog = new THREE.FogExp2(0xdbeafe, 0.011);
+
+        this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 150);
+        this.raycaster = new THREE.Raycaster();
+        this.pointerNdc = new THREE.Vector2();
+
+        this.renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          alpha: false
+        });
+        this.renderer.setSize(w, h, false);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xfef3c7, 1.48);
+        hemi.position.set(0, 18, 0);
+        this.scene.add(hemi);
+
+        const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        sunLight.position.set(5, 16, 9);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        this.scene.add(sunLight);
+
+        this.world = new THREE.Group();
+        this.buildCoralBeach3D();
+        this.scene.add(this.world);
+        this.updateCamera3D(1);
+      },
+
+      buildCoralBeach3D() {
+        // Bãi cát vàng kem dịu mắt
+        const sandFloor = new THREE.Mesh(
+          new THREE.PlaneGeometry(80, 80),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.85 })
+        );
+        sandFloor.rotation.x = -Math.PI / 2;
+        sandFloor.position.y = -0.05;
+        sandFloor.receiveShadow = true;
+        this.world.add(sandFloor);
+
+        // Sóng biển xanh ngọc bích vỗ nhẹ phía xa
+        const oceanBack = new THREE.Mesh(
+          new THREE.PlaneGeometry(80, 26),
+          new THREE.MeshStandardMaterial({ color: 0x2dd4bf, roughness: 0.35 })
+        );
+        oceanBack.rotation.x = -Math.PI / 2;
+        oceanBack.position.set(0, -0.02, -16.5);
+        this.world.add(oceanBack);
+
+        this.waveMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(50, 0.06, 1.2),
+          new THREE.MeshStandardMaterial({
+            color: 0xe0f2fe,
+            transparent: true,
+            opacity: 0.85,
+            roughness: 0.25
+          })
+        );
+        this.waveMesh.position.set(0, 0.01, -4.4);
+        this.world.add(this.waveMesh);
+
+        // Rặng san hô bo tròn nhiều màu pastel & vỏ ốc xinh xắn hai bên bãi cát
+        const coralColors = [0xfb7185, 0xc084fc, 0x38bdf8, 0xfbbf24, 0x34d399];
+        const coralClusters = [
+          { x: -5.2, z: -2.4, s: 1.1 },
+          { x: 5.2, z: -2.4, s: 1.1 },
+          { x: -5.8, z: 1.3, s: 0.92 },
+          { x: 5.8, z: 1.3, s: 0.92 }
+        ];
+        coralClusters.forEach((cc, idx) => {
+          const grp = new THREE.Group();
+          grp.position.set(cc.x, -0.04, cc.z);
+          grp.scale.setScalar(cc.s);
+
+          const mat = new THREE.MeshStandardMaterial({
+            color: coralColors[idx % coralColors.length],
+            roughness: 0.45
+          });
+
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 1.15, 12), mat);
+          stem.position.y = 0.55;
+          stem.castShadow = true;
+          grp.add(stem);
+
+          const leftBranch = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.78, 12), mat);
+          leftBranch.position.set(-0.32, 0.85, 0);
+          leftBranch.rotation.z = 0.55;
+          grp.add(leftBranch);
+
+          const rightBranch = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.78, 12), mat);
+          rightBranch.position.set(0.32, 0.85, 0);
+          rightBranch.rotation.z = -0.55;
+          grp.add(rightBranch);
+
+          [
+            { x: 0, y: 1.15 },
+            { x: -0.52, y: 1.16 },
+            { x: 0.52, y: 1.16 }
+          ].forEach((tip) => {
+            const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 10), mat);
+            cap.position.set(tip.x, tip.y, 0);
+            grp.add(cap);
+          });
+
+          this.world.add(grp);
+        });
+
+        // Vỏ ốc xinh xắn trang trí trên cát
+        [
+          { x: -4.4, z: -0.6, col: 0xf9a8d4 },
+          { x: 4.5, z: -0.5, col: 0xfde047 },
+          { x: -4.6, z: 2.7, col: 0x7dd3fc },
+          { x: 4.6, z: 2.7, col: 0xfdba74 }
+        ].forEach((sh) => {
+          const shell = new THREE.Mesh(
+            new THREE.ConeGeometry(0.24, 0.48, 12),
+            new THREE.MeshStandardMaterial({ color: sh.col, roughness: 0.35 })
+          );
+          shell.rotation.z = Math.PI * 0.42;
+          shell.position.set(sh.x, 0.14, sh.z);
+          this.world.add(shell);
+        });
+
+        // Bọt khí lung linh bay nhẹ trên bãi biển
+        this.bubbles3D = [];
+        const bubMat = new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.45,
+          roughness: 0.1
+        });
+        for (let i = 0; i < 16; i++) {
+          const bm = new THREE.Mesh(
+            new THREE.SphereGeometry(0.08 + (i % 3) * 0.04, 10, 10),
+            bubMat
+          );
+          bm.position.set(
+            (Math.random() - 0.5) * 10,
+            0.3 + Math.random() * 3.2,
+            -3.5 + Math.random() * 6.5
+          );
+          this.world.add(bm);
+          this.bubbles3D.push({
+            mesh: bm,
+            speed: 0.35 + Math.random() * 0.4,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+
+        // BẢNG SƯU TẬP CÁCH TÁCH bằng gỗ/đá san hô sáng màu phía trên sân khấu (z = -2.65)
+        const boardGroup = new THREE.Group();
+        boardGroup.position.set(0, 0.02, -2.65);
+
+        const boardBase = new THREE.Mesh(
+          new THREE.BoxGeometry(7.2, 0.24, 1.85),
+          new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55 })
+        );
+        boardBase.position.y = 0.12;
+        boardBase.receiveShadow = true;
+        boardGroup.add(boardBase);
+
+        const boardRim = new THREE.Mesh(
+          new THREE.BoxGeometry(7.4, 0.16, 2.02),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42 })
+        );
+        boardRim.position.y = 0.08;
+        boardGroup.add(boardRim);
+
+        this.boardSignMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(4.4, 0.72),
+          new THREE.MeshBasicMaterial({
+            map: this.makeBoardBannerTexture('BẢNG SƯU TẬP CÁCH TÁCH 5 ĐỒ VẬT')
+          })
+        );
+        this.boardSignMesh.position.set(0, 0.92, -0.78);
+        boardGroup.add(this.boardSignMesh);
+
+        this.world.add(boardGroup);
+      },
+
+      rebuildBoardSlots3D(level) {
+        if (this.mode !== '3d' || !this.world) return;
+        this.boardSlots3D.forEach((s) => this.world.remove(s.mesh));
+        this.boardSlots3D = [];
+
+        if (this.boardSignMesh) {
+          this.boardSignMesh.material.map = this.makeBoardBannerTexture(
+            `BẢNG SƯU TẬP CÁCH TÁCH ${level.target} ${level.itemUpper}`
+          );
+          this.boardSignMesh.material.needsUpdate = true;
+        }
+
+        const count = level.validPairs.length;
+        const spacing = count === 4 ? 1.65 : count === 3 ? 2.05 : 2.45;
+
+        level.validPairs.forEach((pair, idx) => {
+          const sx = (idx - (count - 1) / 2) * spacing;
+          const slotMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(1.42, 0.12, 1.05),
+            new THREE.MeshBasicMaterial({
+              map: this.makeSlotTexture(pair, false)
+            })
+          );
+          slotMesh.position.set(sx, 0.32, -2.55);
+          this.world.add(slotMesh);
+          this.boardSlots3D.push({
+            pair,
+            key: pairKey(pair[0], pair[1]),
+            mesh: slotMesh,
+            targetPos: new THREE.Vector3(sx, 0.32, -2.55)
+          });
+        });
+      },
+
+      updateBoardSlots3D() {
+        if (this.mode !== '3d') return;
+        this.boardSlots3D.forEach((slot) => {
+          const isCollected = state.collectedKeys.has(slot.key);
+          slot.mesh.material.map = this.makeSlotTexture(slot.pair, isCollected);
+          slot.mesh.material.needsUpdate = true;
+        });
+      },
+
+      createMiniOceanItemMesh(itemType) {
+        if (itemType === 'pearl') {
+          const pearl = new THREE.Mesh(
+            new THREE.SphereGeometry(0.11, 14, 12),
+            new THREE.MeshStandardMaterial({
+              color: 0xf9a8d4,
+              emissive: 0xf472b6,
+              emissiveIntensity: 0.22,
+              roughness: 0.18
+            })
+          );
+          pearl.castShadow = true;
+          return pearl;
+        }
+
+        if (itemType === 'shell') {
+          const shell = new THREE.Mesh(
+            new THREE.ConeGeometry(0.1, 0.22, 10),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 })
+          );
+          shell.rotation.z = Math.PI * 0.38;
+          shell.castShadow = true;
+          return shell;
+        }
+
+        if (itemType === 'crystal') {
+          const crystal = new THREE.Mesh(
+            new THREE.OctahedronGeometry(0.12, 0),
+            new THREE.MeshStandardMaterial({
+              color: 0x38bdf8,
+              emissive: 0x0284c7,
+              emissiveIntensity: 0.2,
+              roughness: 0.15
+            })
+          );
+          crystal.castShadow = true;
+          return crystal;
+        }
+
+        if (itemType === 'bubble') {
+          const bub = new THREE.Mesh(
+            new THREE.SphereGeometry(0.115, 14, 12),
+            new THREE.MeshStandardMaterial({
+              color: 0x67e8f9,
+              emissive: 0x22d3ee,
+              emissiveIntensity: 0.25,
+              roughness: 0.1
+            })
+          );
+          return bub;
+        }
+
+        // Ngôi sao kẹo ngọt
+        const candy = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.115, 0),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.25 })
+        );
+        candy.castShadow = true;
+        return candy;
+      },
+
+      buildStarfishCardMesh3D(card, itemType) {
+        const root = new THREE.Group();
+
+        // Thân sao biển 5 cánh bo tròn mềm mại nằm trên bãi cát
+        const bodyGrp = new THREE.Group();
+        const starMat = new THREE.MeshStandardMaterial({
+          color: card.colorHex,
+          roughness: 0.38
+        });
+
+        const centerDisk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.22, 20), starMat);
+        centerDisk.position.y = 0.14;
+        centerDisk.castShadow = true;
+        centerDisk.receiveShadow = true;
+        bodyGrp.add(centerDisk);
+
+        for (let a = 0; a < 5; a++) {
+          const ang = (a / 5) * Math.PI * 2 - Math.PI / 2;
+          const armPivot = new THREE.Group();
+          armPivot.rotation.y = -ang;
+
+          const arm = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.85, 14), starMat);
+          arm.rotation.z = -Math.PI / 2;
+          arm.scale.set(0.58, 1.0, 1.15);
+          arm.position.set(0.52, 0.13, 0);
+          arm.castShadow = true;
+          armPivot.add(arm);
+
+          const tip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), starMat);
+          tip.position.set(0.9, 0.12, 0);
+          armPivot.add(tip);
+
+          bodyGrp.add(armPivot);
+        }
+
+        // Mắt to biểu cảm thân thiện & nụ cười xinh
+        const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+        [-0.12, 0.12].forEach((ex) => {
+          const ew = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), eyeWhiteMat);
+          ew.position.set(ex, 0.25, -0.08);
+          bodyGrp.add(ew);
+
+          const ep = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 10), pupilMat);
+          ep.position.set(ex, 0.29, -0.06);
+          bodyGrp.add(ep);
+        });
+
+        const smile = new THREE.Mesh(
+          new THREE.TorusGeometry(0.08, 0.018, 8, 14, Math.PI),
+          new THREE.MeshBasicMaterial({ color: 0x7c2d12 })
+        );
+        smile.rotation.x = -Math.PI / 2;
+        smile.position.set(0, 0.26, 0.08);
+        bodyGrp.add(smile);
+
+        // Hai chiếc vỏ sò nhỏ bên trái và bên phải chứa các đồ vật 3D
+        const shellMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.35 });
+        const leftShell = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.28, 0.08, 18), shellMat);
+        leftShell.position.set(-0.62, 0.25, 0.14);
+        leftShell.castShadow = true;
+        bodyGrp.add(leftShell);
+
+        const rightShell = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.28, 0.08, 18), shellMat);
+        rightShell.position.set(0.62, 0.25, 0.14);
+        rightShell.castShadow = true;
+        bodyGrp.add(rightShell);
+
+        // Xếp các vật phẩm 3D lên hai vỏ sò
+        const placeMiniItems = (count, centerX) => {
+          for (let i = 0; i < count; i++) {
+            const ang = (i / Math.max(1, count)) * Math.PI * 2;
+            const rad = count === 1 ? 0 : 0.16;
+            const itemMesh = this.createMiniOceanItemMesh(itemType);
+            itemMesh.position.set(
+              centerX + Math.cos(ang) * rad,
+              0.36,
+              0.14 + Math.sin(ang) * rad
+            );
+            bodyGrp.add(itemMesh);
+          }
+        };
+        placeMiniItems(card.left, -0.62);
+        placeMiniItems(card.right, 0.62);
+
+        // Hai thẻ số trực quan rõ ràng phía trước hai bên sao biển
+        const leftBadge = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.5, 0.5),
+          new THREE.MeshBasicMaterial({
+            map: this.makeNumberBadgeTexture(card.left, '#dbeafe', '#2563eb', '#1e3a8a')
+          })
+        );
+        leftBadge.position.set(-0.62, 0.42, 0.66);
+        leftBadge.rotation.x = -0.35;
+        bodyGrp.add(leftBadge);
+
+        const rightBadge = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.5, 0.5),
+          new THREE.MeshBasicMaterial({
+            map: this.makeNumberBadgeTexture(card.right, '#ffedd5', '#ea580c', '#7c2d12')
+          })
+        );
+        rightBadge.position.set(0.62, 0.42, 0.66);
+        rightBadge.rotation.x = -0.35;
+        bodyGrp.add(rightBadge);
+
+        // Vùng đệm chạm lớn giúp trẻ 4–5 tuổi chạm cực nhạy
+        const hitDisk = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.12, 1.12, 0.65, 20),
+          new THREE.MeshBasicMaterial({ visible: false })
+        );
+        hitDisk.position.y = 0.32;
+        bodyGrp.add(hitDisk);
+
+        // Tem trạng thái (ĐÃ CHỌN / TRÙNG LẶP / SAI TỔNG)
+        const stampPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.48, 0.42),
+          new THREE.MeshBasicMaterial({
+            map: this.makeStatusStampTexture('ĐÃ CHỌN', '#d1fae5', '#10b981', '#065f46'),
+            transparent: true,
+            opacity: 0.0
+          })
+        );
+        stampPlane.position.set(0, 0.72, 0.25);
+        stampPlane.rotation.x = -0.35;
+        root.add(stampPlane);
+
+        root.add(bodyGrp);
+        root.traverse((ch) => {
+          ch.userData.cardId = card.id;
+        });
+
+        return { root, bodyGrp, stampPlane };
+      },
+
+      getCardGridPosition3D(index, totalCards) {
+        // Sắp xếp 2 hàng trên bãi cát mịn phía trước Bảng Sưu Tập, không chồng chéo
+        const cols = totalCards <= 4 ? 2 : 3;
+        const row = Math.floor(index / cols);
+        const col = index % cols;
+        const itemsInRow = row === 0 ? cols : totalCards - cols;
+        const spacingX = cols === 2 ? 3.25 : 2.75;
+        const x = (col - (itemsInRow - 1) / 2) * spacingX;
+        const z = row === 0 ? -0.15 : 2.15;
+        return new THREE.Vector3(x, 0.02, z);
+      },
+
+      setupLevel3D(level) {
+        if (this.mode !== '3d' || !this.world) return;
+        this.rebuildBoardSlots3D(level);
+
+        this.starfishObjects3D.forEach((obj) => this.world.remove(obj.root));
+        this.starfishObjects3D.clear();
+
+        state.cards.forEach((card, idx) => {
+          const built = this.buildStarfishCardMesh3D(card, level.itemType);
+          const homePos = this.getCardGridPosition3D(idx, state.cards.length);
+          built.root.position.copy(homePos);
+          this.world.add(built.root);
+
+          this.starfishObjects3D.set(card.id, {
+            id: card.id,
+            root: built.root,
+            bodyGrp: built.bodyGrp,
+            stampPlane: built.stampPlane,
+            homePos: homePos.clone(),
+            targetPos: homePos.clone(),
+            bounceTimer: 0,
+            shakeTimer: 0,
+            flyArcTimer: 0,
+            flyStartPos: homePos.clone(),
+            flyEndPos: homePos.clone()
+          });
+        });
+      },
+
+      dimStarfishMaterials3D(obj, opacityVal) {
+        if (!obj || !obj.bodyGrp) return;
+        obj.bodyGrp.traverse((child) => {
+          if (child.isMesh && child.material && child.material.visible !== false) {
+            if (!child.userData.clonedMat) {
+              child.material = child.material.clone();
+              child.userData.clonedMat = true;
+            }
+            child.material.transparent = true;
+            child.material.opacity = opacityVal;
+            child.material.needsUpdate = true;
+          }
+        });
+      },
+
+      triggerCardFeedback3D(card, outcome, slotIndex = -1) {
+        this.updateBoardSlots3D();
+        if (this.mode !== '3d') return;
+        const obj = this.starfishObjects3D.get(card.id);
+        if (!obj) return;
+
+        if (outcome === 'correct') {
+          obj.bounceTimer = 0.85;
+          obj.stampPlane.material.map = this.makeStatusStampTexture(
+            '✓ ĐÃ SƯU TẬP',
+            '#d1fae5',
+            '#10b981',
+            '#065f46'
+          );
+          obj.stampPlane.material.opacity = 1.0;
+          obj.stampPlane.material.needsUpdate = true;
+
+          // Bay vòng cung nhẹ tới gần ô trên Bảng Sưu Tập rồi quay về vị trí có huy hiệu ĐÃ SƯU TẬP
+          if (slotIndex >= 0 && this.boardSlots3D[slotIndex]) {
+            obj.flyArcTimer = 0.75;
+            obj.flyStartPos.copy(obj.homePos);
+            obj.flyEndPos.copy(this.boardSlots3D[slotIndex].targetPos);
+          }
+        } else if (outcome === 'duplicate') {
+          obj.shakeTimer = 0.7;
+          this.dimStarfishMaterials3D(obj, 0.48);
+          obj.stampPlane.material.map = this.makeStatusStampTexture(
+            'TRÙNG LẶP',
+            '#fef3c7',
+            '#f59e0b',
+            '#78350f'
+          );
+          obj.stampPlane.material.opacity = 1.0;
+          obj.stampPlane.material.needsUpdate = true;
+        } else if (outcome === 'wrong') {
+          obj.shakeTimer = 0.7;
+          this.dimStarfishMaterials3D(obj, 0.48);
+          obj.stampPlane.material.map = this.makeStatusStampTexture(
+            `BẰNG ${card.left + card.right} ≠ ${getCurrentLevel().target}`,
+            '#ffe4e6',
+            '#f43f5e',
+            '#881337'
+          );
+          obj.stampPlane.material.opacity = 1.0;
+          obj.stampPlane.material.needsUpdate = true;
+        }
+      },
+
+      spawnCelebrationParticles() {
+        const colors = [0xf43f5e, 0xfacc15, 0x10b981, 0x38bdf8, 0xc084fc, 0xf97316];
+        if (this.mode === '3d' && this.world) {
+          this.confetti3D.forEach((c) => this.world.remove(c.mesh));
+          this.confetti3D = [];
+          for (let i = 0; i < 85; i++) {
+            const cm = new THREE.Mesh(
+              new THREE.BoxGeometry(0.18, 0.12, 0.04),
+              new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.3 })
+            );
+            cm.position.set(
+              (Math.random() - 0.5) * 5.2,
+              2.2 + Math.random() * 1.5,
+              -0.5 + (Math.random() - 0.5) * 3.0
+            );
+            this.world.add(cm);
+            this.confetti3D.push({
+              mesh: cm,
+              vx: (Math.random() - 0.5) * 4.5,
+              vy: 2.2 + Math.random() * 2.5,
+              vz: (Math.random() - 0.5) * 3.5,
+              rx: (Math.random() - 0.5) * 9,
+              ry: (Math.random() - 0.5) * 9
+            });
+          }
+        } else {
+          this.confetti2D = [];
+          const hexList = ['#f43f5e', '#facc15', '#10b981', '#38bdf8', '#c084fc', '#f97316'];
+          for (let i = 0; i < 75; i++) {
+            this.confetti2D.push({
+              x: this.w2d * 0.5 + (Math.random() - 0.5) * 360,
+              y: this.h2d * 0.32,
+              vx: (Math.random() - 0.5) * 9,
+              vy: -4.2 - Math.random() * 5.0,
+              color: hexList[i % hexList.length],
+              size: 8 + Math.random() * 6,
+              rot: Math.random() * Math.PI * 2
+            });
+          }
+        }
+      },
+
+      init2D(container, canvas) {
+        this.w2d = Math.max(300, container.clientWidth || 800);
+        this.h2d = Math.max(260, container.clientHeight || 520);
+        this.ctx2d = canvas.getContext('2d');
+      },
+
+      resetCameraSmooth() {
+        this.targetYaw = 0;
+        this.targetPitch = 0.42;
+      },
+
+      updateCamera3D(factor = 0.1) {
+        if (!this.camera) return;
+        this.currentYaw += (this.targetYaw - this.currentYaw) * factor;
+        this.currentPitch += (this.targetPitch - this.currentPitch) * factor;
+
+        const dist = 10.6;
+        const focusY = 0.45;
+        this.camera.position.x = Math.sin(this.currentYaw) * Math.cos(this.currentPitch) * dist;
+        this.camera.position.y = focusY + Math.sin(this.currentPitch) * dist;
+        this.camera.position.z = Math.cos(this.currentYaw) * Math.cos(this.currentPitch) * dist;
+        this.camera.lookAt(0, focusY, 0.1);
+      },
+
+      bindPointerEvents(canvas) {
+        canvas.addEventListener('pointerdown', (e) => {
+          audioSystem.ensureContext();
+          this.ptrDownX = e.clientX;
+          this.ptrDownY = e.clientY;
+          this.lastPtrX = e.clientX;
+          this.lastPtrY = e.clientY;
+
+          if (this.mode === '3d') {
+            this.isDraggingCam = true;
+          }
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (this.mode === '3d' && this.isDraggingCam) {
+            const dx = e.clientX - this.lastPtrX;
+            const dy = e.clientY - this.lastPtrY;
+            this.targetYaw = Math.max(-0.42, Math.min(0.42, this.targetYaw + dx * 0.0055));
+            this.targetPitch = Math.max(0.26, Math.min(0.6, this.targetPitch + dy * 0.004));
+            this.lastPtrX = e.clientX;
+            this.lastPtrY = e.clientY;
+          }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+          const moved = Math.hypot(e.clientX - this.ptrDownX, e.clientY - this.ptrDownY);
+          if (this.mode === '3d') {
+            this.isDraggingCam = false;
+            if (moved <= 14 && this.camera && this.raycaster) {
+              const rect = canvas.getBoundingClientRect();
+              this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+              this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+              this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+              const roots = Array.from(this.starfishObjects3D.values()).map((o) => o.root);
+              const hits = this.raycaster.intersectObjects(roots, true);
+              if (hits.length > 0) {
+                const cid = hits[0].object.userData.cardId;
+                if (typeof cid === 'number') {
+                  handleSelectStarfishCard(cid);
+                }
+              }
+            }
+          } else if (this.mode === '2d' && moved <= 16) {
+            const rect = canvas.getBoundingClientRect();
+            const px = ((e.clientX - rect.left) / Math.max(1, rect.width)) * this.w2d;
+            const py = ((e.clientY - rect.top) / Math.max(1, rect.height)) * this.h2d;
+
+            for (let i = 0; i < this.hitStarfish2D.length; i++) {
+              const box = this.hitStarfish2D[i];
+              if (px >= box.x && px <= box.x + box.w && py >= box.y && py <= box.y + box.h) {
+                handleSelectStarfishCard(box.id);
+                return;
+              }
+            }
+          }
+        });
+
+        document.getElementById('btnCamLeft')?.addEventListener('click', () => {
+          this.targetYaw = Math.max(-0.42, this.targetYaw - 0.2);
+        });
+        document.getElementById('btnCamRight')?.addEventListener('click', () => {
+          this.targetYaw = Math.min(0.42, this.targetYaw + 0.2);
+        });
+        document.getElementById('btnCamReset')?.addEventListener('click', () => {
+          this.resetCameraSmooth();
+        });
+      },
+
+      resize() {
+        const container = document.getElementById('stageContainer');
+        const canvas = document.getElementById('beachStageCanvas');
+        if (!container || !canvas) return;
+
+        const w = Math.max(300, container.clientWidth || 800);
+        const h = Math.max(260, container.clientHeight || 520);
+
+        if (this.mode === '3d' && this.renderer && this.camera) {
+          this.camera.aspect = w / h;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(w, h, false);
+        } else {
+          this.w2d = w;
+          this.h2d = h;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+          if (this.ctx2d) this.ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      },
+
+      render2D() {
+        const ctx = this.ctx2d;
+        if (!ctx) return;
+        const w = this.w2d;
+        const h = this.h2d;
+        const lv = getCurrentLevel();
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Nền biển xanh ngọc bích & bãi cát vàng kem pastel
+        const skySea = ctx.createLinearGradient(0, 0, 0, h * 0.42);
+        skySea.addColorStop(0, '#bae6fd');
+        skySea.addColorStop(1, '#5eead4');
+        ctx.fillStyle = skySea;
+        ctx.fillRect(0, 0, w, h * 0.42);
+
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(0, h * 0.36, w, h * 0.64);
+
+        // Sóng bọt biển trắng nhẹ
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(0, h * 0.36);
+        ctx.lineTo(w, h * 0.36);
+        ctx.stroke();
+
+        // Bảng Sưu Tập Cách Tách trên sân khấu 2D Canvas ở trung tâm phía trên bãi cát
+        const boardW = Math.min(720, w * 0.9);
+        const boardH = 66;
+        const boardX = (w - boardW) * 0.5;
+        const boardY = Math.max(122, h * 0.25);
+
+        ctx.save();
+        ctx.fillStyle = '#fde68a';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(boardX, boardY, boardW, boardH, 20);
+        ctx.fill();
+        ctx.stroke();
+
+        const slotCount = lv.validPairs.length;
+        const slotGap = 10;
+        const slotW = Math.min(148, (boardW - 28 - (slotCount - 1) * slotGap) / slotCount);
+        const totalSlotsW = slotCount * slotW + (slotCount - 1) * slotGap;
+        const slotsStartX = boardX + (boardW - totalSlotsW) * 0.5;
+
+        lv.validPairs.forEach((pair, sIdx) => {
+          const sx = slotsStartX + sIdx * (slotW + slotGap);
+          const sy = boardY + 10;
+          const sh = boardH - 20;
+          const isCollected = state.collectedKeys.has(pairKey(pair[0], pair[1]));
+
+          ctx.fillStyle = isCollected ? '#d1fae5' : '#fffbeb';
+          ctx.strokeStyle = isCollected ? '#10b981' : '#fbbf24';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(sx, sy, slotW, sh, 14);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isCollected ? '#065f46' : '#d97706';
+          ctx.font = '900 18px Baloo 2, Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(
+            isCollected ? `✓ ${pair[0]} & ${pair[1]}` : '?  &  ?',
+            sx + slotW * 0.5,
+            sy + sh * 0.52
+          );
+        });
+        ctx.restore();
+
+        // Lưới các chú Sao Biển 2D đẹp mắt, rõ ràng, không chồng chéo
+        const total = state.cards.length;
+        const cols = total <= 4 ? 2 : 3;
+        const rows = Math.ceil(total / cols);
+        const gridW = Math.min(760, w * 0.92);
+        const gridH = Math.min(280, h * 0.43);
+        const startX = (w - gridW) * 0.5;
+        const startY = boardY + boardH + 16;
+        const cellW = (gridW - (cols - 1) * 14) / cols;
+        const cellH = (gridH - (rows - 1) * 14) / rows;
+
+        this.hitStarfish2D = [];
+
+        state.cards.forEach((card, idx) => {
+          const r = Math.floor(idx / cols);
+          const c = idx % cols;
+          const bx = startX + c * (cellW + 14);
+          const by = startY + r * (cellH + 14);
+
+          ctx.save();
+          if (card.status === 'duplicate' || card.status === 'wrong') {
+            ctx.globalAlpha = 0.52;
+          }
+
+          ctx.fillStyle = card.status === 'collected' ? '#d1fae5' : card.cssBg;
+          ctx.strokeStyle =
+            card.status === 'collected'
+              ? '#10b981'
+              : card.status === 'wrong'
+              ? '#f43f5e'
+              : card.cssBorder;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, cellW, cellH, 24);
+          ctx.fill();
+          ctx.stroke();
+
+          // Biểu tượng sao biển ở đỉnh thẻ
+          ctx.font = '26px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('⭐', bx + cellW * 0.5, by + 22);
+
+          // Hai nhóm vật phẩm & thẻ số trái / phải
+          const leftCenter = bx + cellW * 0.28;
+          const rightCenter = bx + cellW * 0.72;
+          const itemsY = by + cellH * 0.52;
+
+          ctx.font = '18px sans-serif';
+          ctx.fillText(lv.itemEmoji.repeat(card.left), leftCenter, itemsY);
+          ctx.fillText(lv.itemEmoji.repeat(card.right), rightCenter, itemsY);
+
+          ctx.fillStyle = '#1e3a8a';
+          ctx.font = '900 20px Baloo 2, sans-serif';
+          ctx.fillText(String(card.left), leftCenter, by + cellH - 20);
+
+          ctx.fillStyle = '#7c2d12';
+          ctx.fillText(String(card.right), rightCenter, by + cellH - 20);
+
+          ctx.fillStyle = '#475569';
+          ctx.font = '800 14px Nunito, sans-serif';
+          ctx.fillText('và', bx + cellW * 0.5, by + cellH - 20);
+
+          if (card.status !== 'available') {
+            ctx.globalAlpha = 1;
+            const badgeText =
+              card.status === 'collected'
+                ? '✓ ĐÃ SƯU TẬP'
+                : card.status === 'duplicate'
+                ? 'TRÙNG LẶP'
+                : `BẰNG ${card.left + card.right} ≠ ${lv.target}`;
+            ctx.fillStyle =
+              card.status === 'collected'
+                ? '#059669'
+                : card.status === 'duplicate'
+                ? '#d97706'
+                : '#e11d48';
+            ctx.beginPath();
+            ctx.roundRect(bx + cellW * 0.14, by + 6, cellW * 0.72, 24, 12);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 11px Nunito, sans-serif';
+            ctx.fillText(badgeText, bx + cellW * 0.5, by + 18);
+          }
+
+          ctx.restore();
+          this.hitStarfish2D.push({ id: card.id, x: bx, y: by, w: cellW, h: cellH });
+        });
+
+        // Pháo hoa giấy 2D
+        this.confetti2D.forEach((c) => {
+          c.x += c.vx;
+          c.y += c.vy;
+          c.vy += 0.2;
+          c.rot += 0.12;
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+          ctx.restore();
+        });
+      },
+
+      loop(nowMs) {
+        requestAnimationFrame((ts) => this.loop(ts));
+
+        let dt = 0.016;
+        if (typeof nowMs === 'number' && typeof this.lastFrameTime === 'number') {
+          dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameTime) / 1000));
+        }
+        this.elapsed += dt;
+        this.lastFrameTime = nowMs;
+        const t = this.elapsed;
+
+        if (this.mode === '3d' && this.renderer && this.scene && this.camera) {
+          try {
+            this.updateCamera3D(0.1);
+
+            // Chuyển động sóng biển & bọt khí lung linh
+            if (this.waveMesh) {
+              this.waveMesh.position.z = -4.4 + Math.sin(t * 1.8) * 0.28;
+            }
+            this.bubbles3D.forEach((b) => {
+              b.mesh.position.y += b.speed * dt;
+              b.mesh.position.x += Math.sin(t * 1.5 + b.phase) * 0.005;
+              if (b.mesh.position.y > 4.2) {
+                b.mesh.position.y = 0.2;
+              }
+            });
+
+            // Chuyển động từng chú Sao Biển 3D
+            this.starfishObjects3D.forEach((obj) => {
+              const card = state.cards.find((c) => c.id === obj.id);
+              if (!card) return;
+
+              if (obj.bounceTimer > 0) obj.bounceTimer = Math.max(0, obj.bounceTimer - dt);
+              if (obj.shakeTimer > 0) obj.shakeTimer = Math.max(0, obj.shakeTimer - dt);
+              if (obj.flyArcTimer > 0) obj.flyArcTimer = Math.max(0, obj.flyArcTimer - dt);
+
+              let posX = obj.homePos.x;
+              let posY = obj.homePos.y;
+              let posZ = obj.homePos.z;
+
+              // Bay vòng cung chạm tới ô trên Bảng Sưu Tập khi chọn đúng
+              if (obj.flyArcTimer > 0) {
+                const progress = 1 - obj.flyArcTimer / 0.75;
+                const pingPong = Math.sin(progress * Math.PI);
+                posX = obj.flyStartPos.x + (obj.flyEndPos.x - obj.flyStartPos.x) * pingPong;
+                posZ = obj.flyStartPos.z + (obj.flyEndPos.z - obj.flyStartPos.z) * pingPong;
+                posY += pingPong * 1.45;
+              } else if (obj.bounceTimer > 0) {
+                posY += Math.sin((obj.bounceTimer / 0.85) * Math.PI) * 0.45;
+              } else if (state.phase === 'celebrate' && card.status === 'collected') {
+                // Dàn sao biển đã sưu tập nhảy múa chúc mừng cuối màn
+                posY += Math.abs(Math.sin(t * 6.5 + obj.id)) * 0.34;
+                obj.bodyGrp.rotation.y = Math.sin(t * 5.0 + obj.id) * 0.24;
+              } else if (card.status === 'available') {
+                posY += Math.sin(t * 2.4 + obj.id * 1.1) * 0.03;
+              }
+
+              if (obj.shakeTimer > 0) {
+                obj.bodyGrp.rotation.z = Math.sin(obj.shakeTimer * 36) * 0.22;
+              } else {
+                obj.bodyGrp.rotation.z *= 0.85;
+              }
+
+              obj.root.position.set(posX, posY, posZ);
+            });
+
+            // Pháo hoa giấy ăn mừng 3D
+            for (let i = this.confetti3D.length - 1; i >= 0; i--) {
+              const cf = this.confetti3D[i];
+              cf.mesh.position.x += cf.vx * dt;
+              cf.mesh.position.y += cf.vy * dt;
+              cf.mesh.position.z += cf.vz * dt;
+              cf.vy -= 4.2 * dt;
+              cf.mesh.rotation.x += cf.rx * dt;
+              cf.mesh.rotation.y += cf.ry * dt;
+              if (cf.mesh.position.y < 0.05) {
+                this.world.remove(cf.mesh);
+                this.confetti3D.splice(i, 1);
+              }
+            }
+
+            this.renderer.render(this.scene, this.camera);
+          } catch (err) {
+            const container = document.getElementById('stageContainer');
+            const canvas = document.getElementById('beachStageCanvas');
+            this.cleanup3D();
+            this.mode = '2d';
+            const badge = document.getElementById('rendererBadge');
+            if (badge) badge.textContent = 'Bãi Biển 2D';
+            if (container && canvas) {
+              this.init2D(container, canvas);
+              this.resize();
+            }
+          }
+        } else {
+          this.render2D();
+        }
+      }
+    };
+
+    // --- 3. ĐIỀU KHIỂN QUY TRÌNH SƯU TẬP CÁCH TÁCH & PHẢN HỒI THÔNG MINH ---
+    function showToast(text) {
+      const el = document.getElementById('toastBanner');
+      if (!el) return;
+      el.textContent = text;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', '-translate-y-2');
+      }, 2600);
+    }
+
+    function setGuideInstruction(text, { speakNow = false, sfx = null, pitchStep = 1 } = {}) {
+      state.lastInstruction = text;
+      const el = document.getElementById('guideInstructionText');
+      if (el) el.textContent = text;
+      if (speakNow) {
+        audioSystem.speak(text, { sfx, pitchStep });
+      }
+    }
+
+    function renderLevelStarsBar() {
+      const bar = document.getElementById('levelStarsBar');
+      if (!bar) return;
+      bar.innerHTML = '';
+
+      for (let i = 0; i < LEVELS.length; i++) {
+        const isDone = state.completedLevels.has(i);
+        const isCurrent = i === state.levelIndex;
+        const star = document.createElement('span');
+        star.className =
+          'inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold border-2 transition-all ' +
+          (isDone
+            ? 'bg-amber-300 border-amber-600 text-amber-950 shadow-sm'
+            : isCurrent
+            ? 'bg-sky-100 border-sky-500 text-sky-950 scale-110'
+            : 'bg-slate-100 border-slate-300 text-slate-400');
+        star.textContent = isDone ? '⭐' : String(i + 1);
+        bar.appendChild(star);
+      }
+    }
+
+    function renderCollectionSlotsUI(flashKey = null) {
+      const lv = getCurrentLevel();
+      document.getElementById('targetHeaderBadge').textContent = `TÁCH ${lv.target} ĐỒ VẬT`;
+
+      const row = document.getElementById('collectionSlotsRow');
+      if (!row) return;
+      row.innerHTML = '';
+
+      lv.validPairs.forEach((pair) => {
+        const k = pairKey(pair[0], pair[1]);
+        const isDone = state.collectedKeys.has(k);
+
+        const pill = document.createElement('div');
+        pill.className =
+          'px-2.5 py-1 rounded-xl border-2 font-display font-bold text-xs sm:text-sm transition-all flex items-center gap-1 ' +
+          (isDone
+            ? 'bg-emerald-100 border-emerald-500 text-emerald-950 shadow-xs'
+            : 'bg-white border-dashed border-amber-400 text-amber-700');
+
+        if (flashKey === k) {
+          pill.classList.add('slot-flash-gold');
+        }
+
+        pill.innerHTML = isDone
+          ? `<span>✓</span><span>${pair[0]} & ${pair[1]}</span>`
+          : `<span>? & ?</span>`;
+        row.appendChild(pill);
+      });
+
+      const progressPill = document.getElementById('collectedProgressPill');
+      if (progressPill) {
+        progressPill.textContent = `Đã sưu tập: ${state.collectedKeys.size} / ${lv.validPairs.length} cách`;
+      }
+    }
+
+    function updateBottomBars() {
+      document.getElementById('activePromptBar').classList.toggle('hidden', state.phase !== 'playing');
+      document.getElementById('celebrationBar').classList.toggle('hidden', state.phase !== 'celebrate');
+    }
+
+    function startLevel(index, { speakIntro = false } = {}) {
+      state.levelIndex = index % LEVELS.length;
+      state.phase = 'playing';
+      state.collectedKeys.clear();
+
+      const lv = getCurrentLevel();
+      state.cards = lv.starfishCards.map((c, idx) => ({
+        id: idx,
+        left: c.left,
+        right: c.right,
+        colorHex: c.colorHex,
+        cssBg: c.cssBg,
+        cssBorder: c.cssBorder,
+        status: 'available',
+        slotIndex: -1
+      }));
+
+      document.getElementById('levelBadgePill').textContent = `Màn ${lv.id} / ${LEVELS.length}`;
+      document.getElementById('bottomHelperText').textContent =
+        `Chạm vào chú Sao Biển có hai nhóm gộp lại bằng ${lv.target} và chưa trùng lặp nhé!`;
+
+      renderLevelStarsBar();
+      renderCollectionSlotsUI(null);
+      updateBottomBars();
+
+      beachStage.resetCameraSmooth();
+      beachStage.setupLevel3D(lv);
+
+      setGuideInstruction(lv.introSpeech, {
+        speakNow: speakIntro && state.hasInteracted,
+        sfx: 'ocean_wave'
+      });
+    }
+
+    function handleSelectStarfishCard(cardId) {
+      state.hasInteracted = true;
+      if (state.phase !== 'playing') return;
+
+      const lv = getCurrentLevel();
+      const card = state.cards.find((c) => c.id === cardId);
+      if (!card) return;
+
+      if (card.status === 'collected') {
+        audioSystem.playSfx('bubble_tap');
+        showToast(`Cách ${card.left} và ${card.right} đã được sưu tập trên bảng rồi!`);
+        return;
+      }
+
+      const sum = card.left + card.right;
+      const k = pairKey(card.left, card.right);
+
+      // Trường hợp 1: Tổng KHÔNG BẰNG mục tiêu
+      if (sum !== lv.target) {
+        card.status = 'wrong';
+        beachStage.triggerCardFeedback3D(card, 'wrong');
+
+        const wrongSpeech = `Chưa đúng rồi! ${NUM_CAP[card.left]} và ${NUM_LOW[card.right]} gộp lại bằng ${NUM_LOW[sum]}, không bằng ${NUM_LOW[lv.target]}. Thử chọn sao biển khác nhé!`;
+        setGuideInstruction(wrongSpeech, {
+          speakNow: true,
+          sfx: 'wood_knock'
+        });
+        showToast(`${card.left} và ${card.right} gộp lại bằng ${sum} ≠ ${lv.target}`);
+        return;
+      }
+
+      // Trường hợp 2: Đúng tổng nhưng ĐÃ CÓ (TRÙNG LẶP) trên Bảng Sưu Tập
+      if (state.collectedKeys.has(k)) {
+        card.status = 'duplicate';
+        renderCollectionSlotsUI(k);
+        beachStage.triggerCardFeedback3D(card, 'duplicate');
+
+        const dupSpeech = `Cách ${NUM_LOW[card.left]} và ${NUM_LOW[card.right]} đã có trên bảng rồi! Hãy tìm cách tách khác nhé.`;
+        setGuideInstruction(dupSpeech, {
+          speakNow: true,
+          sfx: 'wood_knock'
+        });
+        showToast(`Cách ${card.left} và ${card.right} đã có trên bảng rồi!`);
+        return;
+      }
+
+      // Trường hợp 3: Cách tách ĐÚNG và CHƯA CÓ trên Bảng Sưu Tập
+      state.collectedKeys.add(k);
+      const slotIdx = lv.validPairs.findIndex((p) => pairKey(p[0], p[1]) === k);
+      card.status = 'collected';
+      card.slotIndex = slotIdx;
+
+      renderCollectionSlotsUI(k);
+      beachStage.triggerCardFeedback3D(card, 'correct', slotIdx);
+
+      const collectedCount = state.collectedKeys.size;
+      const totalNeeded = lv.validPairs.length;
+
+      if (collectedCount < totalNeeded) {
+        const rightSpeech = `Đúng rồi! ${NUM_CAP[card.left]} và ${NUM_LOW[card.right]} gộp lại bằng ${NUM_LOW[lv.target]}! Còn ${NUM_LOW[totalNeeded - collectedCount]} cách tách nữa nhé!`;
+        setGuideInstruction(rightSpeech, {
+          speakNow: true,
+          sfx: 'crystal_chime',
+          pitchStep: collectedCount
+        });
+      } else {
+        completeLevelCelebration(card);
+      }
+    }
+
+    function completeLevelCelebration(lastCard) {
+      const lv = getCurrentLevel();
+      state.phase = 'celebrate';
+      state.completedLevels.add(state.levelIndex);
+
+      renderLevelStarsBar();
+      updateBottomBars();
+      beachStage.spawnCelebrationParticles();
+
+      const summaryWrap = document.getElementById('completedSummaryWrap');
+      const chipsHtml = lv.validPairs
+        .map(
+          (p) =>
+            `<span class="px-2.5 py-0.5 rounded-xl bg-white border-2 border-emerald-500 font-display font-bold text-xs sm:text-sm text-emerald-950">${p[0]} & ${p[1]}</span>`
+        )
+        .join('');
+
+      summaryWrap.innerHTML = `
+        <span class="text-xs sm:text-sm font-extrabold text-emerald-950">
+          ${lv.target} ${lv.itemEmoji} tách thành:
+        </span>
+        ${chipsHtml}
+      `;
+
+      const isFinal = state.levelIndex >= LEVELS.length - 1;
+      document.getElementById('btnNextLevelLabel').textContent = isFinal
+        ? 'Chơi lại từ đầu'
+        : 'Màn tiếp theo';
+
+      const winSpeech = isFinal
+        ? `Đúng rồi! ${NUM_CAP[lastCard.left]} và ${NUM_LOW[lastCard.right]} gộp lại bằng ${NUM_LOW[lv.target]}! Hoan hô, đã sưu tập đủ tất cả các cách tách qua cả năm màn chơi rồi!`
+        : `Đúng rồi! ${NUM_CAP[lastCard.left]} và ${NUM_LOW[lastCard.right]} gộp lại bằng ${NUM_LOW[lv.target]}! Tuyệt vời, đã tìm đủ tất cả các cách tách ${NUM_LOW[lv.target]} ${lv.itemSingular}! Hãy bấm Màn tiếp theo nhé!`;
+
+      setGuideInstruction(winSpeech, {
+        speakNow: true,
+        sfx: 'win_fanfare'
+      });
+    }
+
+    // --- 4. GẮN SỰ KIỆN NÚT ĐIỀU KHIỂN ---
+    function bindControls() {
+      document.getElementById('btnNextLevel').addEventListener('click', () => {
+        state.hasInteracted = true;
+        if (state.levelIndex >= LEVELS.length - 1) {
+          state.completedLevels.clear();
+          startLevel(0, { speakIntro: true });
+        } else {
+          startLevel(state.levelIndex + 1, { speakIntro: true });
+        }
+      });
+
+      document.getElementById('btnReplayVoice').addEventListener('click', () => {
+        state.hasInteracted = true;
+        audioSystem.speak(state.lastInstruction, { sfx: 'bubble_tap' });
+      });
+
+      document.getElementById('btnToggleSound').addEventListener('click', () => {
+        state.hasInteracted = true;
+        state.soundEnabled = !state.soundEnabled;
+        const icon = document.getElementById('soundStateIcon');
+        const label = document.getElementById('soundStateLabel');
+
+        if (state.soundEnabled) {
+          icon.textContent = '🎵';
+          label.textContent = 'Âm thanh: Bật';
+          audioSystem.ensureContext();
+          showToast('Đã bật âm thanh.');
+          audioSystem.speak(state.lastInstruction, { sfx: 'bubble_tap' });
+        } else {
+          audioSystem.stopSpeech();
+          icon.textContent = '🔇';
+          label.textContent = 'Âm thanh: Tắt';
+          showToast('Đã tắt âm thanh.');
+        }
+      });
+
+      document.getElementById('btnResetRound').addEventListener('click', () => {
+        state.hasInteracted = true;
+        startLevel(state.levelIndex, { speakIntro: true });
+        showToast('Đã đặt lại màn chơi.');
+      });
+
+      window.addEventListener('resize', () => {
+        beachStage.resize();
+      });
+    }
+
+    // --- 5. KHỞI CHẠY TRÒ CHƠI ---
+    function bootStarfishGame() {
+      try {
+        audioSystem.init();
+        bindControls();
+        beachStage.init();
+        if (beachStage.mode === '3d') {
+          document.getElementById('cameraControlsBox')?.classList.remove('hidden');
+        }
+        startLevel(0, { speakIntro: false });
+        requestAnimationFrame((ts) => beachStage.loop(ts));
+      } catch (err) {
+        try {
+          const container = document.getElementById('stageContainer');
+          const canvas = document.getElementById('beachStageCanvas');
+          if (container && canvas) {
+            beachStage.init2D(container, canvas);
+            beachStage.mode = '2d';
+            beachStage.resize();
+            startLevel(0, { speakIntro: false });
+            requestAnimationFrame((ts) => beachStage.loop(ts));
+          }
+        } catch (fallbackErr) {}
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootStarfishGame);
+    } else {
+      bootStarfishGame();
+    }
+
+    window.addEventListener('load', () => {
+      beachStage.resize();
+    });
+  </script>
+</body>
+</html>
