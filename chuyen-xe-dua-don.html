@@ -1,0 +1,1988 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Chuyến Xe Đưa Đón - Trò Chơi Toán Mầm Non</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@600;700;800;900&family=Nunito:wght@700;800;900&family=Quicksand:wght@700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --sky-top: #cfeafe;
+      --sky-bottom: #f0f9ff;
+      --lawn-light: #bbf7d0;
+      --lawn-mid: #86efac;
+      --lawn-deep: #4ade80;
+      --road-gray: #e2e8f0;
+      --road-line: #94a3b8;
+      --blue-bus-main: #0284c7;
+      --blue-bus-light: #e0f2fe;
+      --blue-bus-dark: #075985;
+      --red-bus-main: #f43f5e;
+      --red-bus-light: #fff1f2;
+      --red-bus-dark: #be123c;
+      --ink-main: #1e293b;
+      --ink-soft: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Be Vietnam Pro', 'Nunito', 'Quicksand', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-bottom) 32%, var(--lawn-light) 33%, var(--lawn-mid) 72%, var(--lawn-deep) 100%);
+      color: var(--ink-main);
+      touch-action: manipulation;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Chuyển động dịu mắt cho mây, nắng, xe lăn bánh & tương tác */
+    @keyframes sunGlowSoft {
+      0%, 100% { transform: scale(1); opacity: 0.85; }
+      50% { transform: scale(1.07); opacity: 1; }
+    }
+
+    @keyframes cloudDriftCalm {
+      0% { transform: translateX(-160px); }
+      100% { transform: translateX(calc(100vw + 160px)); }
+    }
+
+    @keyframes busRollDeparture {
+      0% { transform: translateX(0) rotate(0deg); }
+      25% { transform: translateX(18px) rotate(-1deg); }
+      60% { transform: translateX(95px) rotate(0.6deg); }
+      100% { transform: translateX(240px) opacity(0.15); }
+    }
+
+    @keyframes busFullShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px) rotate(-1.5deg); }
+      40% { transform: translateX(7px) rotate(1.5deg); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    @keyframes kidHopCount {
+      0% { transform: scale(1) translateY(0); }
+      40% { transform: scale(1.22) translateY(-8px); }
+      75% { transform: scale(0.95) translateY(0); }
+      100% { transform: scale(1.05) translateY(0); }
+    }
+
+    @keyframes badgePopIn {
+      0% { transform: scale(0.45); opacity: 0; }
+      65% { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .bus-departing {
+      animation: busRollDeparture 1.1s cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    }
+
+    .bus-full-shake {
+      animation: busFullShake 0.42s ease-in-out;
+    }
+
+    .kid-hop {
+      animation: kidHopCount 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .badge-pop {
+      animation: badgePopIn 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Bối cảnh sân trường mầm non buổi sáng ở rìa màn hình */
+    .schoolyard-bg {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .morning-sun {
+      position: absolute;
+      top: 64px;
+      right: clamp(18px, 4vw, 56px);
+      width: 76px;
+      height: 76px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #fef08a 0%, #fde047 52%, rgba(253, 224, 71, 0) 76%);
+      animation: sunGlowSoft 4.2s ease-in-out infinite;
+    }
+
+    .sky-cloud {
+      position: absolute;
+      opacity: 0.76;
+      animation: cloudDriftCalm 76s linear infinite;
+    }
+
+    .schoolyard-edge-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Thanh trên cùng */
+    .top-header {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 12px;
+      background: rgba(255, 253, 249, 0.96);
+      border-bottom: 3px solid #cbd5e1;
+      box-shadow: 0 3px 10px rgba(30, 41, 59, 0.1);
+      flex-shrink: 0;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-bus-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #e0f2fe, #ffe4e6);
+      border: 2.5px solid #0284c7;
+      box-shadow: 0 3px 0 #075985;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .title-progress-col {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .title-and-round-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(16px, 2.05vw, 24px);
+      font-weight: 900;
+      color: #075985;
+      line-height: 1.08;
+    }
+
+    .round-badge-pill {
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: #fef3c7;
+      border: 2px solid #f59e0b;
+      color: #92400e;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .progress-steps-bar {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .step-node {
+      width: 24px;
+      height: 11px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      border: 1.5px solid #94a3b8;
+      transition: all 0.22s ease;
+    }
+
+    .step-node.active {
+      width: 34px;
+      background: #0284c7;
+      border-color: #075985;
+    }
+
+    .step-node.done {
+      background: #16a34a;
+      border-color: #15803d;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hdr-btn {
+      min-height: 48px;
+      padding: 6px 12px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.14s ease;
+    }
+
+    .hdr-btn:active {
+      transform: scale(0.94) translateY(2px);
+    }
+
+    .btn-guide-voice {
+      background: linear-gradient(180deg, #fb7185, #e11d48);
+      color: #ffffff;
+      border: 2px solid #ffe4e6;
+      box-shadow: 0 3px 0 #9f1239;
+    }
+
+    .btn-sound-toggle {
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      color: #ffffff;
+      border: 2px solid #bae6fd;
+      box-shadow: 0 3px 0 #075985;
+    }
+
+    .btn-restart-top {
+      background: linear-gradient(180deg, #fde047, #f59e0b);
+      color: #451a03;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 #b45309;
+    }
+
+    /* Dải thông báo nhỏ gọn phía trên vùng chơi */
+    .status-banner {
+      position: relative;
+      z-index: 20;
+      width: min(98vw, 1220px);
+      margin: 4px auto 2px;
+      padding: 6px 14px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 2.5px solid #cbd5e1;
+      box-shadow: 0 3px 9px rgba(30, 41, 59, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .status-msg {
+      margin: 0;
+      font-size: clamp(13.5px, 1.7vw, 18px);
+      font-weight: 900;
+      color: var(--ink-main);
+      line-height: 1.24;
+    }
+
+    .selected-kid-tag {
+      padding: 4px 12px;
+      border-radius: 12px;
+      background: #fef9c3;
+      border: 2px solid #f59e0b;
+      color: #92400e;
+      font-size: 12.5px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* Khu vực chơi chính: Khu vực chờ của các bạn nhỏ ở trên + Hai chiếc xe (Xe Xanh & Xe Đỏ) ở dưới */
+    .play-arena {
+      position: relative;
+      z-index: 15;
+      width: min(98vw, 1220px);
+      margin: 2px auto;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+      padding: 2px 6px;
+    }
+
+    /* Khu vực chờ của các bạn nhỏ tại sân trường */
+    .waiting-zone-box {
+      width: 100%;
+      min-height: 104px;
+      padding: 6px 14px 8px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 2.5px solid #22c55e;
+      box-shadow: 0 4px 0 #15803d;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .waiting-zone-title {
+      font-size: clamp(12.5px, 1.45vw, 15.5px);
+      font-weight: 900;
+      color: #166534;
+      background: #dcfce7;
+      padding: 2px 12px;
+      border-radius: 999px;
+    }
+
+    .waiting-kids-row {
+      min-height: 66px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(10px, 2.2vw, 26px);
+      flex-wrap: wrap;
+    }
+
+    .waiting-all-boarded {
+      font-size: clamp(13px, 1.5vw, 16px);
+      font-weight: 900;
+      color: #075985;
+      background: #e0f2fe;
+      padding: 4px 14px;
+      border-radius: 999px;
+      border: 2px solid #38bdf8;
+    }
+
+    /* Hai chiếc xe (Xe Xanh & Xe Đỏ) đặt cạnh nhau rõ ràng */
+    .buses-pair-grid {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: clamp(12px, 2.2vw, 24px);
+      align-items: stretch;
+    }
+
+    .school-bus-card {
+      position: relative;
+      border-radius: 26px;
+      background: var(--bus-bg, #f0f9ff);
+      border: 3.5px solid var(--bus-main, #0284c7);
+      box-shadow: 0 7px 0 var(--bus-dark, #075985), 0 12px 22px rgba(15, 23, 42, 0.14);
+      padding: 7px 12px 9px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      min-height: 0;
+    }
+
+    .school-bus-card[data-bus="blue"] {
+      --bus-main: #0284c7;
+      --bus-bg: #f0f9ff;
+      --bus-dark: #075985;
+    }
+
+    .school-bus-card[data-bus="red"] {
+      --bus-main: #f43f5e;
+      --bus-bg: #fff1f2;
+      --bus-dark: #be123c;
+    }
+
+    .school-bus-card.bus-drag-over {
+      transform: scale(1.03) translateY(-3px);
+      box-shadow: 0 8px 0 var(--bus-dark), 0 0 0 5px rgba(250, 204, 21, 0.85);
+    }
+
+    .bus-top-cabin {
+      width: 100%;
+      padding: 5px 12px;
+      border-radius: 16px;
+      background: var(--bus-main);
+      color: #ffffff;
+      box-shadow: 0 3px 0 var(--bus-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .bus-name-heading {
+      font-size: clamp(15px, 1.85vw, 20px);
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .bus-capacity-pill {
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+      font-size: 12.5px;
+      font-weight: 900;
+    }
+
+    /* Dãy ô ghế ngồi 1–1 trên thân xe */
+    .bus-seats-row {
+      flex: 1;
+      width: 100%;
+      min-height: 82px;
+      padding: 6px 8px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.86);
+      border: 2px dashed var(--bus-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(8px, 1.6vw, 16px);
+      flex-wrap: wrap;
+    }
+
+    /* Từng ô ghế ngồi 1-1 riêng biệt */
+    .seat-slot-box {
+      position: relative;
+      width: clamp(72px, 8.2vw, 94px);
+      height: clamp(78px, 8.8vw, 98px);
+      border-radius: 18px;
+      background: #f8fafc;
+      border: 2.5px dashed #94a3b8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      transition: all 0.16s ease;
+    }
+
+    .seat-slot-box.seat-occupied {
+      background: #fef9c3;
+      border: 2.5px solid #f59e0b;
+      box-shadow: 0 4px 0 #d97706;
+    }
+
+    .seat-slot-box.seat-counted {
+      background: #dcfce7;
+      border-color: #16a34a;
+      box-shadow: 0 4px 0 #15803d;
+    }
+
+    .empty-seat-label {
+      font-size: 11px;
+      font-weight: 800;
+      color: #64748b;
+    }
+
+    /* Chân xe: bánh xe SVG trang trí, chấm tròn & thẻ số đếm số bạn trên xe */
+    .bus-bottom-deck {
+      width: 100%;
+      padding: 4px 12px;
+      border-radius: 14px;
+      background: #ffffff;
+      border: 2px solid #cbd5e1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .bus-wheels-and-dots {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .seat-dots-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .s-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #cbd5e1;
+      border: 1.5px solid #94a3b8;
+    }
+
+    .s-dot.taken {
+      background: var(--bus-main);
+      border-color: var(--bus-dark);
+      transform: scale(1.12);
+    }
+
+    .bus-count-badge {
+      padding: 2px 12px;
+      border-radius: 11px;
+      background: #f1f5f9;
+      color: #334155;
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .bus-count-badge.ready-count {
+      background: #fef08a;
+      border: 2px solid #f59e0b;
+      color: #78350f;
+    }
+
+    /* Bạn nhỏ mầm non SVG tương tác */
+    .kid-token {
+      position: relative;
+      width: clamp(58px, 6.5vw, 74px);
+      height: clamp(58px, 6.5vw, 74px);
+      border-radius: 18px;
+      border: 2.5px solid transparent;
+      background: transparent;
+      padding: 2px;
+      cursor: grab;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .kid-token:hover {
+      transform: scale(1.08);
+    }
+
+    .kid-token.selected-kid {
+      border-color: #0284c7;
+      background: #e0f2fe;
+      transform: scale(1.1) translateY(-3px);
+      box-shadow: 0 4px 0 #075985;
+    }
+
+    .kid-token.boarded-kid {
+      width: clamp(54px, 5.8vw, 68px);
+      height: clamp(54px, 5.8vw, 68px);
+      cursor: grab;
+    }
+
+    .kid-token.counting-kid {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .kid-token.is-dragging {
+      position: fixed;
+      z-index: 100;
+      pointer-events: none;
+      cursor: grabbing;
+      transform: scale(1.16) rotate(-3deg);
+      filter: drop-shadow(0 12px 18px rgba(15, 23, 42, 0.25));
+      transition: none;
+    }
+
+    .kid-token svg {
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .count-order-tag {
+      position: absolute;
+      top: -8px;
+      right: -6px;
+      min-width: 25px;
+      height: 25px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fb7185, #e11d48);
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 21px;
+      text-align: center;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.24);
+      z-index: 15;
+    }
+
+    /* Thanh điều khiển hành động phía dưới (nút bấm tối thiểu 54-64px) */
+    .bottom-action-bar {
+      position: relative;
+      z-index: 25;
+      width: 100%;
+      padding: 7px 14px 10px;
+      background: rgba(255, 253, 249, 0.96);
+      border-top: 3px solid #cbd5e1;
+      box-shadow: 0 -4px 12px rgba(30, 41, 59, 0.1);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .bottom-inner {
+      width: min(98vw, 1200px);
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .summary-callout {
+      flex: 1;
+      min-width: 240px;
+      padding: 8px 14px;
+      border-radius: 16px;
+      background: #fef9c3;
+      border: 2px solid #f59e0b;
+      font-size: clamp(13.5px, 1.7vw, 17.5px);
+      font-weight: 900;
+      color: #78350f;
+      line-height: 1.25;
+    }
+
+    .summary-callout.done-verdict {
+      background: #dcfce7;
+      border-color: #16a34a;
+      color: #14532d;
+    }
+
+    .bottom-btns-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .big-action-btn {
+      min-height: 56px;
+      padding: 8px 20px;
+      border-radius: 18px;
+      font-family: inherit;
+      font-size: clamp(15px, 1.75vw, 18.5px);
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.14s ease;
+    }
+
+    .big-action-btn:active {
+      transform: scale(0.95) translateY(2px);
+    }
+
+    .btn-count-depart {
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      color: #ffffff;
+      border: 2.5px solid #bae6fd;
+      box-shadow: 0 5px 0 #075985;
+    }
+
+    .btn-next-round-big {
+      background: linear-gradient(180deg, #34d399, #16a34a);
+      color: #ffffff;
+      border: 2.5px solid #dcfce7;
+      box-shadow: 0 5px 0 #15803d;
+    }
+
+    /* Canvas pháo hoa chúc mừng */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 120;
+    }
+
+    /* Modal chào mừng & màn hình tổng kết Huy chương Vàng "Tài Xế Nhí Khéo Léo" */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 140;
+      background: rgba(30, 41, 59, 0.62);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-box {
+      width: min(94vw, 560px);
+      max-height: 92vh;
+      overflow-y: auto;
+      border-radius: 30px;
+      background: linear-gradient(180deg, #fffdf9 0%, #fef6e4 100%);
+      border: 4px solid #0284c7;
+      box-shadow: 0 18px 38px rgba(7, 89, 133, 0.25);
+      padding: 22px 24px;
+      text-align: center;
+    }
+
+    .modal-box h2 {
+      margin: 8px 0;
+      font-size: clamp(23px, 3.3vw, 32px);
+      font-weight: 900;
+      color: #075985;
+      line-height: 1.15;
+    }
+
+    .modal-box p {
+      margin: 0 0 14px;
+      font-size: clamp(14px, 1.75vw, 17px);
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    .rounds-recap-list {
+      text-align: left;
+      background: #ffffff;
+      border: 2.5px solid #bae6fd;
+      border-radius: 18px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .recap-item-row {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #1e293b;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+    }
+
+    .modal-cta-btn {
+      width: 100%;
+      min-height: 62px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #34d399, #16a34a);
+      color: #ffffff;
+      border: 3px solid #dcfce7;
+      box-shadow: 0 6px 0 #15803d;
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 720px) {
+      .buses-pair-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+      }
+      .waiting-zone-box {
+        min-height: 86px;
+        padding: 4px 8px 6px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Bối cảnh sân trường mầm non buổi sáng ở rìa màn hình -->
+    <div class="schoolyard-bg" aria-hidden="true">
+      <div class="morning-sun"></div>
+
+      <svg class="sky-cloud" style="top: 8%; width: 126px; animation-duration: 76s;" viewBox="0 0 160 70">
+        <path d="M35 55 H125 C140 55 150 45 150 33 C150 22 141 13 130 13 C126 5 117 0 107 0 C95 0 85 7 81 17 C77 14 72 13 66 13 C54 13 44 21 42 32 C31 33 23 41 23 45 C23 51 28 55 35 55 Z" fill="#ffffff"/>
+      </svg>
+      <svg class="sky-cloud" style="top: 15%; width: 96px; animation-duration: 58s; animation-delay: -26s;" viewBox="0 0 160 70">
+        <path d="M35 55 H125 C140 55 150 45 150 33 C150 22 141 13 130 13 C126 5 117 0 107 0 C95 0 85 7 81 17 C77 14 72 13 66 13 C54 13 44 21 42 32 C31 33 23 41 23 45 C23 51 28 55 35 55 Z" fill="#ffffff"/>
+      </svg>
+
+      <!-- Hàng cây xanh & hàng rào nhỏ gọn gàng ở rìa dưới màn hình -->
+      <svg class="schoolyard-edge-svg" viewBox="0 0 1440 800" preserveAspectRatio="none">
+        <path d="M0 640 Q360 605 720 640 T1440 620 L1440 800 L0 800 Z" fill="#86efac" opacity="0.48"/>
+
+        <!-- Cây xanh & hàng rào góc dưới trái -->
+        <g transform="translate(52, 745)">
+          <rect x="-4" y="-12" width="8" height="22" rx="3" fill="#92400e"/>
+          <circle cx="0" cy="-22" r="18" fill="#4ade80" opacity="0.78"/>
+          <circle cx="-13" cy="-16" r="13" fill="#22c55e" opacity="0.72"/>
+          <circle cx="13" cy="-16" r="13" fill="#22c55e" opacity="0.72"/>
+        </g>
+
+        <!-- Cây xanh & hàng rào góc dưới phải -->
+        <g transform="translate(1388, 745)">
+          <rect x="-4" y="-12" width="8" height="22" rx="3" fill="#92400e"/>
+          <circle cx="0" cy="-22" r="18" fill="#4ade80" opacity="0.78"/>
+          <circle cx="-13" cy="-16" r="13" fill="#22c55e" opacity="0.72"/>
+          <circle cx="13" cy="-16" r="13" fill="#22c55e" opacity="0.72"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Thanh trên cùng -->
+    <header class="top-header">
+      <div class="brand-left">
+        <div class="brand-bus-badge">
+          <svg viewBox="0 0 48 48" width="30" height="30">
+            <rect x="7" y="12" width="34" height="22" rx="6" fill="#0284c7" stroke="#075985" stroke-width="2.2"/>
+            <rect x="12" y="16" width="8" height="7" rx="2" fill="#e0f2fe"/>
+            <rect x="23" y="16" width="8" height="7" rx="2" fill="#e0f2fe"/>
+            <circle cx="15" cy="35" r="4.5" fill="#1e293b"/>
+            <circle cx="33" cy="35" r="4.5" fill="#1e293b"/>
+          </svg>
+        </div>
+
+        <div class="title-progress-col">
+          <div class="title-and-round-row">
+            <h1 class="game-title">CHUYẾN XE ĐƯA ĐÓN</h1>
+            <span class="round-badge-pill" id="round-badge-pill">Vòng 1 / 5</span>
+          </div>
+          <div class="progress-steps-bar" id="progress-steps-bar" aria-label="Thanh tiến độ 5 vòng"></div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="btn-listen-guide" type="button" class="hdr-btn btn-guide-voice" title="Nghe hướng dẫn">
+          <span>🔊</span>
+          <span>Nghe hướng dẫn</span>
+        </button>
+
+        <button id="btn-toggle-audio" type="button" class="hdr-btn btn-sound-toggle" title="Bật/Tắt tiếng">
+          <span id="audio-icon">🎵</span>
+          <span id="audio-label">Tiếng: Bật</span>
+        </button>
+
+        <button id="btn-restart-all" type="button" class="hdr-btn btn-restart-top" title="Chơi lại từ Vòng 1">
+          <span>🔄</span>
+          <span>Chơi lại</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dải thông báo nhỏ gọn phía trên vùng chơi -->
+    <section class="status-banner" aria-live="polite">
+      <p id="status-msg" class="status-msg">
+        Có 5 bạn nhỏ đang chờ xe. Xe xanh có 2 chỗ, xe đỏ có 3 chỗ. Bé hãy đưa các bạn lên xe nhé!
+      </p>
+      <span id="selected-kid-tag" class="selected-kid-tag">
+        Kéo hoặc chạm chọn bạn
+      </span>
+    </section>
+
+    <!-- Khu vực chơi chính: Khu vực chờ ở trên + Xe Xanh & Xe Đỏ ở dưới -->
+    <main class="play-arena">
+      <!-- Khu vực chờ của các bạn nhỏ -->
+      <section class="waiting-zone-box" id="waiting-zone-box" aria-label="Khu vực chờ xe">
+        <span class="waiting-zone-title" id="waiting-zone-title">🎒 Khu vực chờ: 5 bạn nhỏ</span>
+        <div class="waiting-kids-row" id="waiting-kids-row"></div>
+        <div class="waiting-all-boarded hidden" id="waiting-all-boarded">
+          ✅ Tất cả các bạn nhỏ đã có chỗ ngồi trên xe rồi!
+        </div>
+      </section>
+
+      <!-- Hai chiếc xe (Xe Xanh & Xe Đỏ) -->
+      <div class="buses-pair-grid">
+        <!-- Xe Xanh -->
+        <section class="school-bus-card" id="bus-blue" data-bus="blue" aria-label="Xe màu xanh">
+          <div class="bus-top-cabin">
+            <span class="bus-name-heading">🚌 Xe Xanh</span>
+            <span class="bus-capacity-pill" id="cap-pill-blue">0 / 2 chỗ</span>
+          </div>
+
+          <div class="bus-seats-row" id="seats-row-blue"></div>
+
+          <div class="bus-bottom-deck">
+            <div class="bus-wheels-and-dots">
+              <svg viewBox="0 0 56 20" width="44" height="16" aria-hidden="true">
+                <circle cx="14" cy="10" r="7.5" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+                <circle cx="14" cy="10" r="3" fill="#e2e8f0"/>
+                <circle cx="42" cy="10" r="7.5" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+                <circle cx="42" cy="10" r="3" fill="#e2e8f0"/>
+              </svg>
+              <div class="seat-dots-row" id="dots-blue"></div>
+            </div>
+            <span class="bus-count-badge" id="count-badge-blue">Trên xe: 0 bạn</span>
+          </div>
+        </section>
+
+        <!-- Xe Đỏ -->
+        <section class="school-bus-card" id="bus-red" data-bus="red" aria-label="Xe màu đỏ">
+          <div class="bus-top-cabin">
+            <span class="bus-name-heading">🚍 Xe Đỏ</span>
+            <span class="bus-capacity-pill" id="cap-pill-red">0 / 3 chỗ</span>
+          </div>
+
+          <div class="bus-seats-row" id="seats-row-red"></div>
+
+          <div class="bus-bottom-deck">
+            <div class="bus-wheels-and-dots">
+              <svg viewBox="0 0 56 20" width="44" height="16" aria-hidden="true">
+                <circle cx="14" cy="10" r="7.5" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+                <circle cx="14" cy="10" r="3" fill="#e2e8f0"/>
+                <circle cx="42" cy="10" r="7.5" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+                <circle cx="42" cy="10" r="3" fill="#e2e8f0"/>
+              </svg>
+              <div class="seat-dots-row" id="dots-red"></div>
+            </div>
+            <span class="bus-count-badge" id="count-badge-red">Trên xe: 0 bạn</span>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Thanh điều khiển hành động phía dưới -->
+    <footer class="bottom-action-bar">
+      <div class="bottom-inner">
+        <div id="summary-callout" class="summary-callout">
+          Mỗi ô ghế trên xe nhận đúng 1 bạn nhỏ. Bé hãy sắp xếp tất cả các bạn lên xe nhé!
+        </div>
+
+        <div class="bottom-btns-group">
+          <button id="btn-count-and-depart" type="button" class="big-action-btn btn-count-depart hidden">
+            <span>🚌</span>
+            <span>Đếm &amp; Khởi hành</span>
+          </button>
+
+          <button id="btn-next-round-action" type="button" class="big-action-btn btn-next-round-big hidden">
+            <span>🌟</span>
+            <span>Vòng tiếp theo</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Canvas pháo hoa chúc mừng -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Màn hình chào mừng -->
+    <div id="welcome-modal" class="modal-backdrop">
+      <div class="modal-box">
+        <div id="welcome-kids-preview" style="display:flex; justify-content:center; gap:8px; margin-bottom:6px;"></div>
+        <h2>CHUYẾN XE ĐƯA ĐÓN</h2>
+        <p>
+          Có các bạn nhỏ đang chờ xe. Bé hãy quan sát số chỗ ngồi của <strong>Xe Xanh</strong> và <strong>Xe Đỏ</strong>, rồi đưa từng bạn lên xe sao cho tất cả đều có chỗ ngồi nhé!
+        </p>
+        <button id="btn-start-play" type="button" class="modal-cta-btn">
+          🚌 BẮT ĐẦU ĐƯA ĐÓN!
+        </button>
+      </div>
+    </div>
+
+    <!-- Màn hình tổng kết 5 vòng: Huy chương Vàng "Tài Xế Nhí Khéo Léo" -->
+    <div id="medal-modal" class="modal-backdrop hidden">
+      <div class="modal-box">
+        <svg viewBox="0 0 120 120" width="96" height="96" style="margin:0 auto;">
+          <polygon points="38,72 25,114 46,104 56,116 62,75" fill="#0284c7" stroke="#075985" stroke-width="2.5"/>
+          <polygon points="82,72 95,114 74,104 64,116 58,75" fill="#f43f5e" stroke="#be123c" stroke-width="2.5"/>
+          <circle cx="60" cy="48" r="37" fill="#fef08a" stroke="#d97706" stroke-width="4"/>
+          <polygon points="60,22 67,36.5 83,38.8 71.5,50 74.2,66 60,58.5 45.8,66 48.5,50 37,38.8 53,36.5" fill="#facc15" stroke="#b45309" stroke-width="2.4" stroke-linejoin="round"/>
+        </svg>
+        <h2>HUY CHƯƠNG VÀNG: TÀI XẾ NHÍ KHÉO LÉO</h2>
+        <p>
+          Chúc mừng bé đã hoàn thành xuất sắc cả <strong>5 chuyến xe đưa đón</strong>! Bé tách nhóm theo sức chứa và ghép tương ứng 1–1 cực kỳ chuẩn xác!
+        </p>
+        <div class="rounds-recap-list" id="rounds-recap-list"></div>
+        <button id="btn-replay-from-medal" type="button" class="modal-cta-btn">
+          🔄 Chơi lại từ đầu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * TRÒ CHƠI GIÁO DỤC MẦM NON: CHUYẾN XE ĐƯA ĐÓN
+     * Single-file HTML/CSS/JS thuần túy, SVG vẽ trực tiếp, Pointer Events kéo thả +
+     * chạm chọn/trả về, ghép tương ứng 1–1 vào từng ô ghế, đếm & lăn bánh qua 5 vòng
+     * =========================================================================
+     */
+
+    const COUNT_WORDS_VI = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm'];
+
+    // 5 vòng chơi chuẩn theo yêu cầu
+    const ROUNDS_DATA = [
+      {
+        roundNum: 1,
+        totalKids: 5,
+        blueCap: 2,
+        redCap: 3,
+        introText: 'Vòng 1: Có 5 bạn nhỏ đang chờ xe. Xe xanh có 2 chỗ, xe đỏ có 3 chỗ. Bé hãy đưa các bạn lên xe nhé!'
+      },
+      {
+        roundNum: 2,
+        totalKids: 5,
+        blueCap: 3,
+        redCap: 2,
+        introText: 'Vòng 2: Vẫn là 5 bạn nhỏ, nhưng xe xanh có 3 chỗ và xe đỏ có 2 chỗ. Bé quan sát kỹ sức chứa hai xe nhé!'
+      },
+      {
+        roundNum: 3,
+        totalKids: 4,
+        blueCap: 2,
+        redCap: 2,
+        introText: 'Vòng 3: Có 4 bạn nhỏ chờ xe. Xe xanh có 2 chỗ và xe đỏ có 2 chỗ. Bé chia các bạn lên hai xe nhé!'
+      },
+      {
+        roundNum: 4,
+        totalKids: 4,
+        blueCap: 1,
+        redCap: 3,
+        introText: 'Vòng 4: Có 4 bạn nhỏ chờ xe. Xe xanh có 1 chỗ và xe đỏ có 3 chỗ. Bé hãy đưa các bạn lên xe nhé!'
+      },
+      {
+        roundNum: 5,
+        totalKids: 3,
+        blueCap: 1,
+        redCap: 2,
+        introText: 'Vòng 5: Có 3 bạn nhỏ chờ xe. Xe xanh có 1 chỗ và xe đỏ có 2 chỗ. Bé hãy đưa các bạn lên xe nhé!'
+      }
+    ];
+
+    // SVG bạn nhỏ mầm non dễ thương với mũ/áo màu sắc tươi sáng, thân thiện
+    const KID_STYLES = [
+      { hat: '#fb7185', shirt: '#fda4af' },
+      { hat: '#38bdf8', shirt: '#7dd3fc' },
+      { hat: '#facc15', shirt: '#fde047' },
+      { hat: '#4ade80', shirt: '#86efac' },
+      { hat: '#c084fc', shirt: '#e9d5ff' }
+    ];
+
+    function createLittleKidSVG(styleIdx = 0) {
+      const st = KID_STYLES[styleIdx % KID_STYLES.length];
+      return `
+        <svg viewBox="0 0 68 68" aria-hidden="true">
+          <!-- Mũ xinh của bạn nhỏ -->
+          <path d="M18 25 C18 13, 50 13, 50 25 Z" fill="${st.hat}" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round"/>
+          <rect x="15" y="24" width="38" height="4.5" rx="2.2" fill="${st.hat}" stroke="#1e293b" stroke-width="2"/>
+          <!-- Khuôn mặt tròn tươi cười -->
+          <circle cx="34" cy="36" r="13.5" fill="#fde68a" stroke="#92400e" stroke-width="2.2"/>
+          <circle cx="29.5" cy="35" r="2.2" fill="#1e293b"/>
+          <circle cx="38.5" cy="35" r="2.2" fill="#1e293b"/>
+          <circle cx="25.5" cy="39" r="2.8" fill="#fda4af" opacity="0.8"/>
+          <circle cx="42.5" cy="39" r="2.8" fill="#fda4af" opacity="0.8"/>
+          <path d="M29.5 41.5 Q34 45.5 38.5 41.5" fill="none" stroke="#9f1239" stroke-width="2.2" stroke-linecap="round"/>
+          <!-- Thân áo nhỏ gọn -->
+          <path d="M21 59 C21 51, 47 51, 47 59 Z" fill="${st.shirt}" stroke="#1e293b" stroke-width="2.2" stroke-linejoin="round"/>
+        </svg>
+      `;
+    }
+
+    // Trạng thái trò chơi
+    const state = {
+      soundEnabled: true,
+      roundIdx: 0,
+      // phase: 'boarding' (đưa bạn lên xe) | 'readyOrCounting' (đủ chỗ, có thể đếm & khởi hành) | 'departed' (đã đếm & xe lăn bánh)
+      phase: 'boarding',
+      kids: [], // { id, styleIdx, bus: null | 'blue' | 'red', seatIdx: -1, countOrder: 0 }
+      selectedKidId: null,
+      roundSummaries: [], // ghi nhận 5 vòng cho màn hình tổng kết
+      countTimer: null,
+      lastVoiceText: '',
+      dragCtx: null
+    };
+
+    // =========================================================================
+    // HỆ THỐNG ÂM THANH (WEB AUDIO API) & GIỌNG ĐỌC TIẾNG VIỆT (WEB SPEECH API)
+    // =========================================================================
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!state.soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // Tiếng chạm / nhấc nhẹ nhàng
+    function playTouchPickSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(380, now);
+        osc.frequency.exponentialRampToValueAtTime(600, now + 0.08);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } catch (e) {}
+    }
+
+    // Tiếng ngồi ghế vui tai khi khớp 1-1
+    function playSeatChimeSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        [587.33, 880].forEach((f, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, now + idx * 0.065);
+          gain.gain.setValueAtTime(0.001, now + idx * 0.065);
+          gain.gain.linearRampToValueAtTime(0.2, now + idx * 0.065 + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + idx * 0.065);
+          osc.stop(now + idx * 0.065 + 0.24);
+        });
+      } catch (e) {}
+    }
+
+    // Tiếng báo đầy chỗ / nhắc nhở dịu dàng
+    function playFullBusHintSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(290, now);
+        osc.frequency.linearRampToValueAtTime(220, now + 0.2);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      } catch (e) {}
+    }
+
+    // Tiếng đếm từng bạn trên xe
+    function playCountTickSound(n = 1) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const notes = [523.25, 659.25, 783.99, 880, 1046.5];
+        const freq = notes[(Math.max(1, n) - 1) % notes.length];
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.12, now + 0.14);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.23);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.25);
+      } catch (e) {}
+    }
+
+    // Tiếng còi xe / nhạc hiệu khởi hành vui nhộn
+    function playBusDepartureHornSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        // Tiếng còi đôi nhẹ nhàng "bíp bíp"
+        [0, 0.16].forEach((offset) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(440, now + offset);
+          osc.frequency.setValueAtTime(554.37, now + offset + 0.06);
+          gain.gain.setValueAtTime(0.001, now + offset);
+          gain.gain.linearRampToValueAtTime(0.18, now + offset + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.13);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + offset);
+          osc.stop(now + offset + 0.14);
+        });
+
+        // Nhạc hiệu khởi hành tươi vui
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          const t = now + 0.34 + idx * 0.08;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.2, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.32);
+        });
+      } catch (e) {}
+    }
+
+    function speak(text) {
+      state.lastVoiceText = text;
+      if (!state.soundEnabled || !text) return;
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'vi-VN';
+        utter.rate = 0.95;
+        utter.pitch = 1.08;
+        const voices = window.speechSynthesis.getVoices();
+        const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('vi'));
+        if (viVoice) utter.voice = viVoice;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    // =========================================================================
+    // PHÁO HOA CHÚC MỪNG NHẸ NHÀNG TRÊN CANVAS
+    // =========================================================================
+    const confCanvas = document.getElementById('confetti-canvas');
+    const confCtx = confCanvas.getContext('2d');
+    let confItems = [];
+    let confRaf = null;
+
+    function resizeConfCanvas() {
+      confCanvas.width = window.innerWidth;
+      confCanvas.height = window.innerHeight;
+    }
+
+    function launchCelebrationConfetti() {
+      resizeConfCanvas();
+      const palette = ['#0284c7', '#f43f5e', '#facc15', '#22c55e', '#fb923c'];
+      for (let i = 0; i < 90; i++) {
+        confItems.push({
+          x: confCanvas.width * (0.15 + Math.random() * 0.7),
+          y: confCanvas.height * (0.18 + Math.random() * 0.34),
+          vx: (Math.random() - 0.5) * 8,
+          vy: -2.8 - Math.random() * 5.2,
+          w: 8 + Math.random() * 6,
+          h: 5 + Math.random() * 5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.22,
+          alpha: 0.96,
+          color: palette[i % palette.length]
+        });
+      }
+      if (!confRaf) stepConfetti();
+    }
+
+    function stepConfetti() {
+      confCtx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+      confItems.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.14;
+        p.rot += p.vRot;
+        p.alpha -= 0.011;
+        if (p.alpha > 0) {
+          confCtx.save();
+          confCtx.globalAlpha = p.alpha;
+          confCtx.translate(p.x, p.y);
+          confCtx.rotate(p.rot);
+          confCtx.fillStyle = p.color;
+          confCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          confCtx.restore();
+        }
+      });
+      confItems = confItems.filter(p => p.alpha > 0);
+      if (confItems.length > 0) {
+        confRaf = requestAnimationFrame(stepConfetti);
+      } else {
+        confRaf = null;
+      }
+    }
+
+    // =========================================================================
+    // KHỞI TẠO & RENDER VÒNG CHƠI, KHU VỰC CHỜ & CÁC Ô GHẾ 1–1 TRÊN XE
+    // =========================================================================
+    function getCurrentRound() {
+      return ROUNDS_DATA[state.roundIdx];
+    }
+
+    function renderProgressBar() {
+      document.getElementById('round-badge-pill').textContent = `Vòng ${state.roundIdx + 1} / ${ROUNDS_DATA.length}`;
+      const bar = document.getElementById('progress-steps-bar');
+      bar.innerHTML = '';
+
+      ROUNDS_DATA.forEach((r, idx) => {
+        const node = document.createElement('span');
+        node.className = 'step-node';
+        if (idx < state.roundIdx || (idx === state.roundIdx && state.phase === 'departed')) {
+          node.classList.add('done');
+        } else if (idx === state.roundIdx) {
+          node.classList.add('active');
+        }
+        bar.appendChild(node);
+      });
+    }
+
+    function setStatusBanner(msg, shouldSpeak = true) {
+      document.getElementById('status-msg').textContent = msg;
+      state.lastVoiceText = msg;
+      if (shouldSpeak) speak(msg);
+    }
+
+    function loadRound(idx, shouldSpeak = true) {
+      if (state.countTimer) {
+        clearInterval(state.countTimer);
+        state.countTimer = null;
+      }
+
+      state.roundIdx = idx;
+      const rData = getCurrentRound();
+      state.phase = 'boarding';
+      state.selectedKidId = null;
+
+      state.kids = Array.from({ length: rData.totalKids }, (_, i) => ({
+        id: `kid-${idx}-${i}`,
+        styleIdx: i,
+        bus: null, // null (khu vực chờ) | 'blue' | 'red'
+        seatIdx: -1,
+        countOrder: 0
+      }));
+
+      document.getElementById('bus-blue').classList.remove('bus-departing', 'bus-full-shake');
+      document.getElementById('bus-red').classList.remove('bus-departing', 'bus-full-shake');
+
+      document.getElementById('btn-count-and-depart').classList.add('hidden');
+      document.getElementById('btn-next-round-action').classList.add('hidden');
+      document.getElementById('waiting-all-boarded').classList.add('hidden');
+      document.getElementById('selected-kid-tag').textContent = 'Kéo hoặc chạm chọn bạn';
+
+      const callout = document.getElementById('summary-callout');
+      callout.classList.remove('done-verdict');
+      callout.textContent = `Xe xanh có ${rData.blueCap} chỗ, xe đỏ có ${rData.redCap} chỗ. Bé hãy đưa ${rData.totalKids} bạn lên xe nhé!`;
+
+      renderProgressBar();
+      renderArenaAll();
+      setStatusBanner(rData.introText, shouldSpeak);
+    }
+
+    function getBusKids(busKey) {
+      return state.kids
+        .filter(k => k.bus === busKey)
+        .sort((a, b) => a.seatIdx - b.seatIdx);
+    }
+
+    function renderArenaAll() {
+      const rData = getCurrentRound();
+      const waitingKids = state.kids.filter(k => k.bus === null);
+
+      document.getElementById('waiting-zone-title').textContent =
+        waitingKids.length > 0
+          ? `🎒 Khu vực chờ: còn ${waitingKids.length} bạn nhỏ`
+          : `🎒 Khu vực chờ: đã hết bạn chờ`;
+
+      const waitingRow = document.getElementById('waiting-kids-row');
+      waitingRow.innerHTML = '';
+
+      if (waitingKids.length === 0) {
+        document.getElementById('waiting-all-boarded').classList.remove('hidden');
+      } else {
+        document.getElementById('waiting-all-boarded').classList.add('hidden');
+        waitingKids.forEach(kid => waitingRow.appendChild(createKidElement(kid, false)));
+      }
+
+      renderSingleBus('blue', rData.blueCap);
+      renderSingleBus('red', rData.redCap);
+    }
+
+    function renderSingleBus(busKey, capacity) {
+      const seatsRow = document.getElementById(`seats-row-${busKey}`);
+      seatsRow.innerHTML = '';
+
+      const busKids = getBusKids(busKey);
+      document.getElementById(`cap-pill-${busKey}`).textContent = `${busKids.length} / ${capacity} chỗ`;
+
+      const countBadge = document.getElementById(`count-badge-${busKey}`);
+      if (state.phase === 'boarding') {
+        countBadge.textContent = `Trên xe: ${busKids.length} bạn`;
+        countBadge.classList.remove('ready-count');
+      } else {
+        const countedNow = busKids.filter(k => k.countOrder > 0).length;
+        countBadge.textContent = countedNow > 0 ? `Đã đếm: ${countedNow} bạn` : `Có ${busKids.length} bạn`;
+        countBadge.classList.toggle('ready-count', countedNow === busKids.length && busKids.length > 0);
+      }
+
+      const dotsRow = document.getElementById(`dots-${busKey}`);
+      dotsRow.innerHTML = '';
+      for (let d = 0; d < capacity; d++) {
+        const dot = document.createElement('span');
+        dot.className = 's-dot';
+        if (d < busKids.length) dot.classList.add('taken');
+        dotsRow.appendChild(dot);
+      }
+
+      // Dựng từng ô ghế ngồi 1–1 trên xe
+      for (let s = 0; s < capacity; s++) {
+        const slotBox = document.createElement('div');
+        slotBox.className = 'seat-slot-box';
+        slotBox.dataset.bus = busKey;
+        slotBox.dataset.seatIdx = s;
+
+        const occupant = state.kids.find(k => k.bus === busKey && k.seatIdx === s);
+        if (occupant) {
+          slotBox.classList.add('seat-occupied');
+          if (occupant.countOrder > 0) {
+            slotBox.classList.add('seat-counted');
+          }
+          slotBox.appendChild(createKidElement(occupant, true));
+        } else {
+          const lbl = document.createElement('span');
+          lbl.className = 'empty-seat-label';
+          lbl.textContent = `Ghế ${s + 1}`;
+          slotBox.appendChild(lbl);
+
+          // Hỗ trợ chạm vào ô ghế trống nếu đã chạm chọn một bạn nhỏ
+          slotBox.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.phase === 'boarding' && state.selectedKidId) {
+              const selKid = state.kids.find(k => k.id === state.selectedKidId);
+              if (selKid) {
+                boardKidOntoBus(selKid, busKey, s);
+              }
+            }
+          });
+        }
+
+        seatsRow.appendChild(slotBox);
+      }
+    }
+
+    // =========================================================================
+    // KÉO THẢ POINTER EVENTS + CHẠM CHỌN / TRẢ VỀ / CHẠM ĐẾM TRÊN XE
+    // =========================================================================
+    function createKidElement(kid, isBoarded) {
+      const el = document.createElement('div');
+      el.className = 'kid-token';
+      if (isBoarded) el.classList.add('boarded-kid');
+      if (state.phase !== 'boarding' && isBoarded) el.classList.add('counting-kid');
+      if (state.phase === 'boarding' && state.selectedKidId === kid.id) {
+        el.classList.add('selected-kid');
+      }
+
+      el.dataset.kidId = kid.id;
+      el.innerHTML = createLittleKidSVG(kid.styleIdx);
+
+      if (kid.countOrder > 0) {
+        const badge = document.createElement('span');
+        badge.className = 'count-order-tag badge-pop';
+        badge.textContent = kid.countOrder;
+        el.appendChild(badge);
+      }
+
+      if (state.phase === 'boarding') {
+        attachBoardingDragAndTap(el, kid, isBoarded);
+      } else if (isBoarded) {
+        // Chạm vào bạn nhỏ đang ngồi trên xe để đếm 1, 2, 3...
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleTapBoardedKidToCount(kid);
+        });
+      }
+
+      return el;
+    }
+
+    function attachBoardingDragAndTap(el, kid, isBoarded) {
+      el.addEventListener('pointerdown', (e) => {
+        if (state.phase !== 'boarding') return;
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+        getAudioCtx();
+        playTouchPickSound();
+
+        const rect = el.getBoundingClientRect();
+        state.dragCtx = {
+          kid,
+          wasBoarded: isBoarded,
+          el,
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          offsetX: e.clientX - rect.left,
+          offsetY: e.clientY - rect.top,
+          width: rect.width,
+          moved: false
+        };
+
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch (err) {}
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        const d = state.dragCtx;
+        if (!d || d.pointerId !== e.pointerId) return;
+
+        const dist = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
+        if (!d.moved && dist > 8) {
+          d.moved = true;
+          d.el.classList.add('is-dragging');
+          d.el.style.width = `${d.width}px`;
+        }
+
+        if (d.moved) {
+          d.el.style.left = `${e.clientX - d.offsetX}px`;
+          d.el.style.top = `${e.clientY - d.offsetY}px`;
+          highlightBusUnderPointer(e.clientX, e.clientY);
+        }
+      });
+
+      const finishPointer = (e) => {
+        const d = state.dragCtx;
+        if (!d || d.pointerId !== e.pointerId) return;
+
+        clearBusHighlights();
+
+        if (d.moved) {
+          const dropTarget = detectDropTargetAt(e.clientX, e.clientY);
+          d.el.classList.remove('is-dragging');
+          d.el.style.position = '';
+          d.el.style.left = '';
+          d.el.style.top = '';
+          d.el.style.width = '';
+          state.dragCtx = null;
+
+          if (dropTarget && dropTarget.bus) {
+            boardKidOntoBus(d.kid, dropTarget.bus, dropTarget.seatIdx);
+          } else if (dropTarget && dropTarget.toWaiting) {
+            returnKidToWaiting(d.kid);
+          } else {
+            renderArenaAll();
+          }
+        } else {
+          // Chạm nhẹ: nếu đang ngồi trên xe thì đưa trở lại khu vực chờ để bé dễ đổi xe/sắp xếp lại
+          d.el.style.position = '';
+          d.el.style.left = '';
+          d.el.style.top = '';
+          d.el.style.width = '';
+          state.dragCtx = null;
+
+          if (d.wasBoarded) {
+            returnKidToWaiting(d.kid);
+            return;
+          }
+
+          state.selectedKidId = d.kid.id;
+          document.getElementById('selected-kid-tag').textContent = 'Đã chọn 1 bạn → Chạm xe!';
+          renderArenaAll();
+          speak('Đã chọn bạn nhỏ! Bé hãy chạm vào Xe Xanh hoặc Xe Đỏ nhé.');
+        }
+      };
+
+      el.addEventListener('pointerup', finishPointer);
+      el.addEventListener('pointercancel', finishPointer);
+    }
+
+    function detectDropTargetAt(x, y) {
+      const pad = 14;
+      // Kiểm tra từng ô ghế cụ thể trước để ghép chính xác vào ghế nếu bé thả trúng ghế
+      const seatBoxes = document.querySelectorAll('.seat-slot-box');
+      for (const sb of seatBoxes) {
+        const r = sb.getBoundingClientRect();
+        if (x >= r.left - 8 && x <= r.right + 8 && y >= r.top - 8 && y <= r.bottom + 8) {
+          return { bus: sb.dataset.bus, seatIdx: Number(sb.dataset.seatIdx) };
+        }
+      }
+
+      const rBlue = document.getElementById('bus-blue').getBoundingClientRect();
+      if (x >= rBlue.left - pad && x <= rBlue.right + pad && y >= rBlue.top - pad && y <= rBlue.bottom + pad) {
+        return { bus: 'blue', seatIdx: -1 };
+      }
+
+      const rRed = document.getElementById('bus-red').getBoundingClientRect();
+      if (x >= rRed.left - pad && x <= rRed.right + pad && y >= rRed.top - pad && y <= rRed.bottom + pad) {
+        return { bus: 'red', seatIdx: -1 };
+      }
+
+      const rWait = document.getElementById('waiting-zone-box').getBoundingClientRect();
+      if (x >= rWait.left - pad && x <= rWait.right + pad && y >= rWait.top - pad && y <= rWait.bottom + pad) {
+        return { toWaiting: true };
+      }
+
+      return null;
+    }
+
+    function highlightBusUnderPointer(x, y) {
+      const t = detectDropTargetAt(x, y);
+      document.getElementById('bus-blue').classList.toggle('bus-drag-over', !!(t && t.bus === 'blue'));
+      document.getElementById('bus-red').classList.toggle('bus-drag-over', !!(t && t.bus === 'red'));
+    }
+
+    function clearBusHighlights() {
+      document.getElementById('bus-blue').classList.remove('bus-drag-over');
+      document.getElementById('bus-red').classList.remove('bus-drag-over');
+    }
+
+    // Chạm trực tiếp vào thân Xe Xanh hoặc Xe Đỏ khi đã chọn một bạn nhỏ
+    ['blue', 'red'].forEach(busKey => {
+      document.getElementById(`bus-${busKey}`).addEventListener('click', () => {
+        if (state.phase !== 'boarding' || state.dragCtx) return;
+        if (state.selectedKidId) {
+          const kid = state.kids.find(k => k.id === state.selectedKidId);
+          if (kid) {
+            boardKidOntoBus(kid, busKey, -1);
+          }
+        }
+      });
+    });
+
+    // =========================================================================
+    // GHÉP TƯƠNG ỨNG 1–1 VÀO Ô GHẾ & XỬ LÝ XE ĐÃ ĐỦ CHỖ
+    // =========================================================================
+    function boardKidOntoBus(kid, targetBus, preferredSeatIdx) {
+      const rData = getCurrentRound();
+      const capacity = targetBus === 'blue' ? rData.blueCap : rData.redCap;
+      const busLabel = targetBus === 'blue' ? 'Xe xanh' : 'Xe đỏ';
+      const busCardEl = document.getElementById(`bus-${targetBus}`);
+
+      // Nếu chuyển sang chính chiếc xe mà bạn đang ngồi
+      if (kid.bus === targetBus) {
+        if (preferredSeatIdx >= 0 && preferredSeatIdx < capacity) {
+          const occupant = state.kids.find(k => k.id !== kid.id && k.bus === targetBus && k.seatIdx === preferredSeatIdx);
+          if (!occupant) {
+            kid.seatIdx = preferredSeatIdx;
+            state.selectedKidId = null;
+            document.getElementById('selected-kid-tag').textContent = 'Kéo hoặc chạm chọn bạn';
+            playSeatChimeSound();
+            renderArenaAll();
+          }
+        }
+        return;
+      }
+
+      const currentOnBus = state.kids.filter(k => k.bus === targetBus);
+      if (currentOnBus.length >= capacity) {
+        // Xe đã đủ chỗ -> rung nhẹ, phát âm nhắc nhẹ nhàng, bạn quay về chỗ cũ an toàn
+        busCardEl.classList.remove('bus-full-shake');
+        void busCardEl.offsetWidth;
+        busCardEl.classList.add('bus-full-shake');
+
+        playFullBusHintSound();
+        const fullNotice = `${busLabel} chỉ có ${capacity} chỗ, đã đủ chỗ rồi!`;
+        setStatusBanner(fullNotice, true);
+        renderArenaAll();
+        return;
+      }
+
+      // Tìm ô ghế trống 1–1
+      let chosenSeat = -1;
+      if (preferredSeatIdx >= 0 && preferredSeatIdx < capacity) {
+        const occupied = state.kids.some(k => k.bus === targetBus && k.seatIdx === preferredSeatIdx);
+        if (!occupied) chosenSeat = preferredSeatIdx;
+      }
+      if (chosenSeat === -1) {
+        for (let i = 0; i < capacity; i++) {
+          if (!state.kids.some(k => k.bus === targetBus && k.seatIdx === i)) {
+            chosenSeat = i;
+            break;
+          }
+        }
+      }
+
+      kid.bus = targetBus;
+      kid.seatIdx = chosenSeat;
+      kid.countOrder = 0;
+      state.selectedKidId = null;
+      document.getElementById('selected-kid-tag').textContent = 'Kéo hoặc chạm chọn bạn';
+
+      playSeatChimeSound();
+      renderArenaAll();
+      checkAllKidsBoarded();
+    }
+
+    function returnKidToWaiting(kid) {
+      kid.bus = null;
+      kid.seatIdx = -1;
+      kid.countOrder = 0;
+      state.selectedKidId = null;
+      document.getElementById('selected-kid-tag').textContent = 'Kéo hoặc chạm chọn bạn';
+      playTouchPickSound();
+      renderArenaAll();
+    }
+
+    function checkAllKidsBoarded() {
+      const rData = getCurrentRound();
+      const allBoarded = state.kids.every(k => k.bus !== null);
+      if (!allBoarded) return;
+
+      const blueCount = getBusKids('blue').length;
+      const redCount = getBusKids('red').length;
+
+      state.phase = 'readyOrCounting';
+      document.getElementById('selected-kid-tag').textContent = 'Chạm bạn để đếm!';
+      document.getElementById('btn-count-and-depart').classList.remove('hidden');
+
+      const readyMsg =
+        `Đủ chỗ rồi! Xe xanh có ${blueCount} bạn, xe đỏ có ${redCount} bạn. Bé có thể chạm đếm từng bạn hoặc bấm "Đếm & Khởi hành" nhé!`;
+      setStatusBanner(readyMsg, true);
+      renderArenaAll();
+    }
+
+    // =========================================================================
+    // ĐẾM TỪNG BẠN TRÊN XE & KHỞI HÀNH LĂN BÁNH
+    // =========================================================================
+    function handleTapBoardedKidToCount(kid) {
+      if (state.phase === 'departed' || state.countTimer) return;
+      getAudioCtx();
+
+      const blueList = getBusKids('blue');
+      const redList = getBusKids('red');
+      const blueUncounted = blueList.filter(k => k.countOrder === 0);
+
+      if (kid.bus === 'red' && blueUncounted.length > 0 && kid.countOrder === 0) {
+        playFullBusHintSound();
+        speak('Bé hãy đếm các bạn trên Xe Xanh trước nhé!');
+        return;
+      }
+
+      if (kid.countOrder === 0) {
+        const group = kid.bus === 'blue' ? blueList : redList;
+        const nextOrder = group.filter(k => k.countOrder > 0).length + 1;
+        kid.countOrder = nextOrder;
+        playCountTickSound(nextOrder);
+        speak(COUNT_WORDS_VI[nextOrder]);
+      } else {
+        playCountTickSound(kid.countOrder);
+        speak(COUNT_WORDS_VI[kid.countOrder]);
+      }
+
+      renderArenaAll();
+      const domKid = document.querySelector(`.kid-token[data-kid-id="${kid.id}"]`);
+      if (domKid) {
+        domKid.classList.remove('kid-hop');
+        void domKid.offsetWidth;
+        domKid.classList.add('kid-hop');
+      }
+
+      const allCounted =
+        blueList.every(k => k.countOrder > 0) &&
+        redList.every(k => k.countOrder > 0);
+
+      if (allCounted) {
+        triggerDepartureAnimation(blueList.length, redList.length);
+      }
+    }
+
+    function runCountAndDepart() {
+      if (state.countTimer || state.phase === 'departed') return;
+      getAudioCtx();
+
+      const blueList = getBusKids('blue');
+      const redList = getBusKids('red');
+      const sequence = [];
+
+      blueList.forEach((k, idx) => sequence.push({ kid: k, num: idx + 1 }));
+      redList.forEach((k, idx) => sequence.push({ kid: k, num: idx + 1 }));
+
+      state.kids.forEach(k => { k.countOrder = 0; });
+      renderArenaAll();
+
+      let i = 0;
+      const tick = () => {
+        if (i >= sequence.length) {
+          clearInterval(state.countTimer);
+          state.countTimer = null;
+          triggerDepartureAnimation(blueList.length, redList.length);
+          return;
+        }
+        const cur = sequence[i];
+        cur.kid.countOrder = cur.num;
+        playCountTickSound(cur.num);
+        speak(COUNT_WORDS_VI[cur.num]);
+        renderArenaAll();
+
+        const domKid = document.querySelector(`.kid-token[data-kid-id="${cur.kid.id}"]`);
+        if (domKid) domKid.classList.add('kid-hop');
+        i += 1;
+      };
+
+      tick();
+      state.countTimer = setInterval(tick, 540);
+    }
+
+    function triggerDepartureAnimation(blueCount, redCount) {
+      if (state.phase === 'departed') return;
+      state.phase = 'departed';
+
+      const rData = getCurrentRound();
+      document.getElementById('btn-count-and-depart').classList.add('hidden');
+
+      const nextBtn = document.getElementById('btn-next-round-action');
+      nextBtn.classList.remove('hidden');
+      nextBtn.innerHTML = state.roundIdx === ROUNDS_DATA.length - 1
+        ? '<span>🏆</span><span>Nhận Huy Chương</span>'
+        : '<span>🌟</span><span>Vòng tiếp theo</span>';
+
+      document.getElementById('bus-blue').classList.add('bus-departing');
+      document.getElementById('bus-red').classList.add('bus-departing');
+
+      if (!state.roundSummaries.some(x => x.round === rData.roundNum)) {
+        state.roundSummaries.push({
+          round: rData.roundNum,
+          total: rData.totalKids,
+          blue: blueCount,
+          blueCap: rData.blueCap,
+          red: redCount,
+          redCap: rData.redCap
+        });
+      }
+
+      const announce =
+        `Tuyệt vời! ${rData.totalKids} bạn đã lên xe: xe xanh có ${blueCount} bạn, xe đỏ có ${redCount} bạn!`;
+
+      const callout = document.getElementById('summary-callout');
+      callout.classList.add('done-verdict');
+      callout.textContent = `🎉 ${announce}`;
+
+      renderProgressBar();
+      playBusDepartureHornSound();
+      launchCelebrationConfetti();
+      setStatusBanner(announce, false);
+      setTimeout(() => speak(announce), 420);
+    }
+
+    // =========================================================================
+    // ĐIỀU KHIỂN NÚT BẤM & MÀN HÌNH TỔNG KẾT HUY CHƯƠNG VÀNG
+    // =========================================================================
+    document.getElementById('btn-count-and-depart').addEventListener('click', runCountAndDepart);
+
+    document.getElementById('btn-next-round-action').addEventListener('click', () => {
+      getAudioCtx();
+      if (state.roundIdx < ROUNDS_DATA.length - 1) {
+        loadRound(state.roundIdx + 1, true);
+      } else {
+        openFinalMedalModal();
+      }
+    });
+
+    function openFinalMedalModal() {
+      const listEl = document.getElementById('rounds-recap-list');
+      listEl.innerHTML = '';
+
+      ROUNDS_DATA.forEach(r => {
+        const rec = state.roundSummaries.find(x => x.round === r.roundNum);
+        const bNum = rec ? rec.blue : r.blueCap;
+        const rNum = rec ? rec.red : r.redCap;
+
+        const row = document.createElement('div');
+        row.className = 'recap-item-row';
+        row.textContent = `Vòng ${r.roundNum} (${r.totalKids} bạn): Xe xanh ${bNum}/${r.blueCap} chỗ — Xe đỏ ${rNum}/${r.redCap} chỗ`;
+        listEl.appendChild(row);
+      });
+
+      document.getElementById('medal-modal').classList.remove('hidden');
+      playBusDepartureHornSound();
+      launchCelebrationConfetti();
+      speak('Huy chương Vàng Tài Xế Nhí Khéo Léo! Chúc mừng bé đã hoàn thành xuất sắc cả 5 chuyến xe đưa đón!');
+    }
+
+    function restartEntireGame() {
+      getAudioCtx();
+      state.roundSummaries = [];
+      document.getElementById('medal-modal').classList.add('hidden');
+      loadRound(0, true);
+    }
+
+    document.getElementById('btn-replay-from-medal').addEventListener('click', restartEntireGame);
+    document.getElementById('btn-restart-all').addEventListener('click', restartEntireGame);
+
+    document.getElementById('btn-listen-guide').addEventListener('click', () => {
+      getAudioCtx();
+      speak(state.lastVoiceText);
+    });
+
+    document.getElementById('btn-toggle-audio').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('audio-icon').textContent = state.soundEnabled ? '🎵' : '🔇';
+      document.getElementById('audio-label').textContent = state.soundEnabled ? 'Tiếng: Bật' : 'Tiếng: Tắt';
+      if (state.soundEnabled) {
+        getAudioCtx();
+        speak('Đã bật tiếng');
+      } else if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    });
+
+    document.getElementById('btn-start-play').addEventListener('click', () => {
+      getAudioCtx();
+      document.getElementById('welcome-modal').classList.add('hidden');
+      loadRound(0, true);
+    });
+
+    window.addEventListener('resize', resizeConfCanvas);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeConfCanvas();
+
+      document.getElementById('welcome-kids-preview').innerHTML = `
+        <div style="width:48px; height:48px;">${createLittleKidSVG(0)}</div>
+        <div style="width:48px; height:48px;">${createLittleKidSVG(1)}</div>
+        <div style="width:48px; height:48px;">${createLittleKidSVG(2)}</div>
+        <div style="width:48px; height:48px;">${createLittleKidSVG(3)}</div>
+        <div style="width:48px; height:48px;">${createLittleKidSVG(4)}</div>
+      `;
+
+      loadRound(0, false);
+    });
+  </script>
+</body>
+</html>
