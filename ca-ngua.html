@@ -1,0 +1,1963 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cá Ngựa - Trò Chơi Toán Mầm Non</title>
+  <style>
+    :root {
+      --ocean-top: #E6F7FA;
+      --ocean-mid: #D0F0F5;
+      --sand-bottom: #FAF6EE;
+      --sand-warm: #F5E6C8;
+      --sand-border: #C89B54;
+      --sand-shadow: #8F6428;
+      --aqua-main: #0891B2;
+      --aqua-dark: #155E75;
+      --aqua-soft: #CFFAFE;
+      --coral-main: #F43F5E;
+      --coral-dark: #9F1239;
+      --ink-main: #1E293B;
+      --ink-soft: #475569;
+      --ok-green: #16A34A;
+      --ok-deep: #15803D;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Arial Rounded MT Bold', 'Nunito', 'Quicksand', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(
+        180deg,
+        var(--ocean-top) 0%,
+        var(--ocean-mid) 56%,
+        var(--sand-bottom) 82%,
+        var(--sand-warm) 100%
+      );
+      color: var(--ink-main);
+      touch-action: manipulation;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Chuyển động đại dương dịu mắt: tia nắng xuyên nước, bong bóng nổi, rong biển đung đưa, cá ngựa rung vui */
+    @keyframes sunRaySway {
+      0%, 100% { transform: skewX(-12deg) scaleX(1); opacity: 0.36; }
+      50% { transform: skewX(-8deg) scaleX(1.08); opacity: 0.54; }
+    }
+
+    @keyframes bubbleFloatUp {
+      0% { transform: translateY(0) scale(0.8); opacity: 0; }
+      15% { opacity: 0.65; }
+      85% { opacity: 0.55; }
+      100% { transform: translateY(-76vh) scale(1.15); opacity: 0; }
+    }
+
+    @keyframes kelpGentleWave {
+      0%, 100% { transform: rotate(-4deg); }
+      50% { transform: rotate(5deg); }
+    }
+
+    @keyframes papaGentleBob {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-6px) rotate(1.5deg); }
+    }
+
+    @keyframes papaBellyPop {
+      0% { transform: scale(1) rotate(0deg); }
+      30% { transform: scale(1.08, 0.94) rotate(-3deg); }
+      65% { transform: scale(0.96, 1.05) rotate(2.5deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+
+    @keyframes pouchWarmGlow {
+      0%, 100% { opacity: 0.65; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.12); }
+    }
+
+    @keyframes babySwimOut {
+      0% { transform: translate(-65px, 14px) scale(0.32) rotate(-18deg); opacity: 0; }
+      62% { transform: translate(6px, -6px) scale(1.12) rotate(5deg); opacity: 1; }
+      100% { transform: translate(0, 0) scale(1) rotate(0deg); opacity: 1; }
+    }
+
+    @keyframes babySwimGlide {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-7px) rotate(3deg); }
+    }
+
+    @keyframes babyBounceCelebrate {
+      0% { transform: scale(1) translateY(0); }
+      40% { transform: scale(1.24) translateY(-11px); }
+      75% { transform: scale(0.95) translateY(0); }
+      100% { transform: scale(1.06) translateY(0); }
+    }
+
+    @keyframes cardGentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-1.6deg); }
+      40% { transform: translateX(8px) rotate(1.6deg); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    @keyframes badgePopScale {
+      0% { transform: scale(0.45); opacity: 0; }
+      65% { transform: scale(1.22); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .papa-bobbing {
+      animation: papaGentleBob 3.4s ease-in-out infinite;
+    }
+
+    .papa-belly-tap-anim {
+      animation: papaBellyPop 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .baby-swim-in {
+      animation: babySwimOut 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .baby-gliding {
+      animation: babySwimGlide 2.6s ease-in-out infinite;
+    }
+
+    .baby-celebrate-hop {
+      animation: babyBounceCelebrate 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .card-shake {
+      animation: cardGentleShake 0.44s ease-in-out;
+    }
+
+    .badge-pop {
+      animation: badgePopScale 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Bối cảnh đại dương xanh ngọc dịu mắt */
+    .ocean-backdrop {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .sun-ray {
+      position: absolute;
+      top: 44px;
+      width: 110px;
+      height: 68vh;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0) 100%);
+      transform-origin: top center;
+      animation: sunRaySway 6.5s ease-in-out infinite;
+    }
+
+    .water-bubble {
+      position: absolute;
+      bottom: 14%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.9), rgba(186, 230, 253, 0.35));
+      border: 1.5px solid rgba(255, 255, 255, 0.75);
+      animation: bubbleFloatUp 14s ease-in infinite;
+    }
+
+    .seabed-decor-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .kelp-sway {
+      transform-origin: bottom center;
+      animation: kelpGentleWave 4.6s ease-in-out infinite;
+    }
+
+    /* Thanh tiêu đề trên cùng */
+    .top-header {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 12px;
+      background: rgba(255, 253, 249, 0.96);
+      border-bottom: 3px solid var(--aqua-main);
+      box-shadow: 0 3px 10px rgba(8, 145, 178, 0.14);
+      flex-shrink: 0;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-emblem {
+      width: 48px;
+      height: 48px;
+      border-radius: 15px;
+      background: linear-gradient(135deg, #CFFAFE, #FEF3C7);
+      border: 2.5px solid var(--aqua-main);
+      box-shadow: 0 3px 0 var(--aqua-dark);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .title-progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .title-and-round {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(17px, 2.15vw, 25px);
+      font-weight: 900;
+      color: var(--aqua-dark);
+      line-height: 1.08;
+    }
+
+    .round-badge {
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: #CFFAFE;
+      border: 2px solid var(--aqua-main);
+      color: var(--aqua-dark);
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .five-pearls-track {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .round-pearl-icon {
+      font-size: 15px;
+      line-height: 1;
+      opacity: 0.32;
+      filter: grayscale(0.75);
+      transition: all 0.22s ease;
+    }
+
+    .round-pearl-icon.active {
+      opacity: 1;
+      filter: none;
+      transform: scale(1.22);
+    }
+
+    .round-pearl-icon.done {
+      opacity: 1;
+      filter: none;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hdr-btn {
+      min-width: 56px;
+      min-height: 56px;
+      padding: 6px 11px;
+      border-radius: 15px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.14s ease, opacity 0.14s ease;
+    }
+
+    .hdr-btn:active {
+      transform: scale(0.94) translateY(2px);
+    }
+
+    .hdr-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-gentle-hint {
+      background: linear-gradient(180deg, #FDE047, #F59E0B);
+      color: #451A03;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 #B45309;
+    }
+
+    .btn-peek-again {
+      background: linear-gradient(180deg, #FB7185, #E11D48);
+      color: #ffffff;
+      border: 2px solid #FFE4E6;
+      box-shadow: 0 3px 0 #9F1239;
+    }
+
+    .btn-voice-toggle {
+      background: linear-gradient(180deg, #A78BFA, #7C3AED);
+      color: #ffffff;
+      border: 2px solid #EDE9FE;
+      box-shadow: 0 3px 0 #5B21B6;
+    }
+
+    .btn-sound-toggle {
+      background: linear-gradient(180deg, #38BDF8, #0284C7);
+      color: #ffffff;
+      border: 2px solid #BAE6FD;
+      box-shadow: 0 3px 0 #075985;
+    }
+
+    .btn-restart-all {
+      background: linear-gradient(180deg, #34D399, #16A34A);
+      color: #ffffff;
+      border: 2px solid #DCFCE7;
+      box-shadow: 0 3px 0 #15803D;
+    }
+
+    /* Băng rôn hướng dẫn */
+    .guide-banner {
+      position: relative;
+      z-index: 20;
+      width: min(98vw, 1280px);
+      margin: 4px auto 2px;
+      padding: 6px 14px;
+      border-radius: 18px;
+      background: rgba(255, 253, 249, 0.96);
+      border: 2.5px solid var(--aqua-main);
+      box-shadow: 0 3px 9px rgba(8, 145, 178, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .guide-text {
+      margin: 0;
+      font-size: clamp(13.5px, 1.65vw, 17.5px);
+      font-weight: 900;
+      color: var(--ink-main);
+      line-height: 1.24;
+    }
+
+    .step-badge {
+      padding: 4px 12px;
+      border-radius: 12px;
+      background: #CFFAFE;
+      border: 2px solid var(--aqua-main);
+      color: var(--aqua-dark);
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .step-badge.verified-ok {
+      background: #DCFCE7;
+      border-color: #16A34A;
+      color: #166534;
+    }
+
+    /* Sân khấu đại dương chính */
+    .ocean-stage {
+      position: relative;
+      z-index: 15;
+      width: min(98vw, 1280px);
+      margin: 2px auto;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 6px;
+    }
+
+    /* Khu vực khám phá: Cá Ngựa Bố bên trái & Vùng nước + Rạn san hô bên phải */
+    .seahorse-lagoon {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      border-radius: 26px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(207, 250, 254, 0.65) 100%);
+      border: 3px solid #38BDF8;
+      box-shadow: 0 6px 0 #0284C7, 0 10px 22px rgba(2, 132, 199, 0.14);
+      padding: 8px 14px;
+      display: grid;
+      grid-template-columns: minmax(175px, 240px) 1fr;
+      gap: clamp(10px, 2vw, 24px);
+      align-items: center;
+      overflow: hidden;
+    }
+
+    /* Khối Cá Ngựa Bố tương tác */
+    .papa-seahorse-zone {
+      position: relative;
+      height: 100%;
+      min-height: 130px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #FFFBEB 0%, #FEF3C7 100%);
+      border: 2.5px solid #F59E0B;
+      box-shadow: 0 4px 0 #B45309;
+      padding: 6px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .papa-seahorse-zone:active {
+      transform: scale(0.97);
+    }
+
+    .papa-label-pill {
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #F59E0B;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .papa-svg-holder {
+      flex: 1;
+      width: 100%;
+      max-width: 155px;
+      min-height: 92px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .papa-svg-holder svg {
+      width: 100%;
+      height: 100%;
+      max-height: 152px;
+      overflow: visible;
+    }
+
+    .pouch-glow-ring {
+      animation: pouchWarmGlow 1.9s ease-in-out infinite;
+      transform-origin: 96px 104px;
+    }
+
+    .papa-tap-hint {
+      font-size: 12px;
+      font-weight: 900;
+      color: #92400E;
+      background: rgba(255, 255, 255, 0.88);
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1.5px solid #F59E0B;
+      text-align: center;
+    }
+
+    /* Vùng nước trước mặt Cá Ngựa Bố & Rạn san hô lung linh */
+    .nursery-water-zone {
+      position: relative;
+      height: 100%;
+      min-height: 130px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, rgba(224, 242, 254, 0.78) 0%, rgba(165, 243, 252, 0.68) 100%);
+      border: 2.5px dashed #0891B2;
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    .nursery-top-status {
+      position: relative;
+      z-index: 6;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .nursery-title-pill {
+      padding: 3px 12px;
+      border-radius: 999px;
+      background: #0891B2;
+      color: #ffffff;
+      font-size: 12.5px;
+      font-weight: 900;
+    }
+
+    .nursery-counter-pill {
+      padding: 3px 12px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 2px solid #0891B2;
+      color: #155E75;
+      font-size: 13px;
+      font-weight: 900;
+    }
+
+    .babies-swim-arena {
+      position: relative;
+      z-index: 5;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(10px, 2vw, 24px);
+      flex-wrap: wrap;
+      padding: 6px 4px;
+      transition: opacity 0.45s ease, transform 0.55s ease;
+    }
+
+    .babies-swim-arena.babies-hiding {
+      opacity: 0;
+      transform: translateX(34px) scale(0.75);
+      pointer-events: none;
+    }
+
+    /* Rạn san hô & rong biển lung linh che đàn cá ngựa con ở Bước 2 */
+    .coral-reef-curtain {
+      position: absolute;
+      inset: 34px 10px 8px;
+      z-index: 8;
+      border-radius: 20px;
+      background: linear-gradient(180deg, rgba(255, 241, 242, 0.94) 0%, rgba(204, 251, 241, 0.96) 100%);
+      border: 3px solid #FB7185;
+      box-shadow: 0 5px 14px rgba(244, 63, 94, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    .coral-reef-caption {
+      font-size: clamp(14px, 1.65vw, 18px);
+      font-weight: 900;
+      color: #9F1239;
+      background: rgba(255, 255, 255, 0.9);
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 2px solid #FDA4AF;
+      text-align: center;
+    }
+
+    /* Từng chú cá ngựa con SVG đáng yêu */
+    .baby-seahorse-card {
+      position: relative;
+      width: clamp(64px, 6.8vw, 84px);
+      height: clamp(74px, 8vw, 96px);
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.85);
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(8, 145, 178, 0.18);
+      padding: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .baby-seahorse-card svg {
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .baby-order-badge {
+      position: absolute;
+      top: -7px;
+      right: -6px;
+      min-width: 28px;
+      height: 28px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #FB7185, #E11D48);
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 23px;
+      text-align: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      z-index: 15;
+    }
+
+    /* Dãy 5 thẻ số lớn 1, 2, 3, 4, 5 ở Bước 2 */
+    .numbers-deck-panel {
+      width: 100%;
+      border-radius: 22px;
+      background: rgba(255, 253, 249, 0.96);
+      border: 3px solid #F59E0B;
+      box-shadow: 0 5px 0 #B45309, 0 8px 16px rgba(180, 83, 9, 0.14);
+      padding: 7px 14px 9px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .numbers-deck-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .numbers-deck-title {
+      font-size: clamp(13px, 1.5vw, 16px);
+      font-weight: 900;
+      color: #92400E;
+    }
+
+    .toggle-dots-btn {
+      min-height: 34px;
+      padding: 3px 12px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      border: 2px solid #F59E0B;
+      color: #78350F;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .five-digits-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(8px, 1.6vw, 20px);
+    }
+
+    .digit-choice-card {
+      min-height: clamp(68px, 9.6vh, 88px);
+      padding: 6px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, #FFFFFF 0%, var(--d-soft) 100%);
+      border: 3.5px solid var(--d-main);
+      box-shadow: 0 5px 0 var(--d-dark), 0 7px 14px rgba(15, 23, 42, 0.12);
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .digit-choice-card[data-num="1"] { --d-main: #E11D48; --d-soft: #FFE4E6; --d-dark: #9F1239; }
+    .digit-choice-card[data-num="2"] { --d-main: #0284C7; --d-soft: #E0F2FE; --d-dark: #075985; }
+    .digit-choice-card[data-num="3"] { --d-main: #16A34A; --d-soft: #DCFCE7; --d-dark: #15803D; }
+    .digit-choice-card[data-num="4"] { --d-main: #D97706; --d-soft: #FEF3C7; --d-dark: #92400E; }
+    .digit-choice-card[data-num="5"] { --d-main: #7C3AED; --d-soft: #EDE9FE; --d-dark: #5B21B6; }
+
+    .digit-choice-card:active {
+      transform: scale(0.95) translateY(2px);
+    }
+
+    .digit-choice-card.right-digit-glow {
+      background: #DCFCE7;
+      border-color: #15803D;
+      box-shadow: 0 5px 0 #14532D, 0 0 0 5px rgba(34, 197, 94, 0.65);
+      transform: scale(1.05);
+    }
+
+    .digit-big-num {
+      font-size: clamp(28px, 3.4vw, 38px);
+      font-weight: 900;
+      color: var(--d-dark);
+      line-height: 1;
+    }
+
+    .digit-dots-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-height: 10px;
+    }
+
+    .digit-dots-row.hidden-dots {
+      display: none;
+    }
+
+    .d-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--d-main);
+      border: 1.5px solid #ffffff;
+    }
+
+    /* Thanh kết quả & nút hành động phía dưới */
+    .bottom-dock {
+      position: relative;
+      z-index: 25;
+      width: 100%;
+      padding: 6px 14px 9px;
+      background: rgba(255, 253, 249, 0.96);
+      border-top: 3px solid var(--aqua-main);
+      box-shadow: 0 -4px 12px rgba(8, 145, 178, 0.13);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .dock-inner {
+      width: min(98vw, 1280px);
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .story-status-box {
+      flex: 1;
+      min-width: 240px;
+      padding: 8px 14px;
+      border-radius: 16px;
+      background: #CFFAFE;
+      border: 2px solid var(--aqua-main);
+      font-size: clamp(13.5px, 1.6vw, 17px);
+      font-weight: 900;
+      color: var(--aqua-dark);
+      line-height: 1.24;
+    }
+
+    .story-status-box.ok-status {
+      background: #DCFCE7;
+      border-color: #16A34A;
+      color: #14532D;
+    }
+
+    .dock-buttons {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .big-dock-btn {
+      min-width: 56px;
+      min-height: 56px;
+      padding: 8px 18px;
+      border-radius: 18px;
+      font-family: inherit;
+      font-size: clamp(14.5px, 1.7vw, 18px);
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.14s ease;
+    }
+
+    .big-dock-btn:active {
+      transform: scale(0.95) translateY(2px);
+    }
+
+    .btn-tap-belly {
+      background: linear-gradient(180deg, #FBBF24, #F59E0B);
+      color: #451A03;
+      border: 2.5px solid #FEF3C7;
+      box-shadow: 0 5px 0 #B45309;
+    }
+
+    .btn-ready-pick {
+      background: linear-gradient(180deg, #38BDF8, #0284C7);
+      color: #ffffff;
+      border: 2.5px solid #BAE6FD;
+      box-shadow: 0 5px 0 #075985;
+    }
+
+    .btn-next-round {
+      background: linear-gradient(180deg, #34D399, #16A34A);
+      color: #ffffff;
+      border: 2.5px solid #DCFCE7;
+      box-shadow: 0 5px 0 #15803D;
+    }
+
+    /* Canvas pháo bong bóng & sao biển chúc mừng */
+    #celebration-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 120;
+    }
+
+    /* Modal chào mừng & màn hình tổng kết Huy Chương Vàng "Nhà Khám Phá Đại Dương Nhí" */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 140;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-dialog {
+      width: min(94vw, 560px);
+      max-height: 92dvh;
+      overflow-y: auto;
+      border-radius: 30px;
+      background: linear-gradient(180deg, #FFFDF9 0%, #E6F7FA 100%);
+      border: 4px solid #0891B2;
+      box-shadow: 0 18px 38px rgba(8, 145, 178, 0.25);
+      padding: 22px 24px;
+      text-align: center;
+    }
+
+    .modal-dialog h2 {
+      margin: 8px 0;
+      font-size: clamp(22px, 3.2vw, 31px);
+      font-weight: 900;
+      color: #155E75;
+      line-height: 1.15;
+    }
+
+    .modal-dialog p {
+      margin: 0 0 14px;
+      font-size: clamp(14px, 1.75vw, 17px);
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    .five-rounds-recap {
+      text-align: left;
+      background: #ffffff;
+      border: 2.5px solid #A5F3FC;
+      border-radius: 18px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .recap-item-row {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #1E293B;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: #ECFEFF;
+      border: 1px solid #A5F3FC;
+    }
+
+    .modal-cta-btn {
+      width: 100%;
+      min-height: 60px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #34D399, #16A34A);
+      color: #ffffff;
+      border: 3px solid #DCFCE7;
+      box-shadow: 0 6px 0 #15803D;
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 760px) {
+      .seahorse-lagoon {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr;
+      }
+      .papa-seahorse-zone {
+        flex-direction: row;
+        min-height: 88px;
+      }
+      .papa-svg-holder {
+        max-width: 84px;
+        min-height: 76px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Bối cảnh đại dương xanh ngọc dịu mắt -->
+    <div class="ocean-backdrop" aria-hidden="true">
+      <div class="sun-ray" style="left: 16%; animation-delay: 0s;"></div>
+      <div class="sun-ray" style="left: 48%; width: 140px; animation-delay: -2.2s;"></div>
+      <div class="sun-ray" style="left: 78%; width: 95px; animation-delay: -4s;"></div>
+
+      <div class="water-bubble" style="left: 12%; width: 16px; height: 16px; animation-duration: 13s;"></div>
+      <div class="water-bubble" style="left: 28%; width: 11px; height: 11px; animation-duration: 17s; animation-delay: -5s;"></div>
+      <div class="water-bubble" style="left: 55%; width: 19px; height: 19px; animation-duration: 15s; animation-delay: -9s;"></div>
+      <div class="water-bubble" style="left: 74%; width: 13px; height: 13px; animation-duration: 12s; animation-delay: -3s;"></div>
+      <div class="water-bubble" style="left: 89%; width: 17px; height: 17px; animation-duration: 16s; animation-delay: -7s;"></div>
+
+      <!-- San hô, rong biển đung đưa và sao biển nhỏ xinh ở góc đáy biển -->
+      <svg class="seabed-decor-svg" viewBox="0 0 1440 800" preserveAspectRatio="none">
+        <!-- Rong biển góc trái -->
+        <g class="kelp-sway" transform="translate(42, 790)">
+          <path d="M0 0 Q-14 -38 4 -76 Q18 -112 -4 -146" fill="none" stroke="#10B981" stroke-width="11" stroke-linecap="round" opacity="0.72"/>
+          <path d="M22 0 Q34 -32 16 -64 Q4 -94 22 -124" fill="none" stroke="#34D399" stroke-width="9" stroke-linecap="round" opacity="0.72"/>
+        </g>
+        <!-- San hô hồng đào góc trái -->
+        <g transform="translate(88, 785)" opacity="0.82">
+          <path d="M0 0 V-36 M0 -20 L-16 -38 M0 -16 L16 -34" fill="none" stroke="#FB7185" stroke-width="9" stroke-linecap="round"/>
+        </g>
+        <!-- Sao biển nhỏ xinh đáy biển -->
+        <polygon points="155,758 160,769 172,771 163,779 165,791 155,785 145,791 147,779 138,771 150,769" fill="#FBBF24" stroke="#D97706" stroke-width="1.8" opacity="0.9"/>
+
+        <!-- Rong biển & san hô góc phải -->
+        <g class="kelp-sway" style="animation-delay:-2s;" transform="translate(1396, 790)">
+          <path d="M0 0 Q14 -38 -4 -76 Q-18 -112 4 -146" fill="none" stroke="#10B981" stroke-width="11" stroke-linecap="round" opacity="0.72"/>
+          <path d="M-22 0 Q-34 -32 -16 -64 Q-4 -94 -22 -124" fill="none" stroke="#34D399" stroke-width="9" stroke-linecap="round" opacity="0.72"/>
+        </g>
+        <g transform="translate(1348, 785)" opacity="0.82">
+          <path d="M0 0 V-36 M0 -20 L-16 -38 M0 -16 L16 -34" fill="none" stroke="#F472B6" stroke-width="9" stroke-linecap="round"/>
+        </g>
+        <polygon points="1285,758 1290,769 1302,771 1293,779 1295,791 1285,785 1275,791 1277,779 1268,771 1280,769" fill="#FB923C" stroke="#C2410C" stroke-width="1.8" opacity="0.9"/>
+      </svg>
+    </div>
+
+    <!-- Thanh tiêu đề trên cùng -->
+    <header class="top-header">
+      <div class="brand-cluster">
+        <div class="brand-emblem" id="header-seahorse-emblem"></div>
+
+        <div class="title-progress-wrap">
+          <div class="title-and-round">
+            <h1 class="game-title">CÁ NGỰA</h1>
+            <span class="round-badge" id="round-badge">Vòng 1 / 5</span>
+          </div>
+          <div class="five-pearls-track" id="five-pearls-track" aria-label="Tiến độ 5 vòng chơi"></div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button id="btn-gentle-hint" type="button" class="hdr-btn btn-gentle-hint" title="Nhắc nhẹ">
+          <span>💡</span>
+          <span>Nhắc nhẹ</span>
+        </button>
+
+        <button id="btn-peek-again" type="button" class="hdr-btn btn-peek-again" title="Xem lại đàn cá ngựa con" disabled>
+          <span>👀</span>
+          <span>Xem lại</span>
+        </button>
+
+        <button id="btn-voice-toggle" type="button" class="hdr-btn btn-voice-toggle" title="Bật/Tắt giọng đọc tiếng Việt">
+          <span id="voice-icon">🗣️</span>
+          <span id="voice-label">Giọng đọc: Bật</span>
+        </button>
+
+        <button id="btn-sound-toggle" type="button" class="hdr-btn btn-sound-toggle" title="Bật/Tắt hiệu ứng âm thanh">
+          <span id="sound-icon">🎵</span>
+          <span id="sound-label">Âm thanh: Bật</span>
+        </button>
+
+        <button id="btn-restart-all" type="button" class="hdr-btn btn-restart-all" title="Chơi lại từ đầu">
+          <span>🔄</span>
+          <span>Chơi lại từ đầu</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Băng rôn hướng dẫn -->
+    <section class="guide-banner" aria-live="polite">
+      <p id="guide-text" class="guide-text">
+        Bước 1: Bé hãy ấn vào chiếc bụng phát sáng của Cá Ngựa Bố để đếm xem có mấy chú cá ngựa con bơi ra nhé!
+      </p>
+      <span id="step-badge" class="step-badge">
+        Bước 1: Ấn bụng cá ngựa bố
+      </span>
+    </section>
+
+    <!-- Sân khấu đại dương chính -->
+    <main class="ocean-stage">
+      <section class="seahorse-lagoon" aria-label="Vùng biển của Cá Ngựa Bố và đàn cá ngựa con">
+        <!-- Cá Ngựa Bố bên trái -->
+        <div class="papa-seahorse-zone" id="papa-seahorse-zone" role="button" tabindex="0" aria-label="Ấn bụng Cá Ngựa Bố">
+          <span class="papa-label-pill">👑 Cá Ngựa Bố</span>
+          <div class="papa-svg-holder papa-bobbing" id="papa-svg-holder"></div>
+          <span class="papa-tap-hint" id="papa-tap-hint">👆 Chạm vào bụng bố!</span>
+        </div>
+
+        <!-- Vùng nước & Rạn san hô lung linh bên phải -->
+        <div class="nursery-water-zone">
+          <div class="nursery-top-status">
+            <span class="nursery-title-pill">🫧 Vùng Nước Ấm Áp</span>
+            <span class="nursery-counter-pill" id="nursery-counter-pill">Cá ngựa con: 0 chú</span>
+          </div>
+
+          <div class="babies-swim-arena" id="babies-swim-arena"></div>
+
+          <!-- Rạn san hô & rong biển che đàn cá ngựa con ở Bước 2 -->
+          <div class="coral-reef-curtain hidden" id="coral-reef-curtain">
+            <svg viewBox="0 0 360 95" width="270" height="72" aria-hidden="true">
+              <path d="M55 90 Q42 54 60 22 Q74 52 66 90 Z" fill="#10B981" stroke="#047857" stroke-width="2"/>
+              <path d="M90 90 V42 M90 62 L72 44 M90 56 L108 38" fill="none" stroke="#FB7185" stroke-width="10" stroke-linecap="round"/>
+              <ellipse cx="180" cy="76" rx="54" ry="18" fill="#FDE047" stroke="#D97706" stroke-width="2.2"/>
+              <path d="M142 74 Q180 34 218 74" fill="#FDA4AF" stroke="#E11D48" stroke-width="2.4"/>
+              <circle cx="180" cy="64" r="9" fill="#FFFDF9" stroke="#CBD5E1" stroke-width="2"/>
+              <path d="M270 90 V42 M270 62 L252 44 M270 56 L288 38" fill="none" stroke="#F472B6" stroke-width="10" stroke-linecap="round"/>
+              <path d="M305 90 Q318 54 300 22 Q286 52 294 90 Z" fill="#34D399" stroke="#047857" stroke-width="2"/>
+            </svg>
+            <div class="coral-reef-caption">
+              🪸 Đàn cá ngựa con đang nấp sau rạn san hô! Bé nhớ có mấy chú vừa bơi ra nhé?
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bước 2: Dãy 5 thẻ số lớn 1, 2, 3, 4, 5 -->
+      <section class="numbers-deck-panel hidden" id="numbers-deck-panel" aria-label="Chọn thẻ số từ 1 đến 5">
+        <div class="numbers-deck-header">
+          <span class="numbers-deck-title">🔢 Bước 2: Bé chạm chọn thẻ số đúng với số cá ngựa con vừa ra đời nhé!</span>
+          <button id="btn-toggle-dots" type="button" class="toggle-dots-btn">
+            ⚪ Chấm gợi ý: Đang hiện
+          </button>
+        </div>
+        <div class="five-digits-grid" id="five-digits-grid"></div>
+      </section>
+    </main>
+
+    <!-- Thanh kết quả & nút hành động phía dưới -->
+    <footer class="bottom-dock">
+      <div class="dock-inner">
+        <div id="story-status-box" class="story-status-box">
+          Bé hãy ấn vào chiếc bụng phát sáng của Cá Ngựa Bố để khám phá đàn cá ngựa con nhé!
+        </div>
+
+        <div class="dock-buttons">
+          <button id="btn-tap-belly" type="button" class="big-dock-btn btn-tap-belly">
+            <span>🫧</span>
+            <span>Ấn bụng cá ngựa bố</span>
+          </button>
+
+          <button id="btn-ready-pick" type="button" class="big-dock-btn btn-ready-pick hidden">
+            <span>🔢</span>
+            <span>Sẵn sàng chọn số!</span>
+          </button>
+
+          <button id="btn-next-round" type="button" class="big-dock-btn btn-next-round hidden">
+            <span>🌟</span>
+            <span>Vòng tiếp theo</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Canvas pháo bong bóng & sao biển chúc mừng -->
+    <canvas id="celebration-canvas"></canvas>
+
+    <!-- Modal chào mừng -->
+    <div id="welcome-modal" class="modal-overlay">
+      <div class="modal-dialog">
+        <div id="welcome-seahorses-row" style="display:flex; justify-content:center; align-items:center; gap:8px; margin-bottom:6px;"></div>
+        <h2>CÁ NGỰA</h2>
+        <p>
+          Dưới đại dương xanh ngọc, <strong>Cá Ngựa Bố</strong> đang ấp ủ đàn cá ngựa con trong chiếc túi bụng ấm áp! Bé hãy <strong>ấn bụng Cá Ngựa Bố</strong>, đếm số cá ngựa con bơi ra, ghi nhớ thật kỹ và chọn <strong>thẻ số 1 – 5</strong> tương ứng nhé!
+        </p>
+        <button id="btn-start-ocean" type="button" class="modal-cta-btn">
+          🌊 BẮT ĐẦU KHÁM PHÁ!
+        </button>
+      </div>
+    </div>
+
+    <!-- Màn hình tổng kết 5/5 vòng: Huy Chương Vàng "Nhà Khám Phá Đại Dương Nhí" -->
+    <div id="medal-modal" class="modal-overlay hidden">
+      <div class="modal-dialog">
+        <svg viewBox="0 0 120 120" width="96" height="96" style="margin:0 auto;">
+          <polygon points="38,72 25,114 46,104 56,116 62,75" fill="#0891B2" stroke="#155E75" stroke-width="2.5"/>
+          <polygon points="82,72 95,114 74,104 64,116 58,75" fill="#F59E0B" stroke="#92400E" stroke-width="2.5"/>
+          <circle cx="60" cy="48" r="37" fill="#FEF08A" stroke="#D97706" stroke-width="4"/>
+          <polygon points="60,22 67,36.5 83,38.8 71.5,50 74.2,66 60,58.5 45.8,66 48.5,50 37,38.8 53,36.5" fill="#FACC15" stroke="#B45309" stroke-width="2.4" stroke-linejoin="round"/>
+        </svg>
+        <h2>HUY CHƯƠNG VÀNG: NHÀ KHÁM PHÁ ĐẠI DƯƠNG NHÍ</h2>
+        <p>
+          Chúc mừng bé đã hoàn thành xuất sắc cả <strong>5 vòng Cá Ngựa</strong>! Bé quan sát tinh mắt, ghi nhớ giỏi và chọn đúng tất cả các thẻ số!
+        </p>
+        <div class="five-rounds-recap" id="five-rounds-recap"></div>
+        <button id="btn-restart-from-medal" type="button" class="modal-cta-btn">
+          🔄 Chơi lại từ đầu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * TRÒ CHƠI GIÁO DỤC MẦM NON: CÁ NGỰA
+     * Tệp HTML duy nhất hoàn chỉnh (CSS & JS nội tuyến, không dùng thư viện ngoài)
+     * 5 vòng chơi phạm vi 1 đến 5:
+     *   Vòng 1: 3 cá ngựa con
+     *   Vòng 2: 5 cá ngựa con
+     *   Vòng 3: 2 cá ngựa con
+     *   Vòng 4: 4 cá ngựa con
+     *   Vòng 5: 5 cá ngựa con (khi chơi lại sẽ xáo trộn thứ tự vòng để luôn mới mẻ)
+     * =========================================================================
+     */
+
+    const COUNT_WORDS_VI = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm'];
+    const INITIAL_COUNTS = [3, 5, 2, 4, 5];
+
+    // 5 bảng màu pastel rực rỡ cho từng chú cá ngựa con
+    const BABY_PALETTES = [
+      { name: 'cam san hô', body: '#FB923C', belly: '#FFEDD5', fin: '#F97316', stroke: '#9A3412' },
+      { name: 'vàng nắng', body: '#FACC15', belly: '#FEF9C3', fin: '#EAB308', stroke: '#854D0E' },
+      { name: 'hồng đào', body: '#F472B6', belly: '#FCE7F3', fin: '#EC4899', stroke: '#9D174D' },
+      { name: 'xanh ngọc', body: '#2DD4BF', belly: '#CCFBF1', fin: '#14B8A6', stroke: '#115E59' },
+      { name: 'tím oải hương', body: '#C084FC', belly: '#F3E8FF', fin: '#A855F7', stroke: '#6B21A8' }
+    ];
+
+    /**
+     * Minh họa Cá Ngựa Bố SVG nhiều lớp sinh động, đội vương miện vỏ sò vàng xinh xắn,
+     * túi bụng (brood pouch) phát sáng ấm áp mời gọi trẻ chạm vào
+     */
+    function createPapaSeahorseSVG(pouchGlowing = true) {
+      return `
+        <svg viewBox="0 0 150 175" aria-hidden="true">
+          <!-- Vây lưng uốn lượn mềm mại -->
+          <path d="M52 72 Q26 84 36 102 Q24 114 48 122 Z" fill="#38BDF8" stroke="#0369A1" stroke-width="2.4" stroke-linejoin="round"/>
+
+          <!-- Vương miện vỏ sò vàng nhỏ trên đầu -->
+          <path d="M62 24 L56 12 L68 18 L75 9 L82 18 L94 12 L88 24 Z" fill="#FACC15" stroke="#B45309" stroke-width="2.2" stroke-linejoin="round"/>
+          <circle cx="75" cy="19" r="2.5" fill="#F43F5E"/>
+
+          <!-- Thân & đuôi xoắn ốc hiền hậu của Cá Ngựa Bố -->
+          <path d="M74 24
+                   C54 24 44 40 50 56
+                   C54 66 46 78 46 98
+                   C46 124 62 146 84 156
+                   C100 163 114 152 110 138
+                   C106 127 92 128 90 137
+                   C88 144 96 147 100 143"
+                fill="#06B6D4" stroke="#155E75" stroke-width="3.2" stroke-linecap="round"/>
+
+          <!-- Mõm cá ngựa đáng yêu -->
+          <path d="M92 42 L118 45 Q123 48 118 52 L92 53 Z" fill="#22D3EE" stroke="#155E75" stroke-width="2.6" stroke-linejoin="round"/>
+
+          <!-- Đầu tròn hiền hậu -->
+          <circle cx="77" cy="44" r="21" fill="#22D3EE" stroke="#155E75" stroke-width="2.8"/>
+
+          <!-- Mắt to long lanh & má hồng -->
+          <circle cx="84" cy="40" r="5.5" fill="#ffffff" stroke="#155E75" stroke-width="1.8"/>
+          <circle cx="85.5" cy="40" r="3" fill="#0F172A"/>
+          <circle cx="86.6" cy="38.8" r="1.1" fill="#ffffff"/>
+          <circle cx="76" cy="49" r="4" fill="#FDA4AF" opacity="0.85"/>
+          <path d="M84 50 Q89 54 93 50" fill="none" stroke="#155E75" stroke-width="2.2" stroke-linecap="round"/>
+
+          <!-- Túi bụng (Brood Pouch) phát sáng ấm áp mời gọi trẻ chạm vào -->
+          ${pouchGlowing ? `
+            <ellipse class="pouch-glow-ring" cx="94" cy="100" rx="26" ry="30" fill="#FDE047" opacity="0.55"/>
+          ` : ''}
+          <path d="M74 72 C104 72 114 92 108 114 C103 128 84 132 72 122 C66 106 66 86 74 72 Z"
+                fill="#FEF08A" stroke="#D97706" stroke-width="2.8"/>
+          <path d="M86 82 Q93 100 85 116" fill="none" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="4 3"/>
+        </svg>
+      `;
+    }
+
+    /**
+     * Minh họa Cá Ngựa Con SVG nhỏ xíu đáng yêu theo từng sắc màu pastel
+     */
+    function createBabySeahorseSVG(paletteIdx) {
+      const p = BABY_PALETTES[paletteIdx % BABY_PALETTES.length];
+      return `
+        <svg viewBox="0 0 80 96" aria-hidden="true">
+          <!-- Vây lưng nhỏ -->
+          <path d="M28 42 Q14 48 20 58 Q14 64 27 68 Z" fill="${p.fin}" stroke="${p.stroke}" stroke-width="1.8" stroke-linejoin="round"/>
+          <!-- Chỏm vương miện tí hon trên đầu -->
+          <path d="M35 15 L39 8 L44 14 L49 9 L51 16 Z" fill="#FACC15" stroke="#B45309" stroke-width="1.5" stroke-linejoin="round"/>
+          <!-- Thân & đuôi uốn cong của cá ngựa con -->
+          <path d="M40 16
+                   C28 16 23 26 27 36
+                   C30 43 25 52 26 64
+                   C27 78 38 89 51 91
+                   C60 92 66 85 62 78
+                   C59 73 52 75 52 80"
+                fill="${p.body}" stroke="${p.stroke}" stroke-width="2.4" stroke-linecap="round"/>
+          <!-- Bụng sáng mềm -->
+          <path d="M41 44 C56 44 61 56 56 68 C52 75 42 76 37 70 Z" fill="${p.belly}" stroke="${p.stroke}" stroke-width="1.6"/>
+          <!-- Mõm nhỏ xinh -->
+          <path d="M51 26 L65 28 Q68 30 65 33 L51 33 Z" fill="${p.body}" stroke="${p.stroke}" stroke-width="2" stroke-linejoin="round"/>
+          <!-- Đầu tròn & mắt to -->
+          <circle cx="42" cy="28" r="12.5" fill="${p.body}" stroke="${p.stroke}" stroke-width="2.2"/>
+          <circle cx="46" cy="25.5" r="3.6" fill="#ffffff" stroke="${p.stroke}" stroke-width="1.3"/>
+          <circle cx="47" cy="25.5" r="2" fill="#0F172A"/>
+          <circle cx="47.7" cy="24.7" r="0.8" fill="#ffffff"/>
+          <circle cx="41" cy="31" r="2.5" fill="#FDA4AF" opacity="0.88"/>
+        </svg>
+      `;
+    }
+
+    // Trạng thái trò chơi
+    const state = {
+      voiceEnabled: true,
+      soundEnabled: true,
+      showHintDots: true,
+      roundCounts: [...INITIAL_COUNTS],
+      roundIdx: 0,
+      // phase: 'hatching' | 'observing' | 'choosing' | 'celebrating'
+      phase: 'hatching',
+      hatchedCount: 0,
+      isPeeking: false,
+      wrongDigits: [],
+      revealedNumbers: [],
+      completedRecaps: [],
+      hideTimer: null,
+      peekTimer: null,
+      recountTimer: null,
+      lastSpeechText: ''
+    };
+
+    // =========================================================================
+    // HỆ THỐNG ÂM THANH (WEB AUDIO API) & GIỌNG ĐỌC TIẾNG VIỆT (SPEECHSYNTHESIS)
+    // =========================================================================
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!state.soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // Tiếng bong bóng nước "bụp" vui tai khi ấn bụng Cá Ngựa Bố
+    function playWaterBubblePop(step = 1) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const baseNotes = [440, 523.25, 587.33, 659.25, 783.99];
+        const f0 = baseNotes[(Math.max(1, step) - 1) % baseNotes.length];
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f0 * 0.72, now);
+        osc.frequency.exponentialRampToValueAtTime(f0 * 1.48, now + 0.14);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.24, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      } catch (e) {}
+    }
+
+    // Tiếng chuông ngân chúc mừng
+    function playVictoryBellChime() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((f, idx) => {
+          const t = ctx.currentTime + idx * 0.09;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.22, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    // Tiếng nhắc nhở dịu dàng
+    function playSoftNudgeSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(295, now);
+        osc.frequency.linearRampToValueAtTime(215, now + 0.2);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      } catch (e) {}
+    }
+
+    // Giọng đọc tiếng Việt (vi-VN) kèm cơ chế dự phòng an toàn
+    let lastSpeechAt = 0;
+    let lastSpeechStr = '';
+
+    function speak(text, forceReplay = false) {
+      state.lastSpeechText = text;
+      if (!state.voiceEnabled || !text) return;
+
+      const now = Date.now();
+      if (!forceReplay && text === lastSpeechStr && now - lastSpeechAt < 1500) {
+        return;
+      }
+      lastSpeechStr = text;
+      lastSpeechAt = now;
+
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'vi-VN';
+        utter.rate = 0.94;
+        utter.pitch = 1.08;
+        const voices = window.speechSynthesis.getVoices();
+        const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('vi'));
+        if (viVoice) {
+          utter.voice = viVoice;
+        }
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        // Fallback an toàn: không gây lỗi nếu trình duyệt thiếu giọng vi-VN
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    // =========================================================================
+    // PHÁO BONG BÓNG & SAO BIỂN CHÚC MỪNG TRÊN CANVAS
+    // =========================================================================
+    const celCanvas = document.getElementById('celebration-canvas');
+    const celCtx = celCanvas.getContext('2d');
+    let celParticles = [];
+    let celRaf = null;
+
+    function resizeCelCanvas() {
+      celCanvas.width = window.innerWidth;
+      celCanvas.height = window.innerHeight;
+    }
+
+    function launchOceanCelebration() {
+      resizeCelCanvas();
+      const colors = ['#FACC15', '#FB7185', '#38BDF8', '#34D399', '#C084FC'];
+      for (let i = 0; i < 86; i++) {
+        celParticles.push({
+          x: celCanvas.width * (0.18 + Math.random() * 0.64),
+          y: celCanvas.height * (0.2 + Math.random() * 0.35),
+          vx: (Math.random() - 0.5) * 7.5,
+          vy: -2.6 - Math.random() * 5,
+          size: 7 + Math.random() * 7,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.2,
+          alpha: 0.96,
+          isBubble: i % 2 === 0,
+          color: colors[i % colors.length]
+        });
+      }
+      if (!celRaf) stepCelebration();
+    }
+
+    function drawStarShape(ctx, r) {
+      ctx.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a1 = (i * 72 - 90) * (Math.PI / 180);
+        const a2 = (i * 72 - 54) * (Math.PI / 180);
+        if (i === 0) ctx.moveTo(Math.cos(a1) * r, Math.sin(a1) * r);
+        else ctx.lineTo(Math.cos(a1) * r, Math.sin(a1) * r);
+        ctx.lineTo(Math.cos(a2) * (r * 0.45), Math.sin(a2) * (r * 0.45));
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function stepCelebration() {
+      celCtx.clearRect(0, 0, celCanvas.width, celCanvas.height);
+      celParticles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += p.isBubble ? -0.04 : 0.12;
+        p.rot += p.vRot;
+        p.alpha -= 0.011;
+        if (p.alpha > 0) {
+          celCtx.save();
+          celCtx.globalAlpha = p.alpha;
+          celCtx.translate(p.x, p.y);
+          celCtx.rotate(p.rot);
+          if (p.isBubble) {
+            celCtx.beginPath();
+            celCtx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
+            celCtx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+            celCtx.fill();
+            celCtx.lineWidth = 2;
+            celCtx.strokeStyle = p.color;
+            celCtx.stroke();
+          } else {
+            celCtx.fillStyle = p.color;
+            drawStarShape(celCtx, p.size);
+          }
+          celCtx.restore();
+        }
+      });
+      celParticles = celParticles.filter(p => p.alpha > 0);
+      if (celParticles.length > 0) {
+        celRaf = requestAnimationFrame(stepCelebration);
+      } else {
+        celRaf = null;
+      }
+    }
+
+    // =========================================================================
+    // QUẢN LÝ 5 VÒNG CHƠI & LUỒNG TƯƠNG TÁC 3 BƯỚC
+    // =========================================================================
+    function getTargetBabyCount() {
+      return state.roundCounts[state.roundIdx];
+    }
+
+    function clearAllTimers() {
+      if (state.hideTimer) {
+        clearTimeout(state.hideTimer);
+        state.hideTimer = null;
+      }
+      if (state.peekTimer) {
+        clearTimeout(state.peekTimer);
+        state.peekTimer = null;
+      }
+      if (state.recountTimer) {
+        clearInterval(state.recountTimer);
+        state.recountTimer = null;
+      }
+    }
+
+    function renderPearlsProgress() {
+      const roundNum = state.roundIdx + 1;
+      document.getElementById('round-badge').textContent = `Vòng ${roundNum} / ${state.roundCounts.length}`;
+
+      const track = document.getElementById('five-pearls-track');
+      track.innerHTML = '';
+
+      state.roundCounts.forEach((_, idx) => {
+        const el = document.createElement('span');
+        el.className = 'round-pearl-icon';
+        if (idx < state.roundIdx || (idx === state.roundIdx && state.phase === 'celebrating')) {
+          el.classList.add('done');
+        } else if (idx === state.roundIdx) {
+          el.classList.add('active');
+        }
+        el.textContent = '🦪';
+        track.appendChild(el);
+      });
+    }
+
+    function setBanner(stepLabel, text, isOk = false, shouldSpeak = true, forceReplay = false) {
+      const badge = document.getElementById('step-badge');
+      badge.textContent = stepLabel;
+      badge.classList.toggle('verified-ok', isOk);
+      document.getElementById('guide-text').textContent = text;
+      state.lastSpeechText = text;
+      if (shouldSpeak) speak(text, forceReplay);
+    }
+
+    function loadSeahorseRound(idx, shouldSpeak = true, forceReplay = false) {
+      clearAllTimers();
+      state.roundIdx = idx;
+      state.phase = 'hatching';
+      state.hatchedCount = 0;
+      state.isPeeking = false;
+      state.wrongDigits = [];
+      state.revealedNumbers = [];
+
+      document.getElementById('numbers-deck-panel').classList.add('hidden');
+      document.getElementById('coral-reef-curtain').classList.add('hidden');
+      document.getElementById('btn-tap-belly').classList.remove('hidden');
+      document.getElementById('btn-ready-pick').classList.add('hidden');
+      document.getElementById('btn-next-round').classList.add('hidden');
+      document.getElementById('btn-peek-again').disabled = true;
+
+      const box = document.getElementById('story-status-box');
+      box.classList.remove('ok-status');
+      box.textContent = `Vòng ${idx + 1}: Bé hãy ấn vào chiếc bụng phát sáng của Cá Ngựa Bố nhé!`;
+
+      renderPearlsProgress();
+      renderLagoonScene();
+
+      const msg = `Vòng ${idx + 1}: Bé hãy ấn vào bụng Cá Ngựa Bố và đếm xem có mấy chú cá ngựa con bơi ra nhé!`;
+      setBanner('Bước 1: Ấn bụng cá ngựa bố', msg, false, shouldSpeak, forceReplay);
+    }
+
+    // =========================================================================
+    // RENDER CÁ NGỰA BỐ, ĐÀN CÁ NGỰA CON & DÃY 5 THẺ SỐ (1–5)
+    // =========================================================================
+    function renderLagoonScene() {
+      const total = getTargetBabyCount();
+      const pouchGlowing = state.phase === 'hatching' && state.hatchedCount < total;
+
+      document.getElementById('papa-svg-holder').innerHTML = createPapaSeahorseSVG(pouchGlowing);
+      document.getElementById('papa-tap-hint').textContent =
+        state.phase === 'hatching'
+          ? '👆 Chạm vào bụng bố!'
+          : (state.phase === 'celebrating' ? '🎉 Hoan hô bé!' : '🪸 Đố bé nhớ có mấy chú?');
+
+      const counterPill = document.getElementById('nursery-counter-pill');
+      if (state.phase === 'choosing' && !state.isPeeking) {
+        counterPill.textContent = 'Cá ngựa con: ? chú';
+      } else {
+        counterPill.textContent = `Cá ngựa con: ${state.hatchedCount} chú`;
+      }
+
+      const arena = document.getElementById('babies-swim-arena');
+      const curtain = document.getElementById('coral-reef-curtain');
+      arena.innerHTML = '';
+
+      for (let i = 0; i < state.hatchedCount; i++) {
+        const babyEl = document.createElement('div');
+        babyEl.className = 'baby-seahorse-card';
+        babyEl.dataset.babyIdx = `${i}`;
+
+        if (i === state.hatchedCount - 1 && state.phase === 'hatching') {
+          babyEl.classList.add('baby-swim-in');
+        } else {
+          babyEl.classList.add('baby-gliding');
+          babyEl.style.animationDelay = `${(i * 0.35).toFixed(2)}s`;
+        }
+
+        babyEl.innerHTML = createBabySeahorseSVG(i);
+
+        // Hiển thị số thứ tự 1, 2, 3... trên từng chú cá ngựa con khi đếm chúc mừng ở Bước 3
+        if (state.phase === 'celebrating' && state.revealedNumbers.includes(i)) {
+          const badge = document.createElement('span');
+          badge.className = 'baby-order-badge badge-pop';
+          badge.textContent = `${i + 1}`;
+          babyEl.appendChild(badge);
+        }
+
+        babyEl.addEventListener('click', () => {
+          getAudioCtx();
+          playWaterBubblePop(i + 1);
+          speak(COUNT_WORDS_VI[i + 1], true);
+          babyEl.classList.remove('baby-celebrate-hop');
+          void babyEl.offsetWidth;
+          babyEl.classList.add('baby-celebrate-hop');
+        });
+
+        arena.appendChild(babyEl);
+      }
+
+      const shouldHideBabies = state.phase === 'choosing' && !state.isPeeking;
+      arena.classList.toggle('babies-hiding', shouldHideBabies);
+      curtain.classList.toggle('hidden', !shouldHideBabies);
+    }
+
+    function renderDigitCardsDeck() {
+      const grid = document.getElementById('five-digits-grid');
+      grid.innerHTML = '';
+      const target = getTargetBabyCount();
+
+      const toggleBtn = document.getElementById('btn-toggle-dots');
+      toggleBtn.textContent = state.showHintDots
+        ? '⚪ Chấm gợi ý: Đang hiện'
+        : '⚪ Chấm gợi ý: Đang ẩn';
+
+      [1, 2, 3, 4, 5].forEach(num => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'digit-choice-card';
+        btn.dataset.num = `${num}`;
+
+        if (state.wrongDigits.includes(num)) {
+          btn.classList.add('card-shake');
+        }
+        if (state.phase === 'celebrating' && num === target) {
+          btn.classList.add('right-digit-glow');
+        }
+
+        const showDotsNow = state.showHintDots || (state.phase === 'celebrating' && num === target);
+        const dotsHtml = Array.from({ length: num }, () => '<span class="d-dot"></span>').join('');
+
+        btn.innerHTML = `
+          <span class="digit-big-num">${num}</span>
+          <div class="digit-dots-row ${showDotsNow ? '' : 'hidden-dots'}">${dotsHtml}</div>
+        `;
+
+        btn.addEventListener('click', () => handlePickDigitCard(num, btn));
+        grid.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // BƯỚC 1: ẤN BỤNG CÁ NGỰA BỐ -> CÁ NGỰA CON BƠI RA & ĐẾM "MỘT, HAI, BA..."
+    // =========================================================================
+    function handleTapPapaBelly() {
+      if (state.phase !== 'hatching') return;
+      getAudioCtx();
+
+      const total = getTargetBabyCount();
+      if (state.hatchedCount >= total) return;
+
+      state.hatchedCount += 1;
+      const curNum = state.hatchedCount;
+
+      playWaterBubblePop(curNum);
+      speak(`${COUNT_WORDS_VI[curNum]}!`, true);
+
+      const papaHolder = document.getElementById('papa-svg-holder');
+      papaHolder.classList.remove('papa-belly-tap-anim');
+      void papaHolder.offsetWidth;
+      papaHolder.classList.add('papa-belly-tap-anim');
+
+      renderLagoonScene();
+
+      const box = document.getElementById('story-status-box');
+      if (curNum < total) {
+        box.textContent = `🫧 Đã có ${curNum} chú cá ngựa con bơi ra! Bé ấn tiếp vào bụng Cá Ngựa Bố nhé!`;
+      } else {
+        // Đã bơi ra đủ số cá ngựa con của vòng -> Quan sát 2.5 giây rồi ẩn vào rạn san hô
+        state.phase = 'observing';
+        document.getElementById('btn-tap-belly').classList.add('hidden');
+        document.getElementById('btn-ready-pick').classList.remove('hidden');
+
+        const observeMsg = `Có ${total} chú cá ngựa con vừa bơi ra! Bé nhìn và ghi nhớ thật kỹ số lượng nhé!`;
+        box.textContent = `👀 ${observeMsg}`;
+        setBanner('Ghi nhớ số lượng', observeMsg, false, false);
+        setTimeout(() => speak(observeMsg, true), 520);
+
+        state.hideTimer = setTimeout(() => {
+          transitionToChoosingStep();
+        }, 2500);
+      }
+    }
+
+    function transitionToChoosingStep() {
+      if (state.phase !== 'observing') return;
+      if (state.hideTimer) {
+        clearTimeout(state.hideTimer);
+        state.hideTimer = null;
+      }
+
+      state.phase = 'choosing';
+      state.isPeeking = false;
+      state.wrongDigits = [];
+
+      document.getElementById('btn-ready-pick').classList.add('hidden');
+      document.getElementById('numbers-deck-panel').classList.remove('hidden');
+      document.getElementById('btn-peek-again').disabled = false;
+
+      renderLagoonScene();
+      renderDigitCardsDeck();
+
+      const chooseMsg = `Đàn cá ngựa con đã bơi vào rạn san hô rồi! Bé hãy chọn thẻ số 1 – 5 chỉ đúng số cá ngựa con vừa ra đời nhé!`;
+      const box = document.getElementById('story-status-box');
+      box.classList.remove('ok-status');
+      box.textContent = `🔢 ${chooseMsg}`;
+      setBanner('Bước 2: Chọn thẻ số', chooseMsg, false, true);
+    }
+
+    // =========================================================================
+    // BƯỚC 2 & 3: CHỌN THẺ SỐ TƯƠNG ỨNG & ĐẾM CHÚC MỪNG CÙNG CÁ NGỰA BỐ
+    // =========================================================================
+    function handlePickDigitCard(pickedNum, cardBtnEl) {
+      if (state.phase !== 'choosing') return;
+      getAudioCtx();
+
+      const target = getTargetBabyCount();
+
+      if (pickedNum !== target) {
+        if (!state.wrongDigits.includes(pickedNum)) {
+          state.wrongDigits.push(pickedNum);
+        }
+        playSoftNudgeSound();
+        if (cardBtnEl) {
+          cardBtnEl.classList.remove('card-shake');
+          void cardBtnEl.offsetWidth;
+          cardBtnEl.classList.add('card-shake');
+        }
+
+        const retryMsg =
+          'Chưa đúng rồi, bé thử nhớ lại hoặc bấm Xem lại để đếm cùng cá ngựa bố nhé!';
+        const box = document.getElementById('story-status-box');
+        box.classList.remove('ok-status');
+        box.textContent = `💡 ${retryMsg}`;
+        speak(retryMsg, true);
+        return;
+      }
+
+      // Chọn đúng thẻ số -> Đàn cá ngựa con bơi ùa ra từ rạn san hô & tự động đếm lại cùng trẻ
+      if (state.peekTimer) {
+        clearTimeout(state.peekTimer);
+        state.peekTimer = null;
+      }
+
+      state.phase = 'celebrating';
+      state.isPeeking = false;
+      state.revealedNumbers = [];
+      document.getElementById('btn-peek-again').disabled = true;
+
+      renderLagoonScene();
+      renderDigitCardsDeck();
+      renderPearlsProgress();
+
+      playVictoryBellChime();
+      launchOceanCelebration();
+
+      const conclusionText = `Tuyệt vời! Có tất cả ${target} chú cá ngựa con! Số ${target}!`;
+      const box = document.getElementById('story-status-box');
+      box.classList.add('ok-status');
+      box.textContent = `🎉 ${conclusionText}`;
+      setBanner('Tuyệt vời!', conclusionText, true, false);
+
+      // Hiện số thứ tự 1, 2, 3... từng chú cá ngựa con và đọc rõ câu kết luận
+      let idx = 0;
+      const revealStep = () => {
+        if (idx >= target) {
+          clearInterval(state.recountTimer);
+          state.recountTimer = null;
+
+          const roundNum = state.roundIdx + 1;
+          if (!state.completedRecaps.some(r => r.roundNum === roundNum)) {
+            state.completedRecaps.push({
+              roundNum,
+              count: target
+            });
+          }
+
+          const nextBtn = document.getElementById('btn-next-round');
+          nextBtn.classList.remove('hidden');
+          nextBtn.innerHTML = state.roundIdx === state.roundCounts.length - 1
+            ? '<span>🏆</span><span>Nhận Huy Chương</span>'
+            : '<span>🌟</span><span>Vòng tiếp theo</span>';
+
+          speak(conclusionText, true);
+          return;
+        }
+
+        state.revealedNumbers.push(idx);
+        playWaterBubblePop(idx + 1);
+        renderLagoonScene();
+        const babyDom = document.querySelector(`.baby-seahorse-card[data-baby-idx="${idx}"]`);
+        if (babyDom) babyDom.classList.add('baby-celebrate-hop');
+        idx += 1;
+      };
+
+      revealStep();
+      state.recountTimer = setInterval(revealStep, 360);
+    }
+
+    // =========================================================================
+    // NÚT "XEM LẠI", "NHẮC NHẸ" & MÀN HÌNH HUY CHƯƠNG VÀNG
+    // =========================================================================
+    function handlePeekBabiesAgain() {
+      if (state.phase !== 'choosing' || state.isPeeking) return;
+      getAudioCtx();
+
+      state.isPeeking = true;
+      renderLagoonScene();
+      playWaterBubblePop(2);
+
+      const total = getTargetBabyCount();
+      const peekMsg = `Đàn cá ngựa con ló ra nè! Bé đếm nhanh xem có ${total} chú rồi chọn thẻ số nhé!`;
+      speak(peekMsg, true);
+
+      state.peekTimer = setTimeout(() => {
+        state.peekTimer = null;
+        if (state.phase === 'choosing') {
+          state.isPeeking = false;
+          renderLagoonScene();
+        }
+      }, 2500);
+    }
+
+    document.getElementById('papa-seahorse-zone').addEventListener('click', handleTapPapaBelly);
+    document.getElementById('papa-seahorse-zone').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleTapPapaBelly();
+      }
+    });
+    document.getElementById('btn-tap-belly').addEventListener('click', handleTapPapaBelly);
+    document.getElementById('btn-ready-pick').addEventListener('click', transitionToChoosingStep);
+    document.getElementById('btn-peek-again').addEventListener('click', handlePeekBabiesAgain);
+
+    document.getElementById('btn-toggle-dots').addEventListener('click', () => {
+      getAudioCtx();
+      state.showHintDots = !state.showHintDots;
+      playWaterBubblePop(1);
+      renderDigitCardsDeck();
+    });
+
+    document.getElementById('btn-next-round').addEventListener('click', () => {
+      getAudioCtx();
+      if (state.roundIdx < state.roundCounts.length - 1) {
+        loadSeahorseRound(state.roundIdx + 1, true, false);
+      } else {
+        openOceanMedalModal();
+      }
+    });
+
+    function openOceanMedalModal() {
+      const box = document.getElementById('five-rounds-recap');
+      box.innerHTML = '';
+
+      state.roundCounts.forEach((cnt, idx) => {
+        const row = document.createElement('div');
+        row.className = 'recap-item-row';
+        row.textContent = `Vòng ${idx + 1}: Có ${cnt} chú cá ngựa con → Thẻ số ${cnt}`;
+        box.appendChild(row);
+      });
+
+      document.getElementById('medal-modal').classList.remove('hidden');
+      playVictoryBellChime();
+      launchOceanCelebration();
+      speak('Huy Chương Vàng Nhà Khám Phá Đại Dương Nhí! Chúc mừng bé đã hoàn thành xuất sắc cả 5 vòng Cá Ngựa!');
+    }
+
+    function shuffleCountsKeepingRange(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function restartEntireOceanGame() {
+      getAudioCtx();
+      state.completedRecaps = [];
+      state.roundCounts = shuffleCountsKeepingRange(INITIAL_COUNTS);
+      document.getElementById('medal-modal').classList.add('hidden');
+      loadSeahorseRound(0, true, true);
+    }
+
+    document.getElementById('btn-restart-all').addEventListener('click', restartEntireOceanGame);
+    document.getElementById('btn-restart-from-medal').addEventListener('click', restartEntireOceanGame);
+
+    document.getElementById('btn-gentle-hint').addEventListener('click', () => {
+      getAudioCtx();
+      playWaterBubblePop(1);
+      let hintMsg = '';
+      if (state.phase === 'hatching') {
+        hintMsg = 'Nhắc nhẹ: Bé hãy ấn vào chiếc bụng màu vàng phát sáng của Cá Ngựa Bố để các chú cá ngựa con bơi ra nhé!';
+      } else if (state.phase === 'observing') {
+        hintMsg = `Nhắc nhẹ: Có ${getTargetBabyCount()} chú cá ngựa con đang bơi trước mặt, bé ghi nhớ số ${getTargetBabyCount()} nhé!`;
+      } else if (state.phase === 'choosing') {
+        hintMsg = 'Nhắc nhẹ: Bé hãy chọn thẻ số 1 đến 5 đúng với số cá ngựa con vừa bơi ra, hoặc bấm nút Xem lại ở góc trên nhé!';
+      } else {
+        hintMsg = `Tuyệt vời! Có ${getTargetBabyCount()} chú cá ngựa con! Bé bấm Vòng tiếp theo nhé!`;
+      }
+      setBanner('Nhắc nhẹ cho bé', hintMsg, false, true, true);
+    });
+
+    document.getElementById('btn-voice-toggle').addEventListener('click', () => {
+      state.voiceEnabled = !state.voiceEnabled;
+      document.getElementById('voice-icon').textContent = state.voiceEnabled ? '🗣️' : '🤐';
+      document.getElementById('voice-label').textContent = state.voiceEnabled ? 'Giọng đọc: Bật' : 'Giọng đọc: Tắt';
+      if (state.voiceEnabled) {
+        speak(state.lastSpeechText || 'Đã bật giọng đọc', true);
+      } else if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    });
+
+    document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('sound-icon').textContent = state.soundEnabled ? '🎵' : '🔇';
+      document.getElementById('sound-label').textContent = state.soundEnabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt';
+      if (state.soundEnabled) {
+        getAudioCtx();
+        playVictoryBellChime();
+      }
+    });
+
+    document.getElementById('btn-start-ocean').addEventListener('click', () => {
+      getAudioCtx();
+      document.getElementById('welcome-modal').classList.add('hidden');
+      loadSeahorseRound(0, true, true);
+    });
+
+    window.addEventListener('resize', resizeCelCanvas);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeCelCanvas();
+
+      document.getElementById('header-seahorse-emblem').innerHTML =
+        `<div style="width:38px; height:42px;">${createPapaSeahorseSVG(false)}</div>`;
+
+      document.getElementById('welcome-seahorses-row').innerHTML =
+        `<div style="width:58px; height:68px;">${createPapaSeahorseSVG(true)}</div>` +
+        [0, 1, 2].map(i => `<div style="width:42px; height:50px;">${createBabySeahorseSVG(i)}</div>`).join('');
+
+      loadSeahorseRound(0, false, false);
+    });
+  </script>
+</body>
+</html>
