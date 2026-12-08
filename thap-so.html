@@ -1,0 +1,2262 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tháp Số - Trò Chơi Toán Mầm Non</title>
+  <style>
+    :root {
+      --cream-bg: #FAF6EE;
+      --mint-soft: #EAF4EE;
+      --sun-soft: #FEF9E7;
+      --meadow-top: #A7F3D0;
+      --meadow-bottom: #6EE7B7;
+      --wood-top: #F9E6C4;
+      --wood-bottom: #ECCB96;
+      --wood-border: #C6934B;
+      --wood-shadow: #8E6024;
+      --left-tower-main: #0284C7;
+      --left-tower-soft: #E0F2FE;
+      --left-tower-dark: #075985;
+      --right-tower-main: #E11D48;
+      --right-tower-soft: #FFE4E6;
+      --right-tower-dark: #9F1239;
+      --ok-green: #16A34A;
+      --ok-deep: #15803D;
+      --ink-main: #1E293B;
+      --ink-soft: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Arial Rounded MT Bold', 'Nunito', 'Quicksand', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(
+        180deg,
+        var(--sun-soft) 0%,
+        var(--cream-bg) 32%,
+        var(--mint-soft) 52%,
+        var(--wood-top) 53%,
+        var(--wood-bottom) 88%,
+        var(--meadow-top) 89%,
+        var(--meadow-bottom) 100%
+      );
+      color: var(--ink-main);
+      touch-action: manipulation;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Chuyển động dịu mắt cho nắng mùa xuân, mây trôi êm, thỏ nhún & tháp rung nhẹ */
+    @keyframes sunCalmGlow {
+      0%, 100% { transform: scale(1); opacity: 0.86; }
+      50% { transform: scale(1.07); opacity: 1; }
+    }
+
+    @keyframes cloudSlowDrift {
+      0% { transform: translateX(-160px); }
+      100% { transform: translateX(calc(100vw + 160px)); }
+    }
+
+    @keyframes bunnyJoyHop {
+      0% { transform: scale(1) translateY(0); }
+      38% { transform: scale(1.2) translateY(-9px); }
+      72% { transform: scale(0.95) translateY(0); }
+      100% { transform: scale(1.05) translateY(0); }
+    }
+
+    @keyframes towerGentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px) rotate(-1.3deg); }
+      40% { transform: translateX(7px) rotate(1.3deg); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    @keyframes badgePopIn {
+      0% { transform: scale(0.45); opacity: 0; }
+      65% { transform: scale(1.22); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .bunny-hop {
+      animation: bunnyJoyHop 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .tower-shake {
+      animation: towerGentleShake 0.42s ease-in-out;
+    }
+
+    .badge-pop {
+      animation: badgePopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Bối cảnh đồng cỏ thỏ con mùa xuân dịu mắt */
+    .meadow-backdrop {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .spring-sun-disc {
+      position: absolute;
+      top: 56px;
+      right: clamp(22px, 5vw, 72px);
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #FEF08A 0%, #FDE047 52%, rgba(253, 224, 71, 0) 76%);
+      animation: sunCalmGlow 4.4s ease-in-out infinite;
+    }
+
+    .soft-cloud {
+      position: absolute;
+      opacity: 0.74;
+      animation: cloudSlowDrift 78s linear infinite;
+    }
+
+    .meadow-corners-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Thanh điều khiển trên cùng */
+    .top-header {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 12px;
+      background: rgba(255, 253, 249, 0.96);
+      border-bottom: 3px solid var(--wood-border);
+      box-shadow: 0 3px 10px rgba(142, 96, 36, 0.13);
+      flex-shrink: 0;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-bunny-emblem {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #FEF3C7, #FFE4E6);
+      border: 2.5px solid var(--wood-border);
+      box-shadow: 0 3px 0 var(--wood-shadow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .title-progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .title-and-round {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(16px, 2.05vw, 24px);
+      font-weight: 900;
+      color: #9A3412;
+      line-height: 1.08;
+    }
+
+    .round-badge {
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      border: 2px solid #F59E0B;
+      color: #92400E;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .five-rounds-progress {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .round-step-bunny {
+      font-size: 14px;
+      line-height: 1;
+      opacity: 0.35;
+      filter: grayscale(0.75);
+      transition: all 0.22s ease;
+    }
+
+    .round-step-bunny.active {
+      opacity: 1;
+      filter: none;
+      transform: scale(1.22);
+    }
+
+    .round-step-bunny.done {
+      opacity: 1;
+      filter: none;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hdr-btn {
+      min-width: 48px;
+      min-height: 48px;
+      padding: 6px 11px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.14s ease;
+    }
+
+    .hdr-btn:active {
+      transform: scale(0.94) translateY(2px);
+    }
+
+    .btn-voice-toggle {
+      background: linear-gradient(180deg, #A78BFA, #7C3AED);
+      color: #ffffff;
+      border: 2px solid #EDE9FE;
+      box-shadow: 0 3px 0 #5B21B6;
+    }
+
+    .btn-sound-toggle {
+      background: linear-gradient(180deg, #38BDF8, #0284C7);
+      color: #ffffff;
+      border: 2px solid #BAE6FD;
+      box-shadow: 0 3px 0 #075985;
+    }
+
+    .btn-gentle-hint {
+      background: linear-gradient(180deg, #FDE047, #F59E0B);
+      color: #451A03;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 #B45309;
+    }
+
+    .btn-restart-all {
+      background: linear-gradient(180deg, #34D399, #16A34A);
+      color: #ffffff;
+      border: 2px solid #DCFCE7;
+      box-shadow: 0 3px 0 #15803D;
+    }
+
+    /* Băng rôn hướng dẫn & phản hồi */
+    .guide-banner {
+      position: relative;
+      z-index: 20;
+      width: min(98vw, 1240px);
+      margin: 4px auto 2px;
+      padding: 6px 14px;
+      border-radius: 18px;
+      background: rgba(255, 253, 249, 0.96);
+      border: 2.5px solid #F59E0B;
+      box-shadow: 0 3px 9px rgba(180, 83, 9, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .guide-text {
+      margin: 0;
+      font-size: clamp(13.5px, 1.65vw, 17.5px);
+      font-weight: 900;
+      color: var(--ink-main);
+      line-height: 1.24;
+    }
+
+    .step-badge {
+      padding: 4px 12px;
+      border-radius: 12px;
+      background: #FEF9C3;
+      border: 2px solid #F59E0B;
+      color: #92400E;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .step-badge.verified-ok {
+      background: #DCFCE7;
+      border-color: #16A34A;
+      color: #166534;
+    }
+
+    /* Sân khấu chính */
+    .tower-stage {
+      position: relative;
+      z-index: 15;
+      width: min(98vw, 1240px);
+      margin: 3px auto;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+      padding: 2px 6px;
+    }
+
+    /* BƯỚC 1: HAI THÁP ĐÃ TÁCH MẪU + 4 THẺ THÁP SỐ TỔNG BAN ĐẦU */
+    .step1-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .split-sample-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: clamp(12px, 2.2vw, 26px);
+      align-items: stretch;
+      flex: 1;
+      min-height: 0;
+    }
+
+    .sample-tower-card {
+      border-radius: 24px;
+      background: rgba(255, 253, 249, 0.96);
+      border: 3px solid var(--sample-main);
+      box-shadow: 0 6px 0 var(--sample-dark), 0 10px 18px rgba(15, 23, 42, 0.11);
+      padding: 7px 12px 9px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      min-height: 0;
+    }
+
+    .sample-tower-card[data-side="a"] {
+      --sample-main: #0284C7;
+      --sample-soft: #E0F2FE;
+      --sample-dark: #075985;
+    }
+
+    .sample-tower-card[data-side="b"] {
+      --sample-main: #E11D48;
+      --sample-soft: #FFE4E6;
+      --sample-dark: #9F1239;
+    }
+
+    .sample-tower-header {
+      width: 100%;
+      padding: 4px 12px;
+      border-radius: 14px;
+      background: var(--sample-main);
+      color: #ffffff;
+      font-size: clamp(14px, 1.65vw, 18px);
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sample-bunnies-arena {
+      flex: 1;
+      width: 100%;
+      min-height: 78px;
+      border-radius: 18px;
+      background: var(--sample-soft);
+      border: 2.5px dashed var(--sample-main);
+      padding: 4px 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(6px, 1.2vw, 12px);
+      flex-wrap: wrap;
+    }
+
+    .sample-count-strip {
+      width: 100%;
+      padding: 3px 12px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 2px solid #CBD5E1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13.5px;
+      font-weight: 900;
+      color: #1E293B;
+    }
+
+    .total-tower-choices-box {
+      width: 100%;
+      border-radius: 22px;
+      background: rgba(255, 253, 249, 0.97);
+      border: 3px solid #F59E0B;
+      box-shadow: 0 5px 0 #B45309, 0 8px 16px rgba(180, 83, 9, 0.14);
+      padding: 8px 14px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+
+    .total-choices-heading {
+      font-size: clamp(13.5px, 1.55vw, 17px);
+      font-weight: 900;
+      color: #92400E;
+      text-align: center;
+    }
+
+    .total-cards-row {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(76px, 1fr));
+      gap: clamp(8px, 1.6vw, 18px);
+    }
+
+    .number-tower-card {
+      min-height: 68px;
+      padding: 6px 10px;
+      border-radius: 20px;
+      background: linear-gradient(180deg, #FFFDF9 0%, #FEF3C7 100%);
+      border: 3px solid #D97706;
+      box-shadow: 0 5px 0 #92400E;
+      font-family: inherit;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: transform 0.14s ease;
+    }
+
+    .number-tower-card:active {
+      transform: scale(0.95) translateY(2px);
+    }
+
+    .number-tower-num {
+      font-size: clamp(22px, 2.7vw, 30px);
+      font-weight: 900;
+      color: #9A3412;
+      line-height: 1;
+    }
+
+    .number-tower-dots {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+
+    .tower-choice-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #EA580C;
+      border: 1.5px solid #9A3412;
+    }
+
+    .number-tower-card.wrong-pick {
+      background: #FFE4E6;
+      border-color: #E11D48;
+      box-shadow: 0 5px 0 #9F1239;
+      animation: towerGentleShake 0.42s ease-in-out;
+    }
+
+    /* BƯỚC 2 & 3: KHAY THỎ TỔNG TRÊN ĐỒNG CỎ + THÁP TRÁI & THÁP PHẢI */
+    .step23-panel {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 7px;
+    }
+
+    .meadow-source-bar {
+      width: 100%;
+      border-radius: 20px;
+      background: linear-gradient(180deg, #FFFDF9 0%, #DCFCE7 100%);
+      border: 3px solid #16A34A;
+      box-shadow: 0 4px 0 #15803D, 0 7px 14px rgba(21, 128, 61, 0.13);
+      padding: 5px 14px 7px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .meadow-source-pill {
+      font-size: clamp(12.5px, 1.4vw, 15px);
+      font-weight: 900;
+      color: #14532D;
+      background: #BBF7D0;
+      padding: 2px 14px;
+      border-radius: 999px;
+      border: 1.5px solid #22C55E;
+    }
+
+    .meadow-bunnies-row {
+      min-height: 70px;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(8px, 1.5vw, 18px);
+      flex-wrap: wrap;
+    }
+
+    .meadow-empty-note {
+      font-size: clamp(13px, 1.45vw, 15.5px);
+      font-weight: 900;
+      color: #15803D;
+      background: #ffffff;
+      padding: 4px 14px;
+      border-radius: 999px;
+      border: 2px solid #22C55E;
+    }
+
+    .twin-towers-grid {
+      width: 100%;
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: clamp(12px, 2.2vw, 26px);
+      align-items: stretch;
+    }
+
+    .target-tower-card {
+      position: relative;
+      border-radius: 26px;
+      background: rgba(255, 253, 249, 0.96);
+      border: 3.5px solid var(--tt-main);
+      box-shadow: 0 7px 0 var(--tt-dark), 0 12px 22px rgba(15, 23, 42, 0.13);
+      padding: 7px 12px 9px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      cursor: pointer;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      min-height: 0;
+    }
+
+    .target-tower-card[data-tower="left"] {
+      --tt-main: #0284C7;
+      --tt-soft: #E0F2FE;
+      --tt-dark: #075985;
+    }
+
+    .target-tower-card[data-tower="right"] {
+      --tt-main: #E11D48;
+      --tt-soft: #FFE4E6;
+      --tt-dark: #9F1239;
+    }
+
+    .target-tower-card.tower-drop-glow {
+      transform: scale(1.022) translateY(-3px);
+      box-shadow: 0 8px 0 var(--tt-dark), 0 0 0 5px rgba(250, 204, 21, 0.88);
+    }
+
+    .target-tower-header {
+      width: 100%;
+      padding: 4px 12px;
+      border-radius: 15px;
+      background: var(--tt-main);
+      color: #ffffff;
+      box-shadow: 0 3px 0 var(--tt-dark);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .target-tower-title {
+      font-size: clamp(15px, 1.85vw, 20px);
+      font-weight: 900;
+    }
+
+    .target-tower-sub {
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.25);
+      font-size: 12px;
+      font-weight: 900;
+    }
+
+    .target-tower-arena {
+      flex: 1;
+      width: 100%;
+      min-height: 92px;
+      padding: 6px 10px;
+      border-radius: 20px;
+      background: var(--tt-soft);
+      border: 2.5px dashed var(--tt-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(6px, 1.2vw, 12px);
+      flex-wrap: wrap;
+    }
+
+    .target-tower-footer {
+      width: 100%;
+      padding: 4px 12px;
+      border-radius: 14px;
+      background: #ffffff;
+      border: 2px solid #CBD5E1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .tower-dots-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 14px;
+    }
+
+    .tw-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #CBD5E1;
+      border: 1.5px solid #94A3B8;
+    }
+
+    .tw-dot.lit {
+      background: var(--tt-main);
+      border-color: var(--tt-dark);
+      transform: scale(1.12);
+    }
+
+    .tower-count-pill {
+      padding: 2px 11px;
+      border-radius: 10px;
+      background: #F1F5F9;
+      color: #334155;
+      font-size: 13.5px;
+      font-weight: 900;
+    }
+
+    .tower-count-pill.verified-pill {
+      background: #DCFCE7;
+      border: 2px solid #16A34A;
+      color: #166534;
+    }
+
+    /* Chú thỏ trắng tai dài hồng xinh xắn SVG tương tác (>= 62px dễ chạm) */
+    .bunny-token {
+      position: relative;
+      width: clamp(62px, 6.4vw, 76px);
+      height: clamp(68px, 7vw, 82px);
+      border-radius: 20px;
+      border: 2.5px solid transparent;
+      background: rgba(255, 255, 255, 0.65);
+      padding: 2px;
+      cursor: pointer;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      filter: drop-shadow(0 3px 4px rgba(15, 23, 42, 0.15));
+      transition: transform 0.15s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .bunny-token.draggable-bunny {
+      cursor: grab;
+    }
+
+    .bunny-token:hover {
+      transform: scale(1.08);
+    }
+
+    .bunny-token.selected-bunny {
+      border-color: #EA580C;
+      background: #FFEDD5;
+      transform: scale(1.12) translateY(-4px);
+      box-shadow: 0 5px 0 #9A3412;
+    }
+
+    .bunny-token.counted-bunny {
+      border-color: #16A34A;
+      background: rgba(220, 252, 231, 0.88);
+      box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.6);
+    }
+
+    .bunny-token.is-dragging {
+      position: fixed;
+      z-index: 100;
+      pointer-events: none;
+      cursor: grabbing;
+      transform: scale(1.18) rotate(-3deg);
+      filter: drop-shadow(0 12px 20px rgba(15, 23, 42, 0.25));
+      transition: none;
+    }
+
+    .bunny-token svg {
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    .bunny-order-badge {
+      position: absolute;
+      top: -6px;
+      right: -5px;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #FB7185, #E11D48);
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 22px;
+      text-align: center;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.24);
+      z-index: 15;
+    }
+
+    /* Thanh công thức tách - gộp & nút hành động phía dưới */
+    .bottom-dock {
+      position: relative;
+      z-index: 25;
+      width: 100%;
+      padding: 7px 14px 10px;
+      background: rgba(255, 253, 249, 0.96);
+      border-top: 3px solid var(--wood-border);
+      box-shadow: 0 -4px 12px rgba(142, 96, 36, 0.13);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .dock-inner {
+      width: min(98vw, 1220px);
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .relation-formula-box {
+      flex: 1;
+      min-width: 250px;
+      padding: 8px 14px;
+      border-radius: 16px;
+      background: #FEF9C3;
+      border: 2px solid #F59E0B;
+      font-size: clamp(13.5px, 1.65vw, 17.5px);
+      font-weight: 900;
+      color: #78350F;
+      line-height: 1.25;
+    }
+
+    .relation-formula-box.verified-ok {
+      background: #DCFCE7;
+      border-color: #16A34A;
+      color: #14532D;
+    }
+
+    .dock-buttons {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .big-dock-btn {
+      min-width: 52px;
+      min-height: 54px;
+      padding: 8px 20px;
+      border-radius: 18px;
+      font-family: inherit;
+      font-size: clamp(15px, 1.75vw, 18.5px);
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.14s ease;
+    }
+
+    .big-dock-btn:active {
+      transform: scale(0.95) translateY(2px);
+    }
+
+    .btn-check-split {
+      background: linear-gradient(180deg, #FB923C, #EA580C);
+      color: #ffffff;
+      border: 2.5px solid #FFEDD5;
+      box-shadow: 0 5px 0 #9A3412;
+    }
+
+    .btn-count-check {
+      background: linear-gradient(180deg, #38BDF8, #0284C7);
+      color: #ffffff;
+      border: 2.5px solid #BAE6FD;
+      box-shadow: 0 5px 0 #075985;
+    }
+
+    .btn-next-round {
+      background: linear-gradient(180deg, #34D399, #16A34A);
+      color: #ffffff;
+      border: 2.5px solid #DCFCE7;
+      box-shadow: 0 5px 0 #15803D;
+    }
+
+    /* Canvas pháo giấy dịu nhẹ */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 120;
+    }
+
+    /* Modal chào mừng & màn hình tổng kết Huy chương Vàng "Nhà Toán Học Nhí Tháp Số" */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 140;
+      background: rgba(30, 41, 59, 0.62);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-dialog {
+      width: min(94vw, 560px);
+      max-height: 92dvh;
+      overflow-y: auto;
+      border-radius: 30px;
+      background: linear-gradient(180deg, #FFFDF9 0%, #FEF6E4 100%);
+      border: 4px solid #F59E0B;
+      box-shadow: 0 18px 38px rgba(180, 83, 9, 0.25);
+      padding: 22px 24px;
+      text-align: center;
+    }
+
+    .modal-dialog h2 {
+      margin: 8px 0;
+      font-size: clamp(22px, 3.2vw, 31px);
+      font-weight: 900;
+      color: #9A3412;
+      line-height: 1.15;
+    }
+
+    .modal-dialog p {
+      margin: 0 0 14px;
+      font-size: clamp(14px, 1.75vw, 17px);
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    .five-rounds-recap {
+      text-align: left;
+      background: #ffffff;
+      border: 2.5px solid #FDE68A;
+      border-radius: 18px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .recap-item-row {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #1E293B;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: #FEFCE8;
+      border: 1px solid #FDE68A;
+    }
+
+    .modal-cta-btn {
+      width: 100%;
+      min-height: 60px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #34D399, #16A34A);
+      color: #ffffff;
+      border: 3px solid #DCFCE7;
+      box-shadow: 0 6px 0 #15803D;
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 760px) {
+      .split-sample-row,
+      .twin-towers-grid {
+        grid-template-columns: 1fr;
+        gap: 6px;
+      }
+      .total-cards-row {
+        grid-template-columns: repeat(2, minmax(90px, 1fr));
+        gap: 7px;
+      }
+      .meadow-bunnies-row {
+        min-height: 58px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Bối cảnh đồng cỏ thỏ con mùa xuân dịu mắt: nắng ấm, mây trắng trôi êm, hoa lá nhỏ ở góc dưới màn hình -->
+    <div class="meadow-backdrop" aria-hidden="true">
+      <div class="spring-sun-disc"></div>
+
+      <svg class="soft-cloud" style="top: 8%; width: 128px; animation-duration: 78s;" viewBox="0 0 160 70">
+        <path d="M35 55 H125 C140 55 150 45 150 33 C150 22 141 13 130 13 C126 5 117 0 107 0 C95 0 85 7 81 17 C77 14 72 13 66 13 C54 13 44 21 42 32 C31 33 23 41 23 45 C23 51 28 55 35 55 Z" fill="#ffffff"/>
+      </svg>
+      <svg class="soft-cloud" style="top: 15%; width: 96px; animation-duration: 60s; animation-delay: -26s;" viewBox="0 0 160 70">
+        <path d="M35 55 H125 C140 55 150 45 150 33 C150 22 141 13 130 13 C126 5 117 0 107 0 C95 0 85 7 81 17 C77 14 72 13 66 13 C54 13 44 21 42 32 C31 33 23 41 23 45 C23 51 28 55 35 55 Z" fill="#ffffff"/>
+      </svg>
+
+      <!-- Hoa lá nhỏ trang trí ở góc dưới màn hình không che khuất vùng chơi -->
+      <svg class="meadow-corners-svg" viewBox="0 0 1440 800" preserveAspectRatio="none">
+        <g transform="translate(46, 752)" opacity="0.88">
+          <ellipse cx="-11" cy="4" rx="10" ry="5" transform="rotate(-25 -11 4)" fill="#22C55E"/>
+          <ellipse cx="11" cy="4" rx="10" ry="5" transform="rotate(25 11 4)" fill="#16A34A"/>
+          <circle cx="0" cy="-7" r="5.5" fill="#FDA4AF"/><circle cx="7" cy="-2" r="5.5" fill="#FDA4AF"/>
+          <circle cx="4" cy="6" r="5.5" fill="#FDA4AF"/><circle cx="-4" cy="6" r="5.5" fill="#FDA4AF"/>
+          <circle cx="-7" cy="-2" r="5.5" fill="#FDA4AF"/><circle cx="0" cy="-1" r="4.5" fill="#FDE047"/>
+        </g>
+
+        <g transform="translate(1394, 752)" opacity="0.88">
+          <ellipse cx="-11" cy="4" rx="10" ry="5" transform="rotate(-25 -11 4)" fill="#22C55E"/>
+          <ellipse cx="11" cy="4" rx="10" ry="5" transform="rotate(25 11 4)" fill="#16A34A"/>
+          <circle cx="0" cy="-7" r="5.5" fill="#FBCFE8"/><circle cx="7" cy="-2" r="5.5" fill="#FBCFE8"/>
+          <circle cx="4" cy="6" r="5.5" fill="#FBCFE8"/><circle cx="-4" cy="6" r="5.5" fill="#FBCFE8"/>
+          <circle cx="-7" cy="-2" r="5.5" fill="#FBCFE8"/><circle cx="0" cy="-1" r="4.5" fill="#FDE047"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Thanh điều khiển trên cùng -->
+    <header class="top-header">
+      <div class="brand-cluster">
+        <div class="brand-bunny-emblem" id="header-bunny-emblem"></div>
+
+        <div class="title-progress-wrap">
+          <div class="title-and-round">
+            <h1 class="game-title">THÁP SỐ</h1>
+            <span class="round-badge" id="round-badge">Vòng 1 / 5</span>
+          </div>
+          <div class="five-rounds-progress" id="five-rounds-progress" aria-label="Tiến độ 5 vòng chơi"></div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button id="btn-voice-toggle" type="button" class="hdr-btn btn-voice-toggle" title="Bật/Tắt giọng đọc tiếng Việt">
+          <span id="voice-icon">🗣️</span>
+          <span id="voice-label">Giọng đọc: Bật</span>
+        </button>
+
+        <button id="btn-sound-toggle" type="button" class="hdr-btn btn-sound-toggle" title="Bật/Tắt âm thanh">
+          <span id="sound-icon">🎵</span>
+          <span id="sound-label">Âm thanh: Bật</span>
+        </button>
+
+        <button id="btn-gentle-hint" type="button" class="hdr-btn btn-gentle-hint" title="Nhắc nhẹ">
+          <span>💡</span>
+          <span>Nhắc nhẹ</span>
+        </button>
+
+        <button id="btn-restart-all" type="button" class="hdr-btn btn-restart-all" title="Chơi lại từ đầu">
+          <span>🔄</span>
+          <span>Chơi lại từ đầu</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Băng rôn hướng dẫn & phản hồi -->
+    <section class="guide-banner" aria-live="polite">
+      <p id="guide-text" class="guide-text">
+        Bước 1: Quan sát hai tháp đã tách (1 chú thỏ và 3 chú thỏ) và chọn tháp số nhóm thỏ ban đầu nhé!
+      </p>
+      <span id="step-badge" class="step-badge">
+        Bước 1: Chọn nhóm đầu
+      </span>
+    </section>
+
+    <!-- Sân khấu chính -->
+    <main class="tower-stage">
+      <!-- BƯỚC 1: HAI THÁP ĐÃ TÁCH + 4 THẺ THÁP SỐ TỔNG BAN ĐẦU -->
+      <section class="step1-panel" id="step1-panel" aria-label="Bước 1: Tìm nhóm thỏ trước khi tách">
+        <div class="split-sample-row">
+          <div class="sample-tower-card" data-side="a">
+            <div class="sample-tower-header">
+              <span>🗼 Tháp Đã Tách 1</span>
+              <span id="sample-tag-a">1 chú thỏ</span>
+            </div>
+            <div class="sample-bunnies-arena" id="sample-bunnies-a"></div>
+            <div class="sample-count-strip">
+              <span>Nhóm thứ nhất</span>
+              <span id="sample-num-a">1</span>
+            </div>
+          </div>
+
+          <div class="sample-tower-card" data-side="b">
+            <div class="sample-tower-header">
+              <span>🗼 Tháp Đã Tách 2</span>
+              <span id="sample-tag-b">3 chú thỏ</span>
+            </div>
+            <div class="sample-bunnies-arena" id="sample-bunnies-b"></div>
+            <div class="sample-count-strip">
+              <span>Nhóm thứ hai</span>
+              <span id="sample-num-b">3</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="total-tower-choices-box">
+          <div class="total-choices-heading">
+            Gộp hai tháp lại thì trước khi tách có mấy chú thỏ? Bé chọn thẻ tháp số nhé!
+          </div>
+          <div class="total-cards-row" id="total-cards-row"></div>
+        </div>
+      </section>
+
+      <!-- BƯỚC 2 & 3: KHAY THỎ TỔNG TRÊN ĐỒNG CỎ + THÁP TRÁI & THÁP PHẢI -->
+      <section class="step23-panel hidden" id="step23-panel" aria-label="Bước 2 và 3: Đếm và tách thỏ vào hai tháp">
+        <div class="meadow-source-bar" id="meadow-source-bar">
+          <span class="meadow-source-pill" id="meadow-source-pill">🌿 Đồng Cỏ Thỏ Con</span>
+          <div class="meadow-bunnies-row" id="meadow-bunnies-row"></div>
+          <div class="meadow-empty-note hidden" id="meadow-empty-note">
+            ✨ Đã chia hết thỏ vào Tháp Trái và Tháp Phải! Bấm "Kiểm tra cách chia" nhé!
+          </div>
+        </div>
+
+        <div class="twin-towers-grid">
+          <!-- THÁP TRÁI -->
+          <section class="target-tower-card" id="tower-left" data-tower="left" aria-label="Tháp Trái">
+            <div class="target-tower-header">
+              <span class="target-tower-title">🟦 Tháp Trái</span>
+              <span class="target-tower-sub" id="tower-sub-left">Nhóm 1</span>
+            </div>
+
+            <div class="target-tower-arena" id="arena-left"></div>
+
+            <div class="target-tower-footer">
+              <div class="tower-dots-row" id="dots-left"></div>
+              <span class="tower-count-pill" id="pill-left">Tháp Trái: 0</span>
+            </div>
+          </section>
+
+          <!-- THÁP PHẢI -->
+          <section class="target-tower-card" id="tower-right" data-tower="right" aria-label="Tháp Phải">
+            <div class="target-tower-header">
+              <span class="target-tower-title">🟥 Tháp Phải</span>
+              <span class="target-tower-sub" id="tower-sub-right">Nhóm 2</span>
+            </div>
+
+            <div class="target-tower-arena" id="arena-right"></div>
+
+            <div class="target-tower-footer">
+              <div class="tower-dots-row" id="dots-right"></div>
+              <span class="tower-count-pill" id="pill-right">Tháp Phải: 0</span>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <!-- Thanh công thức tách - gộp & nút hành động phía dưới -->
+    <footer class="bottom-dock">
+      <div class="dock-inner">
+        <div id="relation-formula-box" class="relation-formula-box">
+          Quan sát hai tháp đã tách rồi chọn thẻ tháp số thể hiện nhóm thỏ ban đầu nhé!
+        </div>
+
+        <div class="dock-buttons">
+          <button id="btn-check-split" type="button" class="big-dock-btn btn-check-split hidden">
+            <span>✅</span>
+            <span>Kiểm tra cách chia</span>
+          </button>
+
+          <button id="btn-count-check" type="button" class="big-dock-btn btn-count-check hidden">
+            <span>🔢</span>
+            <span>Đếm kiểm tra</span>
+          </button>
+
+          <button id="btn-next-round" type="button" class="big-dock-btn btn-next-round hidden">
+            <span>🌟</span>
+            <span>Vòng tiếp theo</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Canvas pháo giấy dịu nhẹ -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Modal chào mừng -->
+    <div id="welcome-modal" class="modal-overlay">
+      <div class="modal-dialog">
+        <div id="welcome-bunnies-strip" style="display:flex; justify-content:center; gap:6px; margin-bottom:6px;"></div>
+        <h2>THÁP SỐ</h2>
+        <p>
+          Bé hãy nhìn hai tháp nhỏ đã tách, chọn <strong>tháp số</strong> thể hiện nhóm thỏ ban đầu trước khi tách, rồi tái hiện cách chia vào <strong>Tháp Trái</strong> và <strong>Tháp Phải</strong> để khám phá mối quan hệ <strong>tách – gộp</strong> nhé!
+        </p>
+        <button id="btn-start-tower" type="button" class="modal-cta-btn">
+          🐇 BẮT ĐẦU KHÁM PHÁ!
+        </button>
+      </div>
+    </div>
+
+    <!-- Màn hình tổng kết 5/5 vòng: Huy chương Vàng "Nhà Toán Học Nhí Tháp Số" -->
+    <div id="medal-modal" class="modal-overlay hidden">
+      <div class="modal-dialog">
+        <svg viewBox="0 0 120 120" width="96" height="96" style="margin:0 auto;">
+          <polygon points="38,72 25,114 46,104 56,116 62,75" fill="#0284C7" stroke="#075985" stroke-width="2.5"/>
+          <polygon points="82,72 95,114 74,104 64,116 58,75" fill="#E11D48" stroke="#9F1239" stroke-width="2.5"/>
+          <circle cx="60" cy="48" r="37" fill="#FEF08A" stroke="#D97706" stroke-width="4"/>
+          <polygon points="60,22 67,36.5 83,38.8 71.5,50 74.2,66 60,58.5 45.8,66 48.5,50 37,38.8 53,36.5" fill="#FACC15" stroke="#B45309" stroke-width="2.4" stroke-linejoin="round"/>
+        </svg>
+        <h2>HUY CHƯƠNG VÀNG: NHÀ TOÁN HỌC NHÍ THÁP SỐ</h2>
+        <p>
+          Chúc mừng bé đã hoàn thành xuất sắc cả <strong>5 vòng Tháp Số</strong>! Bé hiểu rất rõ mối quan hệ giữa <strong>tách</strong> và <strong>gộp</strong> các nhóm thỏ con!
+        </p>
+        <div class="five-rounds-recap" id="five-rounds-recap"></div>
+        <button id="btn-restart-from-medal" type="button" class="modal-cta-btn">
+          🔄 Chơi lại từ đầu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * TRÒ CHƠI GIÁO DỤC MẦM NON: THÁP SỐ
+     * Tệp HTML duy nhất hoàn chỉnh (CSS & JS nội tuyến, không dùng thư viện ngoài)
+     * 5 vòng phạm vi 3–5 (1+3->4, 2+3->5, 1+2->3, 2+2->4, 1+4->5),
+     * luồng tương tác 3 bước:
+     *   1. Chọn tháp số nhóm thỏ ban đầu từ 4 thẻ tháp số kèm chấm tròn
+     *   2. Nhóm thỏ tổng xuất hiện trên đồng cỏ: chạm đếm từng chú thỏ hoặc
+     *      "Đếm kiểm tra", kéo thả (Pointer Events) / chạm chọn chia vào 2 tháp
+     *   3. Kiểm tra cách chia, chạm đếm từng chú thỏ trên 2 tháp (hoặc bấm
+     *      "Đếm kiểm tra"), đọc rõ công thức tách & gộp
+     * =========================================================================
+     */
+
+    const COUNT_WORDS_VI = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm'];
+
+    // 5 vòng chơi đúng chuẩn đề bài
+    const FIVE_TOWER_ROUNDS = [
+      {
+        roundNum: 1,
+        partA: 1,
+        partB: 3,
+        total: 4,
+        choiceNumbers: [2, 3, 4, 5],
+        hintText: 'Một tháp có 1 chú thỏ, tháp kia có 3 chú thỏ. Gộp lại có 4 chú thỏ, bé chọn thẻ số 4 rồi chia lại thành 1 và 3 nhé!'
+      },
+      {
+        roundNum: 2,
+        partA: 2,
+        partB: 3,
+        total: 5,
+        choiceNumbers: [3, 4, 5, 2],
+        hintText: 'Hai tháp đã tách gồm 2 chú thỏ và 3 chú thỏ. Gộp lại trước khi tách có 5 chú thỏ, bé chọn thẻ số 5 rồi chia 2 và 3 nhé!'
+      },
+      {
+        roundNum: 3,
+        partA: 1,
+        partB: 2,
+        total: 3,
+        choiceNumbers: [2, 3, 4, 5],
+        hintText: 'Hai tháp nhỏ gồm 1 chú thỏ và 2 chú thỏ. Trước khi tách có 3 chú thỏ, bé chọn thẻ số 3 rồi chia 1 và 2 nhé!'
+      },
+      {
+        roundNum: 4,
+        partA: 2,
+        partB: 2,
+        total: 4,
+        choiceNumbers: [2, 3, 4, 5],
+        hintText: 'Hai tháp gồm 2 chú thỏ và 2 chú thỏ. Gộp lại được 4 chú thỏ, bé chọn thẻ số 4 rồi chia 2 và 2 nhé!'
+      },
+      {
+        roundNum: 5,
+        partA: 1,
+        partB: 4,
+        total: 5,
+        choiceNumbers: [2, 3, 4, 5],
+        hintText: 'Hai tháp gồm 1 chú thỏ và 4 chú thỏ. Nhóm ban đầu có 5 chú thỏ, bé chọn thẻ số 5 rồi chia 1 và 4 nhé!'
+      }
+    ];
+
+    /**
+     * Minh họa chú thỏ trắng tai dài hồng xinh xắn dạng SVG:
+     * Tai dài có lòng hồng, mắt sáng, má hồng, mũi nhỏ, biểu cảm vui vẻ
+     */
+    function createCuteBunnySVG(isCheerful = false) {
+      const eyesMarkup = isCheerful
+        ? `
+          <path d="M23 34 Q26 30 29 34" fill="none" stroke="#1E293B" stroke-width="2.3" stroke-linecap="round"/>
+          <path d="M35 34 Q38 30 41 34" fill="none" stroke="#1E293B" stroke-width="2.3" stroke-linecap="round"/>
+        `
+        : `
+          <circle cx="26" cy="34" r="2.8" fill="#1E293B"/>
+          <circle cx="27" cy="33" r="1" fill="#ffffff"/>
+          <circle cx="38" cy="34" r="2.8" fill="#1E293B"/>
+          <circle cx="39" cy="33" r="1" fill="#ffffff"/>
+        `;
+
+      return `
+        <svg viewBox="0 0 64 72" aria-hidden="true">
+          <!-- Tai dài trắng có lòng hồng -->
+          <ellipse cx="24" cy="15" rx="5.5" ry="13" transform="rotate(-10 24 15)" fill="#FFFDF9" stroke="#64748B" stroke-width="2"/>
+          <ellipse cx="24" cy="15.5" rx="2.7" ry="9" transform="rotate(-10 24 15.5)" fill="#FDA4AF"/>
+          <ellipse cx="40" cy="15" rx="5.5" ry="13" transform="rotate(10 40 15)" fill="#FFFDF9" stroke="#64748B" stroke-width="2"/>
+          <ellipse cx="40" cy="15.5" rx="2.7" ry="9" transform="rotate(10 40 15.5)" fill="#FDA4AF"/>
+
+          <!-- Thân & đầu thỏ trắng xinh xắn -->
+          <ellipse cx="32" cy="54" rx="14" ry="12" fill="#FFFDF9" stroke="#64748B" stroke-width="2"/>
+          <ellipse cx="32" cy="37" rx="16.5" ry="14" fill="#FFFDF9" stroke="#64748B" stroke-width="2.2"/>
+
+          <!-- Má hồng -->
+          <circle cx="20.5" cy="38.5" r="3.4" fill="#FDA4AF" opacity="0.85"/>
+          <circle cx="43.5" cy="38.5" r="3.4" fill="#FDA4AF" opacity="0.85"/>
+
+          <!-- Mắt sáng -->
+          ${eyesMarkup}
+
+          <!-- Mũi nhỏ hồng & miệng tươi cười -->
+          <ellipse cx="32" cy="38" rx="2.6" ry="2" fill="#FB7185"/>
+          <path d="M28.5 42 Q32 45.2 35.5 42" fill="none" stroke="#475569" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+      `;
+    }
+
+    // Trạng thái ứng dụng
+    const state = {
+      voiceEnabled: true,
+      soundEnabled: true,
+      roundIdx: 0,
+      // step: 'pickTotal' | 'dividing' | 'counting' | 'completed'
+      step: 'pickTotal',
+      wrongPickNums: [],
+      bunnies: [], // { id, place: 'meadow' | 'left' | 'right', countOrder: 0 }
+      selectedBunnyId: null,
+      actualLeftCount: null,
+      actualRightCount: null,
+      completedRecaps: [],
+      autoCountTimer: null,
+      lastSpeechText: '',
+      dragCtx: null
+    };
+
+    // =========================================================================
+    // HỆ THỐNG ÂM THANH (WEB AUDIO API) & GIỌNG ĐỌC TIẾNG VIỆT (SPEECHSYNTHESIS)
+    // =========================================================================
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!state.soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function playHopSound(isPlaced = false) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isPlaced ? 530 : 395, now);
+        osc.frequency.exponentialRampToValueAtTime(isPlaced ? 780 : 590, now + 0.08);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } catch (e) {}
+    }
+
+    function playCountBell(step = 1) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const notes = [523.25, 587.33, 659.25, 783.99, 1046.5];
+        const freq = notes[(Math.max(1, step) - 1) % notes.length];
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } catch (e) {}
+    }
+
+    function playSuccessChime() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((f, idx) => {
+          const t = ctx.currentTime + idx * 0.08;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.2, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.32);
+        });
+      } catch (e) {}
+    }
+
+    function playSoftNudgeSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.linearRampToValueAtTime(220, now + 0.19);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      } catch (e) {}
+    }
+
+    // Giọng đọc tiếng Việt (vi-VN) kèm cơ chế dự phòng an toàn khi thiết bị không có giọng vi-VN
+    let lastSpeechAt = 0;
+    let lastSpeechStr = '';
+
+    function speak(text, forceReplay = false) {
+      state.lastSpeechText = text;
+      if (!state.voiceEnabled || !text) return;
+
+      const now = Date.now();
+      if (!forceReplay && text === lastSpeechStr && now - lastSpeechAt < 1800) {
+        return;
+      }
+      lastSpeechStr = text;
+      lastSpeechAt = now;
+
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'vi-VN';
+        utter.rate = 0.95;
+        utter.pitch = 1.08;
+        const voices = window.speechSynthesis.getVoices();
+        const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('vi'));
+        if (viVoice) {
+          utter.voice = viVoice;
+        }
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        // Fallback an toàn: không làm gián đoạn trò chơi nếu trình duyệt không hỗ trợ hoặc thiếu giọng vi-VN
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    // =========================================================================
+    // PHÁO GIẤY DỊU NHẸ TRÊN CANVAS
+    // =========================================================================
+    const confCanvas = document.getElementById('confetti-canvas');
+    const confCtx = confCanvas.getContext('2d');
+    let confList = [];
+    let confRaf = null;
+
+    function resizeConfCanvas() {
+      confCanvas.width = window.innerWidth;
+      confCanvas.height = window.innerHeight;
+    }
+
+    function launchGentleConfetti() {
+      resizeConfCanvas();
+      const colors = ['#0284C7', '#E11D48', '#FACC15', '#22C55E', '#A78BFA'];
+      for (let i = 0; i < 88; i++) {
+        confList.push({
+          x: confCanvas.width * (0.15 + Math.random() * 0.7),
+          y: confCanvas.height * (0.18 + Math.random() * 0.34),
+          vx: (Math.random() - 0.5) * 8,
+          vy: -2.8 - Math.random() * 5.2,
+          w: 8 + Math.random() * 6,
+          h: 5 + Math.random() * 5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.22,
+          alpha: 0.96,
+          color: colors[i % colors.length]
+        });
+      }
+      if (!confRaf) stepConfetti();
+    }
+
+    function stepConfetti() {
+      confCtx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+      confList.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.13;
+        p.rot += p.vRot;
+        p.alpha -= 0.011;
+        if (p.alpha > 0) {
+          confCtx.save();
+          confCtx.globalAlpha = p.alpha;
+          confCtx.translate(p.x, p.y);
+          confCtx.rotate(p.rot);
+          confCtx.fillStyle = p.color;
+          confCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          confCtx.restore();
+        }
+      });
+      confList = confList.filter(p => p.alpha > 0);
+      if (confList.length > 0) {
+        confRaf = requestAnimationFrame(stepConfetti);
+      } else {
+        confRaf = null;
+      }
+    }
+
+    // =========================================================================
+    // QUẢN LÝ 5 VÒNG CHƠI & LUỒNG TƯƠNG TÁC 3 BƯỚC
+    // =========================================================================
+    function getRoundCfg() {
+      return FIVE_TOWER_ROUNDS[state.roundIdx];
+    }
+
+    function renderRoundsProgress() {
+      document.getElementById('round-badge').textContent = `Vòng ${state.roundIdx + 1} / ${FIVE_TOWER_ROUNDS.length}`;
+      const track = document.getElementById('five-rounds-progress');
+      track.innerHTML = '';
+
+      FIVE_TOWER_ROUNDS.forEach((r, idx) => {
+        const el = document.createElement('span');
+        el.className = 'round-step-bunny';
+        if (idx < state.roundIdx || (idx === state.roundIdx && state.step === 'completed')) {
+          el.classList.add('done');
+        } else if (idx === state.roundIdx) {
+          el.classList.add('active');
+        }
+        el.textContent = '🐇';
+        track.appendChild(el);
+      });
+    }
+
+    function setBanner(stepLabel, text, isVerified = false, shouldSpeak = true, forceReplay = false) {
+      const badge = document.getElementById('step-badge');
+      badge.textContent = stepLabel;
+      badge.classList.toggle('verified-ok', isVerified);
+      document.getElementById('guide-text').textContent = text;
+      state.lastSpeechText = text;
+      if (shouldSpeak) speak(text, forceReplay);
+    }
+
+    function loadTowerRound(idx, shouldSpeak = true, forceReplay = false) {
+      if (state.autoCountTimer) {
+        clearInterval(state.autoCountTimer);
+        state.autoCountTimer = null;
+      }
+
+      state.roundIdx = idx;
+      const cfg = getRoundCfg();
+
+      state.step = 'pickTotal';
+      state.wrongPickNums = [];
+      state.selectedBunnyId = null;
+      state.actualLeftCount = null;
+      state.actualRightCount = null;
+      state.bunnies = [];
+
+      document.getElementById('step1-panel').classList.remove('hidden');
+      document.getElementById('step23-panel').classList.add('hidden');
+      document.getElementById('btn-check-split').classList.add('hidden');
+      document.getElementById('btn-count-check').classList.add('hidden');
+      document.getElementById('btn-next-round').classList.add('hidden');
+
+      document.getElementById('tower-left').classList.remove('tower-shake');
+      document.getElementById('tower-right').classList.remove('tower-shake');
+
+      const formulaEl = document.getElementById('relation-formula-box');
+      formulaEl.classList.remove('verified-ok');
+      formulaEl.textContent =
+        `Vòng ${cfg.roundNum}: Hai tháp đã tách gồm ${cfg.partA} và ${cfg.partB} chú thỏ. Hãy chọn thẻ tháp số nhóm thỏ ban đầu!`;
+
+      renderRoundsProgress();
+      renderStep1SampleAndCards();
+
+      const msg =
+        `Vòng ${cfg.roundNum}: Hai tháp đã tách gồm ${cfg.partA} chú thỏ và ${cfg.partB} chú thỏ. Bé hãy chọn thẻ tháp số nhóm thỏ trước khi tách nhé!`;
+      setBanner('Bước 1: Chọn nhóm đầu', msg, false, shouldSpeak, forceReplay);
+    }
+
+    // =========================================================================
+    // BƯỚC 1: HAI THÁP ĐÃ TÁCH + 4 THẺ THÁP SỐ TỔNG BAN ĐẦU
+    // =========================================================================
+    function renderStep1SampleAndCards() {
+      const cfg = getRoundCfg();
+
+      document.getElementById('sample-tag-a').textContent = `${cfg.partA} chú thỏ`;
+      document.getElementById('sample-tag-b').textContent = `${cfg.partB} chú thỏ`;
+      document.getElementById('sample-num-a').textContent = `${cfg.partA}`;
+      document.getElementById('sample-num-b').textContent = `${cfg.partB}`;
+
+      const arenaA = document.getElementById('sample-bunnies-a');
+      const arenaB = document.getElementById('sample-bunnies-b');
+      arenaA.innerHTML = '';
+      arenaB.innerHTML = '';
+
+      for (let i = 0; i < cfg.partA; i++) {
+        const item = document.createElement('div');
+        item.className = 'bunny-token';
+        item.style.cursor = 'default';
+        item.innerHTML = createCuteBunnySVG(false);
+        arenaA.appendChild(item);
+      }
+
+      for (let j = 0; j < cfg.partB; j++) {
+        const item = document.createElement('div');
+        item.className = 'bunny-token';
+        item.style.cursor = 'default';
+        item.innerHTML = createCuteBunnySVG(false);
+        arenaB.appendChild(item);
+      }
+
+      const cardsRow = document.getElementById('total-cards-row');
+      cardsRow.innerHTML = '';
+
+      cfg.choiceNumbers.forEach(num => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'number-tower-card';
+        if (state.wrongPickNums.includes(num)) {
+          btn.classList.add('wrong-pick');
+        }
+
+        const dotsHtml = Array.from({ length: num }, () => '<span class="tower-choice-dot"></span>').join('');
+        btn.innerHTML = `
+          <span class="number-tower-num">${num}</span>
+          <div class="tower-dots-row number-tower-dots">${dotsHtml}</div>
+        `;
+
+        btn.addEventListener('click', () => handlePickInitialTotal(num));
+        cardsRow.appendChild(btn);
+      });
+    }
+
+    function handlePickInitialTotal(pickedNum) {
+      if (state.step !== 'pickTotal') return;
+      getAudioCtx();
+
+      const cfg = getRoundCfg();
+      if (pickedNum !== cfg.total) {
+        if (!state.wrongPickNums.includes(pickedNum)) {
+          state.wrongPickNums.push(pickedNum);
+        }
+        playSoftNudgeSound();
+        renderStep1SampleAndCards();
+
+        const retryMsg =
+          `Chưa đúng rồi! Gộp ${cfg.partA} chú thỏ và ${cfg.partB} chú thỏ lại được mấy chú thỏ? Bé thử chọn lại nhé!`;
+        setBanner('Thử chọn lại nhé', retryMsg, false, true);
+        return;
+      }
+
+      // Chọn đúng nhóm thỏ ban đầu -> chuyển sang Bước 2 (nhóm thỏ tổng xuất hiện trên đồng cỏ)
+      state.step = 'dividing';
+      state.selectedBunnyId = null;
+      state.bunnies = Array.from({ length: cfg.total }, (_, i) => ({
+        id: `bunny-${state.roundIdx}-${i}`,
+        place: 'meadow', // 'meadow' | 'left' | 'right'
+        countOrder: 0
+      }));
+
+      document.getElementById('step1-panel').classList.add('hidden');
+      document.getElementById('step23-panel').classList.remove('hidden');
+      document.getElementById('btn-check-split').classList.remove('hidden');
+      document.getElementById('btn-count-check').classList.remove('hidden');
+
+      const formulaEl = document.getElementById('relation-formula-box');
+      formulaEl.classList.add('verified-ok');
+      formulaEl.textContent =
+        `✨ Nhóm ban đầu: ${cfg.total} chú thỏ. Hãy đếm hoặc chia ${cfg.total} chú thỏ thành ${cfg.partA} và ${cfg.partB} vào hai tháp!`;
+
+      playSuccessChime();
+      launchGentleConfetti();
+      renderStep23Stage();
+
+      const nextGuide =
+        `Đúng rồi, nhóm ban đầu có ${cfg.total} chú thỏ! Bé có thể chạm đếm từng chú thỏ, rồi chia thành ${cfg.partA} và ${cfg.partB} vào Tháp Trái và Tháp Phải nhé!`;
+      setBanner('Bước 2: Chia vào 2 tháp', nextGuide, true, true);
+    }
+
+    // =========================================================================
+    // BƯỚC 2 & 3: ĐẾM TỪNG CHÚ THỎ, KÉO THẢ / CHẠM CHỌN CHIA VÀO HAI THÁP
+    // =========================================================================
+    function renderStep23Stage() {
+      const cfg = getRoundCfg();
+      const meadowBunnies = state.bunnies.filter(b => b.place === 'meadow');
+      const leftBunnies = state.bunnies.filter(b => b.place === 'left');
+      const rightBunnies = state.bunnies.filter(b => b.place === 'right');
+
+      document.getElementById('meadow-source-pill').textContent =
+        meadowBunnies.length > 0
+          ? `🌿 Đồng Cỏ Thỏ Con: ${meadowBunnies.length} / ${cfg.total} chú thỏ`
+          : `🌿 Đồng Cỏ Thỏ Con: đã chia hết ${cfg.total} chú thỏ`;
+
+      const meadowRow = document.getElementById('meadow-bunnies-row');
+      meadowRow.innerHTML = '';
+      if (meadowBunnies.length === 0) {
+        document.getElementById('meadow-empty-note').classList.remove('hidden');
+      } else {
+        document.getElementById('meadow-empty-note').classList.add('hidden');
+        meadowBunnies.forEach(b => meadowRow.appendChild(createBunnyElement(b)));
+      }
+
+      renderSingleTargetTower('left', leftBunnies, cfg.total);
+      renderSingleTargetTower('right', rightBunnies, cfg.total);
+    }
+
+    function renderSingleTargetTower(towerKey, list, totalInRound) {
+      const arenaEl = document.getElementById(`arena-${towerKey}`);
+      const dotsEl = document.getElementById(`dots-${towerKey}`);
+      const pillEl = document.getElementById(`pill-${towerKey}`);
+      const label = towerKey === 'left' ? 'Tháp Trái' : 'Tháp Phải';
+
+      arenaEl.innerHTML = '';
+      list.forEach(b => arenaEl.appendChild(createBunnyElement(b)));
+
+      dotsEl.innerHTML = '';
+      for (let i = 0; i < totalInRound; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'tw-dot';
+        if (i < list.length) {
+          if (state.step !== 'counting') {
+            dot.classList.add('lit');
+          } else if (list[i] && list[i].countOrder > 0) {
+            dot.classList.add('lit');
+          }
+        }
+        dotsEl.appendChild(dot);
+      }
+
+      if (state.step === 'counting') {
+        const countedNow = list.filter(b => b.countOrder > 0).length;
+        pillEl.textContent = countedNow > 0 ? `${label}: ${countedNow}` : `${label}: ?`;
+        pillEl.classList.toggle('verified-pill', list.length > 0 && countedNow === list.length);
+      } else if (state.step === 'completed') {
+        pillEl.textContent = `${label}: ${list.length}`;
+        pillEl.classList.add('verified-pill');
+      } else {
+        pillEl.textContent = `${label}: ${list.length}`;
+        pillEl.classList.remove('verified-pill');
+      }
+    }
+
+    function createBunnyElement(bunny) {
+      const isCheerful = state.step === 'counting' || state.step === 'completed';
+      const el = document.createElement('div');
+      el.className = 'bunny-token';
+      el.dataset.bunnyId = bunny.id;
+      el.innerHTML = createCuteBunnySVG(isCheerful);
+
+      if (state.step === 'dividing') {
+        el.classList.add('draggable-bunny');
+        if (state.selectedBunnyId === bunny.id) {
+          el.classList.add('selected-bunny');
+        }
+        attachBunnyPointerHandlers(el, bunny);
+      } else if (bunny.place !== 'meadow') {
+        if (bunny.countOrder > 0) {
+          el.classList.add('counted-bunny');
+          const badge = document.createElement('span');
+          badge.className = 'bunny-order-badge badge-pop';
+          badge.textContent = bunny.countOrder;
+          el.appendChild(badge);
+        }
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleTapBunnyToCount(bunny);
+        });
+      } else {
+        // Khi đang ở bước đếm kiểm tra hoặc hoàn thành và chạm chú thỏ trên đồng cỏ
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleTapBunnyToCount(bunny);
+        });
+      }
+
+      return el;
+    }
+
+    function attachBunnyPointerHandlers(el, bunny) {
+      el.addEventListener('pointerdown', (e) => {
+        if (state.step !== 'dividing') return;
+        if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+
+        getAudioCtx();
+        playHopSound(false);
+
+        const rect = el.getBoundingClientRect();
+        state.dragCtx = {
+          bunny,
+          el,
+          pointerId: e.pointerId,
+          startX: e.clientX,
+          startY: e.clientY,
+          offsetX: e.clientX - rect.left,
+          offsetY: e.clientY - rect.top,
+          width: rect.width,
+          moved: false
+        };
+
+        try {
+          el.setPointerCapture(e.pointerId);
+        } catch (err) {}
+      });
+
+      el.addEventListener('pointermove', (e) => {
+        const d = state.dragCtx;
+        if (!d || d.pointerId !== e.pointerId) return;
+
+        const dist = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
+        if (!d.moved && dist > 8) {
+          d.moved = true;
+          d.el.classList.add('is-dragging');
+          d.el.style.width = `${d.width}px`;
+        }
+
+        if (d.moved) {
+          d.el.style.left = `${e.clientX - d.offsetX}px`;
+          d.el.style.top = `${e.clientY - d.offsetY}px`;
+          highlightTargetTowerAt(e.clientX, e.clientY);
+        }
+      });
+
+      const finishPointer = (e) => {
+        const d = state.dragCtx;
+        if (!d || d.pointerId !== e.pointerId) return;
+
+        clearTargetTowerGlow();
+
+        if (d.moved) {
+          const dropPlace = detectTowerAtPoint(e.clientX, e.clientY);
+          d.el.classList.remove('is-dragging');
+          d.el.style.position = '';
+          d.el.style.left = '';
+          d.el.style.top = '';
+          d.el.style.width = '';
+          state.dragCtx = null;
+
+          if (dropPlace && dropPlace !== bunny.place) {
+            moveBunnyToPlace(bunny, dropPlace);
+          } else {
+            renderStep23Stage();
+          }
+        } else {
+          // Chạm chọn: nếu chú thỏ đang ở trên tháp và chạm lại -> trả về Đồng Cỏ
+          d.el.style.position = '';
+          d.el.style.left = '';
+          d.el.style.top = '';
+          d.el.style.width = '';
+          state.dragCtx = null;
+
+          if (bunny.place !== 'meadow' && state.selectedBunnyId === bunny.id) {
+            state.selectedBunnyId = null;
+            moveBunnyToPlace(bunny, 'meadow');
+            return;
+          }
+
+          state.selectedBunnyId = bunny.id;
+          renderStep23Stage();
+          const domEl = document.querySelector(`.bunny-token[data-bunny-id="${bunny.id}"]`);
+          if (domEl) domEl.classList.add('bunny-hop');
+          speak('Đã chọn 1 chú thỏ! Bé chạm vào Tháp Trái hoặc Tháp Phải để đưa thỏ lên tháp nhé!');
+        }
+      };
+
+      el.addEventListener('pointerup', finishPointer);
+      el.addEventListener('pointercancel', finishPointer);
+    }
+
+    function detectTowerAtPoint(x, y) {
+      const pad = 14;
+      const rLeft = document.getElementById('tower-left').getBoundingClientRect();
+      if (x >= rLeft.left - pad && x <= rLeft.right + pad && y >= rLeft.top - pad && y <= rLeft.bottom + pad) {
+        return 'left';
+      }
+      const rRight = document.getElementById('tower-right').getBoundingClientRect();
+      if (x >= rRight.left - pad && x <= rRight.right + pad && y >= rRight.top - pad && y <= rRight.bottom + pad) {
+        return 'right';
+      }
+      const rMeadow = document.getElementById('meadow-source-bar').getBoundingClientRect();
+      if (x >= rMeadow.left - pad && x <= rMeadow.right + pad && y >= rMeadow.top - pad && y <= rMeadow.bottom + pad) {
+        return 'meadow';
+      }
+      return null;
+    }
+
+    function highlightTargetTowerAt(x, y) {
+      const p = detectTowerAtPoint(x, y);
+      document.getElementById('tower-left').classList.toggle('tower-drop-glow', p === 'left');
+      document.getElementById('tower-right').classList.toggle('tower-drop-glow', p === 'right');
+    }
+
+    function clearTargetTowerGlow() {
+      document.getElementById('tower-left').classList.remove('tower-drop-glow');
+      document.getElementById('tower-right').classList.remove('tower-drop-glow');
+    }
+
+    function moveBunnyToPlace(bunny, targetPlace) {
+      bunny.place = targetPlace;
+      bunny.countOrder = 0;
+      state.selectedBunnyId = null;
+      playHopSound(true);
+      renderStep23Stage();
+      const domEl = document.querySelector(`.bunny-token[data-bunny-id="${bunny.id}"]`);
+      if (domEl) domEl.classList.add('bunny-hop');
+    }
+
+    ['left', 'right'].forEach(towerKey => {
+      document.getElementById(`tower-${towerKey}`).addEventListener('click', () => {
+        if (state.step !== 'dividing' || state.dragCtx) return;
+        if (state.selectedBunnyId) {
+          const b = state.bunnies.find(item => item.id === state.selectedBunnyId);
+          if (b) {
+            moveBunnyToPlace(b, towerKey);
+          }
+        }
+      });
+    });
+
+    // =========================================================================
+    // KIỂM TRA CÁCH CHIA & ĐẾM KIỂM TRA (CHẠM TỪNG CHÚ THỎ HOẶC "ĐẾM KIỂM TRA")
+    // =========================================================================
+    function handleCheckSplit() {
+      if (state.step !== 'dividing') return;
+      getAudioCtx();
+
+      const cfg = getRoundCfg();
+      const meadowCnt = state.bunnies.filter(b => b.place === 'meadow').length;
+      const leftCnt = state.bunnies.filter(b => b.place === 'left').length;
+      const rightCnt = state.bunnies.filter(b => b.place === 'right').length;
+
+      if (meadowCnt > 0 || leftCnt === 0 || rightCnt === 0) {
+        playSoftNudgeSound();
+        const msg = `Bé hãy chia hết ${cfg.total} chú thỏ vào cả Tháp Trái và Tháp Phải nhé!`;
+        setBanner('Nhắc nhẹ cho bé', msg, false, true);
+        return;
+      }
+
+      // Ưu tiên đúng theo mẫu (partA và partB), đồng thời chấp nhận cách chia hợp lệ khác trong phạm vi (leftCnt + rightCnt === cfg.total)
+      const isSampleOrder = (leftCnt === cfg.partA && rightCnt === cfg.partB);
+      const isSwappedOrder = (leftCnt === cfg.partB && rightCnt === cfg.partA);
+
+      if (!isSampleOrder && !isSwappedOrder) {
+        document.getElementById('tower-left').classList.remove('tower-shake');
+        document.getElementById('tower-right').classList.remove('tower-shake');
+        void document.getElementById('tower-left').offsetWidth;
+        document.getElementById('tower-left').classList.add('tower-shake');
+        document.getElementById('tower-right').classList.add('tower-shake');
+      }
+
+      state.actualLeftCount = leftCnt;
+      state.actualRightCount = rightCnt;
+      state.step = 'counting';
+      state.bunnies.forEach(b => { b.countOrder = 0; });
+
+      document.getElementById('btn-check-split').classList.add('hidden');
+      document.getElementById('btn-count-check').classList.remove('hidden');
+
+      const formulaEl = document.getElementById('relation-formula-box');
+      formulaEl.classList.add('verified-ok');
+      formulaEl.textContent =
+        `✨ ${cfg.total} chú thỏ tách thành ${leftCnt} và ${rightCnt}; gộp ${leftCnt} và ${rightCnt} được ${cfg.total} chú thỏ!`;
+
+      renderStep23Stage();
+      playSuccessChime();
+      launchGentleConfetti();
+
+      const countPrompt =
+        `Đúng rồi! ${cfg.total} chú thỏ tách thành ${leftCnt} và ${rightCnt}. Bé chạm từng chú thỏ để đếm hoặc bấm "Đếm kiểm tra" nhé!`;
+      setBanner('Bước 3: Đếm kiểm tra', countPrompt, true, true);
+    }
+
+    function handleTapBunnyToCount(bunny) {
+      if ((state.step !== 'counting' && state.step !== 'completed') || state.autoCountTimer) return;
+      getAudioCtx();
+
+      const leftList = state.bunnies.filter(b => b.place === 'left');
+      const rightList = state.bunnies.filter(b => b.place === 'right');
+
+      // Nếu đang đếm trên hai tháp
+      if (bunny.place !== 'meadow' && leftList.length > 0 && rightList.length > 0) {
+        const leftUncounted = leftList.filter(b => b.countOrder === 0);
+        if (bunny.place === 'right' && leftUncounted.length > 0 && bunny.countOrder === 0) {
+          playSoftNudgeSound();
+          speak('Bé hãy đếm các chú thỏ ở Tháp Trái trước rồi đếm sang Tháp Phải nhé!');
+          return;
+        }
+
+        if (bunny.countOrder === 0) {
+          const group = bunny.place === 'left' ? leftList : rightList;
+          const nextNum = group.filter(b => b.countOrder > 0).length + 1;
+          bunny.countOrder = nextNum;
+          playCountBell(nextNum);
+          speak(COUNT_WORDS_VI[nextNum]);
+        } else {
+          playCountBell(bunny.countOrder);
+          speak(COUNT_WORDS_VI[bunny.countOrder]);
+        }
+
+        renderStep23Stage();
+        const domEl = document.querySelector(`.bunny-token[data-bunny-id="${bunny.id}"]`);
+        if (domEl) {
+          domEl.classList.remove('bunny-hop');
+          void domEl.offsetWidth;
+          domEl.classList.add('bunny-hop');
+        }
+
+        verifyTowersCounted();
+        return;
+      }
+
+      // Đếm từng chú thỏ trên đồng cỏ ở Bước 2
+      const meadowList = state.bunnies.filter(b => b.place === 'meadow');
+      if (bunny.countOrder === 0) {
+        const nextIdx = meadowList.filter(b => b.countOrder > 0).length + 1;
+        bunny.countOrder = nextIdx;
+        playCountBell(nextIdx);
+        speak(COUNT_WORDS_VI[nextIdx]);
+      } else {
+        playCountBell(bunny.countOrder);
+        speak(COUNT_WORDS_VI[bunny.countOrder]);
+      }
+
+      renderStep23Stage();
+      const domEl = document.querySelector(`.bunny-token[data-bunny-id="${bunny.id}"]`);
+      if (domEl) {
+        domEl.classList.remove('bunny-hop');
+        void domEl.offsetWidth;
+        domEl.classList.add('bunny-hop');
+      }
+    }
+
+    function runAutoCountCheck() {
+      if ((state.step !== 'counting' && state.step !== 'completed') || state.autoCountTimer) return;
+      getAudioCtx();
+
+      const leftList = state.bunnies.filter(b => b.place === 'left');
+      const rightList = state.bunnies.filter(b => b.place === 'right');
+
+      // Nếu bé chưa chia thỏ vào hai tháp mà bấm "Đếm kiểm tra" ngay trên đồng cỏ -> đếm tổng trên đồng cỏ
+      if (leftList.length === 0 || rightList.length === 0) {
+        const meadowList = state.bunnies.filter(b => b.place === 'meadow');
+        state.bunnies.forEach(b => { b.countOrder = 0; });
+        renderStep23Stage();
+
+        let i = 0;
+        const tickMeadow = () => {
+          if (i >= meadowList.length) {
+            clearInterval(state.autoCountTimer);
+            state.autoCountTimer = null;
+            speak(`Có tất cả ${meadowList.length} chú thỏ trên đồng cỏ!`);
+            return;
+          }
+          const cur = meadowList[i];
+          const num = i + 1;
+          cur.countOrder = num;
+          playCountBell(num);
+          speak(COUNT_WORDS_VI[num]);
+          renderStep23Stage();
+          const domEl = document.querySelector(`.bunny-token[data-bunny-id="${cur.id}"]`);
+          if (domEl) domEl.classList.add('bunny-hop');
+          i += 1;
+        };
+
+        tickMeadow();
+        state.autoCountTimer = setInterval(tickMeadow, 560);
+        return;
+      }
+
+      const seq = [];
+      leftList.forEach((b, idx) => seq.push({ bunny: b, num: idx + 1 }));
+      rightList.forEach((b, idx) => seq.push({ bunny: b, num: idx + 1 }));
+
+      state.bunnies.forEach(b => { b.countOrder = 0; });
+      renderStep23Stage();
+
+      let i = 0;
+      const tickTowers = () => {
+        if (i >= seq.length) {
+          clearInterval(state.autoCountTimer);
+          state.autoCountTimer = null;
+          verifyTowersCounted();
+          return;
+        }
+        const cur = seq[i];
+        cur.bunny.countOrder = cur.num;
+        playCountBell(cur.num);
+        speak(COUNT_WORDS_VI[cur.num]);
+        renderStep23Stage();
+        const domEl = document.querySelector(`.bunny-token[data-bunny-id="${cur.bunny.id}"]`);
+        if (domEl) domEl.classList.add('bunny-hop');
+        i += 1;
+      };
+
+      tickTowers();
+      state.autoCountTimer = setInterval(tickTowers, 580);
+    }
+
+    function verifyTowersCounted() {
+      const leftList = state.bunnies.filter(b => b.place === 'left');
+      const rightList = state.bunnies.filter(b => b.place === 'right');
+
+      const allDone =
+        leftList.length > 0 &&
+        rightList.length > 0 &&
+        leftList.every(b => b.countOrder > 0) &&
+        rightList.every(b => b.countOrder > 0);
+
+      if (!allDone || state.step === 'completed') return;
+
+      state.step = 'completed';
+      const cfg = getRoundCfg();
+      const nLeft = leftList.length;
+      const nRight = rightList.length;
+
+      if (!state.completedRecaps.some(x => x.round === cfg.roundNum)) {
+        state.completedRecaps.push({
+          round: cfg.roundNum,
+          total: cfg.total,
+          left: nLeft,
+          right: nRight
+        });
+      }
+
+      document.getElementById('btn-count-check').classList.add('hidden');
+      const nextBtn = document.getElementById('btn-next-round');
+      nextBtn.classList.remove('hidden');
+      nextBtn.innerHTML = state.roundIdx === FIVE_TOWER_ROUNDS.length - 1
+        ? '<span>🏆</span><span>Nhận Huy Chương</span>'
+        : '<span>🌟</span><span>Vòng tiếp theo</span>';
+
+      const relationText =
+        `${cfg.total} chú thỏ tách thành ${nLeft} và ${nRight}; gộp ${nLeft} và ${nRight} được ${cfg.total} chú thỏ!`;
+
+      const formulaEl = document.getElementById('relation-formula-box');
+      formulaEl.classList.add('verified-ok');
+      formulaEl.textContent = `🎉 ${relationText}`;
+
+      renderRoundsProgress();
+      renderStep23Stage();
+      playSuccessChime();
+      launchGentleConfetti();
+
+      setBanner('Hoàn thành vòng!', relationText, true, false);
+      setTimeout(() => speak(relationText), 420);
+    }
+
+    // =========================================================================
+    // ĐIỀU KHIỂN NÚT & MÀN HÌNH HUY CHƯƠNG VÀNG "NHÀ TOÁN HỌC NHÍ THÁP SỐ"
+    // =========================================================================
+    document.getElementById('btn-check-split').addEventListener('click', handleCheckSplit);
+    document.getElementById('btn-count-check').addEventListener('click', runAutoCountCheck);
+
+    document.getElementById('btn-next-round').addEventListener('click', () => {
+      getAudioCtx();
+      if (state.roundIdx < FIVE_TOWER_ROUNDS.length - 1) {
+        loadTowerRound(state.roundIdx + 1, true, false);
+      } else {
+        openTowerMedalModal();
+      }
+    });
+
+    function openTowerMedalModal() {
+      const box = document.getElementById('five-rounds-recap');
+      box.innerHTML = '';
+
+      FIVE_TOWER_ROUNDS.forEach(cfg => {
+        const rec = state.completedRecaps.find(x => x.round === cfg.roundNum);
+        const lVal = rec ? rec.left : cfg.partA;
+        const rVal = rec ? rec.right : cfg.partB;
+
+        const row = document.createElement('div');
+        row.className = 'recap-item-row';
+        row.textContent =
+          `Vòng ${cfg.roundNum}: ${cfg.total} chú thỏ tách thành ${lVal} và ${rVal}; gộp ${lVal} và ${rVal} được ${cfg.total} chú thỏ`;
+        box.appendChild(row);
+      });
+
+      document.getElementById('medal-modal').classList.remove('hidden');
+      playSuccessChime();
+      launchGentleConfetti();
+      speak('Huy chương Vàng Nhà Toán Học Nhí Tháp Số! Chúc mừng bé đã hoàn thành xuất sắc cả 5 vòng Tháp Số!');
+    }
+
+    function restartEntireTowerGame() {
+      getAudioCtx();
+      state.completedRecaps = [];
+      document.getElementById('medal-modal').classList.add('hidden');
+      loadTowerRound(0, true, true);
+    }
+
+    document.getElementById('btn-restart-all').addEventListener('click', restartEntireTowerGame);
+    document.getElementById('btn-restart-from-medal').addEventListener('click', restartEntireTowerGame);
+
+    document.getElementById('btn-gentle-hint').addEventListener('click', () => {
+      getAudioCtx();
+      playHopSound(false);
+      setBanner('Gợi ý cho bé', getRoundCfg().hintText, false, true, true);
+    });
+
+    document.getElementById('btn-voice-toggle').addEventListener('click', () => {
+      state.voiceEnabled = !state.voiceEnabled;
+      document.getElementById('voice-icon').textContent = state.voiceEnabled ? '🗣️' : '🤐';
+      document.getElementById('voice-label').textContent = state.voiceEnabled ? 'Giọng đọc: Bật' : 'Giọng đọc: Tắt';
+      if (state.voiceEnabled) {
+        speak(state.lastSpeechText || 'Đã bật giọng đọc', true);
+      } else if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    });
+
+    document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('sound-icon').textContent = state.soundEnabled ? '🎵' : '🔇';
+      document.getElementById('sound-label').textContent = state.soundEnabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt';
+      if (state.soundEnabled) {
+        getAudioCtx();
+        playSuccessChime();
+      }
+    });
+
+    document.getElementById('btn-start-tower').addEventListener('click', () => {
+      getAudioCtx();
+      document.getElementById('welcome-modal').classList.add('hidden');
+      loadTowerRound(0, true, true);
+    });
+
+    window.addEventListener('resize', resizeConfCanvas);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeConfCanvas();
+
+      document.getElementById('header-bunny-emblem').innerHTML = `<div style="width:36px; height:40px;">${createCuteBunnySVG(true)}</div>`;
+      document.getElementById('welcome-bunnies-strip').innerHTML = [0, 1, 2, 3, 4]
+        .map(() => `<div style="width:44px; height:50px;">${createCuteBunnySVG(true)}</div>`)
+        .join('');
+
+      loadTowerRound(0, false, false);
+    });
+  </script>
+</body>
+</html>
