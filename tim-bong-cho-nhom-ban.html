@@ -1,0 +1,2312 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tìm Bóng Cho Nhóm Bạn</title>
+  <!-- Nạp Tailwind CSS cho bố cục thẻ số lớn, nút điều khiển dễ chạm & thiết kế thích ứng -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Nạp Three.js r128 qua CDN cho sân chơi công viên 3D (tự động dự phòng 2D Canvas nếu WebGL không khả dụng) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Nạp Font Fredoka & Nunito bo tròn rõ nét tiếng Việt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --ink-main: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', 'Fredoka', system-ui, -apple-system, sans-serif;
+      color: var(--ink-main);
+      background: linear-gradient(180deg, #bae6fd 0%, #e0f2fe 52%, #dcfce7 100%);
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Nút nổi khối 3D bo tròn mềm mại, dễ chạm cho trẻ 4–5 tuổi */
+    .toy-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      border: 3px solid #cbd5e1;
+      border-bottom-width: 6px;
+      border-radius: 22px;
+      box-shadow: 0 8px 18px -6px rgba(15, 23, 42, 0.2), inset 0 2px 0 rgba(255, 255, 255, 0.95);
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+
+    .toy-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 22px -6px rgba(15, 23, 42, 0.26);
+    }
+
+    .toy-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      border-bottom-width: 3px;
+    }
+
+    .toy-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .action-btn-lg {
+      min-height: 64px;
+      touch-action: manipulation;
+    }
+
+    .basket-choice-btn {
+      min-height: 68px;
+      touch-action: manipulation;
+    }
+
+    .basket-choice-btn.is-wrong {
+      animation: gentleWiggle 0.46s ease-in-out;
+      border-color: #f59e0b !important;
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%) !important;
+    }
+
+    .basket-choice-btn.is-correct {
+      border-color: #16a34a !important;
+      background: linear-gradient(180deg, #dcfce7 0%, #86efac 100%) !important;
+      box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.3);
+    }
+
+    @keyframes gentleWiggle {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px) rotate(-2deg); }
+      45% { transform: translateX(7px) rotate(2deg); }
+      70% { transform: translateX(-4px) rotate(-1deg); }
+    }
+
+    @keyframes pulseSpeak {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.09); }
+    }
+
+    .speaking-pulse {
+      animation: pulseSpeak 0.72s ease-in-out infinite;
+    }
+
+    @keyframes ctaGlow {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5), 0 10px 20px -5px rgba(5, 150, 105, 0.35);
+      }
+      50% {
+        transform: scale(1.03);
+        box-shadow: 0 0 0 10px rgba(16, 185, 129, 0), 0 14px 24px -5px rgba(5, 150, 105, 0.45);
+      }
+    }
+
+    .cta-pulse {
+      animation: ctaGlow 1.35s ease-in-out infinite;
+    }
+
+    #appViewport {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #stageContainer {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #parkCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div id="appViewport">
+    <!-- Thanh tiêu đề & cụm nút điều khiển góc trên (không dùng đồng hồ đếm ngược hay chấm điểm áp lực) -->
+    <header class="w-full px-2.5 sm:px-5 pt-2 pb-1.5 z-20 bg-white/90 backdrop-blur-md border-b-2 border-emerald-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 via-sky-500 to-amber-500 text-white flex items-center justify-center text-xl shadow border-b-4 border-emerald-800 shrink-0">
+          ⚽
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-xl font-display font-bold text-slate-900 leading-none">
+              Tìm Bóng Cho Nhóm Bạn
+            </h1>
+            <span id="rendererBadge" class="hidden sm:inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-900 border border-emerald-300">
+              Sân Chơi 3D
+            </span>
+          </div>
+          <!-- Thanh tiến trình 6 ngôi sao cho 6 màn chơi tăng dần (tổng 2, 3, 4, 5) -->
+          <div class="flex items-center gap-2 mt-1">
+            <span class="text-xs font-extrabold text-emerald-900">
+              Màn <span id="roundIdxText">1</span>/<span id="roundTotalText">6</span>
+            </span>
+            <div id="progressStars" class="flex items-center gap-1" aria-label="Tiến trình 6 ngôi sao"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cụm nút điều khiển góc trên -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button
+          id="btnReplayVoice"
+          type="button"
+          class="toy-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-sky-950 bg-sky-50 border-sky-300 flex items-center gap-1.5 cursor-pointer"
+        >
+          <span id="speakerIcon">🔊</span>
+          <span>Nghe lại</span>
+        </button>
+
+        <button
+          id="btnToggleSound"
+          type="button"
+          class="toy-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-emerald-950 bg-emerald-50 border-emerald-300 flex items-center gap-1.5 cursor-pointer"
+        >
+          <span id="soundStateIcon">🎵</span>
+          <span id="soundStateLabel">Âm thanh: Bật</span>
+        </button>
+
+        <button
+          id="btnResetRound"
+          type="button"
+          class="toy-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-rose-950 bg-rose-50 border-rose-300 flex items-center gap-1.5 cursor-pointer"
+        >
+          <span>↺</span>
+          <span>Đặt lại màn</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- SÂN CHƠI CÔNG VIÊN NGOÀI TRỜI 3D Ở GIỮA -->
+    <main id="stageContainer">
+      <canvas id="parkCanvas"></canvas>
+
+      <!-- Thẻ thông tin tóm tắt gọn ở góc trên bên phải sân khấu (không che vùng tương tác) -->
+      <div class="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-4 z-10 flex flex-col items-end gap-2">
+        <div class="bg-white/95 backdrop-blur-sm border-3 border-emerald-300 rounded-2xl px-3 py-1.5 shadow-md flex items-center gap-1.5 sm:gap-2">
+          <div class="flex flex-col items-center">
+            <span class="text-[10px] font-extrabold text-sky-700 uppercase">Nhóm Trái</span>
+            <span id="badgeLeftGroup" class="w-9 h-9 rounded-xl bg-sky-100 border-2 border-sky-400 flex items-center justify-center text-base font-display font-bold text-sky-950">
+              2
+            </span>
+          </div>
+          <span class="text-base font-black text-slate-400 mt-3">+</span>
+          <div class="flex flex-col items-center">
+            <span class="text-[10px] font-extrabold text-amber-700 uppercase">Nhóm Phải</span>
+            <span id="badgeRightGroup" class="w-9 h-9 rounded-xl bg-amber-100 border-2 border-amber-400 flex items-center justify-center text-base font-display font-bold text-amber-950">
+              1
+            </span>
+          </div>
+          <span class="text-base font-black text-emerald-600 mt-3">=</span>
+          <div class="flex flex-col items-center">
+            <span class="text-[10px] font-extrabold text-emerald-700 uppercase">Tổng Bạn</span>
+            <span id="badgeTotalFriends" class="w-9 h-9 rounded-xl bg-emerald-100 border-2 border-emerald-400 flex items-center justify-center text-base font-display font-bold text-emerald-950">
+              ?
+            </span>
+          </div>
+        </div>
+
+        <!-- Nút xoay nhẹ góc nhìn 3D -->
+        <div id="cameraControlsBox" class="hidden sm:flex items-center gap-1">
+          <button id="btnCamLeft" type="button" class="toy-btn w-8 h-8 flex items-center justify-center text-xs font-bold text-slate-700 cursor-pointer" aria-label="Xoay trái">↺</button>
+          <button id="btnCamReset" type="button" class="toy-btn px-2 h-8 flex items-center justify-center text-[11px] font-extrabold text-slate-700 cursor-pointer">Góc chuẩn</button>
+          <button id="btnCamRight" type="button" class="toy-btn w-8 h-8 flex items-center justify-center text-xs font-bold text-slate-700 cursor-pointer" aria-label="Xoay phải">↻</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- KHUNG HƯỚNG DẪN RÕ RÀNG & KHU VỰC TƯƠNG TÁC PHÍA DƯỚI -->
+    <footer class="w-full px-2.5 sm:px-5 py-2.5 z-20 bg-white/95 backdrop-blur-md border-t-3 border-emerald-200 shrink-0">
+      <div class="max-w-4xl mx-auto flex flex-col gap-2">
+        <!-- Dòng hướng dẫn chữ to rõ ràng kèm nhân vật người dẫn đường -->
+        <div class="flex items-center gap-3 bg-emerald-50/90 border-2 border-emerald-200 rounded-2xl px-3.5 py-2">
+          <div
+            id="guideAvatarBox"
+            class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-100 to-emerald-100 border-2 border-emerald-300 flex items-center justify-center text-3xl shrink-0"
+          >
+            🦊
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-2 mb-0.5">
+              <span id="stepPill" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-emerald-600 text-white">
+                Bước 1: Gộp & Đếm tổng số bạn nhỏ
+              </span>
+              <span id="progressCountPill" class="hidden px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-950 border border-amber-300">
+                <span id="progressCountLabel">Đã đếm</span>: <strong id="progressCurText">0</strong> / <strong id="progressMaxText">3</strong>
+              </span>
+            </div>
+            <p id="guideSpeechText" class="text-sm sm:text-base md:text-lg font-extrabold text-slate-900 leading-snug">
+              Có 2 bạn áo xanh bên trái và 1 bạn áo cam bên phải. Hãy bấm nút Gộp hai nhóm bạn nhé!
+            </p>
+          </div>
+        </div>
+
+        <!-- Khu vực tương tác phía dưới theo từng bước -->
+        <div id="bottomActionArea" class="w-full flex items-center justify-center">
+          <!-- Bước 1a: Nút lớn "Gộp hai nhóm bạn" -->
+          <div id="mergeActionWrap" class="w-full flex items-center justify-center">
+            <button
+              id="btnMergeFriends"
+              type="button"
+              class="toy-btn action-btn-lg cta-pulse w-full sm:w-auto sm:min-w-[340px] px-6 py-3 text-base sm:text-xl font-display font-bold text-white bg-gradient-to-b from-emerald-500 to-teal-600 border-emerald-900 flex items-center justify-center gap-3 cursor-pointer"
+            >
+              <span class="text-2xl sm:text-3xl">🤝</span>
+              <span>Gộp hai nhóm bạn</span>
+            </button>
+          </div>
+
+          <!-- Bước 1b: Thanh gợi ý chạm đếm từng bạn trên sân chơi -->
+          <div id="countingHintWrap" class="hidden w-full flex items-center justify-center">
+            <div class="bg-sky-50 border-2 border-sky-300 rounded-2xl px-4 py-2.5 text-center text-sm sm:text-base font-extrabold text-sky-950">
+              👆 Chạm lần lượt vào từng bạn nhỏ trên sân chơi để đếm tổng số bạn nhé!
+            </div>
+          </div>
+
+          <!-- Bước 2: 3 giỏ bóng 3D đặt trên thảm gỗ để chọn -->
+          <div id="basketChoicesWrap" class="hidden w-full grid grid-cols-3 gap-2 sm:gap-3"></div>
+
+          <!-- Bước 3: Hướng dẫn phát bóng 1–1 trực tiếp trên sân chơi -->
+          <div id="distributeHintWrap" class="hidden w-full flex items-center justify-center">
+            <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl px-4 py-2.5 text-center text-sm sm:text-base font-extrabold text-amber-950">
+              ⚽ Kéo từng quả bóng trong giỏ đến cho mỗi bạn nhỏ (hoặc chạm quả bóng rồi chạm vào một bạn chưa có bóng)!
+            </div>
+          </div>
+
+          <!-- Hoàn thành: Thẻ kết quả trực quan + nút lớn "Lượt chơi tiếp theo" -->
+          <div id="completedWrap" class="hidden w-full flex flex-wrap items-center justify-center gap-3">
+            <div
+              id="equationSummaryCard"
+              class="bg-emerald-50 border-3 border-emerald-400 rounded-2xl px-4 py-2.5 flex items-center gap-2 text-sm sm:text-lg font-display font-bold text-slate-900 shadow-sm"
+            ></div>
+            <button
+              id="btnNextRound"
+              type="button"
+              class="toy-btn action-btn-lg cta-pulse px-6 py-3 text-base sm:text-xl font-display font-bold text-white bg-gradient-to-b from-emerald-500 to-teal-600 border-emerald-800 flex items-center gap-2 cursor-pointer"
+            >
+              <span>⭐</span>
+              <span>Lượt chơi tiếp theo</span>
+              <span>→</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Thông báo nổi nhẹ nhàng (không dùng alert/confirm) -->
+  <div
+    id="toastBanner"
+    class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-2 transition-all duration-300 bg-slate-900/90 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-2xl shadow-lg max-w-[90vw] text-center"
+  ></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * TRÒ CHƠI GIÁO DỤC TOÁN HỌC TƯƠNG TÁC 3D: "TÌM BÓNG CHO NHÓM BẠN" (TRẺ 4–5 TUỔI)
+     * - Phạm vi số lượng: Tổng số bạn nhỏ từ 2 đến 5 qua 6 màn chơi tăng dần.
+     * - Kỹ năng: Vận dụng kết quả gộp nhóm vào hoạt động ghép tương ứng một – một.
+     * - Quy trình 3 bước rõ ràng:
+     *   + Bước 1: Gộp hai nhóm bạn nhỏ ở 2 bên về hàng ngang ở giữa & chạm đếm từng bạn.
+     *   + Bước 2: Chọn 1 trong 3 giỏ bóng trên thảm gỗ có số bóng bằng tổng số bạn.
+     *   + Bước 3: Phát bóng 1–1 (kéo thả hoặc chạm chọn) cho từng bạn nhỏ trên sân chơi.
+     * - Tuyệt đối KHÔNG dùng từ "Bé" trong toàn bộ lời thoại và văn bản hiển thị.
+     * - Tuyệt đối KHÔNG dùng đồng hồ đếm ngược hay chấm điểm áp lực.
+     * ============================================================================
+     */
+
+    // 6 màn chơi tăng dần trong phạm vi tổng từ 2 đến 5
+    const ROUNDS = [
+      { leftCount: 1, rightCount: 1, ballColor: 0xef4444, ballHex: '#ef4444', ballName: 'đỏ' },   // Tổng 2
+      { leftCount: 2, rightCount: 1, ballColor: 0xf97316, ballHex: '#f97316', ballName: 'cam' },  // Tổng 3
+      { leftCount: 2, rightCount: 2, ballColor: 0x3b82f6, ballHex: '#3b82f6', ballName: 'xanh' }, // Tổng 4
+      { leftCount: 3, rightCount: 1, ballColor: 0xa855f7, ballHex: '#a855f7', ballName: 'tím' },  // Tổng 4
+      { leftCount: 3, rightCount: 2, ballColor: 0xec4899, ballHex: '#ec4899', ballName: 'hồng' }, // Tổng 5
+      { leftCount: 4, rightCount: 1, ballColor: 0xeab308, ballHex: '#eab308', ballName: 'vàng' }  // Tổng 5
+    ];
+
+    const COUNT_WORDS_VI = {
+      1: 'Một',
+      2: 'Hai',
+      3: 'Ba',
+      4: 'Bốn',
+      5: 'Năm'
+    };
+
+    const NUMBER_LOWER_VI = {
+      1: 'một',
+      2: 'hai',
+      3: 'ba',
+      4: 'bốn',
+      5: 'năm'
+    };
+
+    const state = {
+      roundIndex: 0,
+      round: ROUNDS[0],
+      // 'ready_merge' | 'merging_walk' | 'counting_friends' | 'choose_basket' | 'distributing' | 'completed'
+      phase: 'ready_merge',
+      friends: [], // { id, group: 'left' | 'right', indexInGroup, counted, countOrder, hasBall }
+      countedCount: 0,
+      totalCountRevealed: false,
+      basketOptions: [], // [ { count, isCorrect } ]
+      basketBalls: [], // [ { id, assignedFriendId: string | null } ]
+      selectedBallId: null,
+      assignedCount: 0,
+      soundEnabled: true,
+      hasInteracted: false,
+      lastInstruction: '',
+      stepTimers: []
+    };
+
+    // --- 1. HỆ THỐNG ÂM THANH TIẾNG VIỆT (vi-VN) & WEB AUDIO API ---
+    const audioSystem = {
+      synth: null,
+      viVoice: null,
+      ctx: null,
+      fallbackTimer: null,
+
+      init() {
+        try {
+          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            this.synth = window.speechSynthesis;
+            this.pickVietnameseVoice();
+            if (typeof this.synth.addEventListener === 'function') {
+              this.synth.addEventListener('voiceschanged', () => this.pickVietnameseVoice());
+            } else if (typeof this.synth.onvoiceschanged !== 'undefined') {
+              this.synth.onvoiceschanged = () => this.pickVietnameseVoice();
+            }
+          }
+        } catch (err) {
+          this.synth = null;
+        }
+      },
+
+      pickVietnameseVoice() {
+        if (!this.synth) return;
+        try {
+          const voices = this.synth.getVoices() || [];
+          this.viVoice =
+            voices.find((v) => v && v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+            voices.find((v) => v && v.lang && v.lang.toLowerCase().startsWith('vi')) ||
+            null;
+        } catch (err) {}
+      },
+
+      ensureContext() {
+        try {
+          if (!this.ctx) {
+            const AudioCtor = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtor) this.ctx = new AudioCtor();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        } catch (err) {
+          return null;
+        }
+      },
+
+      // Hiệu ứng âm thanh: 'step' (bước chân), 'count' (đếm nảy), 'bounce' (nảy bóng), 'ding' (chọn đúng giỏ), 'retry' (chọn nhầm nhẹ nhàng), 'win'
+      playSfx(type = 'count') {
+        if (!state.soundEnabled) return;
+        try {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          if (type === 'step') {
+            // Tiếng bước chân nhỏ nhí nhảnh
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(240 + Math.random() * 60, now);
+            osc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.08, now + 0.01);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.07);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.08);
+            return;
+          }
+
+          if (type === 'count') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(620, now);
+            osc.frequency.exponentialRampToValueAtTime(1040, now + 0.14);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.15, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.18);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.2);
+            return;
+          }
+
+          if (type === 'bounce') {
+            // Tiếng bóng nảy "Boing!" vui tai khi trao bóng cho bạn
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(310, now);
+            osc.frequency.exponentialRampToValueAtTime(780, now + 0.15);
+            osc.frequency.exponentialRampToValueAtTime(480, now + 0.26);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.18, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+            return;
+          }
+
+          if (type === 'ding') {
+            [784, 1046.5].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, now + i * 0.07);
+              gain.gain.setValueAtTime(0.001, now + i * 0.07);
+              gain.gain.exponentialRampToValueAtTime(0.15, now + i * 0.07 + 0.015);
+              gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.07 + 0.3);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + i * 0.07);
+              osc.stop(now + i * 0.07 + 0.32);
+            });
+            return;
+          }
+
+          if (type === 'retry') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(350, now);
+            osc.frequency.linearRampToValueAtTime(265, now + 0.24);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.3);
+            return;
+          }
+
+          if (type === 'win') {
+            [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, now + i * 0.1);
+              gain.gain.setValueAtTime(0.001, now + i * 0.1);
+              gain.gain.exponentialRampToValueAtTime(0.16, now + i * 0.1 + 0.025);
+              gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.1 + 0.38);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + i * 0.1);
+              osc.stop(now + i * 0.1 + 0.4);
+            });
+          }
+        } catch (err) {}
+      },
+
+      stopSpeech() {
+        try {
+          clearTimeout(this.fallbackTimer);
+          if (this.synth) this.synth.cancel();
+        } catch (err) {}
+        this.setSpeakingPulse(false);
+      },
+
+      setSpeakingPulse(active) {
+        try {
+          const box = document.getElementById('guideAvatarBox');
+          if (box) box.classList.toggle('speaking-pulse', Boolean(active));
+        } catch (err) {}
+      },
+
+      speak(text, { sfx = null } = {}) {
+        if (!state.soundEnabled || !text) return;
+        try {
+          this.ensureContext();
+          this.stopSpeech();
+          if (sfx) this.playSfx(sfx);
+
+          if (!this.synth || typeof SpeechSynthesisUtterance === 'undefined') {
+            this.playFallbackNotes(text);
+            return;
+          }
+
+          if (!this.viVoice) this.pickVietnameseVoice();
+
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'vi-VN';
+          utter.rate = 0.93;
+          utter.pitch = 1.06;
+          utter.volume = 1.0;
+          if (this.viVoice) utter.voice = this.viVoice;
+
+          let done = false;
+          const timeoutMs = Math.min(9500, Math.max(2400, text.length * 95));
+
+          utter.onstart = () => this.setSpeakingPulse(true);
+          utter.onend = () => {
+            done = true;
+            clearTimeout(this.fallbackTimer);
+            this.setSpeakingPulse(false);
+          };
+          utter.onerror = () => {
+            done = true;
+            clearTimeout(this.fallbackTimer);
+            this.setSpeakingPulse(false);
+            this.playFallbackNotes(text);
+          };
+
+          this.setSpeakingPulse(true);
+          this.synth.speak(utter);
+
+          this.fallbackTimer = setTimeout(() => {
+            if (!done) {
+              this.setSpeakingPulse(false);
+              if (!this.viVoice) this.playFallbackNotes(text);
+            }
+          }, timeoutMs);
+        } catch (err) {
+          this.playFallbackNotes(text);
+        }
+      },
+
+      playFallbackNotes(text) {
+        try {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const notes = Math.min(4, Math.max(2, Math.round(String(text).length / 26)));
+          const now = ctx.currentTime;
+          for (let i = 0; i < notes; i++) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520 + i * 65, now + i * 0.13);
+            gain.gain.setValueAtTime(0.001, now + i * 0.13);
+            gain.gain.exponentialRampToValueAtTime(0.06, now + i * 0.13 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.13 + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.13);
+            osc.stop(now + i * 0.13 + 0.15);
+          }
+        } catch (err) {}
+      }
+    };
+
+    // --- 2. SÂN CHƠI CÔNG VIÊN NGOÀI TRỜI 3D (THREE.JS R128) & 2D CANVAS DỰ PHÒNG ---
+    function hasWebGLSupport() {
+      try {
+        if (typeof THREE === 'undefined') return false;
+        const c = document.createElement('canvas');
+        return Boolean(
+          c.getContext('webgl2') ||
+          c.getContext('webgl') ||
+          c.getContext('experimental-webgl')
+        );
+      } catch (err) {
+        return false;
+      }
+    }
+
+    const parkStage = {
+      mode: '2d',
+      scene: null,
+      camera: null,
+      renderer: null,
+      world: null,
+      clouds: [],
+
+      // Thẻ số nhỏ từng nhóm lúc đầu & Thẻ tổng số bạn ở giữa
+      leftGroupCardSprite: null,
+      rightGroupCardSprite: null,
+      totalFriendsCardSprite: null,
+
+      // Danh sách nhân vật bạn nhỏ 3D & vòng tròn đệm đón bóng phía trước
+      friendEntities3D: [], // { id, group, group, mesh, leftArm, rightArm, leftLeg, rightLeg, countBadge, padRing, startPos, targetPos, curPos, jumpUntil, walkPhase }
+      // Khu vực phân phối bóng ở phía trước sân chơi (Bước 3)
+      basketGroup3D: null,
+      basketBallEntities3D: [], // { id, mesh, homePos, curPos, targetPos, assignedFriendId, isDragging, bouncePhase }
+      flyingBalls3D: [], // { mesh, start, end, progress, onDone }
+      confetti3D: [],
+
+      // Kéo thả quả bóng trên 3D & 2D
+      raycaster: null,
+      pointerNdc: null,
+      groundPlane: null,
+      dragPlanePoint: null,
+      draggingBallId: null,
+      isDraggingCam: false,
+      lastPtrX: 0,
+      lastPtrY: 0,
+      targetYaw: 0,
+      currentYaw: 0,
+      targetPitch: 0.30,
+      currentPitch: 0.30,
+      elapsed: 0,
+      lastFrameTime: null,
+
+      // Dữ liệu 2D Canvas dự phòng đầy đủ tương tác
+      ctx2d: null,
+      w2d: 800,
+      h2d: 520,
+      friendHitAreas2D: [],
+      ballHitAreas2D: [],
+      draggingBall2D: null,
+      dragPos2D: { x: 0, y: 0 },
+      confetti2D: [],
+
+      init() {
+        const container = document.getElementById('stageContainer');
+        const canvas = document.getElementById('parkCanvas');
+        const badge = document.getElementById('rendererBadge');
+        if (!container || !canvas) return;
+
+        if (hasWebGLSupport()) {
+          try {
+            this.init3D(container, canvas);
+            this.mode = '3d';
+            if (badge) badge.textContent = 'Sân Chơi 3D';
+            this.bindPointerEvents(canvas);
+            this.resize();
+            return;
+          } catch (err) {
+            this.cleanup3D();
+          }
+        }
+
+        this.init2D(container, canvas);
+        this.mode = '2d';
+        if (badge) badge.textContent = 'Sân Chơi 2D';
+        this.bindPointerEvents(canvas);
+        this.resize();
+      },
+
+      cleanup3D() {
+        try {
+          if (this.renderer && typeof this.renderer.dispose === 'function') {
+            this.renderer.dispose();
+          }
+        } catch (err) {}
+        this.scene = null;
+        this.camera = null;
+        this.renderer = null;
+        this.world = null;
+      },
+
+      makeGroupCardTexture(titleText, numText, borderHex, bgHex) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 176;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, c.width, c.height);
+
+        ctx.fillStyle = bgHex;
+        ctx.strokeStyle = borderHex;
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.roundRect(12, 12, 232, 152, 32);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = borderHex;
+        ctx.font = '900 22px Fredoka, Nunito, sans-serif';
+        ctx.fillText(titleText, 128, 44);
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '900 72px Fredoka, Nunito, sans-serif';
+        ctx.fillText(String(numText), 128, 112);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      makeCountBadgeTexture(numText) {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#16a34a';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(64, 64, 52, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 64px Fredoka, Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(numText), 64, 68);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      init3D(container, canvas) {
+        const w = Math.max(300, container.clientWidth || 800);
+        const h = Math.max(300, container.clientHeight || 520);
+
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 140);
+        this.raycaster = new THREE.Raycaster();
+        this.pointerNdc = new THREE.Vector2();
+        this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.45);
+        this.dragPlanePoint = new THREE.Vector3();
+
+        this.renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          alpha: true
+        });
+        this.renderer.setSize(w, h, false);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const hemi = new THREE.HemisphereLight(0xffffff, 0x86efac, 1.35);
+        hemi.position.set(0, 18, 0);
+        this.scene.add(hemi);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+        dirLight.position.set(6, 15, 11);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.width = 1024;
+        dirLight.shadow.mapSize.height = 1024;
+        this.scene.add(dirLight);
+
+        this.world = new THREE.Group();
+        this.buildParkEnvironment3D();
+        this.scene.add(this.world);
+        this.updateCamera3D(1);
+      },
+
+      buildParkEnvironment3D() {
+        // Thảm cỏ công viên xanh mềm mại rộng rãi
+        const grass = new THREE.Mesh(
+          new THREE.BoxGeometry(20, 0.5, 13),
+          new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.85 })
+        );
+        grass.position.set(0, -0.25, 0.2);
+        grass.receiveShadow = true;
+        this.world.add(grass);
+
+        // Sân chơi trung tâm lát đá tròn pastel sáng sủa
+        const playCourt = new THREE.Mesh(
+          new THREE.CylinderGeometry(3.8, 3.95, 0.08, 44),
+          new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.65 })
+        );
+        playCourt.scale.set(1.28, 1, 0.72);
+        playCourt.position.set(0, 0.04, 0.15);
+        playCourt.receiveShadow = true;
+        this.world.add(playCourt);
+
+        // Đường dạo lát đá tròn pastel dẫn từ hai bên vào sân chơi
+        const stoneColors = [0xfde68a, 0xfbcfe8, 0xbae6fd];
+        for (let i = -5; i <= 5; i++) {
+          if (Math.abs(i) < 3) continue;
+          const stone = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.42, 0.46, 0.06, 20),
+            new THREE.MeshStandardMaterial({ color: stoneColors[Math.abs(i) % 3], roughness: 0.7 })
+          );
+          stone.position.set(i * 0.95, 0.03, -0.25 + (i % 2) * 0.2);
+          stone.receiveShadow = true;
+          this.world.add(stone);
+        }
+
+        // Hàng rào gỗ trắng xinh xắn phía sau sân chơi
+        const fenceMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+        for (let x = -6.5; x <= 6.5; x += 0.85) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.05, 0.12), fenceMat);
+          post.position.set(x, 0.52, -2.6);
+          post.castShadow = true;
+          this.world.add(post);
+
+          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.18, 4), fenceMat);
+          tip.rotation.y = Math.PI / 4;
+          tip.position.set(x, 1.13, -2.6);
+          this.world.add(tip);
+        }
+        const railTop = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.11, 0.08), fenceMat);
+        railTop.position.set(0, 0.82, -2.6);
+        this.world.add(railTop);
+        const railBot = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.11, 0.08), fenceMat);
+        railBot.position.set(0, 0.35, -2.6);
+        this.world.add(railBot);
+
+        // Cây xanh bo tròn đáng yêu hai bên công viên
+        const treeCoords = [
+          { x: -5.4, z: -2.0, s: 1.05 },
+          { x: 5.4, z: -2.0, s: 1.05 },
+          { x: -6.1, z: 0.8, s: 0.85 },
+          { x: 6.1, z: 0.8, s: 0.85 }
+        ];
+        treeCoords.forEach((tc) => {
+          const tree = new THREE.Group();
+          tree.position.set(tc.x, 0, tc.z);
+          tree.scale.set(tc.s, tc.s, tc.s);
+
+          const trunk = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.22, 0.3, 1.3, 12),
+            new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.8 })
+          );
+          trunk.position.y = 0.65;
+          trunk.castShadow = true;
+          tree.add(trunk);
+
+          const crown1 = new THREE.Mesh(
+            new THREE.SphereGeometry(0.95, 16, 14),
+            new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 })
+          );
+          crown1.position.y = 1.75;
+          crown1.castShadow = true;
+          tree.add(crown1);
+
+          const crown2 = new THREE.Mesh(
+            new THREE.SphereGeometry(0.68, 14, 12),
+            new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.55 })
+          );
+          crown2.position.set(0.42, 2.15, 0.25);
+          tree.add(crown2);
+
+          this.world.add(tree);
+        });
+
+        // Đám mây trắng bồng bềnh trên bầu trời
+        this.clouds = [];
+        const cloudCoords = [
+          { x: -4.2, y: 4.5, z: -4.2 },
+          { x: 0.6, y: 4.8, z: -4.6 },
+          { x: 4.5, y: 4.3, z: -4.0 }
+        ];
+        cloudCoords.forEach((cc) => {
+          const cloud = new THREE.Group();
+          cloud.position.set(cc.x, cc.y, cc.z);
+          const cMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+          [
+            { dx: 0, dy: 0, r: 0.52 },
+            { dx: -0.45, dy: -0.1, r: 0.38 },
+            { dx: 0.45, dy: -0.1, r: 0.4 }
+          ].forEach((puff) => {
+            const pm = new THREE.Mesh(new THREE.SphereGeometry(puff.r, 12, 10), cMat);
+            pm.position.set(puff.dx, puff.dy, 0);
+            cloud.add(pm);
+          });
+          this.world.add(cloud);
+          this.clouds.push(cloud);
+        });
+
+        // Thẻ số nhỏ cho 2 nhóm bạn hai bên lúc đầu
+        this.leftGroupCardSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.makeGroupCardTexture('NHÓM TRÁI', 2, '#0284c7', '#f0f9ff'),
+            transparent: true
+          })
+        );
+        this.leftGroupCardSprite.scale.set(1.25, 0.86, 1);
+        this.leftGroupCardSprite.position.set(-3.1, 2.35, -0.35);
+        this.world.add(this.leftGroupCardSprite);
+
+        this.rightGroupCardSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.makeGroupCardTexture('NHÓM PHẢI', 1, '#ea580c', '#fff7ed'),
+            transparent: true
+          })
+        );
+        this.rightGroupCardSprite.scale.set(1.25, 0.86, 1);
+        this.rightGroupCardSprite.position.set(3.1, 2.35, -0.35);
+        this.world.add(this.rightGroupCardSprite);
+
+        // Thẻ tổng số bạn hiện rõ ở giữa sau khi đếm đủ
+        this.totalFriendsCardSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.makeGroupCardTexture('TỔNG SỐ BẠN', 3, '#16a34a', '#dcfce7'),
+            transparent: true
+          })
+        );
+        this.totalFriendsCardSprite.scale.set(1.5, 1.04, 1);
+        this.totalFriendsCardSprite.position.set(0, 2.55, -0.2);
+        this.totalFriendsCardSprite.visible = false;
+        this.world.add(this.totalFriendsCardSprite);
+      },
+
+      // Tạo nhân vật bạn nhỏ 3D đáng yêu (nhóm trái mặc áo xanh dương, nhóm phải mặc áo cam ấm)
+      createFriendCharacter3D(friendData) {
+        const isLeft = friendData.group === 'left';
+        const shirtColor = isLeft ? 0x0ea5e9 : 0xf97316;
+        const capColor = isLeft ? 0x0284c7 : 0xea580c;
+
+        const root = new THREE.Group();
+
+        // Đôi giày nhỏ
+        const shoeMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.6 });
+        const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.2), shoeMat);
+        leftLeg.position.set(-0.14, 0.14, 0.02);
+        leftLeg.castShadow = true;
+        root.add(leftLeg);
+
+        const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.28, 0.2), shoeMat);
+        rightLeg.position.set(0.14, 0.14, 0.02);
+        rightLeg.castShadow = true;
+        root.add(rightLeg);
+
+        // Thân áo bo tròn
+        const torso = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.3, 0.56, 16),
+          new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.45 })
+        );
+        torso.position.y = 0.52;
+        torso.castShadow = true;
+        root.add(torso);
+
+        // Hai cánh tay vẫy vui vẻ
+        const armMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.45 });
+        const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.42, 10), armMat);
+        leftArm.position.set(-0.33, 0.56, 0);
+        leftArm.rotation.z = 0.35;
+        root.add(leftArm);
+
+        const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.42, 10), armMat);
+        rightArm.position.set(0.33, 0.56, 0);
+        rightArm.rotation.z = -0.35;
+        root.add(rightArm);
+
+        // Đầu & khuôn mặt tươi cười
+        const skinMat = new THREE.MeshStandardMaterial({ color: 0xfed7aa, roughness: 0.5 });
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 16), skinMat);
+        head.position.y = 1.05;
+        head.castShadow = true;
+        root.add(head);
+
+        // Mũ lưỡi trai dễ thương đồng màu áo
+        const capDome = new THREE.Mesh(
+          new THREE.SphereGeometry(0.31, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52),
+          new THREE.MeshStandardMaterial({ color: capColor, roughness: 0.4 })
+        );
+        capDome.position.y = 1.08;
+        root.add(capDome);
+
+        const capBrim = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.24, 0.24, 0.04, 14),
+          new THREE.MeshStandardMaterial({ color: capColor, roughness: 0.4 })
+        );
+        capBrim.position.set(0, 1.12, 0.22);
+        capBrim.rotation.x = 0.18;
+        root.add(capBrim);
+
+        // Đôi mắt tròn sáng
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
+        [-0.1, 0.1].forEach((ex) => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), eyeMat);
+          eye.position.set(ex, 1.03, 0.27);
+          root.add(eye);
+        });
+
+        // Gắn friendId cho raycasting
+        root.traverse((child) => {
+          child.userData.friendId = friendData.id;
+        });
+
+        // Huy hiệu số thứ tự trên đầu khi đếm
+        const countBadge = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: this.makeCountBadgeTexture(1),
+            transparent: true
+          })
+        );
+        countBadge.scale.set(0.46, 0.46, 1);
+        countBadge.position.set(0, 1.66, 0);
+        countBadge.visible = false;
+        root.add(countBadge);
+
+        return { root, leftArm, rightArm, leftLeg, rightLeg, countBadge };
+      },
+
+      // Tạo quả bóng 3D có sọc ngôi sao/vòng trắng sinh động
+      createSoccerBall3D(ballColorHex, ballId) {
+        const group = new THREE.Group();
+        const core = new THREE.Mesh(
+          new THREE.SphereGeometry(0.26, 20, 16),
+          new THREE.MeshStandardMaterial({ color: ballColorHex, roughness: 0.28 })
+        );
+        core.castShadow = true;
+        group.add(core);
+
+        const stripe = new THREE.Mesh(
+          new THREE.TorusGeometry(0.255, 0.032, 10, 24),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 })
+        );
+        group.add(stripe);
+
+        group.traverse((c) => {
+          c.userData.ballId = ballId;
+        });
+        return group;
+      },
+
+      setupRoundScene() {
+        if (this.mode === '3d' && this.world) {
+          this.friendEntities3D.forEach((fe) => {
+            this.world.remove(fe.mesh);
+            if (fe.padRing) this.world.remove(fe.padRing);
+          });
+          this.friendEntities3D = [];
+
+          if (this.basketGroup3D) {
+            this.world.remove(this.basketGroup3D);
+            this.basketGroup3D = null;
+          }
+          this.basketBallEntities3D.forEach((be) => this.world.remove(be.mesh));
+          this.basketBallEntities3D = [];
+
+          this.flyingBalls3D.forEach((fb) => this.world.remove(fb.mesh));
+          this.flyingBalls3D = [];
+
+          this.confetti3D.forEach((c) => this.world.remove(c.mesh));
+          this.confetti3D = [];
+
+          // Cập nhật thẻ số hai nhóm ban đầu
+          this.leftGroupCardSprite.material.map = this.makeGroupCardTexture(
+            'NHÓM TRÁI',
+            state.round.leftCount,
+            '#0284c7',
+            '#f0f9ff'
+          );
+          this.leftGroupCardSprite.material.needsUpdate = true;
+          this.leftGroupCardSprite.visible = true;
+
+          this.rightGroupCardSprite.material.map = this.makeGroupCardTexture(
+            'NHÓM PHẢI',
+            state.round.rightCount,
+            '#ea580c',
+            '#fff7ed'
+          );
+          this.rightGroupCardSprite.material.needsUpdate = true;
+          this.rightGroupCardSprite.visible = true;
+
+          this.totalFriendsCardSprite.visible = false;
+
+          const total = state.friends.length;
+          const centerSpacing = total <= 3 ? 1.35 : 1.15;
+
+          state.friends.forEach((fr, globalIdx) => {
+            const parts = this.createFriendCharacter3D(fr);
+
+            // Vị trí ban đầu tách 2 bên trái/phải sân chơi
+            const startX =
+              fr.group === 'left'
+                ? -3.4 + fr.indexInGroup * 0.92
+                : 2.5 + fr.indexInGroup * 0.92;
+            const startZ = -0.25 + (fr.indexInGroup % 2) * 0.25;
+
+            // Vị trí hàng ngang ở giữa sân chơi sau khi gộp
+            const targetX = (globalIdx - (total - 1) / 2) * centerSpacing;
+            const targetZ = -0.15;
+
+            parts.root.position.set(startX, 0.08, startZ);
+            this.world.add(parts.root);
+
+            // Vòng tròn đệm đón bóng 3D phía trước mỗi bạn nhỏ
+            const padRing = new THREE.Mesh(
+              new THREE.TorusGeometry(0.34, 0.055, 12, 28),
+              new THREE.MeshStandardMaterial({
+                color: 0x10b981,
+                emissive: 0x059669,
+                emissiveIntensity: 0.45,
+                transparent: true,
+                opacity: 0
+              })
+            );
+            padRing.rotation.x = Math.PI / 2;
+            padRing.position.set(targetX, 0.11, targetZ + 0.65);
+            padRing.userData.padFriendId = fr.id;
+            this.world.add(padRing);
+
+            this.friendEntities3D.push({
+              id: fr.id,
+              group: fr.group,
+              mesh: parts.root,
+              leftArm: parts.leftArm,
+              rightArm: parts.rightArm,
+              leftLeg: parts.leftLeg,
+              rightLeg: parts.rightLeg,
+              countBadge: parts.countBadge,
+              padRing,
+              startPos: new THREE.Vector3(startX, 0.08, startZ),
+              targetPos: new THREE.Vector3(targetX, 0.08, targetZ),
+              curPos: new THREE.Vector3(startX, 0.08, startZ),
+              walkProgress: 0,
+              jumpUntil: 0
+            });
+          });
+        } else {
+          this.confetti2D = [];
+          this.draggingBall2D = null;
+        }
+      },
+
+      // Bước 1: Kích hoạt hiệu ứng các bạn đi lại đứng thành một hàng ngang ở giữa sân chơi
+      startMergeWalk3D() {
+        if (this.mode === '3d') {
+          if (this.leftGroupCardSprite) this.leftGroupCardSprite.visible = false;
+          if (this.rightGroupCardSprite) this.rightGroupCardSprite.visible = false;
+        }
+      },
+
+      updateFriendCountBadge3D(friendId, orderNum) {
+        if (this.mode !== '3d') return;
+        const fe = this.friendEntities3D.find((item) => item.id === friendId);
+        if (fe && fe.countBadge) {
+          fe.countBadge.material.map = this.makeCountBadgeTexture(orderNum);
+          fe.countBadge.material.needsUpdate = true;
+          fe.countBadge.visible = true;
+          fe.jumpUntil = this.elapsed + 0.55;
+        }
+      },
+
+      revealTotalCard3D(totalNum) {
+        if (this.mode !== '3d' || !this.totalFriendsCardSprite) return;
+        this.totalFriendsCardSprite.material.map = this.makeGroupCardTexture(
+          'TỔNG SỐ BẠN',
+          totalNum,
+          '#16a34a',
+          '#dcfce7'
+        );
+        this.totalFriendsCardSprite.material.needsUpdate = true;
+        this.totalFriendsCardSprite.visible = true;
+      },
+
+      // Bước 3: Đưa giỏ bóng đã chọn vào khu vực phân phối phía trước sân chơi
+      spawnDistributionBasket3D() {
+        if (this.mode !== '3d' || !this.world) return;
+        if (this.basketGroup3D) this.world.remove(this.basketGroup3D);
+        this.basketBallEntities3D.forEach((be) => this.world.remove(be.mesh));
+        this.basketBallEntities3D = [];
+
+        const total = state.basketBalls.length;
+        const trayW = Math.max(2.6, total * 0.92 + 0.8);
+
+        this.basketGroup3D = new THREE.Group();
+        this.basketGroup3D.position.set(0, 0.08, 1.82);
+
+        const basketFloor = new THREE.Mesh(
+          new THREE.BoxGeometry(trayW, 0.16, 1.05),
+          new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55 })
+        );
+        basketFloor.position.y = 0.08;
+        basketFloor.receiveShadow = true;
+        this.basketGroup3D.add(basketFloor);
+
+        const rimMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.5 });
+        const frontRim = new THREE.Mesh(new THREE.BoxGeometry(trayW + 0.14, 0.26, 0.12), rimMat);
+        frontRim.position.set(0, 0.14, 0.52);
+        this.basketGroup3D.add(frontRim);
+
+        const backRim = new THREE.Mesh(new THREE.BoxGeometry(trayW + 0.14, 0.26, 0.12), rimMat);
+        backRim.position.set(0, 0.14, -0.52);
+        this.basketGroup3D.add(backRim);
+
+        this.world.add(this.basketGroup3D);
+
+        state.basketBalls.forEach((ballObj, idx) => {
+          const bx = (idx - (total - 1) / 2) * 0.86;
+          const homePos = new THREE.Vector3(bx, 0.42, 1.82);
+          const ballMesh = this.createSoccerBall3D(state.round.ballColor, ballObj.id);
+          ballMesh.position.copy(homePos);
+          this.world.add(ballMesh);
+
+          this.basketBallEntities3D.push({
+            id: ballObj.id,
+            mesh: ballMesh,
+            homePos,
+            curPos: homePos.clone(),
+            assignedFriendId: null,
+            isDragging: false
+          });
+        });
+      },
+
+      // Gắn quả bóng vào vòng tròn đệm trước mặt bạn nhỏ
+      assignBallToFriend3D(ballId, friendId) {
+        if (this.mode !== '3d') return;
+        const be = this.basketBallEntities3D.find((b) => b.id === ballId);
+        const fe = this.friendEntities3D.find((f) => f.id === friendId);
+        if (!be || !fe) return;
+
+        be.assignedFriendId = friendId;
+        be.isDragging = false;
+        be.homePos.set(fe.targetPos.x, 0.36, fe.targetPos.z + 0.65);
+        be.curPos.copy(be.homePos);
+        be.mesh.position.copy(be.homePos);
+        fe.jumpUntil = this.elapsed + 0.85;
+      },
+
+      spawnConfettiCelebration() {
+        const colors = [0xfacc15, 0xf43f5e, 0x38bdf8, 0x4ade80, 0xfb923c, 0xc084fc];
+        if (this.mode === '3d' && this.world) {
+          this.confetti3D.forEach((c) => this.world.remove(c.mesh));
+          this.confetti3D = [];
+          for (let i = 0; i < 60; i++) {
+            const cm = new THREE.Mesh(
+              new THREE.BoxGeometry(0.16, 0.11, 0.04),
+              new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.35 })
+            );
+            cm.position.set((Math.random() - 0.5) * 4.8, 2.2 + Math.random() * 1.4, 0.4 + (Math.random() - 0.5) * 1.6);
+            this.world.add(cm);
+            this.confetti3D.push({
+              mesh: cm,
+              vx: (Math.random() - 0.5) * 4.2,
+              vy: 2.0 + Math.random() * 2.6,
+              vz: (Math.random() - 0.5) * 2.6,
+              rx: (Math.random() - 0.5) * 8,
+              ry: (Math.random() - 0.5) * 8
+            });
+          }
+        } else {
+          this.confetti2D = [];
+          const hexList = ['#facc15', '#f43f5e', '#38bdf8', '#4ade80', '#fb923c', '#c084fc'];
+          for (let i = 0; i < 60; i++) {
+            this.confetti2D.push({
+              x: this.w2d * 0.5 + (Math.random() - 0.5) * 320,
+              y: this.h2d * 0.45,
+              vx: (Math.random() - 0.5) * 8,
+              vy: -3.5 - Math.random() * 4.5,
+              color: hexList[i % hexList.length],
+              size: 8 + Math.random() * 6,
+              rot: Math.random() * Math.PI * 2
+            });
+          }
+        }
+      },
+
+      init2D(container, canvas) {
+        this.w2d = Math.max(300, container.clientWidth || 800);
+        this.h2d = Math.max(300, container.clientHeight || 520);
+        this.ctx2d = canvas.getContext('2d');
+      },
+
+      updateCamera3D(factor = 0.1) {
+        if (!this.camera) return;
+        this.currentYaw += (this.targetYaw - this.currentYaw) * factor;
+        this.currentPitch += (this.targetPitch - this.currentPitch) * factor;
+
+        const dist = 10.2;
+        const focusY = 1.05;
+        this.camera.position.x = Math.sin(this.currentYaw) * Math.cos(this.currentPitch) * dist;
+        this.camera.position.y = focusY + Math.sin(this.currentPitch) * dist;
+        this.camera.position.z = Math.cos(this.currentYaw) * Math.cos(this.currentPitch) * dist;
+        this.camera.lookAt(0, focusY, 0.35);
+      },
+
+      bindPointerEvents(canvas) {
+        canvas.addEventListener('pointerdown', (e) => {
+          audioSystem.ensureContext();
+          this.lastPtrX = e.clientX;
+          this.lastPtrY = e.clientY;
+
+          // Chạm vào sân chơi khi ở bước sẵn sàng gộp cũng kích hoạt gộp hai nhóm bạn
+          if (state.phase === 'ready_merge') {
+            triggerMergeFriends();
+            return;
+          }
+
+          if (this.mode === '3d' && this.camera && this.raycaster) {
+            const rect = canvas.getBoundingClientRect();
+            this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+            if (state.phase === 'counting_friends' || state.phase === 'completed') {
+              const friendGroups = this.friendEntities3D.map((f) => f.mesh);
+              const fHits = this.raycaster.intersectObjects(friendGroups, true);
+              if (fHits.length > 0) {
+                const fid = fHits[0].object.userData.friendId;
+                if (fid) {
+                  handleCountFriend(fid);
+                  return;
+                }
+              }
+            }
+
+            if (state.phase === 'distributing') {
+              // 1. Kiểm tra chạm/kéo quả bóng chưa gán trong giỏ
+              const freeBalls = this.basketBallEntities3D
+                .filter((b) => !b.assignedFriendId)
+                .map((b) => b.mesh);
+              const bHits = this.raycaster.intersectObjects(freeBalls, true);
+              if (bHits.length > 0) {
+                const bid = bHits[0].object.userData.ballId;
+                const ballEntity = this.basketBallEntities3D.find((b) => b.id === bid);
+                if (ballEntity) {
+                  state.selectedBallId = bid;
+                  this.draggingBallId = bid;
+                  ballEntity.isDragging = true;
+                  audioSystem.playSfx('count');
+                  return;
+                }
+              }
+
+              // 2. Nếu đã chọn sẵn 1 quả bóng và chạm vào bạn nhỏ (hoặc vòng đệm trước mặt bạn)
+              if (state.selectedBallId) {
+                const targets = [];
+                this.friendEntities3D.forEach((f) => {
+                  targets.push(f.mesh);
+                  if (f.padRing) targets.push(f.padRing);
+                });
+                const tHits = this.raycaster.intersectObjects(targets, true);
+                if (tHits.length > 0) {
+                  const fid = tHits[0].object.userData.friendId || tHits[0].object.userData.padFriendId;
+                  if (fid) {
+                    tryDeliverBallToFriend(state.selectedBallId, fid);
+                    return;
+                  }
+                }
+              }
+            }
+
+            this.isDraggingCam = true;
+          } else if (this.mode === '2d') {
+            const rect = canvas.getBoundingClientRect();
+            const px = ((e.clientX - rect.left) / Math.max(1, rect.width)) * this.w2d;
+            const py = ((e.clientY - rect.top) / Math.max(1, rect.height)) * this.h2d;
+
+            if (state.phase === 'counting_friends' || state.phase === 'completed') {
+              for (let i = 0; i < this.friendHitAreas2D.length; i++) {
+                const fh = this.friendHitAreas2D[i];
+                if (Math.hypot(px - fh.x, py - fh.y) <= fh.r * 1.3) {
+                  handleCountFriend(fh.id);
+                  return;
+                }
+              }
+            }
+
+            if (state.phase === 'distributing') {
+              for (let i = 0; i < this.ballHitAreas2D.length; i++) {
+                const bh = this.ballHitAreas2D[i];
+                if (!bh.assigned && Math.hypot(px - bh.x, py - bh.y) <= bh.r * 1.5) {
+                  state.selectedBallId = bh.id;
+                  this.draggingBall2D = bh.id;
+                  this.dragPos2D = { x: px, y: py };
+                  audioSystem.playSfx('count');
+                  return;
+                }
+              }
+
+              if (state.selectedBallId) {
+                for (let i = 0; i < this.friendHitAreas2D.length; i++) {
+                  const fh = this.friendHitAreas2D[i];
+                  if (Math.hypot(px - fh.x, py - fh.y) <= fh.r * 1.45) {
+                    tryDeliverBallToFriend(state.selectedBallId, fh.id);
+                    return;
+                  }
+                }
+              }
+            }
+          }
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (this.mode === '3d') {
+            if (this.draggingBallId && this.camera && this.raycaster) {
+              const rect = canvas.getBoundingClientRect();
+              this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+              this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+              this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+              if (this.raycaster.ray.intersectPlane(this.groundPlane, this.dragPlanePoint)) {
+                const be = this.basketBallEntities3D.find((b) => b.id === this.draggingBallId);
+                if (be) {
+                  be.curPos.x = Math.max(-4.5, Math.min(4.5, this.dragPlanePoint.x));
+                  be.curPos.z = Math.max(-1.5, Math.min(2.6, this.dragPlanePoint.z));
+                  be.curPos.y = 0.65;
+                  be.mesh.position.copy(be.curPos);
+                }
+              }
+              return;
+            }
+
+            if (this.isDraggingCam) {
+              const dx = e.clientX - this.lastPtrX;
+              const dy = e.clientY - this.lastPtrY;
+              this.targetYaw = Math.max(-0.45, Math.min(0.45, this.targetYaw + dx * 0.006));
+              this.targetPitch = Math.max(0.16, Math.min(0.50, this.targetPitch + dy * 0.004));
+              this.lastPtrX = e.clientX;
+              this.lastPtrY = e.clientY;
+            }
+          } else if (this.mode === '2d' && this.draggingBall2D) {
+            const rect = canvas.getBoundingClientRect();
+            this.dragPos2D.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * this.w2d;
+            this.dragPos2D.y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * this.h2d;
+          }
+        });
+
+        window.addEventListener('pointerup', () => {
+          if (this.mode === '3d' && this.draggingBallId) {
+            const be = this.basketBallEntities3D.find((b) => b.id === this.draggingBallId);
+            if (be) {
+              // Kiểm tra khoảng cách thả gần bạn nhỏ hoặc vòng tròn đệm phía trước bạn
+              let nearestFriend = null;
+              let bestDist = 1.25;
+              this.friendEntities3D.forEach((fe) => {
+                const padX = fe.targetPos.x;
+                const padZ = fe.targetPos.z + 0.45;
+                const d = Math.hypot(be.curPos.x - padX, be.curPos.z - padZ);
+                if (d < bestDist) {
+                  bestDist = d;
+                  nearestFriend = fe;
+                }
+              });
+
+              be.isDragging = false;
+              const bid = this.draggingBallId;
+              this.draggingBallId = null;
+
+              if (nearestFriend) {
+                tryDeliverBallToFriend(bid, nearestFriend.id);
+              } else {
+                // Trả bóng về vị trí trong giỏ
+                be.curPos.copy(be.homePos);
+                be.mesh.position.copy(be.homePos);
+              }
+            }
+          } else if (this.mode === '2d' && this.draggingBall2D) {
+            const bid = this.draggingBall2D;
+            this.draggingBall2D = null;
+            let nearestFriend = null;
+            let bestDist = 72;
+            this.friendHitAreas2D.forEach((fh) => {
+              const d = Math.hypot(this.dragPos2D.x - fh.x, this.dragPos2D.y - fh.y);
+              if (d < bestDist) {
+                bestDist = d;
+                nearestFriend = fh;
+              }
+            });
+            if (nearestFriend) {
+              tryDeliverBallToFriend(bid, nearestFriend.id);
+            }
+          }
+          this.isDraggingCam = false;
+        });
+
+        document.getElementById('btnCamLeft')?.addEventListener('click', () => {
+          this.targetYaw = Math.max(-0.45, this.targetYaw - 0.22);
+          audioSystem.playSfx('step');
+        });
+        document.getElementById('btnCamRight')?.addEventListener('click', () => {
+          this.targetYaw = Math.min(0.45, this.targetYaw + 0.22);
+          audioSystem.playSfx('step');
+        });
+        document.getElementById('btnCamReset')?.addEventListener('click', () => {
+          this.targetYaw = 0;
+          this.targetPitch = 0.30;
+          audioSystem.playSfx('step');
+        });
+      },
+
+      resize() {
+        const container = document.getElementById('stageContainer');
+        const canvas = document.getElementById('parkCanvas');
+        if (!container || !canvas) return;
+
+        const w = Math.max(300, container.clientWidth || 800);
+        const h = Math.max(300, container.clientHeight || 520);
+
+        if (this.mode === '3d' && this.renderer && this.camera) {
+          this.camera.aspect = w / h;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(w, h, false);
+        } else {
+          this.w2d = w;
+          this.h2d = h;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+          if (this.ctx2d) this.ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      },
+
+      render2D() {
+        const ctx = this.ctx2d;
+        if (!ctx) return;
+        const w = this.w2d;
+        const h = this.h2d;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Nền công viên bầu trời & thảm cỏ xanh mềm
+        const sky = ctx.createLinearGradient(0, 0, 0, h * 0.45);
+        sky.addColorStop(0, '#bae6fd');
+        sky.addColorStop(1, '#e0f2fe');
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, w, h * 0.45);
+
+        ctx.fillStyle = '#86efac';
+        ctx.fillRect(0, h * 0.45, w, h * 0.55);
+
+        // Sân chơi trung tâm
+        ctx.fillStyle = '#fef9c3';
+        ctx.beginPath();
+        ctx.ellipse(w * 0.5, h * 0.54, Math.min(w * 0.42, 280), h * 0.22, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        this.friendHitAreas2D = [];
+        const total = state.friends.length;
+        const isMerged = state.phase !== 'ready_merge';
+
+        state.friends.forEach((fr, idx) => {
+          let fx;
+          const fy = h * 0.48;
+          if (!isMerged) {
+            fx =
+              fr.group === 'left'
+                ? w * 0.22 + (fr.indexInGroup - (state.round.leftCount - 1) / 2) * 52
+                : w * 0.78 + (fr.indexInGroup - (state.round.rightCount - 1) / 2) * 52;
+          } else {
+            fx = w * 0.5 + (idx - (total - 1) / 2) * Math.min(82, (w * 0.76) / total);
+          }
+
+          // Vẽ bạn nhỏ 2D sinh động
+          ctx.fillStyle = fr.group === 'left' ? '#0ea5e9' : '#f97316';
+          ctx.beginPath();
+          ctx.roundRect(fx - 18, fy - 12, 36, 40, 12);
+          ctx.fill();
+
+          ctx.fillStyle = '#fed7aa';
+          ctx.beginPath();
+          ctx.arc(fx, fy - 26, 17, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(fx - 5, fy - 28, 2.5, 0, Math.PI * 2);
+          ctx.arc(fx + 5, fy - 28, 2.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Vòng tròn đệm đón bóng phía trước mỗi bạn
+          if (isMerged) {
+            ctx.strokeStyle = fr.hasBall ? '#16a34a' : '#10b981';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.ellipse(fx, fy + 46, 20, 10, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          if (fr.counted && fr.countOrder != null) {
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.arc(fx, fy - 56, 13, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 14px Fredoka, Nunito, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(fr.countOrder), fx, fy - 55);
+          }
+
+          this.friendHitAreas2D.push({ id: fr.id, x: fx, y: fy, r: 28, padY: fy + 44 });
+        });
+
+        // Thẻ tổng số bạn hiện rõ ở giữa
+        if (state.totalCountRevealed) {
+          ctx.fillStyle = '#dcfce7';
+          ctx.strokeStyle = '#16a34a';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(w * 0.5 - 64, h * 0.14, 128, 42, 14);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '900 18px Fredoka, Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`Tổng: ${total} bạn`, w * 0.5, h * 0.14 + 21);
+        }
+
+        // Vẽ giỏ bóng và các quả bóng ở Bước 3
+        this.ballHitAreas2D = [];
+        if (state.phase === 'distributing' || state.phase === 'completed') {
+          const bTotal = state.basketBalls.length;
+          const trayW = Math.min(w * 0.72, 320);
+          ctx.fillStyle = '#fde68a';
+          ctx.strokeStyle = '#b45309';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.roundRect(w * 0.5 - trayW / 2, h * 0.76, trayW, 56, 16);
+          ctx.fill();
+          ctx.stroke();
+
+          state.basketBalls.forEach((bObj, idx) => {
+            let bx = w * 0.5 + (idx - (bTotal - 1) / 2) * 56;
+            let by = h * 0.76 + 28;
+
+            if (bObj.assignedFriendId) {
+              const fh = this.friendHitAreas2D.find((f) => f.id === bObj.assignedFriendId);
+              if (fh) {
+                bx = fh.x;
+                by = fh.padY;
+              }
+            } else if (this.draggingBall2D === bObj.id) {
+              bx = this.dragPos2D.x;
+              by = this.dragPos2D.y;
+            }
+
+            ctx.fillStyle = state.round.ballHex;
+            ctx.beginPath();
+            ctx.arc(bx, by, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            if (state.selectedBallId === bObj.id && !bObj.assignedFriendId) {
+              ctx.strokeStyle = '#16a34a';
+              ctx.lineWidth = 3;
+              ctx.beginPath();
+              ctx.arc(bx, by, 21, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+
+            this.ballHitAreas2D.push({
+              id: bObj.id,
+              x: bx,
+              y: by,
+              r: 18,
+              assigned: Boolean(bObj.assignedFriendId)
+            });
+          });
+        }
+
+        this.confetti2D.forEach((c) => {
+          c.x += c.vx;
+          c.y += c.vy;
+          c.vy += 0.18;
+          c.rot += 0.12;
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+          ctx.restore();
+        });
+      },
+
+      loop(nowMs) {
+        requestAnimationFrame((ts) => this.loop(ts));
+
+        let dt = 0.016;
+        if (typeof nowMs === 'number' && typeof this.lastFrameTime === 'number') {
+          dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameTime) / 1000));
+        }
+        this.elapsed += dt;
+        this.lastFrameTime = nowMs;
+        const t = this.elapsed;
+
+        if (this.mode === '3d' && this.renderer && this.scene && this.camera) {
+          try {
+            this.updateCamera3D(0.1);
+
+            // Đám mây trôi nhẹ nhàng
+            this.clouds.forEach((cl, idx) => {
+              cl.position.x += Math.sin(t * 0.25 + idx) * 0.002;
+            });
+
+            // Chuyển động của các bạn nhỏ trên sân chơi
+            const isMergedOrWalking = state.phase !== 'ready_merge';
+            this.friendEntities3D.forEach((fe, idx) => {
+              const frState = state.friends.find((f) => f.id === fe.id);
+
+              if (isMergedOrWalking && fe.walkProgress < 1) {
+                fe.walkProgress = Math.min(1, fe.walkProgress + dt * 1.45);
+                const u = 1 - Math.pow(1 - fe.walkProgress, 3);
+                fe.curPos.lerpVectors(fe.startPos, fe.targetPos, u);
+                const stepBob = Math.abs(Math.sin(fe.walkProgress * Math.PI * 6)) * 0.14;
+                fe.mesh.position.set(fe.curPos.x, 0.08 + stepBob, fe.curPos.z);
+                fe.leftLeg.position.z = Math.sin(fe.walkProgress * Math.PI * 6) * 0.12;
+                fe.rightLeg.position.z = -Math.sin(fe.walkProgress * Math.PI * 6) * 0.12;
+              } else {
+                fe.leftLeg.position.z = 0.02;
+                fe.rightLeg.position.z = 0.02;
+
+                // Nhảy lên vui vẻ khi đếm hoặc khi nhận được bóng
+                const jump =
+                  t < fe.jumpUntil ? Math.abs(Math.sin((fe.jumpUntil - t) * Math.PI * 4.5)) * 0.42 : 0;
+                const idleSway = Math.sin(t * 2.4 + idx) * 0.03;
+                fe.mesh.position.set(fe.curPos.x, 0.08 + jump + Math.max(0, idleSway), fe.curPos.z);
+
+                // Vỗ tay / vẫy tay vui mừng khi có bóng hoặc đang nhảy
+                if ((frState && frState.hasBall) || t < fe.jumpUntil) {
+                  fe.leftArm.rotation.z = 2.3 + Math.sin(t * 9 + idx) * 0.35;
+                  fe.rightArm.rotation.z = -2.3 - Math.sin(t * 9 + idx) * 0.35;
+                } else {
+                  fe.leftArm.rotation.z = 0.35 + Math.sin(t * 2.5 + idx) * 0.1;
+                  fe.rightArm.rotation.z = -0.35 - Math.sin(t * 2.5 + idx) * 0.1;
+                }
+              }
+
+              // Hiển thị vòng tròn đệm đón bóng ở Bước 3
+              if (fe.padRing) {
+                if (state.phase === 'distributing' || state.phase === 'completed') {
+                  const hasBall = frState && frState.hasBall;
+                  fe.padRing.material.opacity = hasBall ? 0.85 : 0.45 + Math.sin(t * 4.5 + idx) * 0.25;
+                } else {
+                  fe.padRing.material.opacity = 0;
+                }
+              }
+            });
+
+            // Quả bóng nảy nhẹ trước mặt bạn nhỏ sau khi được phân phối
+            this.basketBallEntities3D.forEach((be, idx) => {
+              if (be.assignedFriendId) {
+                const bounce = Math.abs(Math.sin(t * 4.2 + idx * 1.1)) * 0.12;
+                be.mesh.position.y = be.homePos.y + bounce;
+                be.mesh.rotation.x += dt * 1.6;
+              } else if (!be.isDragging) {
+                const isSel = state.selectedBallId === be.id;
+                const lift = isSel ? 0.22 + Math.sin(t * 6) * 0.06 : 0;
+                be.mesh.position.y = be.homePos.y + lift;
+                const sc = isSel ? 1.18 : 1.0;
+                be.mesh.scale.set(sc, sc, sc);
+              }
+            });
+
+            // Pháo hoa giấy 3D
+            for (let i = this.confetti3D.length - 1; i >= 0; i--) {
+              const c = this.confetti3D[i];
+              c.mesh.position.x += c.vx * dt;
+              c.mesh.position.y += c.vy * dt;
+              c.mesh.position.z += c.vz * dt;
+              c.vy -= 5.0 * dt;
+              c.mesh.rotation.x += c.rx * dt;
+              c.mesh.rotation.y += c.ry * dt;
+              if (c.mesh.position.y < -0.5) {
+                this.world.remove(c.mesh);
+                this.confetti3D.splice(i, 1);
+              }
+            }
+
+            this.renderer.render(this.scene, this.camera);
+          } catch (err) {
+            const container = document.getElementById('stageContainer');
+            const canvas = document.getElementById('parkCanvas');
+            this.cleanup3D();
+            this.mode = '2d';
+            const badge = document.getElementById('rendererBadge');
+            if (badge) badge.textContent = 'Sân Chơi 2D';
+            if (container && canvas) {
+              this.init2D(container, canvas);
+              this.resize();
+            }
+          }
+        } else {
+          this.render2D();
+        }
+      }
+    };
+
+    // --- 3. QUY TRÌNH 3 BƯỚC RÕ RÀNG & GIỌNG ĐỌC TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ") ---
+    function clearStepTimers() {
+      state.stepTimers.forEach((id) => clearTimeout(id));
+      state.stepTimers = [];
+    }
+
+    function showToast(text) {
+      const el = document.getElementById('toastBanner');
+      if (!el) return;
+      el.textContent = text;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', '-translate-y-2');
+      }, 2500);
+    }
+
+    function setGuideSpeech(text, { speakNow = false, sfx = null } = {}) {
+      state.lastInstruction = text;
+      const speechEl = document.getElementById('guideSpeechText');
+      if (speechEl) speechEl.textContent = text;
+      if (speakNow) {
+        audioSystem.speak(text, { sfx });
+      }
+    }
+
+    function renderProgressStars() {
+      const wrap = document.getElementById('progressStars');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      const active = state.roundIndex % ROUNDS.length;
+      for (let i = 0; i < ROUNDS.length; i++) {
+        const star = document.createElement('span');
+        star.className = 'text-sm sm:text-base leading-none transition-transform';
+        if (i < active) {
+          star.textContent = '⭐';
+        } else if (i === active) {
+          star.textContent = '🌟';
+          star.style.transform = 'scale(1.18)';
+        } else {
+          star.textContent = '☆';
+          star.className += ' text-slate-400 font-bold';
+        }
+        wrap.appendChild(star);
+      }
+    }
+
+    function syncBadgesAndPanels() {
+      const r = state.round;
+      const total = r.leftCount + r.rightCount;
+
+      document.getElementById('badgeLeftGroup').textContent = String(r.leftCount);
+      document.getElementById('badgeRightGroup').textContent = String(r.rightCount);
+      document.getElementById('badgeTotalFriends').textContent = state.totalCountRevealed
+        ? String(total)
+        : '?';
+
+      const stepPill = document.getElementById('stepPill');
+      const countPill = document.getElementById('progressCountPill');
+      const countLabel = document.getElementById('progressCountLabel');
+      const curText = document.getElementById('progressCurText');
+      const maxText = document.getElementById('progressMaxText');
+
+      const mergeWrap = document.getElementById('mergeActionWrap');
+      const countingWrap = document.getElementById('countingHintWrap');
+      const basketWrap = document.getElementById('basketChoicesWrap');
+      const distWrap = document.getElementById('distributeHintWrap');
+      const compWrap = document.getElementById('completedWrap');
+
+      mergeWrap.classList.add('hidden');
+      countingWrap.classList.add('hidden');
+      basketWrap.classList.add('hidden');
+      distWrap.classList.add('hidden');
+      compWrap.classList.add('hidden');
+      countPill.classList.add('hidden');
+
+      if (state.phase === 'ready_merge' || state.phase === 'merging_walk') {
+        stepPill.textContent = 'Bước 1: Gộp & Đếm tổng số bạn nhỏ';
+        mergeWrap.classList.remove('hidden');
+        document.getElementById('btnMergeFriends').disabled = state.phase === 'merging_walk';
+      } else if (state.phase === 'counting_friends') {
+        stepPill.textContent = 'Bước 1: Đếm tổng số bạn nhỏ';
+        countingWrap.classList.remove('hidden');
+        countPill.classList.remove('hidden');
+        countLabel.textContent = 'Đã đếm';
+        curText.textContent = String(state.countedCount);
+        maxText.textContent = String(total);
+      } else if (state.phase === 'choose_basket') {
+        stepPill.textContent = 'Bước 2: Chọn giỏ bóng có số lượng tương ứng';
+        basketWrap.classList.remove('hidden');
+      } else if (state.phase === 'distributing') {
+        stepPill.textContent = 'Bước 3: Phát bóng cho từng bạn (ghép 1–1)';
+        distWrap.classList.remove('hidden');
+        countPill.classList.remove('hidden');
+        countLabel.textContent = 'Đã phát bóng';
+        curText.textContent = String(state.assignedCount);
+        maxText.textContent = String(total);
+      } else if (state.phase === 'completed') {
+        stepPill.textContent = 'Hoàn thành xuất sắc!';
+        compWrap.classList.remove('hidden');
+      }
+    }
+
+    // Tạo 3 lựa chọn giỏ bóng (1 đúng + 2 nhiễu khác nhau trong phạm vi 1..5)
+    function generateBasketOptions(targetTotal) {
+      const pool = [1, 2, 3, 4, 5].filter((n) => n !== targetTotal);
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const opts = [
+        { count: targetTotal, isCorrect: true },
+        { count: pool[0], isCorrect: false },
+        { count: pool[1], isCorrect: false }
+      ];
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+      return opts;
+    }
+
+    function renderBasketChoices() {
+      const wrap = document.getElementById('basketChoicesWrap');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+
+      state.basketOptions.forEach((opt) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className =
+          'toy-btn basket-choice-btn px-2 py-2 flex flex-col items-center justify-center cursor-pointer bg-gradient-to-b from-white to-amber-50 border-amber-300';
+
+        // Vẽ các quả bóng trực quan bên trong giỏ gỗ + thẻ số lớn
+        const ballsRow = Array(opt.count)
+          .fill(
+            `<span class="inline-block w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 border-white shadow-sm" style="background:${state.round.ballHex}"></span>`
+          )
+          .join('');
+
+        btn.innerHTML = `
+          <div class="px-2.5 py-1 rounded-xl bg-amber-100/90 border-2 border-amber-400 flex items-center justify-center gap-1 min-h-[32px]">
+            ${ballsRow}
+          </div>
+          <div class="mt-1 flex items-center gap-1.5">
+            <span class="text-xl sm:text-2xl font-display font-bold text-slate-900 leading-none">${opt.count}</span>
+            <span class="text-xs sm:text-sm font-extrabold text-amber-950">quả bóng</span>
+          </div>
+        `;
+
+        btn.addEventListener('click', () => handleSelectBasket(opt, btn));
+        wrap.appendChild(btn);
+      });
+    }
+
+    // Bước 1a: Gộp hai nhóm bạn nhỏ về hàng ngang ở giữa
+    function triggerMergeFriends() {
+      state.hasInteracted = true;
+      if (state.phase !== 'ready_merge') return;
+
+      audioSystem.ensureContext();
+      state.phase = 'merging_walk';
+      syncBadgesAndPanels();
+      parkStage.startMergeWalk3D();
+
+      // Hiệu ứng bước chân vui nhộn khi các bạn đi vào hàng ngang
+      [0, 180, 360, 540].forEach((delay) => {
+        const tid = setTimeout(() => audioSystem.playSfx('step'), delay);
+        state.stepTimers.push(tid);
+      });
+
+      const doneTid = setTimeout(() => {
+        state.phase = 'counting_friends';
+        syncBadgesAndPanels();
+        const msg = 'Các bạn đã đứng thành một hàng rồi! Hãy chạm vào từng bạn nhỏ để đếm xem có tất cả bao nhiêu bạn nhé!';
+        setGuideSpeech(msg, { speakNow: true });
+      }, 780);
+      state.stepTimers.push(doneTid);
+    }
+
+    // Bước 1b: Chạm vào từng bạn nhỏ trên sân chơi để đếm tổng số bạn
+    function handleCountFriend(friendId) {
+      state.hasInteracted = true;
+      if (state.phase !== 'counting_friends' && state.phase !== 'completed') return;
+
+      const fr = state.friends.find((f) => f.id === friendId);
+      if (!fr) return;
+
+      if (state.phase === 'counting_friends') {
+        if (!fr.counted) {
+          state.countedCount += 1;
+          fr.counted = true;
+          fr.countOrder = state.countedCount;
+          parkStage.updateFriendCountBadge3D(fr.id, fr.countOrder);
+          syncBadgesAndPanels();
+        } else {
+          parkStage.updateFriendCountBadge3D(fr.id, fr.countOrder);
+        }
+
+        const order = fr.countOrder || state.countedCount;
+        const word = COUNT_WORDS_VI[order] || String(order);
+        const total = state.friends.length;
+
+        if (state.countedCount >= total) {
+          state.totalCountRevealed = true;
+          parkStage.revealTotalCard3D(total);
+
+          const doneCountMsg = `${word}! Có tất cả ${NUMBER_LOWER_VI[total]} bạn nhỏ. Hãy chọn giỏ bóng có ${NUMBER_LOWER_VI[total]} quả bên dưới để mỗi bạn nhận được một quả nhé!`;
+          setGuideSpeech(doneCountMsg, { speakNow: true, sfx: 'count' });
+
+          const nextStepTid = setTimeout(() => {
+            state.phase = 'choose_basket';
+            state.basketOptions = generateBasketOptions(total);
+            renderBasketChoices();
+            syncBadgesAndPanels();
+          }, 950);
+          state.stepTimers.push(nextStepTid);
+        } else {
+          audioSystem.speak(word, { sfx: 'count' });
+        }
+      } else {
+        const order = fr.countOrder || 1;
+        const word = COUNT_WORDS_VI[order] || String(order);
+        parkStage.updateFriendCountBadge3D(fr.id, order);
+        audioSystem.speak(word, { sfx: 'count' });
+      }
+    }
+
+    // Bước 2: Chọn giỏ bóng có số lượng tương ứng với tổng số bạn
+    function handleSelectBasket(optionObj, btnEl) {
+      state.hasInteracted = true;
+      if (state.phase !== 'choose_basket') return;
+
+      const total = state.friends.length;
+
+      if (optionObj.isCorrect && optionObj.count === total) {
+        if (btnEl) btnEl.classList.add('is-correct');
+
+        state.basketBalls = Array.from({ length: total }, (_, idx) => ({
+          id: `BALL_${idx}`,
+          assignedFriendId: null
+        }));
+        state.selectedBallId = state.basketBalls[0]?.id || null;
+        state.assignedCount = 0;
+
+        const tid = setTimeout(() => {
+          state.phase = 'distributing';
+          parkStage.spawnDistributionBasket3D();
+          syncBadgesAndPanels();
+          const msg = `Đúng rồi! Giỏ có ${NUMBER_LOWER_VI[total]} quả bóng. Hãy kéo từng quả bóng đến cho mỗi bạn nhỏ nhé!`;
+          setGuideSpeech(msg, { speakNow: true, sfx: 'ding' });
+        }, 420);
+        state.stepTimers.push(tid);
+      } else {
+        if (btnEl) {
+          btnEl.classList.remove('is-wrong');
+          void btnEl.offsetWidth;
+          btnEl.classList.add('is-wrong');
+        }
+        const retryMsg = 'Giỏ này chưa bằng số bạn rồi, hãy đếm lại số bạn và chọn giỏ khác nhé!';
+        setGuideSpeech(retryMsg, { speakNow: true, sfx: 'retry' });
+      }
+    }
+
+    // Bước 3: Ghép tương ứng 1–1 (Phát bóng cho từng bạn nhỏ)
+    function tryDeliverBallToFriend(ballId, friendId) {
+      state.hasInteracted = true;
+      if (state.phase !== 'distributing') return;
+
+      const ball = state.basketBalls.find((b) => b.id === ballId);
+      const friend = state.friends.find((f) => f.id === friendId);
+      if (!ball || !friend || ball.assignedFriendId) return;
+
+      if (friend.hasBall) {
+        const alreadyMsg = 'Bạn nhỏ này đã có một quả bóng rồi, hãy tặng bóng cho bạn chưa có bóng nhé!';
+        showToast(alreadyMsg);
+        audioSystem.speak(alreadyMsg, { sfx: 'retry' });
+        return;
+      }
+
+      ball.assignedFriendId = friend.id;
+      friend.hasBall = true;
+      state.assignedCount += 1;
+
+      // Tự động chọn quả bóng tiếp theo chưa phát để hỗ trợ thao tác chạm 2 bước mượt mà
+      const nextFree = state.basketBalls.find((b) => !b.assignedFriendId);
+      state.selectedBallId = nextFree ? nextFree.id : null;
+
+      parkStage.assignBallToFriend3D(ball.id, friend.id);
+      syncBadgesAndPanels();
+
+      const total = state.friends.length;
+      if (state.assignedCount >= total) {
+        state.phase = 'completed';
+        parkStage.spawnConfettiCelebration();
+
+        const r = state.round;
+        const eqCard = document.getElementById('equationSummaryCard');
+        if (eqCard) {
+          const leftIcons = Array(r.leftCount).fill('🧒').join('');
+          const rightIcons = Array(r.rightCount).fill('🧒').join('');
+          const ballIcons = Array(total).fill('⚽').join('');
+          eqCard.innerHTML = `
+            <span>${leftIcons}</span>
+            <span class="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-950">${r.leftCount}</span>
+            <span class="text-slate-600 text-xs sm:text-sm font-extrabold">+</span>
+            <span>${rightIcons}</span>
+            <span class="px-2 py-0.5 rounded-lg bg-amber-100 text-amber-950">${r.rightCount}</span>
+            <span class="text-emerald-700 text-xs sm:text-sm font-extrabold">=</span>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-500 text-white">${total} bạn</span>
+            <span class="text-slate-400">•</span>
+            <span>${ballIcons}</span>
+            <span class="px-2 py-0.5 rounded-lg bg-amber-500 text-white">${total} quả bóng</span>
+          `;
+        }
+
+        syncBadgesAndPanels();
+        const winMsg = `Tuyệt vời! ${COUNT_WORDS_VI[total]} bạn nhỏ đều có đủ một quả bóng rồi!`;
+        setGuideSpeech(winMsg, { speakNow: true, sfx: 'win' });
+      } else {
+        const remain = total - state.assignedCount;
+        const stepMsg = `Tốt lắm! Còn ${NUMBER_LOWER_VI[remain]} bạn nữa chưa có bóng, hãy phát tiếp nhé!`;
+        setGuideSpeech(stepMsg, { speakNow: true, sfx: 'bounce' });
+      }
+    }
+
+    function startRound(roundIdx, { speakGreeting = false } = {}) {
+      clearStepTimers();
+
+      const r = ROUNDS[roundIdx % ROUNDS.length];
+      state.roundIndex = roundIdx;
+      state.round = r;
+      state.phase = 'ready_merge';
+      state.countedCount = 0;
+      state.totalCountRevealed = false;
+      state.basketOptions = [];
+      state.basketBalls = [];
+      state.selectedBallId = null;
+      state.assignedCount = 0;
+
+      // Khởi tạo danh sách bạn nhỏ ở 2 bên trái/phải
+      const friendsList = [];
+      for (let i = 0; i < r.leftCount; i++) {
+        friendsList.push({
+          id: `FR_L_${i}`,
+          group: 'left',
+          indexInGroup: i,
+          counted: false,
+          countOrder: null,
+          hasBall: false
+        });
+      }
+      for (let j = 0; j < r.rightCount; j++) {
+        friendsList.push({
+          id: `FR_R_${j}`,
+          group: 'right',
+          indexInGroup: j,
+          counted: false,
+          countOrder: null,
+          hasBall: false
+        });
+      }
+      state.friends = friendsList;
+
+      document.getElementById('roundIdxText').textContent = String((roundIdx % ROUNDS.length) + 1);
+      document.getElementById('roundTotalText').textContent = String(ROUNDS.length);
+
+      renderProgressStars();
+      syncBadgesAndPanels();
+      parkStage.setupRoundScene();
+
+      const leftWord = NUMBER_LOWER_VI[r.leftCount] || String(r.leftCount);
+      const rightWord = NUMBER_LOWER_VI[r.rightCount] || String(r.rightCount);
+      const introText = `Có ${leftWord} bạn áo xanh bên trái và ${rightWord} bạn áo cam bên phải. Hãy bấm nút Gộp hai nhóm bạn nhé!`;
+      setGuideSpeech(introText, {
+        speakNow: speakGreeting && state.hasInteracted,
+        sfx: 'ding'
+      });
+    }
+
+    // --- 4. GẮN SỰ KIỆN NÚT ĐIỀU KHIỂN ---
+    function bindControls() {
+      document.getElementById('btnMergeFriends').addEventListener('click', () => {
+        triggerMergeFriends();
+      });
+
+      document.getElementById('btnReplayVoice').addEventListener('click', () => {
+        state.hasInteracted = true;
+        audioSystem.speak(state.lastInstruction, { sfx: 'ding' });
+      });
+
+      document.getElementById('btnToggleSound').addEventListener('click', () => {
+        state.hasInteracted = true;
+        state.soundEnabled = !state.soundEnabled;
+        const icon = document.getElementById('soundStateIcon');
+        const label = document.getElementById('soundStateLabel');
+
+        if (state.soundEnabled) {
+          icon.textContent = '🎵';
+          label.textContent = 'Âm thanh: Bật';
+          audioSystem.ensureContext();
+          showToast('Đã bật âm thanh.');
+          audioSystem.speak(state.lastInstruction, { sfx: 'ding' });
+        } else {
+          audioSystem.stopSpeech();
+          icon.textContent = '🔇';
+          label.textContent = 'Âm thanh: Tắt';
+          showToast('Đã tắt âm thanh.');
+        }
+      });
+
+      document.getElementById('btnResetRound').addEventListener('click', () => {
+        state.hasInteracted = true;
+        startRound(state.roundIndex, { speakGreeting: true });
+        showToast('Đã đặt lại màn hiện tại.');
+      });
+
+      document.getElementById('btnNextRound').addEventListener('click', () => {
+        state.hasInteracted = true;
+        startRound(state.roundIndex + 1, { speakGreeting: true });
+      });
+
+      window.addEventListener('resize', () => {
+        parkStage.resize();
+      });
+    }
+
+    // --- 5. KHỞI CHẠY TRÒ CHƠI ---
+    function bootFindBallsGame() {
+      try {
+        audioSystem.init();
+        bindControls();
+        parkStage.init();
+        if (parkStage.mode === '3d') {
+          document.getElementById('cameraControlsBox')?.classList.remove('hidden');
+        }
+        startRound(0, { speakGreeting: false });
+        requestAnimationFrame((ts) => parkStage.loop(ts));
+      } catch (err) {
+        try {
+          const container = document.getElementById('stageContainer');
+          const canvas = document.getElementById('parkCanvas');
+          if (container && canvas) {
+            parkStage.init2D(container, canvas);
+            parkStage.mode = '2d';
+            parkStage.resize();
+            startRound(0, { speakGreeting: false });
+            requestAnimationFrame((ts) => parkStage.loop(ts));
+          }
+        } catch (fallbackErr) {}
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootFindBallsGame);
+    } else {
+      bootFindBallsGame();
+    }
+
+    window.addEventListener('load', () => {
+      parkStage.resize();
+    });
+  </script>
+</body>
+</html>
