@@ -1,0 +1,2175 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cửa Hàng Kem Của Bé</title>
+  <!-- Nạp Tailwind CSS cho bố cục thẻ số lớn, nút dễ chạm & thiết kế thích ứng -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Nạp Three.js r128 qua CDN cho sân khấu tiệm kem 3D (tự động chuyển sang 2D Canvas nếu WebGL không khả dụng) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Nạp Font Fredoka & Nunito bo tròn rõ nét tiếng Việt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --ink-main: #1e293b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', 'Fredoka', system-ui, -apple-system, sans-serif;
+      color: var(--ink-main);
+      background: linear-gradient(180deg, #fff1f2 0%, #fef9c3 52%, #ecfdf5 100%);
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Fredoka', 'Nunito', sans-serif;
+    }
+
+    /* Nút nổi khối mềm mại, dễ chạm cho trẻ 4–5 tuổi */
+    .ice-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      border: 3px solid #cbd5e1;
+      border-bottom-width: 6px;
+      border-radius: 20px;
+      box-shadow: 0 8px 18px -6px rgba(30, 41, 59, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.95);
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .ice-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 22px -6px rgba(30, 41, 59, 0.24);
+    }
+
+    .ice-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      border-bottom-width: 3px;
+    }
+
+    .ice-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .tray-card-btn {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+      touch-action: none;
+    }
+
+    .tray-card-btn.is-selected {
+      border-color: #16a34a !important;
+      background: linear-gradient(180deg, #f0fdf4 0%, #dcfce7 100%) !important;
+      box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.28), 0 10px 20px -6px rgba(22, 163, 74, 0.3);
+      transform: translateY(-3px);
+    }
+
+    .tray-card-btn.is-retry {
+      animation: gentleWiggle 0.42s ease-in-out;
+      border-color: #f59e0b !important;
+    }
+
+    @keyframes gentleWiggle {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-6px) rotate(-1.5deg); }
+      75% { transform: translateX(6px) rotate(1.5deg); }
+    }
+
+    @keyframes pulseSpeak {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.09); }
+    }
+
+    .speaking-pulse {
+      animation: pulseSpeak 0.72s ease-in-out infinite;
+    }
+
+    @keyframes ctaGlow {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.55), 0 10px 20px -5px rgba(5, 150, 105, 0.35);
+      }
+      50% {
+        transform: scale(1.04);
+        box-shadow: 0 0 0 10px rgba(16, 185, 129, 0), 0 14px 24px -5px rgba(5, 150, 105, 0.45);
+      }
+    }
+
+    .cta-pulse {
+      animation: ctaGlow 1.35s ease-in-out infinite;
+    }
+
+    /* Khung sân khấu chiếm tối thiểu 85% diện tích màn hình, không che khuất vùng chơi */
+    #appViewport {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #stageContainer {
+      position: relative;
+      flex: 1 1 auto;
+      width: 100%;
+      min-height: 85vh;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #iceCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    /* Viên kem kéo thả nổi theo ngón tay/con trỏ khi kéo từ thẻ khay */
+    #dragGhostBadge {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="appViewport">
+    <!-- Thanh tiêu đề & cụm nút điều khiển gọn ở góc trên (chiếm phần nhỏ, sân khấu chiếm >= 85%) -->
+    <header class="w-full px-2.5 sm:px-5 pt-2 pb-1.5 z-20 bg-white/90 backdrop-blur-md border-b-2 border-rose-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-gradient-to-br from-rose-400 via-pink-500 to-amber-400 text-white flex items-center justify-center text-xl shadow border-b-4 border-rose-700 shrink-0">
+          🍨
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-xl font-display font-bold text-slate-900 leading-none">
+              Cửa Hàng Kem Của Bé
+            </h1>
+            <span id="rendererBadge" class="hidden sm:inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-800 border border-rose-300">
+              Tiệm Kem 3D
+            </span>
+          </div>
+          <!-- Thanh tiến trình các lượt khách -->
+          <div class="flex items-center gap-2 mt-1">
+            <span class="text-xs font-extrabold text-amber-800">
+              Khách <span id="roundIdxText">1</span>/<span id="roundTotalText">6</span>
+            </span>
+            <div id="progressDots" class="flex items-center gap-1" aria-label="Tiến trình các lượt khách"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Cụm nút điều khiển lớn, thân thiện với trẻ ở góc màn hình -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button
+          id="btnReplayVoice"
+          type="button"
+          class="ice-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-sky-950 bg-sky-50 border-sky-300 flex items-center gap-1.5 cursor-pointer"
+        >
+          <span id="speakerIcon">🔊</span>
+          <span>Nghe lại</span>
+        </button>
+
+        <button
+          id="btnToggleSound"
+          type="button"
+          class="ice-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-emerald-950 bg-emerald-50 border-emerald-300 flex items-center gap-1.5 cursor-pointer"
+        >
+          <span id="soundStateIcon">🎵</span>
+          <span id="soundStateLabel">Âm thanh: Bật</span>
+        </button>
+
+        <button
+          id="btnResetRound"
+          type="button"
+          class="ice-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-rose-950 bg-rose-50 border-rose-300 flex items-center gap-1.5 cursor-pointer"
+        >
+          <span>↺</span>
+          <span>Đặt lại màn</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- SÂN KHẤU CHÍNH (>= 85% MÀN HÌNH) -->
+    <main id="stageContainer">
+      <canvas id="iceCanvas"></canvas>
+
+      <!-- Bong bóng yêu cầu của khách hàng ở góc trên bên trái sân khấu (không che quầy kem và cốc) -->
+      <div class="absolute top-2.5 left-2.5 sm:top-3.5 sm:left-4 z-10 max-w-[66vw] sm:max-w-md pointer-events-auto">
+        <div class="bg-white/95 backdrop-blur-sm border-3 border-amber-300 rounded-3xl px-3.5 py-2.5 shadow-lg flex items-center gap-2.5 sm:gap-3">
+          <div
+            id="customerEmojiAvatar"
+            class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-amber-100 to-rose-100 border-2 border-amber-300 flex items-center justify-center text-2xl sm:text-3xl shrink-0"
+          >
+            🐰
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+              <span id="stepChipText" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-900">
+                Bước 1: Chọn 2 khay kem
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-display font-bold bg-rose-500 text-white shadow-sm">
+                Mục tiêu: <span id="targetNumberPill">5</span> viên
+              </span>
+            </div>
+            <p id="guideSpeechText" class="text-xs sm:text-sm md:text-base font-extrabold text-slate-900 leading-snug">
+              Xin chào! Cho mình một cốc có 5 viên kem nhé!
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Thẻ phép gộp trực quan ở góc trên bên phải sân khấu (không che vùng chơi) -->
+      <div class="absolute top-2.5 right-2.5 sm:top-3.5 sm:right-4 z-10 flex flex-col items-end gap-2">
+        <div class="bg-white/95 backdrop-blur-sm border-3 border-emerald-300 rounded-2xl px-3 py-2 shadow-md flex items-center gap-1.5 sm:gap-2">
+          <span id="slot1Badge" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-100 border-2 border-rose-300 flex items-center justify-center text-base sm:text-lg font-display font-bold text-rose-900">
+            ?
+          </span>
+          <span class="text-base sm:text-lg font-black text-amber-600">+</span>
+          <span id="slot2Badge" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-amber-100 border-2 border-amber-300 flex items-center justify-center text-base sm:text-lg font-display font-bold text-amber-900">
+            ?
+          </span>
+          <span class="text-base sm:text-lg font-black text-emerald-600">=</span>
+          <span id="targetBadge" class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-500 text-white border-2 border-emerald-700 flex items-center justify-center text-base sm:text-lg font-display font-bold shadow-sm">
+            5
+          </span>
+        </div>
+
+        <!-- Huy hiệu đếm viên kem khi ở Bước 2 -->
+        <div
+          id="countingPill"
+          class="hidden bg-amber-50/95 border-2 border-amber-400 rounded-2xl px-3 py-1.5 shadow text-xs sm:text-sm font-extrabold text-amber-950"
+        >
+          Đã đếm: <span id="countedProgressText" class="text-base text-rose-600">0</span> / <span id="countedTargetText">5</span>
+        </div>
+
+        <!-- Nút xoay nhẹ góc nhìn 3D -->
+        <div id="cameraControlsBox" class="hidden sm:flex items-center gap-1">
+          <button id="btnCamLeft" type="button" class="ice-btn w-8 h-8 flex items-center justify-center text-xs font-bold text-slate-700 cursor-pointer" aria-label="Xoay trái">↺</button>
+          <button id="btnCamReset" type="button" class="ice-btn px-2 h-8 flex items-center justify-center text-[11px] font-extrabold text-slate-700 cursor-pointer">Góc chuẩn</button>
+          <button id="btnCamRight" type="button" class="ice-btn w-8 h-8 flex items-center justify-center text-xs font-bold text-slate-700 cursor-pointer" aria-label="Xoay phải">↻</button>
+        </div>
+      </div>
+
+      <!-- Thanh khay kem tương tác gọn ở mép dưới sân khấu (hỗ trợ cả chạm chọn lẫn kéo thả vào cốc) -->
+      <div class="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 w-[96%] max-w-3xl flex flex-col items-center gap-2">
+        <!-- Nút lớn "Khách tiếp theo" xuất hiện khi hoàn thành Bước 3 -->
+        <button
+          id="btnNextCustomer"
+          type="button"
+          class="hidden ice-btn cta-pulse px-6 py-3 text-base sm:text-lg font-display font-bold text-white bg-gradient-to-b from-emerald-500 to-teal-600 border-emerald-800 flex items-center gap-2 cursor-pointer"
+        >
+          <span>🎉</span>
+          <span>Khách tiếp theo</span>
+          <span>→</span>
+        </button>
+
+        <!-- Hàng 4 thẻ khay kem gắn thẻ số rõ ràng (từ 1 đến 4 viên) -->
+        <div id="trayCardsContainer" class="grid grid-cols-4 gap-2 sm:gap-3 w-full"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Huy hiệu kéo thả trực quan khi trẻ kéo thẻ khay kem -->
+  <div id="dragGhostBadge" class="bg-white/95 border-3 border-rose-400 rounded-2xl px-3.5 py-2 shadow-xl flex items-center gap-2">
+    <span id="dragGhostIcon" class="text-2xl">🍓</span>
+    <span id="dragGhostCount" class="text-lg font-display font-bold text-slate-900">+3</span>
+  </div>
+
+  <!-- Thông báo nổi nhẹ nhàng (không dùng alert/confirm) -->
+  <div
+    id="toastBanner"
+    class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-2 transition-all duration-300 bg-slate-900/90 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-2xl shadow-lg max-w-[90vw] text-center"
+  ></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * TRÒ CHƠI GIÁO DỤC TOÁN HỌC TƯƠNG TÁC 3D: "CỬA HÀNG KEM CỦABÉ" (TRẺ 4–5 TUỔI)
+     * - Bối cảnh 3D (Three.js r128 + fallback 2D Canvas chất lượng cao):
+     *   + Quầy kem màu pastel tươi sáng, tường gỗ kem nhạt, tủ kính trưng bày,
+     *     biển hiệu "CỬA HÀNG KEM" với mô hình cây kem 3D xoay nhẹ.
+     *   + Khách hàng 3D đáng yêu (Thỏ trắng, Gấu nâu, Mèo vàng, Vịt con, Gấu trúc, Cáo cam)
+     *     đứng trước quầy phục vụ.
+     *   + Ở trung tâm quầy là chiếc cốc kem thủy tinh / bánh ốc quế lớn 3D có các ô đặt viên kem.
+     *   + Phía trước quầy là 4 khay kem 3D với các hương vị đa dạng (dâu hồng, socola nâu,
+     *     vani kem, bạc hà xanh, xoài vàng), mỗi khay chứa 1–4 viên kem và bảng thẻ số rõ ràng.
+     * - Quy trình 3 bước trực quan:
+     *   + Bước 1: Nghe khách gọi món & chọn 2 khay kem phù hợp (chạm hoặc kéo thả vào cốc).
+     *   + Bước 2: Chạm vào từng viên kem trong cốc để đếm ("Một", "Hai", "Ba", "Bốn", "Năm").
+     *   + Bước 3: Rắc siro/topping chúc mừng, pháo hoa giấy nở rộ, hiển thị phép gộp
+     *     [a] + [b] = [tổng] và nút lớn "Khách tiếp theo".
+     * - Tuyệt đối KHÔNG dùng từ "Bé" trong toàn bộ lời nói/giọng đọc và lời nhắc hướng dẫn.
+     * ============================================================================
+     */
+
+    const FLAVORS = {
+      strawberry: {
+        name: 'Dâu hồng',
+        emoji: '🍓',
+        hex3d: 0xfb7185,
+        cssBg: 'from-rose-50 to-pink-100',
+        cssBorder: 'border-rose-300',
+        cssText: 'text-rose-900',
+        fill2d: '#fb7185',
+        rim2d: '#e11d48'
+      },
+      chocolate: {
+        name: 'Socola',
+        emoji: '🍫',
+        hex3d: 0x78350f,
+        cssBg: 'from-amber-100 to-orange-100',
+        cssBorder: 'border-amber-600',
+        cssText: 'text-amber-950',
+        fill2d: '#854d0e',
+        rim2d: '#451a03'
+      },
+      vanilla: {
+        name: 'Vani kem',
+        emoji: '🍦',
+        hex3d: 0xfef3c7,
+        cssBg: 'from-yellow-50 to-amber-50',
+        cssBorder: 'border-amber-300',
+        cssText: 'text-amber-900',
+        fill2d: '#fef08a',
+        rim2d: '#d97706'
+      },
+      mint: {
+        name: 'Bạc hà',
+        emoji: '🌿',
+        hex3d: 0x6ee7b7,
+        cssBg: 'from-emerald-50 to-teal-100',
+        cssBorder: 'border-emerald-400',
+        cssText: 'text-emerald-950',
+        fill2d: '#6ee7b7',
+        rim2d: '#059669'
+      },
+      mango: {
+        name: 'Xoài vàng',
+        emoji: '🥭',
+        hex3d: 0xfbbf24,
+        cssBg: 'from-orange-50 to-amber-100',
+        cssBorder: 'border-orange-400',
+        cssText: 'text-orange-950',
+        fill2d: '#fbbf24',
+        rim2d: '#d97706'
+      }
+    };
+
+    const CUSTOMERS = [
+      { id: 'rabbit', name: 'Bạn Thỏ Trắng', emoji: '🐰', furHex: 0xffffff, accentHex: 0xfda4af, earType: 'rabbit' },
+      { id: 'bear', name: 'Bạn Gấu Nâu', emoji: '🐻', furHex: 0xb45309, accentHex: 0xfde68a, earType: 'bear' },
+      { id: 'cat', name: 'Bạn Mèo Vàng', emoji: '🐱', furHex: 0xfbbf24, accentHex: 0xfef3c7, earType: 'cat' },
+      { id: 'duck', name: 'Bạn Vịt Con', emoji: '🐤', furHex: 0xfde047, accentHex: 0xf97316, earType: 'duck' },
+      { id: 'panda', name: 'Bạn Gấu Trúc', emoji: '🐼', furHex: 0xf8fafc, accentHex: 0x1e293b, earType: 'panda' },
+      { id: 'fox', name: 'Bạn Cáo Cam', emoji: '🦊', furHex: 0xf97316, accentHex: 0xffedd5, earType: 'cat' }
+    ];
+
+    // 6 lượt khách với các tổng mục tiêu 5, 4, 5, 3, 5, 4 và các tổ hợp số đa dạng
+    const ROUND_CONFIGS = [
+      {
+        target: 5,
+        customerIdx: 0,
+        trays: [
+          { count: 3, flavor: 'strawberry' },
+          { count: 2, flavor: 'vanilla' },
+          { count: 1, flavor: 'chocolate' },
+          { count: 4, flavor: 'mint' }
+        ]
+      },
+      {
+        target: 4,
+        customerIdx: 1,
+        trays: [
+          { count: 2, flavor: 'chocolate' },
+          { count: 2, flavor: 'mango' },
+          { count: 1, flavor: 'strawberry' },
+          { count: 3, flavor: 'vanilla' }
+        ]
+      },
+      {
+        target: 5,
+        customerIdx: 2,
+        trays: [
+          { count: 4, flavor: 'strawberry' },
+          { count: 1, flavor: 'mint' },
+          { count: 2, flavor: 'chocolate' },
+          { count: 2, flavor: 'mango' }
+        ]
+      },
+      {
+        target: 3,
+        customerIdx: 3,
+        trays: [
+          { count: 2, flavor: 'vanilla' },
+          { count: 1, flavor: 'strawberry' },
+          { count: 3, flavor: 'chocolate' },
+          { count: 2, flavor: 'mint' }
+        ]
+      },
+      {
+        target: 5,
+        customerIdx: 4,
+        trays: [
+          { count: 1, flavor: 'mango' },
+          { count: 4, flavor: 'chocolate' },
+          { count: 3, flavor: 'strawberry' },
+          { count: 1, flavor: 'vanilla' }
+        ]
+      },
+      {
+        target: 4,
+        customerIdx: 5,
+        trays: [
+          { count: 3, flavor: 'mint' },
+          { count: 1, flavor: 'strawberry' },
+          { count: 2, flavor: 'vanilla' },
+          { count: 4, flavor: 'chocolate' }
+        ]
+      }
+    ];
+
+    const COUNT_WORDS_VI = {
+      1: 'Một',
+      2: 'Hai',
+      3: 'Ba',
+      4: 'Bốn',
+      5: 'Năm'
+    };
+
+    const state = {
+      roundIndex: 0,
+      targetCount: 5,
+      customer: CUSTOMERS[0],
+      trays: [], // { idx, count, flavor, selectedOrder: null | 1 | 2 }
+      // 'select_trays' | 'counting_scoops' | 'completed'
+      phase: 'select_trays',
+      selectedTrayIndices: [],
+      // Danh sách viên kem đang nằm trong cốc ở trung tâm:
+      // { id, trayIdx, flavor, slotIdx, counted, countOrder }
+      cupScoops: [],
+      countedCount: 0,
+      soundEnabled: true,
+      hasInteracted: false,
+      lastInstruction: '',
+      draggingTrayIdx: null,
+      resetTimeoutId: null
+    };
+
+    // --- 1. HỆ THỐNG ÂM THANH TIẾNG VIỆT (vi-VN) & HIỆU ỨNG WEB AUDIO API ---
+    const audioSystem = {
+      synth: null,
+      viVoice: null,
+      ctx: null,
+      fallbackTimer: null,
+
+      init() {
+        try {
+          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            this.synth = window.speechSynthesis;
+            this.pickVietnameseVoice();
+            if (typeof this.synth.addEventListener === 'function') {
+              this.synth.addEventListener('voiceschanged', () => this.pickVietnameseVoice());
+            } else if (typeof this.synth.onvoiceschanged !== 'undefined') {
+              this.synth.onvoiceschanged = () => this.pickVietnameseVoice();
+            }
+          }
+        } catch (err) {
+          this.synth = null;
+        }
+      },
+
+      pickVietnameseVoice() {
+        if (!this.synth) return;
+        try {
+          const voices = this.synth.getVoices() || [];
+          this.viVoice =
+            voices.find((v) => v && v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+            voices.find((v) => v && v.lang && v.lang.toLowerCase().startsWith('vi')) ||
+            null;
+        } catch (err) {}
+      },
+
+      ensureContext() {
+        try {
+          if (!this.ctx) {
+            const AudioCtor = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtor) this.ctx = new AudioCtor();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        } catch (err) {
+          return null;
+        }
+      },
+
+      // Hiệu ứng âm thanh tổng hợp bằng Web Audio API:
+      // 'doorbell' (chuông cửa tiệm kem), 'scoop' (múc kem vui tai), 'count' (đếm nảy), 'win' (chúc mừng), 'gentle' (thử lại nhẹ)
+      playSfx(type = 'scoop') {
+        if (!state.soundEnabled) return;
+        try {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          if (type === 'doorbell') {
+            [783.99, 1046.5].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, now + i * 0.14);
+              gain.gain.setValueAtTime(0.001, now + i * 0.14);
+              gain.gain.exponentialRampToValueAtTime(0.14, now + i * 0.14 + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.14 + 0.45);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + i * 0.14);
+              osc.stop(now + i * 0.14 + 0.48);
+            });
+            return;
+          }
+
+          if (type === 'scoop') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(680, now + 0.13);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.15, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.16);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.18);
+            return;
+          }
+
+          if (type === 'count') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(587.33, now);
+            osc.frequency.exponentialRampToValueAtTime(987.77, now + 0.14);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.18);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.2);
+            return;
+          }
+
+          if (type === 'win') {
+            [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, now + i * 0.1);
+              gain.gain.setValueAtTime(0.001, now + i * 0.1);
+              gain.gain.exponentialRampToValueAtTime(0.15, now + i * 0.1 + 0.025);
+              gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.1 + 0.36);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + i * 0.1);
+              osc.stop(now + i * 0.1 + 0.38);
+            });
+            return;
+          }
+
+          if (type === 'gentle') {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(360, now);
+            osc.frequency.linearRampToValueAtTime(280, now + 0.22);
+            gain.gain.setValueAtTime(0.09, now);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.26);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.28);
+          }
+        } catch (err) {}
+      },
+
+      stopSpeech() {
+        try {
+          clearTimeout(this.fallbackTimer);
+          if (this.synth) this.synth.cancel();
+        } catch (err) {}
+        this.setSpeakingPulse(false);
+      },
+
+      setSpeakingPulse(active) {
+        try {
+          const avatar = document.getElementById('customerEmojiAvatar');
+          if (avatar) avatar.classList.toggle('speaking-pulse', Boolean(active));
+        } catch (err) {}
+      },
+
+      speak(text, { sfx = null } = {}) {
+        if (!state.soundEnabled || !text) return;
+        try {
+          this.ensureContext();
+          this.stopSpeech();
+          if (sfx) this.playSfx(sfx);
+
+          if (!this.synth || typeof SpeechSynthesisUtterance === 'undefined') {
+            this.playFallbackNotes(text);
+            return;
+          }
+
+          if (!this.viVoice) this.pickVietnameseVoice();
+
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'vi-VN';
+          utter.rate = 0.93;
+          utter.pitch = 1.06;
+          utter.volume = 1.0;
+          if (this.viVoice) utter.voice = this.viVoice;
+
+          let done = false;
+          const timeoutMs = Math.min(9000, Math.max(2200, text.length * 95));
+
+          utter.onstart = () => this.setSpeakingPulse(true);
+          utter.onend = () => {
+            done = true;
+            clearTimeout(this.fallbackTimer);
+            this.setSpeakingPulse(false);
+          };
+          utter.onerror = () => {
+            done = true;
+            clearTimeout(this.fallbackTimer);
+            this.setSpeakingPulse(false);
+            this.playFallbackNotes(text);
+          };
+
+          this.setSpeakingPulse(true);
+          this.synth.speak(utter);
+
+          this.fallbackTimer = setTimeout(() => {
+            if (!done) {
+              this.setSpeakingPulse(false);
+              if (!this.viVoice) this.playFallbackNotes(text);
+            }
+          }, timeoutMs);
+        } catch (err) {
+          this.playFallbackNotes(text);
+        }
+      },
+
+      playFallbackNotes(text) {
+        try {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const notes = Math.min(4, Math.max(2, Math.round(String(text).length / 26)));
+          const now = ctx.currentTime;
+          for (let i = 0; i < notes; i++) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(520 + i * 65, now + i * 0.13);
+            gain.gain.setValueAtTime(0.001, now + i * 0.13);
+            gain.gain.exponentialRampToValueAtTime(0.06, now + i * 0.13 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.13 + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.13);
+            osc.stop(now + i * 0.13 + 0.15);
+          }
+        } catch (err) {}
+      }
+    };
+
+    // --- 2. SÂN KHẤU TIỆM KEM 3D (THREE.JS R128) & TỰ ĐỘNG DỰ PHÒNG 2D CANVAS ---
+    function hasWebGLSupport() {
+      try {
+        if (typeof THREE === 'undefined') return false;
+        const c = document.createElement('canvas');
+        return Boolean(
+          c.getContext('webgl2') ||
+          c.getContext('webgl') ||
+          c.getContext('experimental-webgl')
+        );
+      } catch (err) {
+        return false;
+      }
+    }
+
+    const iceStage = {
+      mode: '2d', // '3d' | '2d'
+      scene: null,
+      camera: null,
+      renderer: null,
+      world: null,
+
+      // Các đối tượng động 3D
+      signConeGroup: null,
+      customerGroup: null,
+      customerBubbleSprite: null,
+      cupGroup: null,
+      cupSlotRings: [],
+      cupScoopMeshes: [], // { id, mesh, targetPos, curPos, popUntil, orderSprite }
+      trayGroups3D: [],   // { trayIdx, group, scoopMeshes, numberSprite }
+      toppingMeshes: [],
+      confetti3D: [],
+
+      // Tương tác raycaster & camera
+      raycaster: null,
+      pointerNdc: null,
+      isDraggingCam: false,
+      lastPtrX: 0,
+      lastPtrY: 0,
+      targetYaw: 0,
+      currentYaw: 0,
+      targetPitch: 0.28,
+      currentPitch: 0.28,
+      elapsed: 0,
+      lastFrameTime: null,
+
+      // Dữ liệu 2D Canvas dự phòng chất lượng cao
+      ctx2d: null,
+      w2d: 800,
+      h2d: 560,
+      scoopHitAreas2D: [],
+      trayHitAreas2D: [],
+      confetti2D: [],
+
+      init() {
+        const container = document.getElementById('stageContainer');
+        const canvas = document.getElementById('iceCanvas');
+        const badge = document.getElementById('rendererBadge');
+        if (!container || !canvas) return;
+
+        if (hasWebGLSupport()) {
+          try {
+            this.init3D(container, canvas);
+            this.mode = '3d';
+            if (badge) badge.textContent = 'Tiệm Kem 3D';
+            this.bindPointerEvents(canvas);
+            this.resize();
+            return;
+          } catch (err) {
+            this.cleanup3D();
+          }
+        }
+
+        this.init2D(container, canvas);
+        this.mode = '2d';
+        if (badge) badge.textContent = 'Tiệm Kem 2D';
+        this.bindPointerEvents(canvas);
+        this.resize();
+      },
+
+      cleanup3D() {
+        try {
+          if (this.renderer && typeof this.renderer.dispose === 'function') {
+            this.renderer.dispose();
+          }
+        } catch (err) {}
+        this.scene = null;
+        this.camera = null;
+        this.renderer = null;
+        this.world = null;
+      },
+
+      makeCardTexture(text, bg = '#ffffff', border = '#f43f5e', color = '#0f172a', fontSize = 86) {
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 176;
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, c.width, c.height);
+
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 14;
+        const r = 34;
+        ctx.beginPath();
+        ctx.moveTo(16 + r, 16);
+        ctx.lineTo(240 - r, 16);
+        ctx.quadraticCurveTo(240, 16, 240, 16 + r);
+        ctx.lineTo(240, 160 - r);
+        ctx.quadraticCurveTo(240, 160, 240 - r, 160);
+        ctx.lineTo(16 + r, 160);
+        ctx.quadraticCurveTo(16, 160, 16, 160 - r);
+        ctx.lineTo(16, 16 + r);
+        ctx.quadraticCurveTo(16, 16, 16 + r, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.font = `900 ${fontSize}px Fredoka, Nunito, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(text), 128, 92);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      makeShopSignTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#fff1f2';
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.roundRect(10, 10, 492, 108, 30);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#be123c';
+        ctx.font = '900 44px Fredoka, Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('CỬA HÀNG KEM', 256, 66);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      init3D(container, canvas) {
+        const w = Math.max(300, container.clientWidth || 800);
+        const h = Math.max(300, container.clientHeight || 560);
+
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 140);
+        this.raycaster = new THREE.Raycaster();
+        this.pointerNdc = new THREE.Vector2();
+
+        this.updateCamera3D(1);
+
+        this.renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          alpha: true
+        });
+        this.renderer.setSize(w, h, false);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xfde68a, 1.35);
+        hemi.position.set(0, 18, 0);
+        this.scene.add(hemi);
+
+        const sun = new THREE.DirectionalLight(0xfffbeb, 1.05);
+        sun.position.set(6, 14, 11);
+        sun.castShadow = true;
+        sun.shadow.mapSize.width = 1024;
+        sun.shadow.mapSize.height = 1024;
+        const d = 11;
+        sun.shadow.camera.left = -d;
+        sun.shadow.camera.right = d;
+        sun.shadow.camera.top = d;
+        sun.shadow.camera.bottom = -d;
+        this.scene.add(sun);
+
+        const pastelFill = new THREE.DirectionalLight(0xfbcfe8, 0.45);
+        pastelFill.position.set(-8, 7, 6);
+        this.scene.add(pastelFill);
+
+        this.world = new THREE.Group();
+        this.buildPastelIceCreamShop3D();
+        this.buildCenterCup3D();
+        this.scene.add(this.world);
+      },
+
+      buildPastelIceCreamShop3D() {
+        // Sàn tiệm kem màu kem ấm áp
+        const floor = new THREE.Mesh(
+          new THREE.BoxGeometry(19, 0.5, 12),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.8 })
+        );
+        floor.position.set(0, -2.2, 0.5);
+        floor.receiveShadow = true;
+        this.world.add(floor);
+
+        // Tường gỗ kem nhạt phía sau quầy
+        const backWall = new THREE.Mesh(
+          new THREE.BoxGeometry(16.5, 7.2, 0.4),
+          new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.85 })
+        );
+        backWall.position.set(0, 1.4, -3.5);
+        backWall.receiveShadow = true;
+        this.world.add(backWall);
+
+        // Mái hiên sọc hồng - kem pastel
+        const stripeColors = [0xfb7185, 0xfff1f2];
+        for (let i = 0; i < 12; i++) {
+          const stripe = new THREE.Mesh(
+            new THREE.BoxGeometry(1.36, 0.35, 1.7),
+            new THREE.MeshStandardMaterial({ color: stripeColors[i % 2], roughness: 0.45 })
+          );
+          stripe.position.set(-7.48 + i * 1.36, 4.35, -2.55);
+          stripe.rotation.x = 0.25;
+          stripe.castShadow = true;
+          this.world.add(stripe);
+        }
+
+        // Biển hiệu "CỬA HÀNG KEM" với mô hình cây kem 3D xinh xắn
+        const signBoard = new THREE.Mesh(
+          new THREE.BoxGeometry(5.6, 1.25, 0.25),
+          new THREE.MeshStandardMaterial({ map: this.makeShopSignTexture(), roughness: 0.35 })
+        );
+        signBoard.position.set(0, 3.25, -3.15);
+        this.world.add(signBoard);
+
+        this.signConeGroup = new THREE.Group();
+        this.signConeGroup.position.set(3.45, 3.25, -2.95);
+        const coneMesh = new THREE.Mesh(
+          new THREE.ConeGeometry(0.45, 1.1, 18),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55 })
+        );
+        coneMesh.rotation.x = Math.PI;
+        coneMesh.position.y = -0.35;
+        this.signConeGroup.add(coneMesh);
+
+        const topScoop1 = new THREE.Mesh(
+          new THREE.SphereGeometry(0.48, 20, 16),
+          new THREE.MeshStandardMaterial({ color: 0xfb7185, roughness: 0.35 })
+        );
+        topScoop1.position.y = 0.2;
+        this.signConeGroup.add(topScoop1);
+
+        const topScoop2 = new THREE.Mesh(
+          new THREE.SphereGeometry(0.38, 18, 14),
+          new THREE.MeshStandardMaterial({ color: 0x6ee7b7, roughness: 0.35 })
+        );
+        topScoop2.position.y = 0.65;
+        this.signConeGroup.add(topScoop2);
+        this.world.add(this.signConeGroup);
+
+        // Quầy phục vụ màu hồng pastel & mặt bàn gỗ sáng
+        const counterBody = new THREE.Mesh(
+          new THREE.BoxGeometry(13.6, 1.45, 3.2),
+          new THREE.MeshStandardMaterial({ color: 0xfce7f3, roughness: 0.55 })
+        );
+        counterBody.position.set(0, -1.25, 0.85);
+        counterBody.castShadow = true;
+        counterBody.receiveShadow = true;
+        this.world.add(counterBody);
+
+        const counterTop = new THREE.Mesh(
+          new THREE.BoxGeometry(14.0, 0.24, 3.5),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32 })
+        );
+        counterTop.position.set(0, -0.45, 0.85);
+        counterTop.receiveShadow = true;
+        this.world.add(counterTop);
+
+        // Tủ kính trưng bày kem xinh xắn bên góc trái quầy
+        const displayCase = new THREE.Mesh(
+          new THREE.BoxGeometry(2.5, 1.15, 1.5),
+          new THREE.MeshStandardMaterial({
+            color: 0xe0f2fe,
+            transparent: true,
+            opacity: 0.45,
+            roughness: 0.15
+          })
+        );
+        displayCase.position.set(-4.8, 0.25, 0.3);
+        this.world.add(displayCase);
+
+        const miniColors = [0xfb7185, 0xfbbf24, 0x6ee7b7];
+        miniColors.forEach((col, i) => {
+          const miniScoop = new THREE.Mesh(
+            new THREE.SphereGeometry(0.28, 16, 14),
+            new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 })
+          );
+          miniScoop.position.set(-5.35 + i * 0.55, -0.05, 0.3);
+          this.world.add(miniScoop);
+        });
+      },
+
+      buildCenterCup3D() {
+        // Chiếc cốc kem bánh ốc quế & đĩa thủy tinh lớn ở trung tâm quầy
+        this.cupGroup = new THREE.Group();
+        this.cupGroup.position.set(0, -0.32, 0.65);
+
+        const saucer = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.55, 1.25, 0.18, 32),
+          new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.25 })
+        );
+        saucer.position.y = 0.08;
+        saucer.receiveShadow = true;
+        this.cupGroup.add(saucer);
+
+        const waffleBowl = new THREE.Mesh(
+          new THREE.CylinderGeometry(1.38, 0.88, 0.92, 28),
+          new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55 })
+        );
+        waffleBowl.position.y = 0.55;
+        waffleBowl.castShadow = true;
+        waffleBowl.receiveShadow = true;
+        this.cupGroup.add(waffleBowl);
+
+        const bowlRim = new THREE.Mesh(
+          new THREE.TorusGeometry(1.38, 0.09, 12, 32),
+          new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.4 })
+        );
+        bowlRim.rotation.x = Math.PI / 2;
+        bowlRim.position.y = 1.0;
+        this.cupGroup.add(bowlRim);
+
+        // Các ô đặt viên kem rõ nét bên trong cốc
+        this.cupSlotRings = [];
+        for (let i = 0; i < 5; i++) {
+          const pos = this.getCupSlotLocalPos(i, 5);
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.36, 0.04, 10, 24),
+            new THREE.MeshStandardMaterial({
+              color: 0x38bdf8,
+              emissive: 0x0284c7,
+              emissiveIntensity: 0.25,
+              roughness: 0.3
+            })
+          );
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(pos.x, pos.y - 0.16, pos.z);
+          this.cupGroup.add(ring);
+          this.cupSlotRings.push(ring);
+        }
+
+        this.world.add(this.cupGroup);
+      },
+
+      getCupSlotLocalPos(slotIdx, totalTarget) {
+        // 3 viên ở tầng dưới xếp tam giác, viên thứ 4 & 5 xếp gọn tầng trên tạo tháp kem đẹp mắt
+        if (slotIdx < 3) {
+          const angles = [-Math.PI / 2, Math.PI / 6, (5 * Math.PI) / 6];
+          const r = totalTarget === 1 ? 0 : 0.48;
+          return {
+            x: Math.cos(angles[slotIdx]) * r,
+            y: 1.15,
+            z: Math.sin(angles[slotIdx]) * r
+          };
+        }
+        const upperX = slotIdx === 3 ? -0.28 : 0.28;
+        return {
+          x: upperX,
+          y: 1.66,
+          z: 0.06
+        };
+      },
+
+      buildCustomerCharacter3D(cust) {
+        if (this.customerGroup && this.world) {
+          this.world.remove(this.customerGroup);
+        }
+        this.customerGroup = new THREE.Group();
+        this.customerGroup.position.set(-2.55, -0.35, -1.25);
+
+        const bodyMat = new THREE.MeshStandardMaterial({ color: cust.furHex, roughness: 0.55 });
+        const accentMat = new THREE.MeshStandardMaterial({ color: cust.accentHex, roughness: 0.5 });
+
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.78, 1.35, 22), bodyMat);
+        torso.position.y = 0.68;
+        torso.castShadow = true;
+        this.customerGroup.add(torso);
+
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.76, 24, 20), bodyMat);
+        head.position.y = 1.85;
+        head.castShadow = true;
+        this.customerGroup.add(head);
+
+        // Đôi mắt to tròn & má hồng đáng yêu
+        const eyeMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2 });
+        [-0.26, 0.26].forEach((ex) => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 14, 12), eyeMat);
+          eye.position.set(ex, 1.95, 0.67);
+          this.customerGroup.add(eye);
+
+          const cheek = new THREE.Mesh(
+            new THREE.SphereGeometry(0.13, 12, 10),
+            new THREE.MeshStandardMaterial({ color: 0xfda4af, roughness: 0.6 })
+          );
+          cheek.scale.set(1.2, 0.7, 0.4);
+          cheek.position.set(ex * 1.45, 1.75, 0.66);
+          this.customerGroup.add(cheek);
+        });
+
+        // Mũi / Mỏ tùy theo loài
+        if (cust.earType === 'duck') {
+          const beak = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.45, 16), accentMat);
+          beak.rotation.x = Math.PI / 2;
+          beak.position.set(0, 1.8, 0.85);
+          this.customerGroup.add(beak);
+        } else {
+          const nose = new THREE.Mesh(new THREE.SphereGeometry(0.12, 12, 10), accentMat);
+          nose.position.set(0, 1.82, 0.75);
+          this.customerGroup.add(nose);
+        }
+
+        // Tai nhân vật
+        if (cust.earType === 'rabbit') {
+          [-0.28, 0.28].forEach((rx) => {
+            const ear = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.95, 16), bodyMat);
+            ear.position.set(rx, 2.85, 0);
+            this.customerGroup.add(ear);
+          });
+        } else if (cust.earType === 'cat') {
+          [-0.42, 0.42].forEach((cx) => {
+            const ear = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.5, 4), bodyMat);
+            ear.position.set(cx, 2.55, 0);
+            this.customerGroup.add(ear);
+          });
+        } else if (cust.earType === 'bear' || cust.earType === 'panda') {
+          const earMat = cust.earType === 'panda' ? accentMat : bodyMat;
+          [-0.48, 0.48].forEach((bx) => {
+            const ear = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), earMat);
+            ear.position.set(bx, 2.48, 0);
+            this.customerGroup.add(ear);
+          });
+        }
+
+        // Bảng thẻ số yêu cầu gắn nổi cạnh khách hàng
+        const reqTex = this.makeCardTexture(
+          `${state.targetCount} 🍨`,
+          '#fff1f2',
+          '#f43f5e',
+          '#be123c',
+          74
+        );
+        this.customerBubbleSprite = new THREE.Sprite(
+          new THREE.SpriteMaterial({ map: reqTex, transparent: true })
+        );
+        this.customerBubbleSprite.scale.set(1.55, 1.05, 1);
+        this.customerBubbleSprite.position.set(1.35, 2.35, 0.35);
+        this.customerGroup.add(this.customerBubbleSprite);
+
+        this.world.add(this.customerGroup);
+      },
+
+      setupRoundScene() {
+        if (this.mode === '3d' && this.world) {
+          this.buildCustomerCharacter3D(state.customer);
+
+          // Xóa khay kem cũ, viên kem cũ trong cốc, topping & confetti cũ
+          this.trayGroups3D.forEach((t) => this.world.remove(t.group));
+          this.trayGroups3D = [];
+
+          this.cupScoopMeshes.forEach((s) => this.cupGroup.remove(s.mesh));
+          this.cupScoopMeshes = [];
+
+          this.toppingMeshes.forEach((m) => this.cupGroup.remove(m));
+          this.toppingMeshes = [];
+
+          this.confetti3D.forEach((c) => this.world.remove(c.mesh));
+          this.confetti3D = [];
+
+          // Cập nhật số lượng ô đặt viên kem trên miệng cốc
+          this.cupSlotRings.forEach((ring, idx) => {
+            ring.visible = idx < state.targetCount;
+            const pos = this.getCupSlotLocalPos(idx, state.targetCount);
+            ring.position.set(pos.x, pos.y - 0.16, pos.z);
+          });
+
+          // Dựng 4 khay kem 3D phía trước quầy
+          const trayXPositions = [-4.2, -1.45, 1.45, 4.2];
+          state.trays.forEach((tray, idx) => {
+            const flv = FLAVORS[tray.flavor] || FLAVORS.strawberry;
+            const tg = new THREE.Group();
+            tg.position.set(trayXPositions[idx], -0.3, 1.85);
+
+            const box = new THREE.Mesh(
+              new THREE.BoxGeometry(2.15, 0.24, 1.15),
+              new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 })
+            );
+            box.position.y = 0.12;
+            box.castShadow = true;
+            box.receiveShadow = true;
+            box.userData.trayIdx = idx;
+            tg.add(box);
+
+            const rim = new THREE.Mesh(
+              new THREE.BoxGeometry(2.28, 0.16, 1.28),
+              new THREE.MeshStandardMaterial({ color: flv.hex3d, roughness: 0.4 })
+            );
+            rim.position.y = 0.06;
+            rim.userData.trayIdx = idx;
+            tg.add(rim);
+
+            // Các viên kem 3D nằm trong khay
+            const scoopMeshes = [];
+            const spread = tray.count <= 2 ? 0.56 : 0.42;
+            const startX = -((tray.count - 1) * spread) / 2;
+            for (let s = 0; s < tray.count; s++) {
+              const scoop = new THREE.Mesh(
+                new THREE.SphereGeometry(0.28, 18, 16),
+                new THREE.MeshStandardMaterial({ color: flv.hex3d, roughness: 0.32 })
+              );
+              scoop.position.set(startX + s * spread, 0.38, 0);
+              scoop.castShadow = true;
+              scoop.userData.trayIdx = idx;
+              tg.add(scoop);
+              scoopMeshes.push(scoop);
+            }
+
+            // Bảng thẻ số gắn rõ ràng trên khay
+            const numTex = this.makeCardTexture(String(tray.count), '#ffffff', flv.rim2d, '#0f172a', 92);
+            const numSprite = new THREE.Sprite(
+              new THREE.SpriteMaterial({ map: numTex, transparent: true })
+            );
+            numSprite.scale.set(0.88, 0.6, 1);
+            numSprite.position.set(0, 0.92, 0.15);
+            tg.add(numSprite);
+
+            this.world.add(tg);
+            this.trayGroups3D.push({
+              trayIdx: idx,
+              group: tg,
+              scoopMeshes,
+              numberSprite: numSprite
+            });
+          });
+        } else {
+          this.confetti2D = [];
+        }
+
+        this.syncCupScoopsVisual();
+      },
+
+      syncCupScoopsVisual() {
+        if (this.mode === '3d' && this.cupGroup) {
+          // Ẩn viên kem ở những khay đã được chọn đưa vào cốc
+          this.trayGroups3D.forEach((t3d) => {
+            const trayData = state.trays[t3d.trayIdx];
+            const isPicked = trayData && trayData.selectedOrder != null;
+            t3d.scoopMeshes.forEach((sm) => {
+              sm.visible = !isPicked;
+            });
+          });
+
+          // Đồng bộ danh sách viên kem 3D trong cốc trung tâm
+          this.cupScoopMeshes.forEach((s) => this.cupGroup.remove(s.mesh));
+          this.cupScoopMeshes = [];
+
+          state.cupScoops.forEach((sc, idx) => {
+            const flv = FLAVORS[sc.flavor] || FLAVORS.strawberry;
+            const sg = new THREE.Group();
+            const sphere = new THREE.Mesh(
+              new THREE.SphereGeometry(0.39, 22, 18),
+              new THREE.MeshStandardMaterial({ color: flv.hex3d, roughness: 0.3 })
+            );
+            sphere.castShadow = true;
+            sphere.userData.cupScoopId = sc.id;
+            sg.add(sphere);
+
+            // Vòng sáng xanh khi viên kem đã được chạm đếm
+            const ring = new THREE.Mesh(
+              new THREE.TorusGeometry(0.41, 0.04, 10, 24),
+              new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a, roughness: 0.3 })
+            );
+            ring.rotation.x = Math.PI / 2;
+            ring.visible = Boolean(sc.counted);
+            sg.add(ring);
+
+            const targetPos = this.getCupSlotLocalPos(idx, Math.max(state.targetCount, state.cupScoops.length));
+            sg.position.set(targetPos.x, targetPos.y + 0.5, targetPos.z);
+
+            let orderSprite = null;
+            if (sc.counted && sc.countOrder != null) {
+              const tex = this.makeCardTexture(String(sc.countOrder), '#dcfce7', '#16a34a', '#14532d', 90);
+              orderSprite = new THREE.Sprite(
+                new THREE.SpriteMaterial({ map: tex, transparent: true })
+              );
+              orderSprite.scale.set(0.68, 0.48, 1);
+              orderSprite.position.set(0, 0.56, 0.15);
+              sg.add(orderSprite);
+            }
+
+            this.cupGroup.add(sg);
+            this.cupScoopMeshes.push({
+              id: sc.id,
+              mesh: sg,
+              targetPos,
+              curPos: { x: targetPos.x, y: targetPos.y + 0.45, z: targetPos.z },
+              popUntil: 0,
+              orderSprite
+            });
+          });
+        }
+      },
+
+      popCupScoop(scoopId) {
+        if (this.mode === '3d') {
+          const item = this.cupScoopMeshes.find((s) => s.id === scoopId);
+          if (item) item.popUntil = this.elapsed + 0.55;
+        }
+      },
+
+      spawnCelebrationToppingsAndConfetti() {
+        const colors = [0xfacc15, 0xf43f5e, 0x38bdf8, 0x4ade80, 0xfb923c, 0xc084fc];
+        if (this.mode === '3d' && this.cupGroup && this.world) {
+          // Rắc cốm màu & quả cherry đỏ chúc mừng lên đỉnh tháp kem
+          const cherry = new THREE.Mesh(
+            new THREE.SphereGeometry(0.18, 16, 14),
+            new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.25 })
+          );
+          cherry.position.set(0, 2.08, 0.05);
+          this.cupGroup.add(cherry);
+          this.toppingMeshes.push(cherry);
+
+          for (let i = 0; i < 18; i++) {
+            const sprinkle = new THREE.Mesh(
+              new THREE.BoxGeometry(0.12, 0.04, 0.04),
+              new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.3 })
+            );
+            const ang = (i / 18) * Math.PI * 2;
+            sprinkle.position.set(Math.cos(ang) * 0.48, 1.85 + (i % 3) * 0.08, Math.sin(ang) * 0.48);
+            sprinkle.rotation.set(Math.random(), Math.random(), Math.random());
+            this.cupGroup.add(sprinkle);
+            this.toppingMeshes.push(sprinkle);
+          }
+
+          // Pháo hoa giấy nở rộ
+          this.confetti3D.forEach((c) => this.world.remove(c.mesh));
+          this.confetti3D = [];
+          for (let j = 0; j < 48; j++) {
+            const cm = new THREE.Mesh(
+              new THREE.BoxGeometry(0.18, 0.12, 0.04),
+              new THREE.MeshStandardMaterial({ color: colors[j % colors.length], roughness: 0.35 })
+            );
+            cm.position.set((Math.random() - 0.5) * 4.8, 1.8 + Math.random() * 1.4, 0.4 + (Math.random() - 0.5) * 1.5);
+            this.world.add(cm);
+            this.confetti3D.push({
+              mesh: cm,
+              vx: (Math.random() - 0.5) * 3.8,
+              vy: 2.2 + Math.random() * 2.6,
+              vz: (Math.random() - 0.5) * 2.5,
+              rx: (Math.random() - 0.5) * 8,
+              ry: (Math.random() - 0.5) * 8
+            });
+          }
+        } else {
+          this.confetti2D = [];
+          const hexList = ['#facc15', '#f43f5e', '#38bdf8', '#4ade80', '#fb923c', '#c084fc'];
+          for (let i = 0; i < 54; i++) {
+            this.confetti2D.push({
+              x: this.w2d * 0.5 + (Math.random() - 0.5) * 220,
+              y: this.h2d * 0.42,
+              vx: (Math.random() - 0.5) * 7.5,
+              vy: -3.5 - Math.random() * 4.5,
+              color: hexList[i % hexList.length],
+              size: 8 + Math.random() * 6,
+              rot: Math.random() * Math.PI * 2
+            });
+          }
+        }
+      },
+
+      init2D(container, canvas) {
+        this.w2d = Math.max(300, container.clientWidth || 800);
+        this.h2d = Math.max(300, container.clientHeight || 560);
+        this.ctx2d = canvas.getContext('2d');
+      },
+
+      updateCamera3D(factor = 0.12) {
+        if (!this.camera) return;
+        this.currentYaw += (this.targetYaw - this.currentYaw) * factor;
+        this.currentPitch += (this.targetPitch - this.currentPitch) * factor;
+        const dist = 12.2;
+        this.camera.position.x = Math.sin(this.currentYaw) * Math.cos(this.currentPitch) * dist;
+        this.camera.position.y = Math.sin(this.currentPitch) * dist + 0.55;
+        this.camera.position.z = Math.cos(this.currentYaw) * Math.cos(this.currentPitch) * dist;
+        this.camera.lookAt(0, 0.15, 0.35);
+      },
+
+      bindPointerEvents(canvas) {
+        canvas.addEventListener('pointerdown', (e) => {
+          audioSystem.ensureContext();
+          this.lastPtrX = e.clientX;
+          this.lastPtrY = e.clientY;
+
+          if (this.mode === '3d' && this.camera && this.raycaster) {
+            const rect = canvas.getBoundingClientRect();
+            this.pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+            this.pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+            this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+            // Bước 2: Chạm vào viên kem trong cốc để đếm
+            if (state.phase === 'counting_scoops' || state.phase === 'completed') {
+              const scoopGroups = this.cupScoopMeshes.map((s) => s.mesh);
+              const hits = this.raycaster.intersectObjects(scoopGroups, true);
+              if (hits.length > 0) {
+                const scoopId = hits[0].object.userData.cupScoopId;
+                if (scoopId) {
+                  handleCountCupScoop(scoopId);
+                  return;
+                }
+              }
+            }
+
+            // Bước 1: Chạm trực tiếp vào khay kem 3D trên quầy
+            if (state.phase === 'select_trays') {
+              const trayGroups = this.trayGroups3D.map((t) => t.group);
+              const trayHits = this.raycaster.intersectObjects(trayGroups, true);
+              if (trayHits.length > 0) {
+                const tIdx = trayHits[0].object.userData.trayIdx;
+                if (typeof tIdx === 'number') {
+                  handleSelectTray(tIdx);
+                  return;
+                }
+              }
+            }
+
+            this.isDraggingCam = true;
+          } else if (this.mode === '2d') {
+            const rect = canvas.getBoundingClientRect();
+            const px = ((e.clientX - rect.left) / Math.max(1, rect.width)) * this.w2d;
+            const py = ((e.clientY - rect.top) / Math.max(1, rect.height)) * this.h2d;
+
+            if (state.phase === 'counting_scoops' || state.phase === 'completed') {
+              for (let i = this.scoopHitAreas2D.length - 1; i >= 0; i--) {
+                const h = this.scoopHitAreas2D[i];
+                if (Math.hypot(px - h.x, py - h.y) <= h.r * 1.25) {
+                  handleCountCupScoop(h.id);
+                  return;
+                }
+              }
+            }
+
+            if (state.phase === 'select_trays') {
+              for (let i = 0; i < this.trayHitAreas2D.length; i++) {
+                const b = this.trayHitAreas2D[i];
+                if (px >= b.x && px <= b.x + b.w && py >= b.y && py <= b.y + b.h) {
+                  handleSelectTray(b.trayIdx);
+                  return;
+                }
+              }
+            }
+          }
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (this.isDraggingCam && this.mode === '3d') {
+            const dx = e.clientX - this.lastPtrX;
+            const dy = e.clientY - this.lastPtrY;
+            this.targetYaw += dx * 0.007;
+            this.targetPitch = Math.max(0.16, Math.min(0.56, this.targetPitch + dy * 0.005));
+            this.lastPtrX = e.clientX;
+            this.lastPtrY = e.clientY;
+          }
+        });
+
+        window.addEventListener('pointerup', () => {
+          this.isDraggingCam = false;
+        });
+
+        document.getElementById('btnCamLeft')?.addEventListener('click', () => {
+          this.targetYaw -= 0.3;
+          audioSystem.playSfx('scoop');
+        });
+        document.getElementById('btnCamRight')?.addEventListener('click', () => {
+          this.targetYaw += 0.3;
+          audioSystem.playSfx('scoop');
+        });
+        document.getElementById('btnCamReset')?.addEventListener('click', () => {
+          this.targetYaw = 0;
+          this.targetPitch = 0.28;
+          audioSystem.playSfx('scoop');
+        });
+      },
+
+      resize() {
+        const container = document.getElementById('stageContainer');
+        const canvas = document.getElementById('iceCanvas');
+        if (!container || !canvas) return;
+
+        const w = Math.max(300, container.clientWidth || 800);
+        const h = Math.max(300, container.clientHeight || 560);
+
+        if (this.mode === '3d' && this.renderer && this.camera) {
+          this.camera.aspect = w / h;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(w, h, false);
+        } else {
+          this.w2d = w;
+          this.h2d = h;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+          if (this.ctx2d) this.ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      },
+
+      render2D() {
+        const ctx = this.ctx2d;
+        if (!ctx) return;
+        const w = this.w2d;
+        const h = this.h2d;
+        const t = this.elapsed;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Nền tiệm kem pastel ấm áp
+        const bg = ctx.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, '#fff1f2');
+        bg.addColorStop(0.55, '#fef9c3');
+        bg.addColorStop(1, '#fce7f3');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Mái hiên sọc hồng - kem phía trên
+        const stripeW = w / 12;
+        for (let i = 0; i < 12; i++) {
+          ctx.fillStyle = i % 2 === 0 ? '#fb7185' : '#fff1f2';
+          ctx.fillRect(i * stripeW, 0, stripeW + 1, 24);
+        }
+
+        // Biển hiệu CỬA HÀNG KEM ở giữa trên
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#fb7185';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(w * 0.5 - 125, 34, 250, 42, 18);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#be123c';
+        ctx.font = '900 18px Fredoka, Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🍨 CỬA HÀNG KEM 🍨', w * 0.5, 55);
+
+        // Nhân vật khách hàng đứng bên trái quầy
+        const bob = Math.sin(t * 3) * 4;
+        ctx.font = '68px sans-serif';
+        ctx.fillText(state.customer.emoji, w * 0.22, h * 0.34 + bob);
+
+        // Quầy phục vụ màu hồng pastel
+        ctx.fillStyle = '#fbcfe8';
+        ctx.fillRect(0, h * 0.44, w, h * 0.56);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, h * 0.43, w, 14);
+
+        // Chiếc cốc kem ốc quế lớn ở trung tâm quầy
+        const cupX = w * 0.5;
+        const cupY = h * 0.45;
+        ctx.fillStyle = '#f59e0b';
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cupX - 88, cupY - 12);
+        ctx.lineTo(cupX + 88, cupY - 12);
+        ctx.lineTo(cupX + 56, cupY + 52);
+        ctx.lineTo(cupX - 56, cupY + 52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Các viên kem xếp trong cốc trung tâm
+        this.scoopHitAreas2D = [];
+        state.cupScoops.forEach((sc, idx) => {
+          const flv = FLAVORS[sc.flavor] || FLAVORS.strawberry;
+          let sx = cupX;
+          let sy = cupY - 34;
+          if (idx < 3) {
+            const offsets = [-46, 0, 46];
+            sx = cupX + offsets[idx];
+            sy = cupY - 34;
+          } else {
+            sx = cupX + (idx === 3 ? -24 : 24);
+            sy = cupY - 76;
+          }
+
+          ctx.fillStyle = flv.fill2d;
+          ctx.strokeStyle = sc.counted ? '#16a34a' : flv.rim2d;
+          ctx.lineWidth = sc.counted ? 5 : 3;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 26, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          if (sc.counted && sc.countOrder != null) {
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.arc(sx + 16, sy - 16, 13, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 14px Fredoka, Nunito, sans-serif';
+            ctx.fillText(String(sc.countOrder), sx + 16, sy - 15);
+          }
+
+          this.scoopHitAreas2D.push({ id: sc.id, x: sx, y: sy, r: 26 });
+        });
+
+        // 4 khay kem trên mặt quầy (phía trên thanh nút khay)
+        this.trayHitAreas2D = [];
+        const trayY = h * 0.62;
+        const trayW = Math.min(132, w * 0.21);
+        const trayH = 62;
+        state.trays.forEach((tray, idx) => {
+          const flv = FLAVORS[tray.flavor] || FLAVORS.strawberry;
+          const cx = w * (0.16 + idx * 0.226);
+          const bx = cx - trayW / 2;
+          const isPicked = tray.selectedOrder != null;
+
+          ctx.fillStyle = isPicked ? '#dcfce7' : '#ffffff';
+          ctx.strokeStyle = isPicked ? '#16a34a' : flv.rim2d;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(bx, trayY, trayW, trayH, 16);
+          ctx.fill();
+          ctx.stroke();
+
+          if (!isPicked) {
+            const step = Math.min(26, (trayW - 24) / Math.max(1, tray.count));
+            const startX = cx - ((tray.count - 1) * step) / 2;
+            for (let s = 0; s < tray.count; s++) {
+              ctx.fillStyle = flv.fill2d;
+              ctx.strokeStyle = flv.rim2d;
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(startX + s * step, trayY + 26, 12, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+            }
+          }
+
+          ctx.fillStyle = '#0f172a';
+          ctx.font = '900 16px Fredoka, Nunito, sans-serif';
+          ctx.fillText(String(tray.count), cx, trayY + 49);
+
+          this.trayHitAreas2D.push({ trayIdx: idx, x: bx, y: trayY, w: trayW, h: trayH });
+        });
+
+        // Pháo hoa giấy 2D
+        this.confetti2D.forEach((c) => {
+          c.x += c.vx;
+          c.y += c.vy;
+          c.vy += 0.18;
+          c.rot += 0.12;
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+          ctx.restore();
+        });
+      },
+
+      loop(nowMs) {
+        requestAnimationFrame((ts) => this.loop(ts));
+
+        let dt = 0.016;
+        if (typeof nowMs === 'number' && typeof this.lastFrameTime === 'number') {
+          dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameTime) / 1000));
+        }
+        this.elapsed += dt;
+        this.lastFrameTime = nowMs;
+        const t = this.elapsed;
+
+        if (this.mode === '3d' && this.renderer && this.scene && this.camera) {
+          try {
+            this.updateCamera3D(0.11);
+
+            // Cây kem trên biển hiệu xoay nhẹ
+            if (this.signConeGroup) {
+              this.signConeGroup.rotation.y = Math.sin(t * 1.5) * 0.35;
+            }
+
+            // Nhân vật khách hàng nhún nhẹ thân thiện (nhún vui hơn khi hoàn thành)
+            if (this.customerGroup) {
+              const jumpSpeed = state.phase === 'completed' ? 7.5 : 2.6;
+              const jumpAmp = state.phase === 'completed' ? 0.16 : 0.04;
+              this.customerGroup.position.y = -0.35 + Math.abs(Math.sin(t * jumpSpeed)) * jumpAmp;
+            }
+
+            // Vòng sáng ô đặt viên kem trên cốc
+            this.cupSlotRings.forEach((ring, idx) => {
+              if (!ring.visible) return;
+              const filled = idx < state.cupScoops.length;
+              ring.material.opacity = filled ? 0.2 : 0.65 + Math.sin(t * 4 + idx) * 0.25;
+              ring.material.transparent = true;
+            });
+
+            // Viên kem bay/xếp vào cốc và nảy khi chạm đếm
+            this.cupScoopMeshes.forEach((sc) => {
+              sc.curPos.x += (sc.targetPos.x - sc.curPos.x) * 0.18;
+              sc.curPos.y += (sc.targetPos.y - sc.curPos.y) * 0.18;
+              sc.curPos.z += (sc.targetPos.z - sc.curPos.z) * 0.18;
+
+              const pop = t < sc.popUntil ? Math.abs(Math.sin((sc.popUntil - t) * Math.PI * 5)) * 0.36 : 0;
+              sc.mesh.position.set(sc.curPos.x, sc.curPos.y + pop, sc.curPos.z);
+              const scale = t < sc.popUntil ? 1.2 : 1.0;
+              sc.mesh.scale.set(scale, scale, scale);
+            });
+
+            // Pháo hoa giấy 3D
+            for (let i = this.confetti3D.length - 1; i >= 0; i--) {
+              const c = this.confetti3D[i];
+              c.mesh.position.x += c.vx * dt;
+              c.mesh.position.y += c.vy * dt;
+              c.mesh.position.z += c.vz * dt;
+              c.vy -= 5.2 * dt;
+              c.mesh.rotation.x += c.rx * dt;
+              c.mesh.rotation.y += c.ry * dt;
+              if (c.mesh.position.y < -2.4) {
+                this.world.remove(c.mesh);
+                this.confetti3D.splice(i, 1);
+              }
+            }
+
+            this.renderer.render(this.scene, this.camera);
+          } catch (err) {
+            const container = document.getElementById('stageContainer');
+            const canvas = document.getElementById('iceCanvas');
+            this.cleanup3D();
+            this.mode = '2d';
+            const badge = document.getElementById('rendererBadge');
+            if (badge) badge.textContent = 'Tiệm Kem 2D';
+            if (container && canvas) {
+              this.init2D(container, canvas);
+              this.resize();
+            }
+          }
+        } else {
+          this.render2D();
+        }
+      }
+    };
+
+    // --- 3. QUY TRÌNH CHƠI 3 BƯỚC & GIỌNG ĐỌC TIẾNG VIỆT (KHÔNG DÙNG TỪ "BÉ") ---
+    function showToast(text) {
+      const el = document.getElementById('toastBanner');
+      if (!el) return;
+      el.textContent = text;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', '-translate-y-2');
+      }, 2400);
+    }
+
+    function setGuideSpeech(text, { speakNow = false, sfx = null } = {}) {
+      state.lastInstruction = text;
+      const speechEl = document.getElementById('guideSpeechText');
+      if (speechEl) speechEl.textContent = text;
+      if (speakNow) {
+        audioSystem.speak(text, { sfx });
+      }
+    }
+
+    function renderProgressDots() {
+      const wrap = document.getElementById('progressDots');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      const active = state.roundIndex % ROUND_CONFIGS.length;
+      for (let i = 0; i < ROUND_CONFIGS.length; i++) {
+        const dot = document.createElement('span');
+        dot.className =
+          i < active
+            ? 'w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block'
+            : i === active
+              ? 'w-3.5 h-2.5 rounded-full bg-rose-500 inline-block'
+              : 'w-2.5 h-2.5 rounded-full bg-slate-200 inline-block';
+        wrap.appendChild(dot);
+      }
+    }
+
+    function renderTrayCards() {
+      const wrap = document.getElementById('trayCardsContainer');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+
+      state.trays.forEach((tray, idx) => {
+        const flv = FLAVORS[tray.flavor] || FLAVORS.strawberry;
+        const isSelected = tray.selectedOrder != null;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.trayIdx = String(idx);
+        btn.disabled = state.phase !== 'select_trays';
+        btn.className = `tray-card-btn ice-btn bg-gradient-to-b ${flv.cssBg} ${flv.cssBorder} ${isSelected ? 'is-selected' : ''} px-2 py-2 sm:py-2.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer`;
+
+        const iconsRow = document.createElement('div');
+        iconsRow.className = 'flex items-center justify-center gap-0.5 text-base sm:text-xl leading-none';
+        iconsRow.textContent = Array(tray.count).fill(flv.emoji).join('');
+
+        const labelRow = document.createElement('div');
+        labelRow.className = 'flex items-center gap-1.5 mt-0.5';
+        labelRow.innerHTML = `
+          <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-300 text-sm sm:text-base font-display font-bold ${flv.cssText}">
+            ${tray.count}
+          </span>
+          <span class="text-[11px] sm:text-xs font-extrabold ${flv.cssText} hidden sm:inline">
+            ${flv.name}
+          </span>
+        `;
+
+        btn.appendChild(iconsRow);
+        btn.appendChild(labelRow);
+
+        // Hỗ trợ cả chạm chọn lẫn kéo thả vào cốc kem trung tâm
+        let startX = 0;
+        let startY = 0;
+        let isDragging = false;
+        const ghost = document.getElementById('dragGhostBadge');
+
+        btn.addEventListener('pointerdown', (e) => {
+          if (state.phase !== 'select_trays' || tray.selectedOrder != null) return;
+          audioSystem.ensureContext();
+          startX = e.clientX;
+          startY = e.clientY;
+          isDragging = true;
+          state.draggingTrayIdx = idx;
+
+          if (ghost) {
+            document.getElementById('dragGhostIcon').textContent = flv.emoji;
+            document.getElementById('dragGhostCount').textContent = `+${tray.count}`;
+            ghost.style.left = `${e.clientX}px`;
+            ghost.style.top = `${e.clientY}px`;
+            ghost.style.display = 'flex';
+          }
+        });
+
+        const onMove = (e) => {
+          if (!isDragging || state.draggingTrayIdx !== idx) return;
+          if (ghost) {
+            ghost.style.left = `${e.clientX}px`;
+            ghost.style.top = `${e.clientY}px`;
+          }
+        };
+
+        const onUp = (e) => {
+          if (!isDragging || state.draggingTrayIdx !== idx) return;
+          isDragging = false;
+          state.draggingTrayIdx = null;
+          if (ghost) ghost.style.display = 'none';
+
+          const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
+          // Nếu chạm trực tiếp hoặc kéo thả lên vùng cốc kem phía trên -> chọn khay kem này
+          if (dist < 14 || e.clientY < window.innerHeight * 0.72) {
+            handleSelectTray(idx);
+          }
+        };
+
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+
+        wrap.appendChild(btn);
+      });
+    }
+
+    function syncTopBadges() {
+      const t1 = state.selectedTrayIndices[0];
+      const t2 = state.selectedTrayIndices[1];
+
+      const s1El = document.getElementById('slot1Badge');
+      const s2El = document.getElementById('slot2Badge');
+      const tgEl = document.getElementById('targetBadge');
+      const pillEl = document.getElementById('targetNumberPill');
+
+      if (s1El) s1El.textContent = typeof t1 === 'number' ? String(state.trays[t1].count) : '?';
+      if (s2El) s2El.textContent = typeof t2 === 'number' ? String(state.trays[t2].count) : '?';
+      if (tgEl) tgEl.textContent = String(state.targetCount);
+      if (pillEl) pillEl.textContent = String(state.targetCount);
+
+      const stepChip = document.getElementById('stepChipText');
+      const countPill = document.getElementById('countingPill');
+      const nextBtn = document.getElementById('btnNextCustomer');
+
+      if (state.phase === 'select_trays') {
+        if (stepChip) stepChip.textContent = 'Bước 1: Chọn 2 khay kem';
+        if (countPill) countPill.classList.add('hidden');
+        if (nextBtn) nextBtn.classList.add('hidden');
+      } else if (state.phase === 'counting_scoops') {
+        if (stepChip) stepChip.textContent = 'Bước 2: Chạm đếm viên kem';
+        if (countPill) countPill.classList.remove('hidden');
+        document.getElementById('countedProgressText').textContent = String(state.countedCount);
+        document.getElementById('countedTargetText').textContent = String(state.targetCount);
+        if (nextBtn) nextBtn.classList.add('hidden');
+      } else if (state.phase === 'completed') {
+        if (stepChip) stepChip.textContent = 'Bước 3: Hoàn thành phục vụ';
+        if (countPill) countPill.classList.remove('hidden');
+        document.getElementById('countedProgressText').textContent = String(state.targetCount);
+        document.getElementById('countedTargetText').textContent = String(state.targetCount);
+        if (nextBtn) nextBtn.classList.remove('hidden');
+      }
+    }
+
+    function rebuildCupScoopsFromSelectedTrays() {
+      state.cupScoops = [];
+      state.selectedTrayIndices.forEach((tIdx, orderIdx) => {
+        const tray = state.trays[tIdx];
+        if (!tray) return;
+        for (let s = 0; s < tray.count; s++) {
+          state.cupScoops.push({
+            id: `S_${orderIdx}_${s}`,
+            trayIdx: tIdx,
+            flavor: tray.flavor,
+            slotIdx: s,
+            counted: false,
+            countOrder: null
+          });
+        }
+      });
+      iceStage.syncCupScoopsVisual();
+    }
+
+    // Bước 1: Chọn 2 khay kem phù hợp
+    function handleSelectTray(trayIdx) {
+      state.hasInteracted = true;
+      if (state.phase !== 'select_trays') return;
+      clearTimeout(state.resetTimeoutId);
+
+      const tray = state.trays[trayIdx];
+      if (!tray) return;
+
+      // Nếu chạm lại khay đang chọn khi mới chọn 1 khay -> bỏ chọn khay đó
+      if (tray.selectedOrder != null) {
+        if (state.selectedTrayIndices.length === 1) {
+          tray.selectedOrder = null;
+          state.selectedTrayIndices = [];
+          rebuildCupScoopsFromSelectedTrays();
+          renderTrayCards();
+          syncTopBadges();
+          audioSystem.playSfx('scoop');
+          setGuideSpeech(
+            `Hãy chọn hai khay kem để có đủ ${state.targetCount} viên kem nhé!`,
+            { speakNow: true }
+          );
+        }
+        return;
+      }
+
+      if (state.selectedTrayIndices.length >= 2) return;
+
+      state.selectedTrayIndices.push(trayIdx);
+      tray.selectedOrder = state.selectedTrayIndices.length;
+      rebuildCupScoopsFromSelectedTrays();
+      renderTrayCards();
+      syncTopBadges();
+
+      if (state.selectedTrayIndices.length === 1) {
+        audioSystem.playSfx('scoop');
+        setGuideSpeech(
+          `Đã có ${tray.count} viên kem trong cốc. Hãy chọn thêm một khay kem nữa nhé!`,
+          { speakNow: true }
+        );
+        return;
+      }
+
+      // Đã chọn đủ 2 khay -> kiểm tra tổng số viên kem
+      const t1 = state.trays[state.selectedTrayIndices[0]];
+      const t2 = state.trays[state.selectedTrayIndices[1]];
+      const sum = t1.count + t2.count;
+
+      if (sum === state.targetCount) {
+        state.phase = 'counting_scoops';
+        state.countedCount = 0;
+        renderTrayCards();
+        syncTopBadges();
+
+        const msg = `Tuyệt vời! ${t1.count} và ${t2.count} gộp lại bằng ${state.targetCount}. Hãy chạm vào từng viên kem trong cốc để đếm nhé!`;
+        setGuideSpeech(msg, { speakNow: true, sfx: 'scoop' });
+      } else {
+        // Phản hồi nhẹ nhàng khích lệ & trả kem về khay để thử lại mà không phạt
+        const diff = Math.abs(state.targetCount - sum);
+        const comparePhrase =
+          sum < state.targetCount
+            ? `chưa đủ ${diff} viên rồi`
+            : `nhiều hơn ${diff} viên rồi`;
+
+        const retryMsg = `Cốc kem đang có ${sum} viên, ${comparePhrase}, hãy thử chọn lại hai khay khác nhé!`;
+        setGuideSpeech(retryMsg, { speakNow: true, sfx: 'gentle' });
+
+        document.querySelectorAll('.tray-card-btn.is-selected').forEach((el) => {
+          el.classList.add('is-retry');
+        });
+
+        state.resetTimeoutId = setTimeout(() => {
+          state.trays.forEach((tr) => (tr.selectedOrder = null));
+          state.selectedTrayIndices = [];
+          rebuildCupScoopsFromSelectedTrays();
+          renderTrayCards();
+          syncTopBadges();
+        }, 1250);
+      }
+    }
+
+    // Bước 2: Chạm từng viên kem trong cốc để đếm ("Một", "Hai", "Ba", "Bốn", "Năm")
+    function handleCountCupScoop(scoopId) {
+      state.hasInteracted = true;
+      if (state.phase !== 'counting_scoops' && state.phase !== 'completed') return;
+
+      const sc = state.cupScoops.find((item) => item.id === scoopId);
+      if (!sc) return;
+
+      iceStage.popCupScoop(scoopId);
+
+      if (state.phase === 'counting_scoops') {
+        if (!sc.counted) {
+          state.countedCount += 1;
+          sc.counted = true;
+          sc.countOrder = state.countedCount;
+          iceStage.syncCupScoopsVisual();
+          syncTopBadges();
+        }
+
+        const order = sc.countOrder || state.countedCount;
+        const word = COUNT_WORDS_VI[order] || String(order);
+
+        if (state.countedCount >= state.targetCount) {
+          // Chuyển sang Bước 3: Hoàn thành & Phục vụ khách
+          state.phase = 'completed';
+          iceStage.spawnCelebrationToppingsAndConfetti();
+          syncTopBadges();
+
+          const t1 = state.trays[state.selectedTrayIndices[0]];
+          const t2 = state.trays[state.selectedTrayIndices[1]];
+          const doneMsg = `${word}! Chúc mừng, cốc kem có đủ ${state.targetCount} viên rồi! ${t1.count} cộng ${t2.count} bằng ${state.targetCount}.`;
+          setGuideSpeech(doneMsg, { speakNow: true, sfx: 'win' });
+        } else {
+          audioSystem.speak(word, { sfx: 'count' });
+        }
+      } else {
+        const order = sc.countOrder || 1;
+        const word = COUNT_WORDS_VI[order] || String(order);
+        audioSystem.speak(word, { sfx: 'count' });
+      }
+    }
+
+    function startRound(roundIdx, { speakGreeting = false } = {}) {
+      clearTimeout(state.resetTimeoutId);
+      state.roundIndex = roundIdx;
+      const cfg = ROUND_CONFIGS[roundIdx % ROUND_CONFIGS.length];
+      state.targetCount = cfg.target;
+      state.customer = CUSTOMERS[cfg.customerIdx % CUSTOMERS.length];
+      state.phase = 'select_trays';
+      state.selectedTrayIndices = [];
+      state.cupScoops = [];
+      state.countedCount = 0;
+
+      state.trays = cfg.trays.map((t, idx) => ({
+        idx,
+        count: t.count,
+        flavor: t.flavor,
+        selectedOrder: null
+      }));
+
+      document.getElementById('roundIdxText').textContent = String((roundIdx % ROUND_CONFIGS.length) + 1);
+      document.getElementById('roundTotalText').textContent = String(ROUND_CONFIGS.length);
+      document.getElementById('customerEmojiAvatar').textContent = state.customer.emoji;
+
+      renderProgressDots();
+      renderTrayCards();
+      syncTopBadges();
+      iceStage.setupRoundScene();
+
+      const greetingText = `Xin chào! Cho mình một cốc có ${state.targetCount} viên kem nhé!`;
+      setGuideSpeech(greetingText, {
+        speakNow: speakGreeting && state.hasInteracted,
+        sfx: 'doorbell'
+      });
+    }
+
+    // --- 4. GẮN SỰ KIỆN NÚT ĐIỀU KHIỂN ---
+    function bindHeaderControls() {
+      document.getElementById('btnReplayVoice').addEventListener('click', () => {
+        state.hasInteracted = true;
+        audioSystem.speak(state.lastInstruction, { sfx: 'scoop' });
+      });
+
+      document.getElementById('btnToggleSound').addEventListener('click', () => {
+        state.hasInteracted = true;
+        state.soundEnabled = !state.soundEnabled;
+        const icon = document.getElementById('soundStateIcon');
+        const label = document.getElementById('soundStateLabel');
+
+        if (state.soundEnabled) {
+          icon.textContent = '🎵';
+          label.textContent = 'Âm thanh: Bật';
+          audioSystem.ensureContext();
+          showToast('Đã bật âm thanh.');
+          audioSystem.speak(state.lastInstruction, { sfx: 'scoop' });
+        } else {
+          audioSystem.stopSpeech();
+          icon.textContent = '🔇';
+          label.textContent = 'Âm thanh: Tắt';
+          showToast('Đã tắt âm thanh.');
+        }
+      });
+
+      document.getElementById('btnResetRound').addEventListener('click', () => {
+        state.hasInteracted = true;
+        startRound(state.roundIndex, { speakGreeting: true });
+        showToast('Đã đặt lại lượt khách hiện tại.');
+      });
+
+      document.getElementById('btnNextCustomer').addEventListener('click', () => {
+        state.hasInteracted = true;
+        startRound(state.roundIndex + 1, { speakGreeting: true });
+      });
+
+      window.addEventListener('resize', () => {
+        iceStage.resize();
+      });
+    }
+
+    // --- 5. KHỞI CHẠY TRÒ CHƠI ---
+    function bootIceCreamShop() {
+      try {
+        audioSystem.init();
+        bindHeaderControls();
+        iceStage.init();
+        if (iceStage.mode === '3d') {
+          document.getElementById('cameraControlsBox')?.classList.remove('hidden');
+        }
+        startRound(0, { speakGreeting: false });
+        requestAnimationFrame((ts) => iceStage.loop(ts));
+      } catch (err) {
+        try {
+          const container = document.getElementById('stageContainer');
+          const canvas = document.getElementById('iceCanvas');
+          if (container && canvas) {
+            iceStage.init2D(container, canvas);
+            iceStage.mode = '2d';
+            iceStage.resize();
+            startRound(0, { speakGreeting: false });
+            requestAnimationFrame((ts) => iceStage.loop(ts));
+          }
+        } catch (fallbackErr) {}
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootIceCreamShop);
+    } else {
+      bootIceCreamShop();
+    }
+
+    window.addEventListener('load', () => {
+      iceStage.resize();
+    });
+  </script>
+</body>
+</html>
