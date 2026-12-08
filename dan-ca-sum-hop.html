@@ -1,0 +1,1372 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Đàn Cá Sum Họp - Trò Chơi Toán Học 3D</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Baloo 2 & Nunito thân thiện cho trẻ 4-5 tuổi -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Baloo 2', 'Nunito', sans-serif;
+            background: linear-gradient(180deg, #0ea5e9 0%, #bae6fd 100%);
+            touch-action: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .bubble-btn {
+            transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.16s ease, background-color 0.2s ease;
+            box-shadow: 0 5px 0 rgba(0, 0, 0, 0.16), 0 8px 16px rgba(0, 0, 0, 0.14);
+        }
+        .bubble-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+        }
+        .bubble-btn:active {
+            transform: translateY(3px) scale(0.97);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.16), 0 4px 8px rgba(0, 0, 0, 0.12);
+        }
+        @keyframes floatGentle {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-5px); }
+        }
+        .animate-float {
+            animation: floatGentle 2.4s ease-in-out infinite;
+        }
+        @keyframes speakerPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.75); }
+            50% { box-shadow: 0 0 0 10px rgba(251, 191, 36, 0); }
+        }
+        .speaker-pulse {
+            animation: speakerPulse 2.2s infinite;
+        }
+        @keyframes shakeSoft {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-7px); }
+            50% { transform: translateX(7px); }
+            75% { transform: translateX(-4px); }
+        }
+        .shake-soft {
+            animation: shakeSoft 0.42s ease-in-out;
+        }
+        @keyframes popNumberBadge {
+            0% { transform: translate(-50%, -40%) scale(0.45); opacity: 0; }
+            55% { transform: translate(-50%, -90%) scale(1.18); opacity: 1; }
+            100% { transform: translate(-50%, -115%) scale(1); opacity: 0; }
+        }
+        .count-badge-anim {
+            position: fixed;
+            pointer-events: none;
+            z-index: 20;
+            animation: popNumberBadge 0.92s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Khung cảnh 3D Thủy Cung & Các Bể Cá toàn màn hình -->
+    <div id="canvas-container"></div>
+
+    <!-- Lớp bong bóng số đếm nổi lên khi trẻ chạm đếm từng chú cá trong bể lớn -->
+    <div id="floating-badges-layer" class="fixed inset-0 z-20 pointer-events-none"></div>
+
+    <!-- Giao diện điều khiển gọn nhẹ ở 2 mép trên & dưới, giữ trống trọn vẹn khung cảnh 3D ở giữa -->
+    <div id="hud-layer" class="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-2 sm:p-3.5">
+        
+        <!-- THANH TRÊN CÙNG (SLIM TOP BAR) -->
+        <header class="w-full flex items-center justify-between gap-2">
+            <!-- Tên trò chơi & Tiến độ các màn chơi -->
+            <div class="pointer-events-auto flex items-center gap-2 sm:gap-3 bg-white/92 backdrop-blur-md border-3 border-sky-400 rounded-full px-3 py-1 sm:px-4 sm:py-1.5 shadow-lg">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-lg sm:text-2xl">🐠</span>
+                    <h1 class="text-sm sm:text-lg lg:text-xl font-extrabold text-sky-700 tracking-tight whitespace-nowrap">
+                        Đàn Cá Sum Họp
+                    </h1>
+                </div>
+                <div class="h-4 sm:h-5 w-0.5 bg-sky-200 rounded-full"></div>
+                <div id="progress-stars" class="flex items-center gap-1 sm:gap-1.5" aria-label="Tiến độ các màn chơi">
+                    <!-- Các ngôi sao tiến độ tạo bằng JS -->
+                </div>
+            </div>
+
+            <!-- Nút Loa nghe lại & Nút Bật/Tắt âm thanh -->
+            <div class="pointer-events-auto flex items-center gap-2">
+                <button id="replay-voice-btn" title="Nghe lại hướng dẫn" aria-label="Nghe lại hướng dẫn"
+                    class="bubble-btn speaker-pulse w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-amber-400 border-3 border-white text-white flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+                    </svg>
+                </button>
+                <button id="mute-toggle-btn" title="Bật hoặc tắt âm thanh" aria-label="Bật hoặc tắt âm thanh"
+                    class="bubble-btn w-11 h-11 sm:w-13 sm:h-13 rounded-full bg-sky-500 border-3 border-white text-white flex items-center justify-center">
+                    <svg id="icon-sound-on" class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+                    </svg>
+                    <svg id="icon-sound-off" class="w-6 h-6 hidden" fill="currentColor" viewBox="0 0 24 24">
+                        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <!-- THANH DƯỚI CÙNG (SLIM BOTTOM ACTION BAR) -->
+        <footer class="w-full flex flex-col items-center">
+            <div id="bottom-action-dock" class="pointer-events-auto w-full max-w-4xl bg-white/94 backdrop-blur-md border-4 border-sky-300 rounded-3xl px-3 py-2 sm:px-5 sm:py-2.5 shadow-2xl">
+                
+                <!-- Dòng hướng dẫn giọng nói -->
+                <div class="flex items-center justify-center gap-2 mb-1.5">
+                    <button id="prompt-speak-btn" aria-label="Đọc hướng dẫn" class="w-8 h-8 rounded-full bg-amber-400 hover:bg-amber-300 text-white flex items-center justify-center shrink-0 shadow transition-transform active:scale-90">
+                        <svg class="w-4 h-4 sm:w-5 sm:h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+                    </button>
+                    <p id="question-text" class="text-sm sm:text-lg lg:text-xl font-extrabold text-slate-800 text-center leading-tight">
+                        Bể trái có 2 chú cá và bể phải có 1 chú cá. Hãy kéo từng chú cá từ hai bể vào bể lớn ở giữa nhé!
+                    </p>
+                </div>
+
+                <!-- BƯỚC 1: Chỉ báo kéo thả cá từ hai bể nhỏ vào bể lớn ở giữa -->
+                <div id="step1-drag-status-row" class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 py-0.5">
+                    <div id="left-tank-badge" class="inline-flex items-center gap-1 bg-amber-100 border-2 border-amber-300 text-amber-900 font-extrabold text-xs sm:text-base px-3 py-1 rounded-full">
+                        <span>Bể Trái: 2 🐠</span>
+                    </div>
+                    <span class="text-lg font-black text-sky-600">+</span>
+                    <div id="right-tank-badge" class="inline-flex items-center gap-1 bg-rose-100 border-2 border-rose-300 text-rose-900 font-extrabold text-xs sm:text-base px-3 py-1 rounded-full">
+                        <span>Bể Phải: 1 🐟</span>
+                    </div>
+                    <span class="text-lg font-black text-slate-600">➔</span>
+                    <div id="center-tank-progress" class="inline-flex items-center gap-1.5 bg-sky-100 border-2 border-sky-400 text-sky-900 font-black text-xs sm:text-base px-3.5 py-1 rounded-full">
+                        <span>🌊 Bể lớn:</span>
+                        <span id="merged-progress-text">0 / 3 chú cá</span>
+                    </div>
+                </div>
+
+                <!-- BƯỚC 2: Sau khi đã kéo hết cá về bể lớn -> Đếm tất cả số cá & chọn thẻ số tương ứng (1..5) -->
+                <div id="step2-number-cards-row" class="hidden flex flex-col items-center gap-1.5">
+                    <div class="grid grid-cols-5 gap-2 sm:gap-3.5 w-full max-w-xl">
+                        <button data-num="1" class="num-card-btn bubble-btn bg-gradient-to-b from-amber-200 to-amber-300 hover:from-amber-100 hover:to-amber-200 border-3 border-amber-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-amber-800 leading-none">1</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-amber-700">●</span>
+                        </button>
+                        <button data-num="2" class="num-card-btn bubble-btn bg-gradient-to-b from-sky-200 to-sky-300 hover:from-sky-100 hover:to-sky-200 border-3 border-sky-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-sky-800 leading-none">2</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-sky-700">●●</span>
+                        </button>
+                        <button data-num="3" class="num-card-btn bubble-btn bg-gradient-to-b from-emerald-200 to-emerald-300 hover:from-emerald-100 hover:to-emerald-200 border-3 border-emerald-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-emerald-800 leading-none">3</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-emerald-700">●●●</span>
+                        </button>
+                        <button data-num="4" class="num-card-btn bubble-btn bg-gradient-to-b from-purple-200 to-purple-300 hover:from-purple-100 hover:to-purple-200 border-3 border-purple-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-purple-800 leading-none">4</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-purple-700">●●●●</span>
+                        </button>
+                        <button data-num="5" class="num-card-btn bubble-btn bg-gradient-to-b from-rose-200 to-rose-300 hover:from-rose-100 hover:to-rose-200 border-3 border-rose-500 rounded-2xl py-1 sm:py-1.5 flex flex-col items-center justify-center text-slate-900">
+                            <span class="text-2xl sm:text-3xl font-black text-rose-800 leading-none">5</span>
+                            <span class="text-[10px] sm:text-xs font-extrabold text-rose-700">●●●●●</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- HOÀN THÀNH MÀN: Nút Chơi tiếp -->
+                <div id="next-round-row" class="hidden flex items-center justify-center py-0.5">
+                    <button id="next-round-btn" class="bubble-btn animate-float bg-gradient-to-b from-lime-400 to-green-500 hover:from-lime-300 hover:to-green-400 border-3 border-white text-white text-lg sm:text-2xl font-extrabold px-8 py-2 rounded-full shadow-lg flex items-center gap-2.5">
+                        <span>Đàn cá tiếp theo</span>
+                        <span class="text-2xl">➔</span>
+                    </button>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Màn hình chào mừng bắt đầu -->
+    <div id="start-overlay" class="fixed inset-0 z-30 bg-sky-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-sky-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🐠🌊🐟</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-sky-600 mb-3">
+                Đàn Cá Sum Họp
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Hãy kéo từng chú cá từ hai bể nhỏ bên cạnh về bể thủy tinh lớn ở giữa để đàn cá sum họp, sau đó đếm tất cả số cá và chọn thẻ số đúng nhé!
+            </p>
+            <button id="start-game-btn" class="bubble-btn w-full bg-gradient-to-b from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Bắt đầu chơi</span>
+                <span class="text-3xl">▶</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Màn hình chúc mừng hoàn thành tất cả các màn -->
+    <div id="victory-overlay" class="hidden fixed inset-0 z-30 bg-sky-950/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-white/95 border-8 border-lime-400 rounded-[2.5rem] p-6 sm:p-9 max-w-md w-full text-center shadow-2xl">
+            <div class="text-6xl sm:text-7xl mb-3 animate-float">🏆🐠🐡🦀</div>
+            <h2 class="text-3xl sm:text-4xl font-extrabold text-green-600 mb-3">
+                Hoàn Thành Xuất Sắc!
+            </h2>
+            <p class="text-base sm:text-xl font-bold text-slate-700 mb-6 leading-relaxed">
+                Tất cả các đàn cá đều đã sum họp vui vẻ trong bể lớn và được đếm số lượng thật chính xác!
+            </p>
+            <button id="restart-all-btn" class="bubble-btn w-full bg-gradient-to-b from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 border-4 border-white text-white text-2xl sm:text-3xl font-extrabold py-3.5 px-8 rounded-full shadow-xl flex items-center justify-center gap-3">
+                <span>Chơi lại từ đầu</span>
+                <span class="text-3xl">↻</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * HỆ THỐNG ÂM THANH & GIỌNG ĐỌC TIẾNG VIỆT
+         * (Web Speech API vi-VN + Google TTS Fallback + Web Audio API tổng hợp tiếng bọt nước vui nhộn)
+         */
+        class AquariumAudioSystem {
+            constructor() {
+                this.ctx = null;
+                this.isMuted = false;
+                this.viVoice = null;
+                this.fallbackAudio = null;
+                this.lastPrompt = "";
+                this.speakTimer = null;
+
+                if ('speechSynthesis' in window) {
+                    const loadVoices = () => {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                    };
+                    loadVoices();
+                    window.speechSynthesis.onvoiceschanged = loadVoices;
+                }
+            }
+
+            initAudio() {
+                if (!this.ctx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    this.ctx = new AudioContext();
+                }
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                if (this.isMuted) this.stopSpeech();
+                return this.isMuted;
+            }
+
+            stopSpeech() {
+                if (this.speakTimer) {
+                    clearTimeout(this.speakTimer);
+                    this.speakTimer = null;
+                }
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (this.fallbackAudio) {
+                    this.fallbackAudio.pause();
+                    this.fallbackAudio.currentTime = 0;
+                    this.fallbackAudio = null;
+                }
+            }
+
+            speak(text, saveAsPrompt = false, isShortPhrase = false) {
+                if (saveAsPrompt) this.lastPrompt = text;
+                if (this.isMuted || !text) return;
+
+                this.stopSpeech();
+
+                this.speakTimer = setTimeout(() => {
+                    let spokeNative = false;
+                    if ('speechSynthesis' in window) {
+                        const voices = window.speechSynthesis.getVoices();
+                        this.viVoice = voices.find(v => v.lang === 'vi-VN' || v.lang.startsWith('vi'));
+                        if (this.viVoice) {
+                            spokeNative = true;
+                            const utter = new SpeechSynthesisUtterance(text);
+                            utter.voice = this.viVoice;
+                            utter.lang = 'vi-VN';
+                            utter.rate = isShortPhrase ? 0.92 : 0.96;
+                            utter.pitch = 1.10;
+                            utter.onerror = () => this.playFallbackTTS(text);
+                            window.speechSynthesis.speak(utter);
+                        }
+                    }
+                    if (!spokeNative) {
+                        this.playFallbackTTS(text);
+                    }
+                }, 45);
+            }
+
+            playFallbackTTS(text) {
+                if (this.isMuted) return;
+                try {
+                    const encoded = encodeURIComponent(text);
+                    const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=vi&client=tw-ob&q=${encoded}`;
+                    this.fallbackAudio = new Audio(url);
+                    this.fallbackAudio.play().catch(() => {});
+                } catch (e) {}
+            }
+
+            replayPrompt() {
+                if (this.lastPrompt) {
+                    this.speak(this.lastPrompt, false);
+                }
+            }
+
+            // Tiếng bọt nước khi nhấc chú cá lên kéo
+            playBubblePick() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(360, now);
+                osc.frequency.exponentialRampToValueAtTime(680, now + 0.12);
+                gain.gain.setValueAtTime(0.16, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.15);
+            }
+
+            // Tiếng chú cá thả vào bể lớn (*splash-ting*)
+            playWaterSplashTing(countIndex) {
+                if (this.isMuted) return;
+                this.initAudio();
+                const scale = [523.25, 587.33, 659.25, 783.99, 880.00];
+                const freq = scale[Math.max(0, Math.min(4, countIndex - 1))];
+                const now = this.ctx.currentTime;
+
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now);
+                osc.frequency.exponentialRampToValueAtTime(freq * 1.15, now + 0.18);
+
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.35);
+            }
+
+            // Tiếng đếm cá 1 -> 5
+            playFishCountChime(countNum) {
+                this.playWaterSplashTing(countNum);
+            }
+
+            // Phản hồi nhẹ khi chọn thẻ số chưa khớp
+            playGentleEncourage() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(320, now);
+                osc.frequency.exponentialRampToValueAtTime(220, now + 0.24);
+                gain.gain.setValueAtTime(0.14, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.27);
+            }
+
+            // Nhạc chúc mừng vui tươi
+            playCelebrationMelody() {
+                if (this.isMuted) return;
+                this.initAudio();
+                const now = this.ctx.currentTime;
+                const notes = [
+                    { f: 523.25, t: 0.0, d: 0.14 },
+                    { f: 659.25, t: 0.12, d: 0.14 },
+                    { f: 783.99, t: 0.24, d: 0.14 },
+                    { f: 1046.50, t: 0.36, d: 0.42 },
+                    { f: 880.00, t: 0.56, d: 0.14 },
+                    { f: 1046.50, t: 0.70, d: 0.50 }
+                ];
+                notes.forEach(n => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(n.f, now + n.t);
+                    gain.gain.setValueAtTime(0.18, now + n.t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(now + n.t);
+                    osc.stop(now + n.t + n.d + 0.02);
+                });
+            }
+        }
+
+        /**
+         * CẤU HÌNH 6 MÀN CHƠI "ĐÀN CÁ SUM HỌP" (GỘP HAI NHÓM TRONG PHẠM VI 5)
+         */
+        const FISH_TYPES = {
+            clown: { name: 'cá Hề cam', emoji: '🐠', bodyColor: 0xf97316, stripeColor: 0xffffff, finColor: 0xea580c },
+            blue: { name: 'cá Xanh ngọc', emoji: '🐟', bodyColor: 0x0ea5e9, stripeColor: 0xfef08a, finColor: 0x0284c7 },
+            gold: { name: 'cá Vàng', emoji: '🐡', bodyColor: 0xfacc15, stripeColor: 0xf97316, finColor: 0xeab308 },
+            pink: { name: 'cá Hồng', emoji: '🪸', bodyColor: 0xf43f5e, stripeColor: 0xffe4e6, finColor: 0xe11d48 }
+        };
+
+        const COUNT_WORDS = ["", "Một chú cá.", "Hai chú cá.", "Ba chú cá.", "Bốn chú cá.", "Năm chú cá."];
+
+        const STAGES = [
+            // Màn 1 (đúng theo mô tả đề bài): Bể trái có 2 con cá, bể phải có 1 con cá -> Gộp thành 3 con cá!
+            {
+                leftFish: { type: 'clown', count: 2 },
+                rightFish: { type: 'blue', count: 1 },
+                total: 3
+            },
+            // Màn 2: Bể trái 2 con cá, bể phải 2 con cá -> Gộp thành 4 con cá!
+            {
+                leftFish: { type: 'gold', count: 2 },
+                rightFish: { type: 'pink', count: 2 },
+                total: 4
+            },
+            // Màn 3: Bể trái 3 con cá, bể phải 2 con cá -> Gộp thành 5 con cá!
+            {
+                leftFish: { type: 'clown', count: 3 },
+                rightFish: { type: 'blue', count: 2 },
+                total: 5
+            },
+            // Màn 4: Bể trái 1 con cá, bể phải 1 con cá -> Gộp thành 2 con cá!
+            {
+                leftFish: { type: 'pink', count: 1 },
+                rightFish: { type: 'gold', count: 1 },
+                total: 2
+            },
+            // Màn 5: Bể trái 1 con cá, bể phải 4 con cá -> Gộp thành 5 con cá!
+            {
+                leftFish: { type: 'blue', count: 1 },
+                rightFish: { type: 'clown', count: 4 },
+                total: 5
+            },
+            // Màn 6: Bể trái 3 con cá, bể phải 1 con cá -> Gộp thành 4 con cá!
+            {
+                leftFish: { type: 'gold', count: 3 },
+                rightFish: { type: 'pink', count: 1 },
+                total: 4
+            }
+        ];
+
+        /**
+         * TỌA ĐỘ CÁC CHÚ CÁ TRONG BỂ NHỎ (1..4 CÁ) VÀ TRONG BỂ LỚN TRUNG TÂM (TỐI ĐA 5 CÁ)
+         */
+        function getSmallTankFishOffsets(count) {
+            switch (count) {
+                case 1:
+                    return [{ x: 0, y: 0.95, z: 0 }];
+                case 2:
+                    return [{ x: -0.52, y: 1.05, z: 0.1 }, { x: 0.52, y: 0.85, z: -0.1 }];
+                case 3:
+                    return [
+                        { x: -0.55, y: 1.15, z: 0.15 },
+                        { x: 0, y: 0.75, z: -0.15 },
+                        { x: 0.55, y: 1.15, z: 0.15 }
+                    ];
+                case 4:
+                default:
+                    return [
+                        { x: -0.52, y: 1.25, z: 0.1 },
+                        { x: 0.52, y: 1.25, z: 0.1 },
+                        { x: -0.52, y: 0.72, z: -0.1 },
+                        { x: 0.52, y: 0.72, z: -0.1 }
+                    ];
+            }
+        }
+
+        function getBigTankSwimSlot(index) {
+            // 5 vị trí bơi thông thoáng, không chồng lấp trong bể thủy tinh lớn ở giữa (x = 0)
+            const slots = [
+                { x: -1.15, y: 1.35, z: 0.25 },
+                { x: 1.15, y: 1.35, z: 0.25 },
+                { x: 0, y: 0.95, z: -0.2 },
+                { x: -0.95, y: 0.75, z: 0.35 },
+                { x: 0.95, y: 0.75, z: 0.35 }
+            ];
+            return slots[index % slots.length];
+        }
+
+        /**
+         * LỚP QUẢN LÝ TRÒ CHƠI 3D ĐÀN CÁ SUM HỌP
+         */
+        class FishReunion3DGame {
+            constructor() {
+                this.audio = new AquariumAudioSystem();
+                this.container = document.getElementById('canvas-container');
+                this.currentStageIdx = 0;
+                this.phase = 'intro'; // 'intro' | 'dragging_to_merge' | 'counting_cards' | 'solved'
+
+                this.fishes = [];
+                this.countedOrderList = [];
+                this.selectedFish = null;
+                this.waterBubbles = [];
+                this.particles = [];
+
+                this.bigTankCenter = new THREE.Vector3(0, 1.54, 0.35);
+                this.bigTankGlowRing = null;
+
+                this.raycaster = new THREE.Raycaster();
+                this.pointer = new THREE.Vector2();
+                this.dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -0.5);
+                this.dragOffset = new THREE.Vector3();
+
+                this.clock = new THREE.Clock();
+
+                this.initThree();
+                this.buildAquariumRoomScene();
+                this.buildThreeGlassTanks();
+                this.setupEvents();
+                this.renderProgressStars();
+                this.onWindowResize();
+
+                window.addEventListener('resize', () => this.onWindowResize());
+            }
+
+            initThree() {
+                this.scene = new THREE.Scene();
+                this.scene.background = new THREE.Color(0xbae6fd);
+                this.scene.fog = new THREE.FogExp2(0xbae6fd, 0.011);
+
+                this.camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+                this.camera.position.set(0, 8.8, 14.5);
+                this.camera.lookAt(0, 2.2, 0.2);
+
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+                this.renderer.shadowMap.enabled = true;
+                this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+                this.renderer.outputEncoding = THREE.sRGBEncoding;
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.06;
+                this.container.appendChild(this.renderer.domElement);
+
+                // Ánh sáng thủy cung rực rỡ, lấp lánh mặt nước
+                const hemiLight = new THREE.HemisphereLight(0xffffff, 0x0284c7, 0.92);
+                hemiLight.position.set(0, 22, 0);
+                this.scene.add(hemiLight);
+
+                const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.12);
+                sunLight.position.set(7, 17, 13);
+                sunLight.castShadow = true;
+                sunLight.shadow.mapSize.width = 2048;
+                sunLight.shadow.mapSize.height = 2048;
+                sunLight.shadow.camera.near = 2;
+                sunLight.shadow.camera.far = 45;
+                const d = 15;
+                sunLight.shadow.camera.left = -d;
+                sunLight.shadow.camera.right = d;
+                sunLight.shadow.camera.top = d;
+                sunLight.shadow.camera.bottom = -d;
+                sunLight.shadow.bias = -0.0005;
+                this.scene.add(sunLight);
+            }
+
+            /**
+             * XÂY DỰNG BỐI CẢNH PHÒNG THỦY CUNG SÁNG SỦA 3D
+             */
+            buildAquariumRoomScene() {
+                // Sàn phòng màu cát biển ấm
+                const floor = new THREE.Mesh(
+                    new THREE.PlaneGeometry(60, 60),
+                    new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.85 })
+                );
+                floor.rotation.x = -Math.PI / 2;
+                floor.receiveShadow = true;
+                this.scene.add(floor);
+
+                // Tường thủy cung xanh dương dịu mắt phía sau
+                const backWall = new THREE.Mesh(
+                    new THREE.BoxGeometry(28, 13, 0.4),
+                    new THREE.MeshStandardMaterial({ color: 0xf0f9ff, roughness: 0.8 })
+                );
+                backWall.position.set(0, 6.5, -5.8);
+                backWall.receiveShadow = true;
+                this.scene.add(backWall);
+
+                // Bức tranh đại dương lớn treo tường phía sau làm nền sinh động
+                const muralFrame = new THREE.Mesh(
+                    new THREE.BoxGeometry(11.5, 3.6, 0.14),
+                    new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.4 })
+                );
+                muralFrame.position.set(0, 5.8, -5.52);
+                this.scene.add(muralFrame);
+
+                const muralWater = new THREE.Mesh(
+                    new THREE.BoxGeometry(11.0, 3.1, 0.16),
+                    new THREE.MeshStandardMaterial({ color: 0x7dd3fc, roughness: 0.5 })
+                );
+                muralWater.position.set(0, 5.8, -5.5);
+                this.scene.add(muralWater);
+
+                // Bàn trưng bày thủy cung dài màu gỗ sáng ở trung tâm
+                const standTop = new THREE.Mesh(
+                    new THREE.BoxGeometry(13.2, 0.36, 4.6),
+                    new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 })
+                );
+                standTop.position.set(0, 1.35, 0.45);
+                standTop.castShadow = true;
+                standTop.receiveShadow = true;
+                this.scene.add(standTop);
+
+                const standTrim = new THREE.Mesh(
+                    new THREE.BoxGeometry(13.35, 0.14, 4.75),
+                    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 })
+                );
+                standTrim.position.set(0, 1.35, 0.45);
+                this.scene.add(standTrim);
+
+                // 4 Chân bàn
+                const legMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.7 });
+                [
+                    { x: -5.6, z: -1.4 },
+                    { x: 5.6, z: -1.4 },
+                    { x: -5.6, z: 2.3 },
+                    { x: 5.6, z: 2.3 }
+                ].forEach(l => {
+                    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.35, 16), legMat);
+                    leg.position.set(l.x, 0.675, l.z);
+                    leg.castShadow = true;
+                    this.scene.add(leg);
+                });
+            }
+
+            /**
+             * XÂY DỰNG 3 BỂ CÁ THỦY TINH 3D:
+             * - Bể nhỏ Trái (x = -4.35)
+             * - Bể lớn Trung Tâm (x = 0)
+             * - Bể nhỏ Phải (x = +4.35)
+             */
+            buildThreeGlassTanks() {
+                // Bể nhỏ bên Trái
+                this.createAquariumTank(-4.35, 1.54, 0.55, 2.35, 1.85, 1.65, 0xf59e0b, false);
+
+                // Bể nhỏ bên Phải
+                this.createAquariumTank(4.35, 1.54, 0.55, 2.35, 1.85, 1.65, 0xf43f5e, false);
+
+                // Bể thủy tinh LỚN ở chính giữa để đàn cá sum họp
+                const bigTank = this.createAquariumTank(0, 1.54, 0.35, 4.15, 2.25, 2.05, 0x0ea5e9, true);
+                this.bigTankGlowRing = bigTank.glowRing;
+            }
+
+            createAquariumTank(x, y, z, width, height, depth, frameColorHex, isCenterBig) {
+                const tankGroup = new THREE.Group();
+                tankGroup.position.set(x, y, z);
+
+                const frameMat = new THREE.MeshStandardMaterial({ color: frameColorHex, roughness: 0.35 });
+                const sandMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.85 });
+                const waterMat = new THREE.MeshPhysicalMaterial({
+                    color: 0x38bdf8,
+                    transparent: true,
+                    opacity: 0.24,
+                    roughness: 0.08,
+                    clearcoat: 1.0
+                });
+
+                // Đế bể cá & lớp cát vàng dưới đáy bể
+                const base = new THREE.Mesh(new THREE.BoxGeometry(width + 0.16, 0.16, depth + 0.16), frameMat);
+                base.position.y = 0.08;
+                base.castShadow = true;
+                base.receiveShadow = true;
+                tankGroup.add(base);
+
+                const sand = new THREE.Mesh(new THREE.BoxGeometry(width - 0.08, 0.22, depth - 0.08), sandMat);
+                sand.position.y = 0.22;
+                sand.receiveShadow = true;
+                tankGroup.add(sand);
+
+                // Khối nước trong suốt lấp lánh
+                const waterVolume = new THREE.Mesh(
+                    new THREE.BoxGeometry(width - 0.06, height - 0.26, depth - 0.06),
+                    waterMat
+                );
+                waterVolume.position.y = height / 2 + 0.08;
+                tankGroup.add(waterVolume);
+
+                // Viền khung trên miệng bể
+                const topRim = new THREE.Mesh(new THREE.BoxGeometry(width + 0.14, 0.12, depth + 0.14), frameMat);
+                topRim.position.y = height + 0.05;
+                tankGroup.add(topRim);
+
+                // 4 Trụ góc thanh mảnh giữ kính
+                const hw = width / 2;
+                const hd = depth / 2;
+                [
+                    { cx: -hw, cz: -hd },
+                    { cx: hw, cz: -hd },
+                    { cx: -hw, cz: hd },
+                    { cx: hw, cz: hd }
+                ].forEach(c => {
+                    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, height, 10), frameMat);
+                    post.position.set(c.cx, height / 2 + 0.05, c.cz);
+                    tankGroup.add(post);
+                });
+
+                // Rong biển xanh & vỏ sò trang trí đáy bể
+                const seaweedMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.6 });
+                [-width * 0.3, width * 0.3].forEach((sx, idx) => {
+                    const weed = new THREE.Mesh(new THREE.ConeGeometry(0.14, isCenterBig ? 0.85 : 0.6, 8), seaweedMat);
+                    weed.position.set(sx, 0.55, -depth * 0.25);
+                    weed.rotation.z = idx === 0 ? 0.15 : -0.15;
+                    tankGroup.add(weed);
+                });
+
+                // Bọt khí li ti bay lên trong bể nước
+                const bubbleMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 });
+                for (let b = 0; b < (isCenterBig ? 6 : 3); b++) {
+                    const bub = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), bubbleMat);
+                    const bx = (Math.random() - 0.5) * (width * 0.65);
+                    const bz = (Math.random() - 0.5) * (depth * 0.5);
+                    bub.position.set(bx, 0.4 + Math.random() * (height - 0.5), bz);
+                    tankGroup.add(bub);
+                    this.waterBubbles.push({
+                        mesh: bub,
+                        minY: 0.35,
+                        maxY: height - 0.1,
+                        speed: 0.45 + Math.random() * 0.35
+                    });
+                }
+
+                // Vòng sáng mời gọi quanh bể lớn trung tâm
+                let glowRing = null;
+                if (isCenterBig) {
+                    glowRing = new THREE.Mesh(
+                        new THREE.RingGeometry(2.35, 2.75, 4),
+                        new THREE.MeshBasicMaterial({
+                            color: 0xfef08a,
+                            side: THREE.DoubleSide,
+                            transparent: true,
+                            opacity: 0.35
+                        })
+                    );
+                    glowRing.rotation.x = -Math.PI / 2;
+                    glowRing.rotation.z = Math.PI / 4;
+                    glowRing.scale.set(1.25, 0.68, 1);
+                    glowRing.position.y = 0.02;
+                    tankGroup.add(glowRing);
+                }
+
+                this.scene.add(tankGroup);
+                return { tankGroup, glowRing };
+            }
+
+            /**
+             * TẠO MÔ HÌNH CHÚ CÁ 3D XINH XẮN VỚI ĐUÔI VẪY NHỊP NHÀNG
+             */
+            createCuteFish3D(fishTypeKey, sourceSide, index) {
+                const fishGroup = new THREE.Group();
+                const cfg = FISH_TYPES[fishTypeKey];
+
+                const bodyMat = new THREE.MeshStandardMaterial({ color: cfg.bodyColor, roughness: 0.3 });
+                const stripeMat = new THREE.MeshStandardMaterial({ color: cfg.stripeColor, roughness: 0.35 });
+                const finMat = new THREE.MeshStandardMaterial({ color: cfg.finColor, roughness: 0.35 });
+
+                // Thân cá bầu bĩnh hướng đầu sang phải (+X)
+                const body = new THREE.Mesh(new THREE.SphereGeometry(0.38, 20, 20), bodyMat);
+                body.scale.set(1.32, 0.95, 0.78);
+                body.castShadow = true;
+                fishGroup.add(body);
+
+                // Dải sọc trang trí giữa thân cá
+                const stripe = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 10, 24), stripeMat);
+                stripe.rotation.y = Math.PI / 2;
+                stripe.scale.set(0.76, 0.96, 1);
+                fishGroup.add(stripe);
+
+                // Đuôi cá hình quạt phía sau (-X) có trục xoay để vẫy đuôi bơi lội
+                const tailPivot = new THREE.Group();
+                tailPivot.position.set(-0.46, 0, 0);
+                const tailFin = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.38, 12), finMat);
+                tailFin.rotation.z = -Math.PI / 2;
+                tailFin.scale.set(1.1, 1.0, 0.25);
+                tailFin.position.x = -0.14;
+                tailPivot.add(tailFin);
+                fishGroup.add(tailPivot);
+
+                // Vây lưng nhỏ phía trên
+                const topFin = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.24, 10), finMat);
+                topFin.position.set(-0.05, 0.38, 0);
+                topFin.rotation.z = 0.25;
+                fishGroup.add(topFin);
+
+                // Đôi mắt to tròn long lanh phía đầu cá (+X)
+                const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+                const pupilMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1 });
+                [-0.22, 0.22].forEach(zOff => {
+                    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 12), whiteMat);
+                    eye.position.set(0.28, 0.08, zOff);
+                    fishGroup.add(eye);
+
+                    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), pupilMat);
+                    pupil.position.set(0.34, 0.08, zOff * 1.15);
+                    fishGroup.add(pupil);
+                });
+
+                // Vòng sáng vàng dưới chú cá khi chạm đếm
+                const glowRing = new THREE.Mesh(
+                    new THREE.RingGeometry(0.36, 0.52, 24),
+                    new THREE.MeshBasicMaterial({
+                        color: 0xfef08a,
+                        side: THREE.DoubleSide,
+                        transparent: true,
+                        opacity: 0.0
+                    })
+                );
+                glowRing.rotation.x = -Math.PI / 2;
+                glowRing.position.y = -0.38;
+                fishGroup.add(glowRing);
+
+                // Khối chạm vô hình lớn giúp trẻ kéo thả và chạm đếm cực nhạy
+                const hitMesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.68, 12, 12),
+                    new THREE.MeshBasicMaterial({ visible: false })
+                );
+                fishGroup.add(hitMesh);
+
+                return {
+                    id: `${sourceSide}_${index}`,
+                    sourceSide,
+                    fishTypeKey,
+                    mesh: fishGroup,
+                    tailPivot,
+                    glowRing,
+                    hitMesh,
+                    homePos: new THREE.Vector3(),
+                    bigTankTargetPos: new THREE.Vector3(),
+                    isInBigTank: false,
+                    isDragging: false,
+                    isCounted: false,
+                    bounceTimer: 0,
+                    phaseOffset: index * 1.3 + (sourceSide === 'right' ? 0.7 : 0)
+                };
+            }
+
+            /**
+             * NẠP MÀN CHƠI MỚI
+             */
+            loadStage(stageIdx) {
+                this.currentStageIdx = stageIdx;
+                this.phase = 'dragging_to_merge';
+                this.selectedFish = null;
+                const stage = STAGES[stageIdx];
+
+                // Xóa đàn cá cũ
+                this.fishes.forEach(f => this.scene.remove(f.mesh));
+                this.fishes = [];
+                this.countedOrderList = [];
+
+                // Tạo đàn cá ở Bể Nhỏ Trái (x = -4.35)
+                const leftOffsets = getSmallTankFishOffsets(stage.leftFish.count);
+                leftOffsets.forEach((off, idx) => {
+                    const fish = this.createCuteFish3D(stage.leftFish.type, 'left', idx);
+                    const pos = new THREE.Vector3(-4.35 + off.x, 1.54 + off.y, 0.55 + off.z);
+                    fish.homePos.copy(pos);
+                    fish.mesh.position.copy(pos);
+                    this.scene.add(fish.mesh);
+                    this.fishes.push(fish);
+                });
+
+                // Tạo đàn cá ở Bể Nhỏ Phải (x = +4.35)
+                const rightOffsets = getSmallTankFishOffsets(stage.rightFish.count);
+                rightOffsets.forEach((off, idx) => {
+                    const fish = this.createCuteFish3D(stage.rightFish.type, 'right', idx);
+                    const pos = new THREE.Vector3(4.35 + off.x, 1.54 + off.y, 0.55 + off.z);
+                    fish.homePos.copy(pos);
+                    fish.mesh.position.copy(pos);
+                    fish.mesh.rotation.y = Math.PI; // Quay đầu hướng về bể lớn ở giữa
+                    this.scene.add(fish.mesh);
+                    this.fishes.push(fish);
+                });
+
+                // Cập nhật UI HUD
+                this.renderProgressStars();
+                const leftInfo = FISH_TYPES[stage.leftFish.type];
+                const rightInfo = FISH_TYPES[stage.rightFish.type];
+
+                document.getElementById('left-tank-badge').textContent = `Bể Trái: ${stage.leftFish.count} ${leftInfo.emoji}`;
+                document.getElementById('right-tank-badge').textContent = `Bể Phải: ${stage.rightFish.count} ${rightInfo.emoji}`;
+                document.getElementById('merged-progress-text').textContent = `0 / ${stage.total} chú cá`;
+
+                const introMsg = `Bể trái có ${stage.leftFish.count} con cá và bể phải có ${stage.rightFish.count} con cá. Hãy kéo từng chú cá từ hai bể về bể lớn ở giữa nhé!`;
+                document.getElementById('question-text').textContent = introMsg;
+
+                document.getElementById('step1-drag-status-row').classList.remove('hidden');
+                document.getElementById('step2-number-cards-row').classList.add('hidden');
+                document.getElementById('next-round-row').classList.add('hidden');
+
+                this.audio.speak(introMsg, true);
+            }
+
+            renderProgressStars() {
+                const container = document.getElementById('progress-stars');
+                container.innerHTML = '';
+                STAGES.forEach((_, idx) => {
+                    const star = document.createElement('span');
+                    star.className = 'text-base sm:text-xl transition-transform duration-300';
+                    if (idx < this.currentStageIdx || (idx === this.currentStageIdx && this.phase === 'solved')) {
+                        star.textContent = '⭐';
+                    } else if (idx === this.currentStageIdx) {
+                        star.textContent = '🐠';
+                        star.classList.add('scale-125');
+                    } else {
+                        star.textContent = '⚪';
+                        star.classList.add('opacity-40', 'text-xs');
+                    }
+                    container.appendChild(star);
+                });
+            }
+
+            showFishCountBadge(fishObj, countNumber) {
+                const worldPos = fishObj.mesh.position.clone();
+                worldPos.y += 0.65;
+
+                const projected = worldPos.project(this.camera);
+                const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+                const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+
+                const badge = document.createElement('div');
+                badge.className = 'count-badge-anim bg-amber-400 border-4 border-white text-slate-900 rounded-full w-13 h-13 sm:w-15 sm:h-15 flex items-center justify-center text-2xl sm:text-3xl font-black shadow-xl';
+                badge.style.left = `${x}px`;
+                badge.style.top = `${y}px`;
+                badge.textContent = countNumber;
+
+                document.getElementById('floating-badges-layer').appendChild(badge);
+                setTimeout(() => badge.remove(), 920);
+            }
+
+            spawnCelebrationParticles(center, count = 34) {
+                const colors = [0xfef08a, 0xf43f5e, 0x38bdf8, 0x4ade80, 0xa855f7];
+                for (let i = 0; i < count; i++) {
+                    const geo = new THREE.OctahedronGeometry(0.16, 0);
+                    const mat = new THREE.MeshBasicMaterial({
+                        color: colors[i % colors.length],
+                        transparent: true,
+                        opacity: 1
+                    });
+                    const mesh = new THREE.Mesh(geo, mat);
+                    mesh.position.copy(center);
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 2.4 + Math.random() * 3.4;
+                    const vy = 4.2 + Math.random() * 3.2;
+
+                    this.scene.add(mesh);
+                    this.particles.push({
+                        mesh,
+                        vx: Math.cos(angle) * speed,
+                        vy,
+                        vz: Math.sin(angle) * speed,
+                        life: 1.0,
+                        decay: 0.65
+                    });
+                }
+            }
+
+            /**
+             * XỬ LÝ TƯƠNG TÁC KÉO THẢ CÁ (BƯỚC 1) & CHẠM ĐẾM CÁ TRONG BỂ LỚN (BƯỚC 2)
+             */
+            updatePointerCoords(clientX, clientY) {
+                const rect = this.renderer.domElement.getBoundingClientRect();
+                this.pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+                this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+            }
+
+            onPointerDown(clientX, clientY) {
+                this.audio.initAudio();
+                this.updatePointerCoords(clientX, clientY);
+                this.raycaster.setFromCamera(this.pointer, this.camera);
+
+                if (this.phase === 'dragging_to_merge') {
+                    // Chỉ chọn những chú cá chưa vào bể lớn để kéo thả
+                    const unmergedFishes = this.fishes.filter(f => !f.isInBigTank);
+                    const hits = this.raycaster.intersectObjects(unmergedFishes.map(f => f.hitMesh), false);
+                    if (hits.length > 0) {
+                        const hitObj = hits[0].object;
+                        const fish = unmergedFishes.find(f => f.hitMesh === hitObj);
+                        if (fish) {
+                            this.selectedFish = fish;
+                            fish.isDragging = true;
+                            fish.mesh.scale.setScalar(1.22);
+                            this.audio.playBubblePick();
+
+                            // Kéo trên mặt phẳng thẳng đứng nhẹ (z = 0.55) giúp trẻ kéo ngang từ 2 bể bên vào bể giữa cực kỳ dễ dàng
+                            this.dragPlane.set(new THREE.Vector3(0, 0, 1), -0.55);
+                            const intersectPoint = new THREE.Vector3();
+                            this.raycaster.ray.intersectPlane(this.dragPlane, intersectPoint);
+                            this.dragOffset.subVectors(fish.mesh.position, intersectPoint);
+                        }
+                    }
+                } else if (this.phase === 'counting_cards' || this.phase === 'solved') {
+                    // Chạm vào từng chú cá đang bơi trong bể lớn để đếm tổng số cá!
+                    const mergedFishes = this.fishes.filter(f => f.isInBigTank);
+                    const hits = this.raycaster.intersectObjects(mergedFishes.map(f => f.hitMesh), false);
+                    if (hits.length > 0) {
+                        const hitObj = hits[0].object;
+                        const fish = mergedFishes.find(f => f.hitMesh === hitObj);
+                        if (fish) {
+                            this.countSingleFishInBigTank(fish);
+                        }
+                    }
+                }
+            }
+
+            onPointerMove(clientX, clientY) {
+                if (!this.selectedFish || this.phase !== 'dragging_to_merge') return;
+                this.updatePointerCoords(clientX, clientY);
+                this.raycaster.setFromCamera(this.pointer, this.camera);
+
+                const intersectPoint = new THREE.Vector3();
+                if (this.raycaster.ray.intersectPlane(this.dragPlane, intersectPoint)) {
+                    const tx = THREE.MathUtils.clamp(intersectPoint.x + this.dragOffset.x, -5.8, 5.8);
+                    const ty = THREE.MathUtils.clamp(intersectPoint.y + this.dragOffset.y, 1.8, 5.2);
+                    this.selectedFish.mesh.position.set(tx, ty, 0.75);
+
+                    // Làm sáng bể lớn trung tâm khi kéo cá lại gần
+                    const distToCenter = Math.hypot(tx - 0, ty - 2.65);
+                    if (this.bigTankGlowRing) {
+                        this.bigTankGlowRing.material.opacity = distToCenter < 2.6 ? 0.95 : 0.35;
+                    }
+                }
+            }
+
+            onPointerUp() {
+                if (!this.selectedFish) return;
+                const fish = this.selectedFish;
+                fish.isDragging = false;
+                fish.mesh.scale.setScalar(1.0);
+                this.selectedFish = null;
+
+                if (this.bigTankGlowRing) {
+                    this.bigTankGlowRing.material.opacity = 0.35;
+                }
+
+                // Kiểm tra xem chú cá đã được thả vào vùng bể thủy tinh lớn ở giữa (|x| < 2.35, y < 4.5) chưa
+                const distX = Math.abs(fish.mesh.position.x);
+                const inWaterHeight = fish.mesh.position.y >= 1.6 && fish.mesh.position.y <= 4.6;
+
+                if (distX < 2.35 && inWaterHeight) {
+                    // Thả chú cá vào bể lớn thành công!
+                    const mergedCountBefore = this.fishes.filter(f => f.isInBigTank).length;
+                    const slot = getBigTankSwimSlot(mergedCountBefore);
+
+                    fish.isInBigTank = true;
+                    fish.bigTankTargetPos.set(
+                        this.bigTankCenter.x + slot.x,
+                        this.bigTankCenter.y + slot.y,
+                        this.bigTankCenter.z + slot.z
+                    );
+
+                    const newMergedCount = mergedCountBefore + 1;
+                    const stage = STAGES[this.currentStageIdx];
+
+                    this.audio.playWaterSplashTing(newMergedCount);
+                    this.spawnCelebrationParticles(fish.bigTankTargetPos, 16);
+                    document.getElementById('merged-progress-text').textContent = `${newMergedCount} / ${stage.total} chú cá`;
+
+                    // Kiểm tra đã kéo hết toàn bộ cá từ 2 bể vào bể lớn chưa
+                    if (newMergedCount >= stage.total) {
+                        this.transitionToCountingCardsStep();
+                    }
+                }
+            }
+
+            transitionToCountingCardsStep() {
+                this.phase = 'counting_cards';
+                if (this.bigTankGlowRing) {
+                    this.bigTankGlowRing.material.opacity = 0.75;
+                }
+
+                const askMsg = "Đàn cá đã sum họp trong bể lớn rồi! Hãy chạm đếm tất cả số cá trong bể lớn và chọn thẻ số tương ứng nhé!";
+                document.getElementById('question-text').textContent = askMsg;
+
+                setTimeout(() => {
+                    document.getElementById('step1-drag-status-row').classList.add('hidden');
+                    document.getElementById('step2-number-cards-row').classList.remove('hidden');
+                    this.audio.speak(askMsg, true);
+                }, 600);
+            }
+
+            countSingleFishInBigTank(fish) {
+                if (this.countedOrderList.length >= this.fishes.length) {
+                    this.countedOrderList = [];
+                    this.fishes.forEach(f => {
+                        f.isCounted = false;
+                        f.glowRing.material.opacity = 0;
+                    });
+                }
+
+                if (!this.countedOrderList.includes(fish)) {
+                    this.countedOrderList.push(fish);
+                    fish.isCounted = true;
+                }
+
+                const countNum = this.countedOrderList.indexOf(fish) + 1;
+                fish.bounceTimer = 0.65;
+                fish.glowRing.material.opacity = 0.85;
+
+                this.audio.playFishCountChime(countNum);
+                const word = COUNT_WORDS[countNum] || `${countNum} chú cá.`;
+                this.audio.speak(word, false, true);
+                this.showFishCountBadge(fish, countNum);
+            }
+
+            /**
+             * KIỂM TRA THẺ SỐ MÀ TRẺ CHỌN SAU KHI ĐẾM ĐÀN CÁ SUM HỌP
+             */
+            evaluateNumberCardChoice(chosenNum, btnEl) {
+                if (this.phase !== 'counting_cards') return;
+                const stage = STAGES[this.currentStageIdx];
+
+                if (chosenNum === stage.total) {
+                    // Đúng rồi!
+                    this.phase = 'solved';
+                    this.audio.playCelebrationMelody();
+                    this.renderProgressStars();
+
+                    this.fishes.forEach(f => {
+                        f.bounceTimer = 0.9;
+                        f.glowRing.material.opacity = 0.85;
+                    });
+
+                    this.spawnCelebrationParticles(new THREE.Vector3(-1.2, 3.2, 0.35), 28);
+                    this.spawnCelebrationParticles(new THREE.Vector3(1.2, 3.2, 0.35), 28);
+                    this.spawnCelebrationParticles(new THREE.Vector3(0, 3.8, 0.35), 34);
+
+                    const praise = `Hoan hô! Chính xác! ${stage.leftFish.count} chú cá gộp với ${stage.rightFish.count} chú cá bằng ${stage.total} chú cá đang bơi vui vẻ trong bể lớn!`;
+                    document.getElementById('question-text').textContent = praise;
+                    this.audio.speak(praise, true);
+
+                    document.getElementById('step2-number-cards-row').classList.add('hidden');
+
+                    if (this.currentStageIdx < STAGES.length - 1) {
+                        document.getElementById('next-round-row').classList.remove('hidden');
+                    } else {
+                        setTimeout(() => {
+                            document.getElementById('victory-overlay').classList.remove('hidden');
+                        }, 2200);
+                    }
+                } else {
+                    // Chưa đúng -> Động viên chạm đếm lại từng chú cá trong bể lớn
+                    this.audio.playGentleEncourage();
+                    if (btnEl) {
+                        btnEl.classList.remove('shake-soft');
+                        void btnEl.offsetWidth;
+                        btnEl.classList.add('shake-soft');
+                    }
+
+                    this.countedOrderList = [];
+                    this.fishes.forEach(f => {
+                        f.isCounted = false;
+                        f.glowRing.material.opacity = 0;
+                    });
+
+                    const retryMsg = `Chưa phải số ${chosenNum} rồi! Hãy chạm vào từng chú cá trong bể lớn để đếm lại từ 1 đến hết nhé!`;
+                    document.getElementById('question-text').textContent = retryMsg;
+                    this.audio.speak(retryMsg, false);
+                }
+            }
+
+            /**
+             * GẮN SỰ KIỆN GIAO DIỆN & KÉO THẢ 3D
+             */
+            setupEvents() {
+                const canvas = this.renderer.domElement;
+
+                // Chuột
+                canvas.addEventListener('mousedown', e => this.onPointerDown(e.clientX, e.clientY));
+                window.addEventListener('mousemove', e => this.onPointerMove(e.clientX, e.clientY));
+                window.addEventListener('mouseup', () => this.onPointerUp());
+
+                // Cảm ứng màn hình
+                canvas.addEventListener('touchstart', e => {
+                    if (e.touches.length > 0) {
+                        this.onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                }, { passive: true });
+                window.addEventListener('touchmove', e => {
+                    if (e.touches.length > 0) {
+                        this.onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+                    }
+                }, { passive: true });
+                window.addEventListener('touchend', () => this.onPointerUp());
+
+                // Bắt đầu chơi
+                document.getElementById('start-game-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('start-overlay').classList.add('hidden');
+                    this.loadStage(0);
+                });
+
+                // Nghe lại hướng dẫn
+                const replayFn = () => {
+                    this.audio.initAudio();
+                    this.audio.replayPrompt();
+                };
+                document.getElementById('replay-voice-btn').addEventListener('click', replayFn);
+                document.getElementById('prompt-speak-btn').addEventListener('click', replayFn);
+
+                // Bật / tắt âm thanh
+                document.getElementById('mute-toggle-btn').addEventListener('click', () => {
+                    const muted = this.audio.toggleMute();
+                    document.getElementById('icon-sound-on').classList.toggle('hidden', muted);
+                    document.getElementById('icon-sound-off').classList.toggle('hidden', !muted);
+                });
+
+                // Các thẻ số 1..5 ở Bước 2
+                document.querySelectorAll('.num-card-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.audio.initAudio();
+                        const num = parseInt(btn.getAttribute('data-num'), 10);
+                        this.evaluateNumberCardChoice(num, btn);
+                    });
+                });
+
+                // Nút Chơi tiếp
+                document.getElementById('next-round-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    this.loadStage(this.currentStageIdx + 1);
+                });
+
+                // Nút Chơi lại từ đầu
+                document.getElementById('restart-all-btn').addEventListener('click', () => {
+                    this.audio.initAudio();
+                    document.getElementById('victory-overlay').classList.add('hidden');
+                    this.loadStage(0);
+                });
+            }
+
+            onWindowResize() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const aspect = w / h;
+                this.camera.aspect = aspect;
+
+                if (aspect < 0.75) {
+                    this.camera.position.set(0, 12.2, 21.0);
+                } else if (aspect < 1.15) {
+                    this.camera.position.set(0, 10.2, 17.2);
+                } else {
+                    this.camera.position.set(0, 8.8, 14.5);
+                }
+                this.camera.lookAt(0, 2.2, 0.2);
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(w, h);
+            }
+
+            /**
+             * VÒNG LẶP HOẠT HỌA 3D
+             */
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                const dt = Math.min(this.clock.getDelta(), 0.05);
+                const elapsed = this.clock.getElapsedTime();
+
+                // 1. Bọt khí nổi lên trong 3 bể thủy tinh
+                this.waterBubbles.forEach(b => {
+                    b.mesh.position.y += b.speed * dt;
+                    if (b.mesh.position.y > b.maxY) {
+                        b.mesh.position.y = b.minY;
+                    }
+                });
+
+                // 2. Hoạt họa đàn cá bơi lội, vẫy đuôi & nảy lên khi đếm
+                this.fishes.forEach(fish => {
+                    // Đuôi cá vẫy nhịp nhàng liên tục
+                    fish.tailPivot.rotation.y = Math.sin(elapsed * 12 + fish.phaseOffset) * 0.42;
+
+                    if (fish.isDragging) {
+                        fish.mesh.rotation.z = Math.sin(elapsed * 14) * 0.14;
+                    } else if (fish.isInBigTank) {
+                        // Bơi lội tự do nhẹ nhàng quanh vị trí trong bể lớn trung tâm
+                        const swimX = fish.bigTankTargetPos.x + Math.sin(elapsed * 1.6 + fish.phaseOffset) * 0.22;
+                        const swimY = fish.bigTankTargetPos.y + Math.cos(elapsed * 2.2 + fish.phaseOffset) * 0.1;
+                        fish.mesh.position.lerp(new THREE.Vector3(swimX, swimY, fish.bigTankTargetPos.z), 0.14);
+
+                        // Quay hướng bơi tự nhiên theo chiều ngang
+                        const dir = Math.cos(elapsed * 1.6 + fish.phaseOffset);
+                        fish.mesh.rotation.y = dir >= 0 ? 0 : Math.PI;
+                        fish.mesh.rotation.z = 0;
+
+                        if (fish.bounceTimer > 0) {
+                            fish.bounceTimer -= dt;
+                            const p = Math.max(0, fish.bounceTimer / 0.65);
+                            fish.mesh.scale.setScalar(1 + Math.sin(p * Math.PI) * 0.28);
+                        } else {
+                            fish.mesh.scale.setScalar(1.0);
+                        }
+
+                        if (fish.isCounted) {
+                            fish.glowRing.material.opacity = 0.55 + Math.sin(elapsed * 5 + fish.phaseOffset) * 0.25;
+                        }
+                    } else {
+                        // Bơi lơ lửng trong bể nhỏ ban đầu chờ được kéo sang bể lớn
+                        const floatPos = new THREE.Vector3(
+                            fish.homePos.x + Math.sin(elapsed * 1.8 + fish.phaseOffset) * 0.12,
+                            fish.homePos.y + Math.cos(elapsed * 2.4 + fish.phaseOffset) * 0.08,
+                            fish.homePos.z
+                        );
+                        fish.mesh.position.lerp(floatPos, 0.14);
+                        fish.mesh.rotation.z = 0;
+                    }
+                });
+
+                // 3. Hiệu ứng hạt pháo hoa lấp lánh
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.life -= p.decay * dt;
+                    if (p.life <= 0) {
+                        this.scene.remove(p.mesh);
+                        this.particles.splice(i, 1);
+                    } else {
+                        p.vy -= 7.0 * dt;
+                        p.mesh.position.x += p.vx * dt;
+                        p.mesh.position.y += p.vy * dt;
+                        p.mesh.position.z += p.vz * dt;
+                        p.mesh.rotation.x += 4.5 * dt;
+                        p.mesh.rotation.y += 4.5 * dt;
+                        p.mesh.material.opacity = p.life;
+                    }
+                }
+
+                this.renderer.render(this.scene, this.camera);
+            }
+        }
+
+        // Khởi chạy trò chơi sau khi trang tải xong
+        window.onload = function () {
+            const game = new FishReunion3DGame();
+            game.animate();
+        };
+    </script>
+</body>
+</html>
