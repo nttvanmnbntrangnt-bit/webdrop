@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tìm Nhóm Còn Thiếu - Trò Chơi Toán Mầm Non</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --sky-top: #7dd3fc;
+      --sky-mid: #bae6fd;
+      --grass-top: #86efac;
+      --grass-mid: #4ade80;
+      --grass-bot: #22c55e;
+      --wicker-light: #fcd34d;
+      --wicker-mid: #d97706;
+      --wicker-dark: #92400e;
+      --wicker-deep: #78350f;
+      --mint-ok: #10b981;
+      --mint-deep: #047857;
+      --amber-btn: #f59e0b;
+      --amber-deep: #b45309;
+      --rose-btn: #f43f5e;
+      --rose-deep: #be123c;
+      --sky-btn: #0284c7;
+      --text-ink: #1e293b;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', 'Baloo 2', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(180deg, #7dd3fc 0%, #e0f2fe 26%, #86efac 27%, #4ade80 68%, #22c55e 100%);
+      color: var(--text-ink);
+      touch-action: none;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Chuyển động mây trời & phản hồi tương tác */
+    @keyframes cloudDrift {
+      0% { transform: translateX(-150px); }
+      100% { transform: translateX(calc(100vw + 150px)); }
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.45); opacity: 0; }
+      65% { transform: scale(1.2); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes fruitBounce {
+      0% { transform: scale(1) translateY(0); }
+      45% { transform: scale(1.25) translateY(-10px); }
+      80% { transform: scale(0.95) translateY(0); }
+      100% { transform: scale(1.06) translateY(0); }
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-9px) rotate(-3deg); }
+      40% { transform: translateX(9px) rotate(3deg); }
+      60% { transform: translateX(-6px) rotate(-2deg); }
+      80% { transform: translateX(6px) rotate(2deg); }
+    }
+
+    @keyframes pulseInvite {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    @keyframes dashedPulse {
+      0%, 100% { opacity: 0.45; transform: scale(0.96); }
+      50% { opacity: 0.85; transform: scale(1.02); }
+    }
+
+    .pop-in {
+      animation: popIn 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .fruit-bounce {
+      animation: fruitBounce 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .gentle-shake {
+      animation: gentleShake 0.44s ease-in-out;
+    }
+
+    /* Nền trang trí vườn cây & mây */
+    .orchard-decor {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .sky-cloud {
+      position: absolute;
+      opacity: 0.9;
+      animation: cloudDrift 64s linear infinite;
+    }
+
+    /* Thanh tiêu đề phía trên */
+    .top-header {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 14px;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+      border-bottom: 3px solid #f59e0b;
+      box-shadow: 0 4px 12px rgba(180, 83, 9, 0.14);
+      flex-shrink: 0;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #fb923c, #f59e0b);
+      border: 2.5px solid #fef08a;
+      box-shadow: 0 3px 0 #b45309;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(18px, 2.2vw, 25px);
+      font-weight: 900;
+      color: #b45309;
+      line-height: 1.08;
+    }
+
+    /* Thanh tiến độ 7 vòng (ngôi sao/chấm tròn) */
+    .progress-dots {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 3px;
+    }
+
+    .prog-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #fef3c7;
+      border: 2px solid #f59e0b;
+      color: #92400e;
+      font-size: 11px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.25s ease;
+    }
+
+    .prog-dot.active {
+      background: #f59e0b;
+      color: #ffffff;
+      transform: scale(1.15);
+      box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.3);
+    }
+
+    .prog-dot.done {
+      background: #10b981;
+      border-color: #047857;
+      color: #ffffff;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .top-btn {
+      min-height: 42px;
+      padding: 6px 12px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: transform 0.14s ease, filter 0.15s ease;
+    }
+
+    .top-btn:active {
+      transform: scale(0.94) translateY(2px);
+    }
+
+    .btn-listen {
+      background: linear-gradient(180deg, #fb7185, #e11d48);
+      color: #ffffff;
+      border: 2px solid #ffe4e6;
+      box-shadow: 0 3px 0 #9f1239;
+    }
+
+    .btn-sound {
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      color: #ffffff;
+      border: 2px solid #bae6fd;
+      box-shadow: 0 3px 0 #075985;
+    }
+
+    .btn-restart {
+      background: linear-gradient(180deg, #fde047, #f59e0b);
+      color: #451a03;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 #b45309;
+    }
+
+    /* Khu vực trung tâm — Chiếc Giỏ Mục Tiêu */
+    .center-basket-zone {
+      position: relative;
+      z-index: 15;
+      width: min(96vw, 1080px);
+      margin: 4px auto 2px;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 2px 8px;
+    }
+
+    /* Thẻ số mục tiêu lớn phía trên giỏ + câu gợi ý */
+    .goal-card-banner {
+      width: min(95vw, 940px);
+      padding: 7px 16px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 3px solid #f59e0b;
+      box-shadow: 0 5px 14px rgba(180, 83, 9, 0.16);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .target-tag {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 14px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+      border: 2.5px solid #f59e0b;
+      box-shadow: 0 3px 0 #d97706;
+      flex-shrink: 0;
+    }
+
+    .target-tag-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+    }
+
+    .target-tag-caption {
+      font-size: 13px;
+      font-weight: 900;
+      color: #92400e;
+      white-space: nowrap;
+    }
+
+    .target-num-badge {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #fb7185, #e11d48);
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 3px 0 #9f1239;
+      font-size: 26px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .target-dots-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      max-width: 72px;
+      flex-wrap: wrap;
+    }
+
+    .target-dot-item {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 1.5px solid #78350f;
+    }
+
+    .prompt-copy {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .prompt-main-text {
+      margin: 0;
+      font-size: clamp(16px, 2vw, 22px);
+      font-weight: 900;
+      color: #0f172a;
+      line-height: 1.25;
+    }
+
+    .prompt-sub-text {
+      margin: 2px 0 0;
+      font-size: clamp(12px, 1.4vw, 14px);
+      font-weight: 800;
+      color: #b45309;
+    }
+
+    /* Chiếc Giỏ Mây Đan Mục Tiêu ở trung tâm */
+    .wicker-basket-container {
+      position: relative;
+      width: min(94vw, 720px);
+      padding: 12px 18px 16px;
+      border-radius: 26px 26px 54px 54px;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(146, 64, 14, 0.14) 0px,
+          rgba(146, 64, 14, 0.14) 14px,
+          transparent 14px,
+          transparent 28px
+        ),
+        repeating-linear-gradient(
+          0deg,
+          rgba(255, 255, 255, 0.28) 0px,
+          rgba(255, 255, 255, 0.28) 10px,
+          rgba(180, 83, 9, 0.12) 10px,
+          rgba(180, 83, 9, 0.12) 20px
+        ),
+        linear-gradient(180deg, #fde68a 0%, #f59e0b 55%, #d97706 100%);
+      border: 4.5px solid #78350f;
+      box-shadow:
+        inset 0 6px 14px rgba(255, 255, 255, 0.7),
+        inset 0 -10px 18px rgba(120, 53, 15, 0.4),
+        0 10px 0 #78350f,
+        0 16px 28px rgba(120, 53, 15, 0.25);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    /* Vành đan bện phía trên miệng giỏ */
+    .basket-rim {
+      position: absolute;
+      top: -11px;
+      left: -10px;
+      right: -10px;
+      height: 20px;
+      border-radius: 999px;
+      background: repeating-linear-gradient(
+        -45deg,
+        #f59e0b 0px,
+        #f59e0b 12px,
+        #b45309 12px,
+        #b45309 24px
+      );
+      border: 3.5px solid #78350f;
+      box-shadow: 0 4px 0 #451a03;
+      pointer-events: none;
+    }
+
+    .wicker-basket-container.drop-active {
+      transform: scale(1.03);
+      border-color: #10b981;
+      box-shadow: 0 10px 0 #047857, 0 0 0 6px rgba(52, 211, 153, 0.6);
+    }
+
+    .wicker-basket-container.completed-glow {
+      border-color: #10b981;
+      box-shadow: 0 10px 0 #047857, 0 0 0 6px rgba(52, 211, 153, 0.55);
+    }
+
+    .basket-slots-row {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 22px;
+      background: rgba(255, 251, 235, 0.88);
+      border: 3px solid #b45309;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(10px, 2.2vw, 22px);
+      flex-wrap: wrap;
+      min-height: 92px;
+    }
+
+    /* Ô chứa quả bên trong giỏ (ô đã có quả vs ô trống nét đứt mờ) */
+    .basket-slot {
+      position: relative;
+      width: clamp(62px, 7.2vw, 82px);
+      height: clamp(62px, 7.2vw, 82px);
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.22s ease;
+    }
+
+    .basket-slot.filled {
+      background: #ffffff;
+      border: 3px solid #f59e0b;
+      box-shadow: 0 4px 0 #d97706;
+    }
+
+    .basket-slot.added-slot {
+      background: #ecfdf5;
+      border: 3px solid #10b981;
+      box-shadow: 0 4px 0 #047857;
+    }
+
+    .basket-slot.empty-dashed {
+      background: rgba(254, 243, 199, 0.65);
+      border: 3.5px dashed #d97706;
+      animation: dashedPulse 2.2s ease-in-out infinite;
+    }
+
+    .ghost-fruit-preview {
+      width: 76%;
+      height: 76%;
+      opacity: 0.26;
+      filter: grayscale(0.35);
+      pointer-events: none;
+    }
+
+    .empty-qmark {
+      position: absolute;
+      bottom: -6px;
+      right: -6px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #f59e0b;
+      color: #ffffff;
+      border: 2px solid #ffffff;
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 20px;
+      text-align: center;
+    }
+
+    .fruit-in-basket-btn {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
+      padding: 5px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .fruit-in-basket-btn svg {
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.22));
+    }
+
+    .fruit-in-basket-btn.counted-fruit {
+      background: #fef9c3;
+      border-radius: 17px;
+      box-shadow: inset 0 0 0 3px #10b981;
+    }
+
+    .count-badge-pill {
+      position: absolute;
+      top: -10px;
+      right: -8px;
+      min-width: 28px;
+      height: 28px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fb7185, #e11d48);
+      color: #ffffff;
+      border: 2.5px solid #ffffff;
+      font-size: 15px;
+      font-weight: 900;
+      line-height: 23px;
+      text-align: center;
+      box-shadow: 0 3px 6px rgba(0, 0, 0, 0.3);
+      z-index: 10;
+    }
+
+    /* Khu vực phía dưới: Giai đoạn 1 (3 khay lựa chọn lớn) / Giai đoạn 2 (Đếm & Công thức) */
+    .bottom-stage {
+      position: relative;
+      z-index: 25;
+      width: 100%;
+      padding: 8px 14px 12px;
+      background: rgba(255, 255, 255, 0.94);
+      border-top: 3px solid #22c55e;
+      box-shadow: 0 -4px 14px rgba(21, 128, 61, 0.16);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* 3 khay lựa chọn lớn (Giai đoạn 1) */
+    .options-grid {
+      width: min(97vw, 1060px);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(10px, 2vw, 22px);
+    }
+
+    .option-tray-card {
+      position: relative;
+      min-height: 118px;
+      padding: 8px 10px;
+      border-radius: 24px;
+      background: linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%);
+      border: 3.5px solid #f59e0b;
+      box-shadow: 0 6px 0 #b45309;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      cursor: grab;
+      touch-action: none;
+      transition: transform 0.16s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s ease;
+    }
+
+    .option-tray-card:hover {
+      transform: translateY(-4px) scale(1.02);
+      background: linear-gradient(180deg, #ffffff 0%, #fef9c3 100%);
+    }
+
+    .option-tray-card:active {
+      cursor: grabbing;
+      transform: scale(0.96) translateY(2px);
+    }
+
+    .option-fruits-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 54px;
+      flex-wrap: wrap;
+    }
+
+    .option-mini-fruit {
+      position: relative;
+      width: clamp(42px, 4.6vw, 52px);
+      height: clamp(42px, 4.6vw, 52px);
+      border-radius: 14px;
+      border: none;
+      background: rgba(255, 255, 255, 0.8);
+      padding: 3px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .option-mini-fruit svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .mini-count-tag {
+      position: absolute;
+      top: -6px;
+      right: -5px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #0284c7;
+      color: #ffffff;
+      border: 1.5px solid #ffffff;
+      font-size: 11px;
+      font-weight: 900;
+      line-height: 17px;
+      text-align: center;
+    }
+
+    .choose-tray-btn {
+      width: 100%;
+      min-height: 40px;
+      padding: 5px 10px;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #34d399, #10b981);
+      color: #ffffff;
+      border: 2px solid #d1fae5;
+      box-shadow: 0 3px 0 #047857;
+      font-family: inherit;
+      font-size: clamp(13px, 1.4vw, 15px);
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    /* Khu vực Giai đoạn 2: Đếm kiểm tra & Công thức trực quan */
+    .verify-stage-panel {
+      width: min(97vw, 1020px);
+      min-height: 112px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .verify-hint-banner {
+      padding: 10px 20px;
+      border-radius: 20px;
+      background: #fef9c3;
+      border: 3px solid #f59e0b;
+      font-size: clamp(16px, 1.9vw, 21px);
+      font-weight: 900;
+      color: #78350f;
+      text-align: center;
+    }
+
+    .verify-controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .auto-count-btn {
+      min-height: 50px;
+      padding: 8px 18px;
+      border-radius: 16px;
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      color: #ffffff;
+      border: 2.5px solid #bae6fd;
+      box-shadow: 0 4px 0 #075985;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.14s ease, opacity 0.2s ease;
+    }
+
+    .auto-count-btn:active:not(:disabled) {
+      transform: scale(0.95) translateY(2px);
+    }
+
+    .auto-count-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .formula-visual {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: clamp(16px, 1.9vw, 22px);
+      font-weight: 900;
+      color: #065f46;
+    }
+
+    .f-pill {
+      padding: 4px 12px;
+      border-radius: 12px;
+      background: #ffffff;
+      border: 2px solid #10b981;
+      color: #047857;
+    }
+
+    .next-round-btn {
+      min-width: 200px;
+      min-height: 58px;
+      padding: 8px 22px;
+      border-radius: 18px;
+      background: linear-gradient(180deg, #fde047, #f59e0b);
+      color: #451a03;
+      border: 3px solid #ffffff;
+      box-shadow: 0 5px 0 #b45309;
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+      animation: pulseInvite 1.5s infinite;
+    }
+
+    /* Bản sao khay khi kéo thả */
+    .dragging-tray-clone {
+      position: fixed;
+      z-index: 110;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.06);
+      opacity: 0.92;
+      filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.3));
+    }
+
+    /* Quả bay mượt vào giỏ */
+    .flying-fruit {
+      position: fixed;
+      width: 58px;
+      height: 58px;
+      z-index: 105;
+      pointer-events: none;
+      transition: left 0.48s cubic-bezier(0.22, 1, 0.36, 1), top 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s ease;
+    }
+
+    /* Canvas pháo hoa giấy */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 120;
+    }
+
+    /* Màn hình chào mừng & màn hình tổng kết hoàn thành */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 140;
+      background: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(7px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-card {
+      width: min(94vw, 540px);
+      border-radius: 30px;
+      background: linear-gradient(180deg, #ffffff 0%, #fffbeb 100%);
+      border: 4px solid #f59e0b;
+      box-shadow: 0 18px 40px rgba(120, 53, 15, 0.35);
+      padding: 24px;
+      text-align: center;
+    }
+
+    .modal-card h2 {
+      margin: 8px 0;
+      font-size: clamp(26px, 3.6vw, 35px);
+      font-weight: 900;
+      color: #b45309;
+      line-height: 1.15;
+    }
+
+    .modal-card p {
+      margin: 0 0 18px;
+      font-size: clamp(15px, 1.8vw, 18px);
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    .big-cta-btn {
+      width: 100%;
+      min-height: 64px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #34d399, #10b981);
+      color: #ffffff;
+      border: 3px solid #a7f3d0;
+      box-shadow: 0 6px 0 #047857;
+      font-family: inherit;
+      font-size: 22px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 720px) {
+      .option-tray-card {
+        min-height: 102px;
+        padding: 6px;
+      }
+      .basket-slots-row {
+        min-height: 76px;
+        padding: 8px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Mây trắng & cảnh vườn cây ăn trái -->
+    <div class="orchard-decor" aria-hidden="true">
+      <svg class="sky-cloud" style="top: 8%; width: 128px; animation-duration: 62s;" viewBox="0 0 160 70">
+        <path d="M35 55 H125 C140 55 150 45 150 33 C150 22 141 13 130 13 C126 5 117 0 107 0 C95 0 85 7 81 17 C77 14 72 13 66 13 C54 13 44 21 42 32 C31 33 23 41 23 45 C23 51 28 55 35 55 Z" fill="#ffffff"/>
+      </svg>
+      <svg class="sky-cloud" style="top: 14%; width: 96px; animation-duration: 48s; animation-delay: -22s;" viewBox="0 0 160 70">
+        <path d="M35 55 H125 C140 55 150 45 150 33 C150 22 141 13 130 13 C126 5 117 0 107 0 C95 0 85 7 81 17 C77 14 72 13 66 13 C54 13 44 21 42 32 C31 33 23 41 23 45 C23 51 28 55 35 55 Z" fill="#ffffff"/>
+      </svg>
+    </div>
+
+    <!-- Thanh tiêu đề phía trên -->
+    <header class="top-header">
+      <div class="brand-group">
+        <div class="brand-badge" id="brand-fruit-badge"></div>
+        <div>
+          <h1 class="game-title">TÌM NHÓM CÒN THIẾU</h1>
+          <div class="progress-dots" id="progress-dots" aria-label="Tiến độ các vòng chơi"></div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button id="btn-listen-again" type="button" class="top-btn btn-listen" title="Nghe lại đề bài">
+          <span>🔊</span>
+          <span>Nghe lại đề</span>
+        </button>
+
+        <button id="btn-toggle-sound" type="button" class="top-btn btn-sound" title="Bật hoặc tắt âm thanh">
+          <span id="sound-icon">🎵</span>
+          <span id="sound-label">Âm thanh: Bật</span>
+        </button>
+
+        <button id="btn-restart-all" type="button" class="top-btn btn-restart" title="Chơi lại từ Vòng 1">
+          <span>🔄</span>
+          <span>Chơi lại</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Khu vực trung tâm — Chiếc Giỏ Mục Tiêu -->
+    <main class="center-basket-zone">
+      <!-- Thẻ số mục tiêu lớn phía trên giỏ + câu gợi ý -->
+      <section class="goal-card-banner" aria-live="polite">
+        <div class="target-tag">
+          <div class="target-num-badge" id="goal-num-badge">5</div>
+          <div class="target-tag-info">
+            <span class="target-tag-caption" id="target-tag-caption">Cần 5 quả cam</span>
+            <div class="target-dots-wrap" id="goal-dots-wrap"></div>
+          </div>
+        </div>
+
+        <div class="prompt-copy">
+          <p class="prompt-main-text" id="prompt-main-text">
+            Chiếc giỏ cần có 5 quả cam nhưng mới có 3 quả!
+          </p>
+          <p class="prompt-sub-text" id="prompt-sub-text">
+            Bé hãy nhìn các ô trống trong giỏ và chọn nhóm quả còn thiếu phía dưới nhé!
+          </p>
+        </div>
+      </section>
+
+      <!-- Chiếc Giỏ Mây Đan SVG chứa các ô quả & ô trống nét đứt -->
+      <section class="wicker-basket-container" id="main-wicker-basket" aria-label="Chiếc giỏ mục tiêu">
+        <div class="basket-rim"></div>
+        <div class="basket-slots-row" id="basket-slots-row"></div>
+      </section>
+    </main>
+
+    <!-- Khu vực phía dưới: Giai đoạn 1 (3 khay lựa chọn) / Giai đoạn 2 (Đếm kiểm tra) -->
+    <footer class="bottom-stage">
+      <!-- Giai đoạn 1: 3 khay lựa chọn lớn -->
+      <div class="options-grid" id="options-grid"></div>
+
+      <!-- Giai đoạn 2: Gộp & chạm đếm kiểm tra kết quả -->
+      <div class="verify-stage-panel hidden" id="verify-stage-panel">
+        <div class="verify-controls-row" id="verify-controls-row">
+          <div class="verify-hint-banner" id="verify-hint-banner">
+            Giỏi quá! Bây giờ bé hãy chạm vào từng quả trong giỏ để đếm kiểm tra nhé!
+          </div>
+          <button id="btn-auto-count" type="button" class="auto-count-btn" title="Đếm tự động từng quả">
+            <span>🤖</span>
+            <span>Đếm tự động</span>
+          </button>
+        </div>
+
+        <div class="formula-celebration-bar hidden" id="formula-celebration-bar">
+          <div class="formula-visual" id="formula-visual-text"></div>
+          <button id="btn-next-round" type="button" class="next-round-btn">
+            🌟 Vòng tiếp theo
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Canvas pháo hoa giấy rực rỡ -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Màn hình chào mừng ban đầu -->
+    <div id="welcome-modal" class="modal-backdrop">
+      <div class="modal-card">
+        <div id="welcome-fruits-row" style="display:flex; justify-content:center; gap:12px; margin-bottom:6px;"></div>
+        <h2>TÌM NHÓM CÒN THIẾU</h2>
+        <p>
+          Bé hãy quan sát chiếc giỏ cần bao nhiêu quả và đang có mấy quả, sau đó chọn nhóm quả còn thiếu để bổ sung cho đủ, rồi chạm đếm kiểm tra nhé!
+        </p>
+        <button id="btn-start-game" type="button" class="big-cta-btn">
+          🍊 BẮT ĐẦU CHƠI NGAY!
+        </button>
+      </div>
+    </div>
+
+    <!-- Màn hình tổng kết hoàn thành 7 vòng -->
+    <div id="summary-modal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <!-- Huy chương vàng lấp lánh SVG -->
+        <svg viewBox="0 0 120 120" width="96" height="96" style="margin: 0 auto;">
+          <polygon points="38,70 26,112 46,102 56,115 62,74" fill="#ef4444" stroke="#991b1b" stroke-width="2.5"/>
+          <polygon points="82,70 94,112 74,102 64,115 58,74" fill="#3b82f6" stroke="#1e3a8a" stroke-width="2.5"/>
+          <circle cx="60" cy="48" r="36" fill="#fde047" stroke="#b45309" stroke-width="4"/>
+          <circle cx="60" cy="48" r="28" fill="#facc15" stroke="#d97706" stroke-width="2"/>
+          <polygon points="60,26 66,40 81,42 70,52 73,67 60,59 47,67 50,52 39,42 54,40" fill="#ffffff" stroke="#b45309" stroke-width="2"/>
+        </svg>
+        <h2>NHÀ TOÁN HỌC NHÍ XUẤT SẮC!</h2>
+        <p id="summary-stats-text">
+          Chúc mừng bé đã đạt danh hiệu Nhà Toán Học Nhí Xuất Sắc và hoàn thành cả 7 vòng chơi với 7 ngôi sao rực rỡ!
+        </p>
+        <button id="btn-play-again-end" type="button" class="big-cta-btn">
+          🔄 Chơi lại từ đầu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * TRÒ CHƠI GIÁO DỤC MẦM NON: TÌM NHÓM CÒN THIẾU (PHẠM VI 5)
+     * Single-file HTML/CSS/JS thuần túy, SVG tự vẽ, Web Audio & Web Speech API
+     * =========================================================================
+     */
+
+    const NUMBER_WORDS = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm'];
+
+    // Bộ trái cây vườn cây ăn trái SVG bóng bẩy, tươi sáng
+    const FRUITS = {
+      orange: {
+        name: 'quả cam',
+        svg: `
+          <svg viewBox="0 0 72 72" aria-hidden="true">
+            <path d="M36 15 C36 8, 42 5, 46 7" fill="none" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+            <ellipse cx="44" cy="12" rx="9" ry="4.5" transform="rotate(-20 44 12)" fill="#22c55e" stroke="#15803d" stroke-width="1.5"/>
+            <circle cx="36" cy="40" r="24" fill="#f97316" stroke="#9a3412" stroke-width="2.8"/>
+            <ellipse cx="27" cy="30" rx="5.5" ry="8" transform="rotate(-22 27 30)" fill="#fed7aa" opacity="0.75"/>
+            <circle cx="43" cy="45" r="1.7" fill="#9a3412" opacity="0.55"/>
+            <circle cx="48" cy="37" r="1.7" fill="#9a3412" opacity="0.55"/>
+            <circle cx="38" cy="51" r="1.7" fill="#9a3412" opacity="0.55"/>
+          </svg>`
+      },
+      apple: {
+        name: 'quả táo đỏ',
+        svg: `
+          <svg viewBox="0 0 72 72" aria-hidden="true">
+            <path d="M36 17 C36 9, 43 6, 47 8" fill="none" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+            <ellipse cx="45" cy="13" rx="9" ry="4.5" transform="rotate(-22 45 13)" fill="#22c55e" stroke="#15803d" stroke-width="1.5"/>
+            <path d="M36 21 C24 15, 12 23, 13 39 C14 55, 25 64, 36 60 C47 64, 58 55, 59 39 C60 23, 48 15, 36 21 Z" fill="#ef4444" stroke="#991b1b" stroke-width="2.8"/>
+            <ellipse cx="24" cy="33" rx="4.5" ry="8" transform="rotate(-18 24 33)" fill="#fecaca" opacity="0.8"/>
+          </svg>`
+      },
+      strawberry: {
+        name: 'quả dâu tây',
+        svg: `
+          <svg viewBox="0 0 72 72" aria-hidden="true">
+            <path d="M17 22 C17 41, 29 61, 36 63 C43 61, 55 41, 55 22 C47 17, 25 17, 17 22 Z" fill="#f43f5e" stroke="#9f1239" stroke-width="2.8"/>
+            <path d="M19 21 L27 14 L36 20 L45 14 L53 21 L44 26 L36 21 L28 26 Z" fill="#22c55e" stroke="#15803d" stroke-width="1.8"/>
+            <circle cx="29" cy="34" r="2" fill="#fef08a"/>
+            <circle cx="43" cy="34" r="2" fill="#fef08a"/>
+            <circle cx="36" cy="43" r="2" fill="#fef08a"/>
+            <circle cx="30" cy="51" r="1.9" fill="#fef08a"/>
+            <circle cx="42" cy="51" r="1.9" fill="#fef08a"/>
+          </svg>`
+      },
+      banana: {
+        name: 'quả chuối vàng',
+        svg: `
+          <svg viewBox="0 0 72 72" aria-hidden="true">
+            <path d="M18 48 C28 58, 52 54, 58 22 C59 17, 54 15, 51 19 C45 38, 30 43, 17 41 C13 40, 14 45, 18 48 Z" fill="#facc15" stroke="#a16207" stroke-width="2.8" stroke-linejoin="round"/>
+            <path d="M22 45 C33 50, 47 45, 53 24" fill="none" stroke="#fef9c3" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="55" cy="17" r="3" fill="#78350f"/>
+            <circle cx="15" cy="43" r="2.8" fill="#78350f"/>
+          </svg>`
+      },
+      pear: {
+        name: 'quả lê xanh',
+        svg: `
+          <svg viewBox="0 0 72 72" aria-hidden="true">
+            <path d="M36 14 V7" stroke="#78350f" stroke-width="4" stroke-linecap="round"/>
+            <ellipse cx="43" cy="11" rx="8" ry="4" transform="rotate(-18 43 11)" fill="#16a34a"/>
+            <path d="M36 15 C28 15, 25 25, 22 34 C17 44, 18 61, 36 61 C54 61, 55 44, 50 34 C47 25, 44 15, 36 15 Z" fill="#84cc16" stroke="#3f6212" stroke-width="2.8"/>
+            <ellipse cx="27" cy="43" rx="4" ry="7" transform="rotate(-14 27 43)" fill="#ecfccb" opacity="0.8"/>
+          </svg>`
+      },
+      peach: {
+        name: 'quả đào hồng',
+        svg: `
+          <svg viewBox="0 0 72 72" aria-hidden="true">
+            <path d="M36 16 C36 10, 41 7, 45 8" fill="none" stroke="#78350f" stroke-width="3.8" stroke-linecap="round"/>
+            <ellipse cx="44" cy="12" rx="8.5" ry="4.2" transform="rotate(-20 44 12)" fill="#22c55e"/>
+            <path d="M36 19 C23 14, 12 24, 15 41 C18 55, 31 62, 36 63 C41 62, 54 55, 57 41 C60 24, 49 14, 36 19 Z" fill="#fb7185" stroke="#be123c" stroke-width="2.8"/>
+            <path d="M36 20 C32 32, 33 48, 36 62" fill="none" stroke="#ffe4e6" stroke-width="2.5" stroke-linecap="round"/>
+            <ellipse cx="25" cy="32" rx="4.5" ry="7.5" transform="rotate(-20 25 32)" fill="#ffe4e6" opacity="0.75"/>
+          </svg>`
+      }
+    };
+    // 7 vòng chơi thiết kế chuẩn sư phạm theo đúng cấu trúc phạm vi 2 đến 5
+    const ROUNDS = [
+      { fruit: 'orange', target: 5, existing: 3, missing: 2, choices: [1, 2, 3] },
+      { fruit: 'apple', target: 4, existing: 2, missing: 2, choices: [1, 2, 3] },
+      { fruit: 'strawberry', target: 5, existing: 4, missing: 1, choices: [1, 2, 3] },
+      { fruit: 'banana', target: 5, existing: 1, missing: 4, choices: [2, 3, 4] },
+      { fruit: 'pear', target: 3, existing: 1, missing: 2, choices: [1, 2, 3] },
+      { fruit: 'peach', target: 4, existing: 3, missing: 1, choices: [1, 2, 3] },
+      { fruit: 'orange', target: 5, existing: 2, missing: 3, choices: [1, 2, 3] }
+    ];
+
+    // Trạng thái trò chơi
+    const state = {
+      soundEnabled: true,
+      roundIndex: 0,
+      starsEarned: 0,
+      phase: 1, // 1: Chọn nhóm còn thiếu | 2: Gộp & chạm đếm kiểm tra
+      mergedCompleted: false,
+      countedSlots: [], // Trạng thái đã chạm đếm từng quả trong giỏ (true/false)
+      countOrder: 0,
+      allCounted: false,
+      autoCountTimer: null,
+      optionMiniCounts: {}, // Lưu đếm thử trên các khay lựa chọn
+      lastSpokenText: ''
+    };
+
+    // =========================================================================
+    // HỆ THỐNG ÂM THANH (WEB AUDIO API) & GIỌNG ĐỌC TIẾNG VIỆT (WEB SPEECH API)
+    // =========================================================================
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!state.soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // Tiếng pop vui nhộn khi chạm đếm từng quả
+    function playPopCountSound(step = 1) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const scale = [523.25, 587.33, 659.25, 783.99, 1046.5];
+        const freq = scale[(Math.max(1, step) - 1) % scale.length];
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq * 0.9, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 1.2, now + 0.13);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.22, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      } catch (e) {}
+    }
+
+    // Tiếng bay vút khi gộp nhóm quả vào giỏ
+    function playWhooshMergeSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.28);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.18, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.34);
+      } catch (e) {}
+    }
+
+    // Tiếng chuông leng keng khi chọn đúng
+    function playChimeCorrectSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        [659.25, 880, 1046.5].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now + i * 0.07);
+          gain.gain.setValueAtTime(0.001, now + i * 0.07);
+          gain.gain.linearRampToValueAtTime(0.18, now + i * 0.07 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.07 + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + i * 0.07);
+          osc.stop(now + i * 0.07 + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    // Tiếng trống nhẹ nhàng khi chọn chưa đúng
+    function playSoftDrumWrongSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } catch (e) {}
+    }
+
+    // Nhạc chúc mừng chiến thắng
+    function playVictoryFanfare() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const melody = [523.25, 659.25, 783.99, 1046.5];
+        melody.forEach((freq, i) => {
+          const t = ctx.currentTime + i * 0.09;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.2, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.34);
+        });
+      } catch (e) {}
+    }
+
+    // Giọng đọc tiếng Việt (Web Speech API)
+    function speak(text) {
+      state.lastSpokenText = text;
+      if (!state.soundEnabled || !text) return;
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'vi-VN';
+        utter.rate = 0.95;
+        utter.pitch = 1.08;
+        const voices = window.speechSynthesis.getVoices();
+        const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('vi'));
+        if (viVoice) utter.voice = viVoice;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    // =========================================================================
+    // PHÁO HOA GIẤY RỰC RỠ TRÊN CANVAS
+    // =========================================================================
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const confettiCtx = confettiCanvas.getContext('2d');
+    let confettiPieces = [];
+    let confettiAnimId = null;
+
+    function resizeConfettiCanvas() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+
+    function launchConfetti() {
+      resizeConfettiCanvas();
+      const colors = ['#f43f5e', '#fbbf24', '#34d399', '#38bdf8', '#a78bfa', '#fb923c'];
+      for (let i = 0; i < 100; i++) {
+        confettiPieces.push({
+          x: confettiCanvas.width * (0.15 + Math.random() * 0.7),
+          y: confettiCanvas.height * (0.2 + Math.random() * 0.35),
+          vx: (Math.random() - 0.5) * 9.5,
+          vy: -3.2 - Math.random() * 6.5,
+          w: 8 + Math.random() * 7,
+          h: 5 + Math.random() * 5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.25,
+          color: colors[i % colors.length],
+          alpha: 1
+        });
+      }
+      if (!confettiAnimId) stepConfetti();
+    }
+
+    function stepConfetti() {
+      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confettiPieces.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.16;
+        p.rot += p.vRot;
+        p.alpha -= 0.011;
+        if (p.alpha > 0) {
+          confettiCtx.save();
+          confettiCtx.globalAlpha = p.alpha;
+          confettiCtx.translate(p.x, p.y);
+          confettiCtx.rotate(p.rot);
+          confettiCtx.fillStyle = p.color;
+          confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          confettiCtx.restore();
+        }
+      });
+      confettiPieces = confettiPieces.filter(p => p.alpha > 0);
+      if (confettiPieces.length > 0) {
+        confettiAnimId = requestAnimationFrame(stepConfetti);
+      } else {
+        confettiAnimId = null;
+      }
+    }
+
+    // =========================================================================
+    // KHỞI TẠO & HIỂN THỊ TỪNG VÒNG CHƠI
+    // =========================================================================
+    function getCurrentRound() {
+      return ROUNDS[state.roundIndex];
+    }
+
+    function renderProgressDots() {
+      const container = document.getElementById('progress-dots');
+      container.innerHTML = '';
+      ROUNDS.forEach((_, idx) => {
+        const dot = document.createElement('span');
+        dot.className = 'prog-dot';
+        if (idx < state.roundIndex || (idx === state.roundIndex && state.allCounted)) {
+          dot.classList.add('done');
+          dot.textContent = '★';
+        } else if (idx === state.roundIndex) {
+          dot.classList.add('active');
+          dot.textContent = idx + 1;
+        } else {
+          dot.textContent = idx + 1;
+        }
+        container.appendChild(dot);
+      });
+    }
+
+    function loadRound(idx, shouldSpeak = true) {
+      if (state.autoCountTimer) {
+        clearInterval(state.autoCountTimer);
+        state.autoCountTimer = null;
+      }
+      state.roundIndex = idx;
+      const round = getCurrentRound();
+      const fruitInfo = FRUITS[round.fruit];
+
+      state.phase = 1;
+      state.mergedCompleted = false;
+      state.countedSlots = new Array(round.target).fill(false);
+      state.countOrder = 0;
+      state.allCounted = false;
+      state.optionMiniCounts = {};
+
+      document.getElementById('main-wicker-basket').classList.remove('completed-glow', 'drop-active');
+      document.getElementById('options-grid').classList.remove('hidden');
+      document.getElementById('verify-stage-panel').classList.add('hidden');
+      document.getElementById('formula-celebration-bar').classList.add('hidden');
+      document.getElementById('verify-controls-row').classList.remove('hidden');
+      document.getElementById('btn-auto-count').disabled = false;
+
+      renderProgressDots();
+      renderGoalHeader();
+      renderMainBasket();
+      renderOptionTrays();
+
+      const prompt = `Chiếc giỏ cần có ${round.target} ${fruitInfo.name} nhưng mới có ${round.existing} quả! Bé hãy chọn nhóm ${fruitInfo.name} còn thiếu nhé!`;
+      setPrompt(
+        `Chiếc giỏ cần có ${round.target} ${fruitInfo.name} nhưng mới có ${round.existing} quả!`,
+        'Bé hãy nhìn các ô trống trong giỏ và chọn nhóm quả còn thiếu phía dưới nhé!',
+        shouldSpeak ? prompt : null
+      );
+    }
+
+    function setPrompt(mainText, subText, voiceOverride = null) {
+      document.getElementById('prompt-main-text').textContent = mainText;
+      document.getElementById('prompt-sub-text').textContent = subText;
+      const toSpeak = voiceOverride !== null ? voiceOverride : `${mainText} ${subText}`;
+      if (toSpeak) speak(toSpeak);
+    }
+
+    function renderGoalHeader() {
+      const round = getCurrentRound();
+      const fruitInfo = FRUITS[round.fruit];
+      document.getElementById('goal-num-badge').textContent = round.target;
+      document.getElementById('target-tag-caption').textContent = `Cần ${round.target} ${fruitInfo.name}`;
+      const dotsWrap = document.getElementById('goal-dots-wrap');
+      dotsWrap.innerHTML = '';
+      for (let i = 0; i < round.target; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'target-dot-item';
+        dotsWrap.appendChild(dot);
+      }
+    }
+
+    // =========================================================================
+    // VẼ CHIẾC GIỎ MÂY MỤC TIÊU (CÁC Ô ĐÃ CÓ QUẢ & CÁC Ô TRỐNG NÉT ĐỨT MỜ)
+    // =========================================================================
+    function renderMainBasket() {
+      const round = getCurrentRound();
+      const fruitInfo = FRUITS[round.fruit];
+      const row = document.getElementById('basket-slots-row');
+      row.innerHTML = '';
+
+      for (let i = 0; i < round.target; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'basket-slot';
+        slot.dataset.slotIndex = i;
+
+        const isExisting = i < round.existing;
+        const isFilledNow = isExisting || state.mergedCompleted;
+
+        if (isFilledNow) {
+          slot.classList.add(isExisting ? 'filled' : 'added-slot');
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'fruit-in-basket-btn';
+          if (!isExisting && state.phase === 2 && !state.allCounted) {
+            btn.classList.add('pop-in');
+          }
+          btn.innerHTML = fruitInfo.svg;
+          btn.setAttribute('aria-label', `${fruitInfo.name} vị trí ${i + 1}`);
+
+          // Giai đoạn 2: Hiển thị số thứ tự đã đếm
+          if (state.phase === 2 && state.countedSlots[i]) {
+            btn.classList.add('counted-fruit');
+            const badge = document.createElement('span');
+            badge.className = 'count-badge-pill pop-in';
+            badge.textContent = i + 1;
+            btn.appendChild(badge);
+          }
+
+          btn.addEventListener('click', () => handleBasketFruitTap(i, btn));
+          slot.appendChild(btn);
+        } else {
+          // Ô trống viền nét đứt mờ hình quả giúp trẻ trực quan hóa số lượng còn thiếu
+          slot.classList.add('empty-dashed');
+          const ghost = document.createElement('div');
+          ghost.className = 'ghost-fruit-preview';
+          ghost.innerHTML = fruitInfo.svg;
+
+          const qmark = document.createElement('span');
+          qmark.className = 'empty-qmark';
+          qmark.textContent = '?';
+
+          slot.appendChild(ghost);
+          slot.appendChild(qmark);
+        }
+
+        row.appendChild(slot);
+      }
+    }
+
+    // =========================================================================
+    // GIAI ĐOẠN 1: 3 KHAY LỰA CHỌN LỚN (CHẠM HOẶC KÉO THẢ VÀO GIỎ)
+    // =========================================================================
+    function renderOptionTrays() {
+      const round = getCurrentRound();
+      const fruitInfo = FRUITS[round.fruit];
+      const grid = document.getElementById('options-grid');
+      grid.innerHTML = '';
+
+      round.choices.forEach((choiceCount, optIdx) => {
+        const card = document.createElement('div');
+        card.className = 'option-tray-card';
+        card.dataset.choiceCount = choiceCount;
+
+        const fruitsRow = document.createElement('div');
+        fruitsRow.className = 'option-fruits-row';
+
+        if (!state.optionMiniCounts[optIdx]) {
+          state.optionMiniCounts[optIdx] = new Array(choiceCount).fill(false);
+        }
+
+        for (let k = 0; k < choiceCount; k++) {
+          const miniBtn = document.createElement('button');
+          miniBtn.type = 'button';
+          miniBtn.className = 'option-mini-fruit';
+          miniBtn.innerHTML = fruitInfo.svg;
+
+          if (state.optionMiniCounts[optIdx][k]) {
+            const tag = document.createElement('span');
+            tag.className = 'mini-count-tag';
+            tag.textContent = k + 1;
+            miniBtn.appendChild(tag);
+          }
+
+          // Chạm từng quả trên khay để đếm thử trước khi quyết định
+          miniBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (state.phase !== 1) return;
+            getAudioCtx();
+            state.optionMiniCounts[optIdx][k] = true;
+            playPopCountSound(k + 1);
+            speak(NUMBER_WORDS[k + 1]);
+            renderOptionTrays();
+          });
+
+          fruitsRow.appendChild(miniBtn);
+        }
+
+        const chooseBtn = document.createElement('button');
+        chooseBtn.type = 'button';
+        chooseBtn.className = 'choose-tray-btn';
+        chooseBtn.textContent = `Chọn nhóm ${choiceCount} quả`;
+        chooseBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          handleSelectOption(choiceCount, card);
+        });
+
+        card.appendChild(fruitsRow);
+        card.appendChild(chooseBtn);
+
+        // Hỗ trợ cả chạm vào khay lẫn kéo thả khay vào giỏ mục tiêu
+        setupOptionDragOrTap(card, choiceCount);
+
+        grid.appendChild(card);
+      });
+    }
+
+    function setupOptionDragOrTap(cardEl, choiceCount) {
+      let startX = 0;
+      let startY = 0;
+      let isDragging = false;
+      let cloneEl = null;
+      const basketEl = document.getElementById('main-wicker-basket');
+
+      cardEl.addEventListener('pointerdown', (e) => {
+        if (state.phase !== 1) return;
+        // Bỏ qua nếu chạm trực tiếp vào nút quả đếm thử hoặc nút chọn
+        if (e.target.closest('.option-mini-fruit') || e.target.closest('.choose-tray-btn')) return;
+
+        e.preventDefault();
+        getAudioCtx();
+        startX = e.clientX;
+        startY = e.clientY;
+        isDragging = false;
+
+        cardEl.setPointerCapture(e.pointerId);
+
+        const onMove = (moveEvt) => {
+          const dist = Math.hypot(moveEvt.clientX - startX, moveEvt.clientY - startY);
+          if (!isDragging && dist > 10) {
+            isDragging = true;
+            cardEl.style.opacity = '0.45';
+            cloneEl = cardEl.cloneNode(true);
+            cloneEl.classList.add('dragging-tray-clone');
+            cloneEl.style.width = `${cardEl.offsetWidth}px`;
+            document.body.appendChild(cloneEl);
+          }
+
+          if (isDragging && cloneEl) {
+            cloneEl.style.left = `${moveEvt.clientX}px`;
+            cloneEl.style.top = `${moveEvt.clientY}px`;
+
+            const bRect = basketEl.getBoundingClientRect();
+            const over =
+              moveEvt.clientX >= bRect.left - 24 &&
+              moveEvt.clientX <= bRect.right + 24 &&
+              moveEvt.clientY >= bRect.top - 24 &&
+              moveEvt.clientY <= bRect.bottom + 24;
+            basketEl.classList.toggle('drop-active', over);
+          }
+        };
+
+        const cleanup = () => {
+          basketEl.classList.remove('drop-active');
+          if (cloneEl) {
+            cloneEl.remove();
+            cloneEl = null;
+          }
+          cardEl.style.opacity = '';
+          cardEl.removeEventListener('pointermove', onMove);
+          cardEl.removeEventListener('pointerup', onUp);
+          cardEl.removeEventListener('pointercancel', onCancel);
+        };
+
+        const onUp = (upEvt) => {
+          const bRect = basketEl.getBoundingClientRect();
+          const droppedOnBasket =
+            upEvt.clientX >= bRect.left - 30 &&
+            upEvt.clientX <= bRect.right + 30 &&
+            upEvt.clientY >= bRect.top - 30 &&
+            upEvt.clientY <= bRect.bottom + 30;
+
+          const wasTap = !isDragging;
+          cleanup();
+
+          if (wasTap || droppedOnBasket) {
+            handleSelectOption(choiceCount, cardEl);
+          }
+        };
+
+        const onCancel = () => cleanup();
+
+        cardEl.addEventListener('pointermove', onMove);
+        cardEl.addEventListener('pointerup', onUp);
+        cardEl.addEventListener('pointercancel', onCancel);
+      });
+    }
+
+    function handleSelectOption(chosenCount, cardEl) {
+      if (state.phase !== 1) return;
+      getAudioCtx();
+
+      const round = getCurrentRound();
+      const fruitInfo = FRUITS[round.fruit];
+
+      if (chosenCount === round.missing) {
+        // Chọn ĐÚNG nhóm còn thiếu -> bay mượt vào các ô trống trong chiếc giỏ chính
+        playChimeCorrectSound();
+        playWhooshMergeSound();
+        animateFruitsIntoBasket(cardEl, round, () => {
+          state.mergedCompleted = true;
+          state.phase = 2;
+          document.getElementById('main-wicker-basket').classList.add('completed-glow');
+          document.getElementById('options-grid').classList.add('hidden');
+          document.getElementById('verify-stage-panel').classList.remove('hidden');
+
+          renderMainBasket();
+
+          const verifyVoice = `Giỏi quá! Bây giờ bé hãy chạm vào từng ${fruitInfo.name} trong giỏ để đếm kiểm tra nhé!`;
+          document.getElementById('verify-hint-banner').textContent = `👆 ${verifyVoice}`;
+          setPrompt(
+            `Đã gộp thêm ${round.missing} ${fruitInfo.name} vào giỏ!`,
+            `Bé hãy chạm lần lượt vào từng quả trong giỏ để đếm từ 1 đến ${round.target} nhé!`,
+            verifyVoice
+          );
+        });
+      } else {
+        // Chọn SAI -> khay rung nhẹ nhàng và phản hồi sư phạm thân thiện
+        cardEl.classList.remove('gentle-shake');
+        void cardEl.offsetWidth;
+        cardEl.classList.add('gentle-shake');
+        playSoftDrumWrongSound();
+
+        if (chosenCount < round.missing) {
+          const msgLess = 'Chưa đủ rồi, bé thử đếm lại số ô trống trong giỏ nhé!';
+          document.getElementById('prompt-sub-text').textContent = msgLess;
+          speak(msgLess);
+        } else {
+          const msgMore = 'Nhiều quá rồi, giỏ sẽ bị tràn mất, bé chọn nhóm ít hơn nhé!';
+          document.getElementById('prompt-sub-text').textContent = msgMore;
+          speak(msgMore);
+        }
+      }
+    }
+
+    function animateFruitsIntoBasket(sourceCardEl, round, onDone) {
+      const fruitInfo = FRUITS[round.fruit];
+      const srcRect = sourceCardEl.getBoundingClientRect();
+      const emptySlots = document.querySelectorAll('#basket-slots-row .basket-slot.empty-dashed');
+
+      const countToFly = round.missing;
+      for (let i = 0; i < countToFly; i++) {
+        const targetSlot = emptySlots[i];
+        const dstRect = targetSlot
+          ? targetSlot.getBoundingClientRect()
+          : document.getElementById('basket-slots-row').getBoundingClientRect();
+
+        const flyer = document.createElement('div');
+        flyer.className = 'flying-fruit';
+        flyer.style.left = `${srcRect.left + srcRect.width / 2 - 29}px`;
+        flyer.style.top = `${srcRect.top + srcRect.height / 2 - 29}px`;
+        flyer.innerHTML = fruitInfo.svg;
+        document.body.appendChild(flyer);
+
+        setTimeout(() => {
+          flyer.style.left = `${dstRect.left + dstRect.width / 2 - 29}px`;
+          flyer.style.top = `${dstRect.top + dstRect.height / 2 - 29}px`;
+          flyer.style.transform = 'scale(1.08)';
+        }, 30 + i * 70);
+
+        setTimeout(() => {
+          flyer.remove();
+          if (i === countToFly - 1 && onDone) onDone();
+        }, 520 + i * 70);
+      }
+    }
+
+    // =========================================================================
+    // GIAI ĐOẠN 2: CHẠM VÀO TỪNG QUẢ TRONG GIỎ ĐỂ ĐẾM KIỂM TRA KẾT QUẢ
+    // =========================================================================
+    function handleBasketFruitTap(slotIdx, btnEl) {
+      if (state.phase !== 2) return;
+      getAudioCtx();
+
+      const round = getCurrentRound();
+      const fruitInfo = FRUITS[round.fruit];
+
+      if (!state.countedSlots[slotIdx]) {
+        state.countedSlots[slotIdx] = true;
+        state.countOrder += 1;
+      }
+
+      const spokenNum = slotIdx + 1;
+      playPopCountSound(spokenNum);
+      speak(NUMBER_WORDS[spokenNum]);
+
+      renderMainBasket();
+      const updatedBtn = document.querySelectorAll('#basket-slots-row .fruit-in-basket-btn')[slotIdx];
+      if (updatedBtn) {
+        updatedBtn.classList.remove('pop-in', 'fruit-bounce');
+        void updatedBtn.offsetWidth;
+        updatedBtn.classList.add('fruit-bounce');
+      }
+
+      // Kiểm tra xem đã đếm hết tất cả các quả trong giỏ chưa
+      const totalCounted = state.countedSlots.filter(Boolean).length;
+      if (totalCounted === round.target && !state.allCounted) {
+        if (state.autoCountTimer) {
+          clearInterval(state.autoCountTimer);
+          state.autoCountTimer = null;
+        }
+        state.allCounted = true;
+        state.starsEarned += 1;
+        renderProgressDots();
+
+        playVictoryFanfare();
+        launchConfetti();
+
+        const summarySentence = `${round.existing} ${fruitInfo.name} gộp với ${round.missing} ${fruitInfo.name} bằng ${round.target} ${fruitInfo.name}!`;
+        document.getElementById('verify-controls-row').classList.add('hidden');
+        document.getElementById('formula-celebration-bar').classList.remove('hidden');
+
+        document.getElementById('formula-visual-text').innerHTML = `
+          <span>🎉</span>
+          <span class="f-pill">${round.existing} ${fruitInfo.name}</span>
+          <span>gộp với</span>
+          <span class="f-pill">${round.missing} ${fruitInfo.name}</span>
+          <span>=</span>
+          <span class="f-pill" style="background:#fef08a; border-color:#f59e0b; color:#78350f;">${round.target} ${fruitInfo.name}!</span>
+        `;
+
+        const nextBtn = document.getElementById('btn-next-round');
+        nextBtn.textContent = state.roundIndex === ROUNDS.length - 1 ? '🏆 Xem kết quả' : '🌟 Vòng tiếp theo';
+
+        setPrompt(
+          summarySentence,
+          'Hoan hô! Bé đã đếm kiểm tra chính xác rồi!',
+          null
+        );
+        setTimeout(() => {
+          speak(summarySentence);
+        }, 420);
+      }
+    }
+
+    function runAutoCount() {
+      if (state.phase !== 2 || state.allCounted || state.autoCountTimer) return;
+      getAudioCtx();
+      const autoBtn = document.getElementById('btn-auto-count');
+      autoBtn.disabled = true;
+
+      let nextIdx = state.countedSlots.findIndex(v => !v);
+      if (nextIdx === -1) nextIdx = 0;
+
+      const stepOne = () => {
+        if (state.phase !== 2 || state.allCounted) {
+          clearInterval(state.autoCountTimer);
+          state.autoCountTimer = null;
+          return;
+        }
+        while (nextIdx < state.countedSlots.length && state.countedSlots[nextIdx]) {
+          nextIdx += 1;
+        }
+        if (nextIdx < state.countedSlots.length) {
+          handleBasketFruitTap(nextIdx, null);
+          nextIdx += 1;
+        } else {
+          clearInterval(state.autoCountTimer);
+          state.autoCountTimer = null;
+        }
+      };
+
+      stepOne();
+      state.autoCountTimer = setInterval(stepOne, 650);
+    }
+
+    // =========================================================================
+    // SỰ KIỆN ĐIỀU KHIỂN & MÀN HÌNH TỔNG KẾT
+    // =========================================================================
+    document.getElementById('btn-auto-count').addEventListener('click', runAutoCount);
+
+    document.getElementById('btn-next-round').addEventListener('click', () => {
+      getAudioCtx();
+      if (state.roundIndex < ROUNDS.length - 1) {
+        loadRound(state.roundIndex + 1, true);
+      } else {
+        // Hiện màn hình tổng kết hoàn thành
+        document.getElementById('summary-stats-text').textContent =
+          `Chúc mừng bé đã đạt danh hiệu Nhà Toán Học Nhí Xuất Sắc và hoàn thành cả ${ROUNDS.length} vòng chơi với ${state.starsEarned} ngôi sao rực rỡ!`;
+        document.getElementById('summary-modal').classList.remove('hidden');
+        playVictoryFanfare();
+        launchConfetti();
+        speak(`Nhà Toán Học Nhí Xuất Sắc! Chúc mừng bé đã hoàn thành xuất sắc cả ${ROUNDS.length} vòng chơi!`);
+      }
+    });
+
+    document.getElementById('btn-play-again-end').addEventListener('click', () => {
+      getAudioCtx();
+      state.starsEarned = 0;
+      document.getElementById('summary-modal').classList.add('hidden');
+      loadRound(0, true);
+    });
+
+    document.getElementById('btn-restart-all').addEventListener('click', () => {
+      getAudioCtx();
+      state.starsEarned = 0;
+      document.getElementById('summary-modal').classList.add('hidden');
+      loadRound(0, true);
+    });
+
+    document.getElementById('btn-listen-again').addEventListener('click', () => {
+      getAudioCtx();
+      speak(state.lastSpokenText);
+    });
+
+    document.getElementById('btn-toggle-sound').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('sound-icon').textContent = state.soundEnabled ? '🎵' : '🔇';
+      document.getElementById('sound-label').textContent = state.soundEnabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt';
+      if (state.soundEnabled) {
+        getAudioCtx();
+        speak('Đã bật âm thanh');
+      } else if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    });
+
+    document.getElementById('btn-start-game').addEventListener('click', () => {
+      getAudioCtx();
+      document.getElementById('welcome-modal').classList.add('hidden');
+      loadRound(0, true);
+    });
+
+    window.addEventListener('resize', resizeConfettiCanvas);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeConfettiCanvas();
+
+      // Biểu tượng quả cam trên thanh tiêu đề & 3 loại quả ở màn hình chào mừng
+      document.getElementById('brand-fruit-badge').innerHTML = FRUITS.orange.svg;
+      document.getElementById('welcome-fruits-row').innerHTML = `
+        <div style="width:56px; height:56px;">${FRUITS.orange.svg}</div>
+        <div style="width:56px; height:56px;">${FRUITS.apple.svg}</div>
+        <div style="width:56px; height:56px;">${FRUITS.strawberry.svg}</div>
+      `;
+
+      // Khởi tạo sẵn Vòng 1 cố định đúng đề bài: Giỏ cần 5 quả cam, mới có 3 quả
+      loadRound(0, false);
+    });
+  </script>
+</body>
+</html>
