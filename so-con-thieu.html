@@ -1,0 +1,2292 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Số Còn Thiếu - Sách Tranh Học Đếm</title>
+  <!-- Nạp Tailwind CSS cho giao diện kính mờ nổi gọn gàng & thẻ số lớn -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Nạp Three.js r128 qua CDN cho sân khấu Sách Tranh Học Đếm 3D (tự động dự phòng 2D Canvas nếu WebGL không khả dụng) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Nạp Font Baloo 2 & Nunito bo tròn rõ nét tiếng Việt -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --ink-main: #0f172a;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Nunito', 'Baloo 2', system-ui, -apple-system, sans-serif;
+      color: var(--ink-main);
+      background: linear-gradient(180deg, #e0f2fe 0%, #fef9c3 55%, #ffedd5 100%);
+    }
+
+    h1, h2, h3, .font-display {
+      font-family: 'Baloo 2', 'Nunito', sans-serif;
+    }
+
+    /* Nút nổi khối 3D bo tròn mềm mại, nút lớn dễ chạm cho trẻ 4–5 tuổi */
+    .toy-btn {
+      background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+      border: 3px solid #cbd5e1;
+      border-bottom-width: 6px;
+      border-radius: 20px;
+      box-shadow: 0 8px 18px -6px rgba(15, 23, 42, 0.16), inset 0 2px 0 rgba(255, 255, 255, 0.95);
+      transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.14s ease, border-color 0.14s ease;
+      touch-action: manipulation;
+    }
+
+    .toy-btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 22px -6px rgba(15, 23, 42, 0.22);
+    }
+
+    .toy-btn:active:not(:disabled) {
+      transform: translateY(3px);
+      border-bottom-width: 3px;
+    }
+
+    .toy-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Thẻ số lớn 1–5 phía dưới màn hình (hỗ trợ cả chạm chọn & kéo thả vào ô trống trên trang sách) */
+    .num-card-btn {
+      border-width: 3px;
+      border-bottom-width: 7px;
+      border-radius: 24px;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease, border-color 0.16s ease;
+      touch-action: none;
+    }
+
+    .num-card-btn:hover:not(:disabled) {
+      transform: translateY(-4px) scale(1.03);
+    }
+
+    .num-card-btn:active:not(:disabled) {
+      transform: translateY(2px) scale(0.98);
+      border-bottom-width: 3px;
+    }
+
+    @keyframes pulseSpeak {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+
+    .speaking-pulse {
+      animation: pulseSpeak 0.72s ease-in-out infinite;
+    }
+
+    @keyframes ctaGlow {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.5), 0 10px 20px -5px rgba(5, 150, 105, 0.32);
+      }
+      50% {
+        transform: scale(1.03);
+        box-shadow: 0 0 0 10px rgba(16, 185, 129, 0), 0 14px 24px -5px rgba(5, 150, 105, 0.42);
+      }
+    }
+
+    .cta-pulse {
+      animation: ctaGlow 1.35s ease-in-out infinite;
+    }
+
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+
+    .shake-card {
+      animation: gentleShake 0.45s ease-in-out;
+    }
+
+    #appViewport {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #stageContainer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #bookStageCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    /* Thẻ số nổi khi đang kéo bằng ngón tay hoặc chuột từ thanh thẻ số lên trang sách */
+    #dragFloatingCard {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.12);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="appViewport">
+    <!-- SÂN KHẤU CUỐN SÁCH TRANH HỌC ĐẾM 3D CHIẾM TOÀN MÀN HÌNH -->
+    <main id="stageContainer">
+      <canvas id="bookStageCanvas"></canvas>
+    </main>
+
+    <!-- THANH ĐIỀU KHIỂN GỌN GÀNG Ở MÉP TRÊN -->
+    <header class="fixed top-0 left-0 right-0 px-2.5 sm:px-5 pt-2 pb-1.5 z-20 pointer-events-none">
+      <div class="max-w-6xl mx-auto flex flex-col gap-1.5">
+        <!-- Hàng 1: Tiêu đề + 6 ngôi sao tiến trình + Cụm nút Nghe lại, Âm thanh, Đặt lại trang -->
+        <div class="pointer-events-auto bg-white/92 backdrop-blur-md border-2 border-teal-200 rounded-3xl px-3 py-1.5 sm:px-4 sm:py-2 shadow-sm flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-teal-400 via-emerald-400 to-amber-400 text-white flex items-center justify-center text-2xl shadow border-b-4 border-teal-800 shrink-0">
+              📖
+            </div>
+            <div>
+              <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                <h1 class="text-base sm:text-xl font-display font-bold text-slate-900 leading-none">
+                  Số Còn Thiếu
+                </h1>
+                <span
+                  id="levelBadgePill"
+                  class="px-2.5 py-0.5 rounded-full text-xs font-display font-bold bg-amber-100 text-amber-950 border border-amber-300"
+                >
+                  Trang 1 / 6
+                </span>
+                <span
+                  id="rendererBadge"
+                  class="hidden lg:inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-teal-100 text-teal-950 border border-teal-300"
+                >
+                  Sách Tranh 3D
+                </span>
+              </div>
+
+              <!-- Thanh 6 ngôi sao tiến trình các trang sách -->
+              <div class="flex items-center gap-1.5 mt-1">
+                <span class="text-[11px] font-extrabold text-slate-600">Trang sách:</span>
+                <div id="levelStarsBar" class="flex items-center gap-1" aria-label="Tiến trình 6 trang sách"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cụm nút tiện ích -->
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <button
+              id="btnReplayVoice"
+              type="button"
+              class="toy-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-sky-950 bg-sky-50 border-sky-300 flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>🔊</span>
+              <span>Nghe lại</span>
+            </button>
+
+            <button
+              id="btnToggleSound"
+              type="button"
+              class="toy-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-emerald-950 bg-emerald-50 border-emerald-300 flex items-center gap-1.5 cursor-pointer"
+            >
+              <span id="soundStateIcon">🎵</span>
+              <span id="soundStateLabel">Âm thanh: Bật</span>
+            </button>
+
+            <button
+              id="btnResetRound"
+              type="button"
+              class="toy-btn px-3 py-1.5 sm:py-2 text-xs sm:text-sm font-extrabold text-rose-950 bg-rose-50 border-rose-300 flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>↺</span>
+              <span>Đặt lại trang</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Hàng 2: Khung hướng dẫn & nút hỗ trợ "Đếm tiếp" -->
+        <div class="pointer-events-auto bg-white/92 backdrop-blur-md border-2 border-amber-200 rounded-2xl px-3 py-1.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 flex-1 min-w-[230px]">
+            <div
+              id="guideAvatarBox"
+              class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-amber-100 to-teal-100 border-2 border-amber-300 flex items-center justify-center text-lg sm:text-xl shrink-0"
+            >
+              🦉
+            </div>
+            <p id="guideInstructionText" class="text-xs sm:text-sm font-extrabold text-slate-900 leading-snug">
+              Trang 1: Cùng quan sát trang sách nào! Nhóm nào chưa có thẻ số? Hãy đếm và chọn chữ số còn thiếu nhé!
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <span
+              id="countProgressPill"
+              class="px-2.5 py-1 rounded-xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-display font-bold text-xs sm:text-sm"
+            >
+              Đã đếm: 0 / 5
+            </span>
+
+            <button
+              id="btnCountNextHelper"
+              type="button"
+              class="toy-btn px-3 py-1 text-xs sm:text-sm font-display font-bold text-amber-950 bg-gradient-to-b from-amber-100 to-yellow-200 border-amber-400 flex items-center gap-1.5 cursor-pointer"
+            >
+              <span>👆</span>
+              <span>Đếm tiếp</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- THANH TƯƠNG TÁC Ở MÉP DƯỚI (DÃY THẺ SỐ LỚN 1–5 HOẶC BẢNG ĐỐI CHIẾU HOÀN THÀNH) -->
+    <footer class="fixed bottom-0 left-0 right-0 px-2 sm:px-5 pb-2.5 pt-1 z-20 pointer-events-none">
+      <div class="max-w-4xl mx-auto pointer-events-auto bg-white/94 backdrop-blur-md border-3 border-teal-200 rounded-3xl px-3 py-2 sm:px-5 sm:py-2.5 shadow-xl">
+        <!-- KHU VỰC CHỌN HOẶC KÉO THẢ THẺ SỐ CÒN THIẾU (1–5) -->
+        <div id="numberChoiceDock" class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2 px-1">
+            <span id="dockPromptLabel" class="text-xs sm:text-sm font-extrabold text-slate-800">
+              Chạm vào đồ vật để đếm, rồi chạm hoặc kéo thẻ số còn thiếu (1–5) vào ô dấu "?":
+            </span>
+
+            <div id="cameraControlsBox" class="hidden lg:flex items-center gap-1 shrink-0">
+              <button id="btnCamLeft" type="button" class="toy-btn w-8 h-8 flex items-center justify-center text-xs font-bold text-slate-700 cursor-pointer" aria-label="Xoay trái">↺</button>
+              <button id="btnCamReset" type="button" class="toy-btn px-2 h-8 flex items-center justify-center text-[11px] font-extrabold text-slate-700 cursor-pointer">Góc chuẩn</button>
+              <button id="btnCamRight" type="button" class="toy-btn w-8 h-8 flex items-center justify-center text-xs font-bold text-slate-700 cursor-pointer" aria-label="Xoay phải">↻</button>
+            </div>
+          </div>
+
+          <div id="numberCardsGrid" class="grid grid-cols-5 gap-2 sm:gap-3"></div>
+        </div>
+
+        <!-- KHU VỰC HOÀN THÀNH TRANG SÁCH: BẢNG ĐỐI CHIẾU TRỰC QUAN + NÚT TRANG TIẾP THEO -->
+        <div id="celebrationBar" class="hidden flex flex-col sm:flex-row items-center justify-between gap-2.5">
+          <div id="summaryComparisonWrap" class="flex flex-wrap items-center justify-center gap-2 bg-emerald-50 border-2 border-emerald-400 rounded-2xl px-3.5 py-1.5"></div>
+
+          <button
+            id="btnNextLevel"
+            type="button"
+            class="toy-btn cta-pulse px-6 py-2.5 text-sm sm:text-lg font-display font-bold text-white bg-gradient-to-b from-emerald-500 to-teal-600 border-emerald-900 flex items-center gap-2 cursor-pointer shrink-0"
+          >
+            <span>📖</span>
+            <span id="btnNextLevelLabel">Trang tiếp theo</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Thẻ số nổi khi trẻ kéo thả bằng tay/chuột lên ô trống trên trang sách -->
+  <div id="dragFloatingCard"></div>
+
+  <!-- Thông báo nổi nhẹ nhàng (không dùng alert/confirm) -->
+  <div
+    id="toastBanner"
+    class="fixed top-28 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-2 transition-all duration-300 bg-slate-900/90 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-2xl shadow-lg max-w-[92vw] text-center"
+  ></div>
+
+  <script>
+    /**
+     * ============================================================================
+     * TRÒ CHƠI GIÁO DỤC TOÁN HỌC TƯƠNG TÁC 3D: "SỐ CÒN THIẾU" (SÁCH TRANH HỌC ĐẾM)
+     * - Đối tượng: Trẻ mầm non 4–5 tuổi (đối chiếu số lượng với chữ số 1–5).
+     * - Không gian 3D Three.js (r128) + tự động dự phòng 2D Canvas đầy đủ tương tác.
+     * - Tuyệt đối KHÔNG dùng đồng hồ đếm ngược, KHÔNG dùng từ "Bé".
+     * ============================================================================
+     */
+
+    const LEVELS = [
+      {
+        id: 1,
+        // Màn 1: Bộ số lượng 1, 2, 3, 5 -> Nhóm 5 bông hoa hồng chưa có thẻ số
+        slots: [
+          { count: 1, itemType: 'apple', name: 'quả táo đỏ', emoji: '🍎', isMissing: false },
+          { count: 2, itemType: 'duck', name: 'chú vịt vàng', emoji: '🐤', isMissing: false },
+          { count: 3, itemType: 'star', name: 'ngôi sao lấp lánh', emoji: '⭐', isMissing: false },
+          { count: 5, itemType: 'flower', name: 'bông hoa hồng', emoji: '🌸', isMissing: true }
+        ],
+        introSpeech:
+          'Trang 1: Cùng quan sát trang sách nào! Nhóm nào chưa có thẻ số? Hãy đếm số bông hoa trong ô viền vàng và chọn chữ số còn thiếu nhé!'
+      },
+      {
+        id: 2,
+        // Màn 2: Bộ số lượng 1, 2, 3, 5 -> Nhóm 3 quả cam chưa có thẻ số
+        slots: [
+          { count: 1, itemType: 'strawberry', name: 'quả dâu tây', emoji: '🍓', isMissing: false },
+          { count: 3, itemType: 'orange', name: 'quả cam tươi', emoji: '🍊', isMissing: true },
+          { count: 2, itemType: 'fish', name: 'chú cá cam', emoji: '🐠', isMissing: false },
+          { count: 5, itemType: 'candy', name: 'viên kẹo ngọt', emoji: '🍬', isMissing: false }
+        ],
+        introSpeech:
+          'Trang 2: Cùng tìm chữ số còn thiếu trên trang sách nhé! Hãy đếm số quả cam trong ô viền vàng và chọn thẻ số đúng nào!'
+      },
+      {
+        id: 3,
+        // Màn 3: Bộ số lượng 1, 3, 4, 5 -> Nhóm 4 viên kẹo ngọt chưa có thẻ số
+        slots: [
+          { count: 4, itemType: 'candy', name: 'viên kẹo ngọt', emoji: '🍬', isMissing: true },
+          { count: 1, itemType: 'cake', name: 'chiếc bánh kem', emoji: '🧁', isMissing: false },
+          { count: 3, itemType: 'apple', name: 'quả táo đỏ', emoji: '🍎', isMissing: false },
+          { count: 5, itemType: 'star', name: 'ngôi sao vàng', emoji: '⭐', isMissing: false }
+        ],
+        introSpeech:
+          'Trang 3: Ô nào trên trang sách đang hiện dấu hỏi chấm? Hãy đếm số viên kẹo ngọt và gắn thẻ số còn thiếu nhé!'
+      },
+      {
+        id: 4,
+        // Màn 4: Bộ số lượng 2, 3, 4, 5 -> Nhóm 2 chú cá cam chưa có thẻ số
+        slots: [
+          { count: 5, itemType: 'flower', name: 'bông hoa hồng', emoji: '🌸', isMissing: false },
+          { count: 4, itemType: 'block', name: 'khối gỗ màu', emoji: '🧊', isMissing: false },
+          { count: 2, itemType: 'fish', name: 'chú cá cam', emoji: '🐠', isMissing: true },
+          { count: 3, itemType: 'duck', name: 'chú vịt vàng', emoji: '🐤', isMissing: false }
+        ],
+        introSpeech:
+          'Trang 4: Quan sát hai trang sách và tìm ô viền vàng nhé! Có mấy chú cá cam trong ô chưa có thẻ số?'
+      },
+      {
+        id: 5,
+        // Màn 5: Bộ số lượng 1, 2, 4, 5 -> Nhóm 5 khối gỗ màu chưa có thẻ số
+        slots: [
+          { count: 2, itemType: 'strawberry', name: 'quả dâu tây', emoji: '🍓', isMissing: false },
+          { count: 5, itemType: 'block', name: 'khối gỗ màu', emoji: '🧊', isMissing: true },
+          { count: 1, itemType: 'orange', name: 'quả cam tươi', emoji: '🍊', isMissing: false },
+          { count: 4, itemType: 'apple', name: 'quả táo đỏ', emoji: '🍎', isMissing: false }
+        ],
+        introSpeech:
+          'Trang 5: Hãy đếm thật cẩn thận các khối gỗ màu trong ô viền vàng và chọn chữ số còn thiếu bên dưới nhé!'
+      },
+      {
+        id: 6,
+        // Màn 6: Bộ số lượng 1, 2, 3, 4 -> Nhóm 1 chiếc bánh kem dâu chưa có thẻ số
+        slots: [
+          { count: 3, itemType: 'star', name: 'ngôi sao vàng', emoji: '⭐', isMissing: false },
+          { count: 4, itemType: 'flower', name: 'bông hoa hồng', emoji: '🌸', isMissing: false },
+          { count: 2, itemType: 'candy', name: 'viên kẹo ngọt', emoji: '🍬', isMissing: false },
+          { count: 1, itemType: 'cake', name: 'chiếc bánh kem dâu', emoji: '🧁', isMissing: true }
+        ],
+        introSpeech:
+          'Trang 6: Trang sách cuối cùng rồi! Hãy quan sát ô viền vàng và chọn chữ số còn thiếu tương ứng nhé!'
+      }
+    ];
+
+    const NUMBER_CARD_STYLES = [
+      { num: 1, bg: 'from-rose-100 to-pink-200', border: 'border-rose-400', ink: 'text-rose-950', dot: '#e11d48', hex: '#fecdd3', strokeHex: '#f43f5e' },
+      { num: 2, bg: 'from-amber-100 to-yellow-200', border: 'border-amber-400', ink: 'text-amber-950', dot: '#d97706', hex: '#fef08a', strokeHex: '#f59e0b' },
+      { num: 3, bg: 'from-emerald-100 to-teal-200', border: 'border-emerald-400', ink: 'text-emerald-950', dot: '#059669', hex: '#a7f3d0', strokeHex: '#10b981' },
+      { num: 4, bg: 'from-sky-100 to-blue-200', border: 'border-sky-400', ink: 'text-sky-950', dot: '#0284c7', hex: '#bae6fd', strokeHex: '#0ea5e9' },
+      { num: 5, bg: 'from-purple-100 to-violet-200', border: 'border-purple-400', ink: 'text-purple-950', dot: '#7c3aed', hex: '#e9d5ff', strokeHex: '#a855f7' }
+    ];
+
+    const NUM_CAP = { 1: 'Một', 2: 'Hai', 3: 'Ba', 4: 'Bốn', 5: 'Năm' };
+    const NUM_LOW = { 1: 'một', 2: 'hai', 3: 'ba', 4: 'bốn', 5: 'năm' };
+
+    const state = {
+      levelIndex: 0,
+      completedLevels: new Set(),
+      // 'playing' | 'celebrate'
+      phase: 'playing',
+      // Lưu trạng thái đã chạm đếm cho từng ô (slotIndex 0..3 -> Map(itemIdx -> orderNum))
+      countedBySlot: [new Map(), new Map(), new Map(), new Map()],
+      // Ô nào đang được tập trung đếm (mặc định là ô thiếu thẻ số)
+      activeCountSlotIdx: 0,
+      // Số đã gắn thành công vào ô thiếu thẻ số
+      solvedMissingNumber: null,
+      soundEnabled: true,
+      hasInteracted: false,
+      lastInstruction: ''
+    };
+
+    function getCurrentLevel() {
+      return LEVELS[state.levelIndex] || LEVELS[0];
+    }
+
+    function getMissingSlotIndex(lv = getCurrentLevel()) {
+      const idx = lv.slots.findIndex((s) => s.isMissing);
+      return idx >= 0 ? idx : 0;
+    }
+
+    function getMissingSlot(lv = getCurrentLevel()) {
+      return lv.slots[getMissingSlotIndex(lv)];
+    }
+
+    // --- 1. HỆ THỐNG ÂM THANH TIẾNG VIỆT (vi-VN) & WEB AUDIO API ---
+    const audioSystem = {
+      synth: null,
+      viVoice: null,
+      ctx: null,
+      fallbackTimer: null,
+
+      init() {
+        try {
+          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            this.synth = window.speechSynthesis;
+            this.pickVietnameseVoice();
+            if (typeof this.synth.addEventListener === 'function') {
+              this.synth.addEventListener('voiceschanged', () => this.pickVietnameseVoice());
+            } else if (typeof this.synth.onvoiceschanged !== 'undefined') {
+              this.synth.onvoiceschanged = () => this.pickVietnameseVoice();
+            }
+          }
+        } catch (err) {
+          this.synth = null;
+        }
+      },
+
+      pickVietnameseVoice() {
+        if (!this.synth) return;
+        try {
+          const voices = this.synth.getVoices() || [];
+          this.viVoice =
+            voices.find((v) => v && v.lang && v.lang.toLowerCase() === 'vi-vn') ||
+            voices.find((v) => v && v.lang && (v.lang.toLowerCase().includes('vi') || v.lang.toUpperCase().includes('VN'))) ||
+            null;
+        } catch (err) {}
+      },
+
+      ensureContext() {
+        try {
+          if (!this.ctx) {
+            const AudioCtor = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtor) this.ctx = new AudioCtor();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume().catch(() => {});
+          }
+          return this.ctx;
+        } catch (err) {
+          return null;
+        }
+      },
+
+      // 'page_flip', 'count_pop', 'card_snap', 'gentle_retry', 'win_fanfare'
+      playSfx(type = 'page_flip', step = 1) {
+        if (!state.soundEnabled) return;
+        try {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const now = ctx.currentTime;
+
+          if (type === 'page_flip') {
+            // Tiếng lật trang sách êm ái
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(340, now);
+            osc.frequency.exponentialRampToValueAtTime(620, now + 0.14);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.11, now + 0.025);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.18);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.2);
+            return;
+          }
+
+          if (type === 'count_pop') {
+            // Cao độ tăng dần theo số đếm 1 -> 5
+            const notes = [523.25, 587.33, 659.25, 783.99, 880.0];
+            const freq = notes[Math.max(0, Math.min(4, step - 1))];
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            osc.frequency.exponentialRampToValueAtTime(freq * 1.18, now + 0.14);
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.16, now + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.24);
+            return;
+          }
+
+          if (type === 'card_snap') {
+            [880, 1174.66].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, now + i * 0.09);
+              gain.gain.setValueAtTime(0.001, now + i * 0.09);
+              gain.gain.exponentialRampToValueAtTime(0.15, now + i * 0.09 + 0.015);
+              gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.09 + 0.34);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + i * 0.09);
+              osc.stop(now + i * 0.09 + 0.36);
+            });
+            return;
+          }
+
+          if (type === 'gentle_retry') {
+            [330, 265].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'sine';
+              osc.frequency.setValueAtTime(freq, now + i * 0.13);
+              gain.gain.setValueAtTime(0.001, now + i * 0.13);
+              gain.gain.exponentialRampToValueAtTime(0.11, now + i * 0.13 + 0.015);
+              gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.13 + 0.16);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + i * 0.13);
+              osc.stop(now + i * 0.13 + 0.18);
+            });
+            return;
+          }
+
+          if (type === 'win_fanfare') {
+            [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, i) => {
+              const osc = ctx.createOscillator();
+              const gain = ctx.createGain();
+              osc.type = 'triangle';
+              osc.frequency.setValueAtTime(freq, now + i * 0.09);
+              gain.gain.setValueAtTime(0.001, now + i * 0.09);
+              gain.gain.exponentialRampToValueAtTime(0.16, now + i * 0.09 + 0.02);
+              gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.09 + 0.44);
+              osc.connect(gain);
+              gain.connect(ctx.destination);
+              osc.start(now + i * 0.09);
+              osc.stop(now + i * 0.09 + 0.46);
+            });
+          }
+        } catch (err) {}
+      },
+
+      stopSpeech() {
+        try {
+          clearTimeout(this.fallbackTimer);
+          if (this.synth) this.synth.cancel();
+        } catch (err) {}
+        this.setSpeakingPulse(false);
+      },
+
+      setSpeakingPulse(active) {
+        try {
+          const box = document.getElementById('guideAvatarBox');
+          if (box) box.classList.toggle('speaking-pulse', Boolean(active));
+        } catch (err) {}
+      },
+
+      speak(text, { sfx = null, step = 1 } = {}) {
+        if (!state.soundEnabled || !text) return;
+        try {
+          this.ensureContext();
+          this.stopSpeech();
+          if (sfx) this.playSfx(sfx, step);
+
+          if (!this.synth || typeof SpeechSynthesisUtterance === 'undefined') {
+            this.playFallbackNotes(text);
+            return;
+          }
+
+          if (!this.viVoice) this.pickVietnameseVoice();
+
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'vi-VN';
+          utter.rate = 0.92;
+          utter.pitch = 1.08;
+          utter.volume = 1.0;
+          if (this.viVoice) utter.voice = this.viVoice;
+
+          let done = false;
+          const timeoutMs = Math.min(11500, Math.max(2000, text.length * 95));
+
+          utter.onstart = () => this.setSpeakingPulse(true);
+          utter.onend = () => {
+            done = true;
+            clearTimeout(this.fallbackTimer);
+            this.setSpeakingPulse(false);
+          };
+          utter.onerror = () => {
+            done = true;
+            clearTimeout(this.fallbackTimer);
+            this.setSpeakingPulse(false);
+            this.playFallbackNotes(text);
+          };
+
+          this.setSpeakingPulse(true);
+          this.synth.speak(utter);
+
+          this.fallbackTimer = setTimeout(() => {
+            if (!done) {
+              this.setSpeakingPulse(false);
+              if (!this.viVoice) this.playFallbackNotes(text);
+            }
+          }, timeoutMs);
+        } catch (err) {
+          this.playFallbackNotes(text);
+        }
+      },
+
+      playFallbackNotes(text) {
+        try {
+          const ctx = this.ensureContext();
+          if (!ctx) return;
+          const notes = Math.min(4, Math.max(2, Math.round(String(text).length / 26)));
+          const now = ctx.currentTime;
+          for (let i = 0; i < notes; i++) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(540 + i * 68, now + i * 0.13);
+            gain.gain.setValueAtTime(0.001, now + i * 0.13);
+            gain.gain.exponentialRampToValueAtTime(0.06, now + i * 0.13 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0005, now + i * 0.13 + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + i * 0.13);
+            osc.stop(now + i * 0.13 + 0.15);
+          }
+        } catch (err) {}
+      }
+    };
+
+    // --- 2. SÂN KHẤU SÁCH TRANH HỌC ĐẾM 3D (THREE.JS R128) & DỰ PHÒNG 2D CANVAS ---
+    function hasWebGLSupport() {
+      try {
+        if (typeof THREE === 'undefined') return false;
+        const c = document.createElement('canvas');
+        return Boolean(
+          c.getContext('webgl2') ||
+          c.getContext('webgl') ||
+          c.getContext('experimental-webgl')
+        );
+      } catch (err) {
+        return false;
+      }
+    }
+
+    const bookStage = {
+      mode: '2d',
+      scene: null,
+      camera: null,
+      renderer: null,
+      world: null,
+
+      // Tọa độ 4 ô minh họa trên trang sách đôi:
+      // 0: Trang trái - trên, 1: Trang trái - dưới, 2: Trang phải - trên, 3: Trang phải - dưới
+      slotCenters: [
+        new THREE.Vector3(-1.82, 0.34, -0.78),
+        new THREE.Vector3(-1.82, 0.34, 0.92),
+        new THREE.Vector3(1.82, 0.34, -0.78),
+        new THREE.Vector3(1.82, 0.34, 0.92)
+      ],
+
+      // Lưu 4 khung ô trên trang sách: [{ slotIdx, cardMesh, frameMesh, targetHaloMesh }]
+      bookSlots3D: [],
+      // Lưu toàn bộ đồ vật 3D trên trang sách: [{ slotIdx, itemIdx, root, footRing, labelSprite, basePos, bounceTimer }]
+      bookItems3D: [],
+      decorClouds3D: [],
+      confetti3D: [],
+
+      // Camera & Pointer
+      raycaster: null,
+      pointerNdc: null,
+      isDraggingCam: false,
+      lastPtrX: 0,
+      lastPtrY: 0,
+      ptrDownX: 0,
+      ptrDownY: 0,
+      targetYaw: 0,
+      currentYaw: 0,
+      targetPitch: 0.72,
+      currentPitch: 0.72,
+      elapsed: 0,
+      lastFrameTime: null,
+
+      // Dự phòng 2D Canvas đầy đủ tương tác
+      ctx2d: null,
+      w2d: 800,
+      h2d: 520,
+      hitItems2D: [],
+      missingSlotBox2D: { x: 0, y: 0, w: 0, h: 0 },
+      confetti2D: [],
+
+      init() {
+        const container = document.getElementById('stageContainer');
+        const canvas = document.getElementById('bookStageCanvas');
+        const badge = document.getElementById('rendererBadge');
+        if (!container || !canvas) return;
+
+        if (hasWebGLSupport()) {
+          try {
+            this.init3D(container, canvas);
+            this.mode = '3d';
+            if (badge) badge.textContent = 'Sách Tranh 3D';
+            this.bindPointerEvents(canvas);
+            this.resize();
+            return;
+          } catch (err) {
+            this.cleanup3D();
+          }
+        }
+
+        this.init2D(container, canvas);
+        this.mode = '2d';
+        if (badge) badge.textContent = 'Sách Tranh 2D';
+        this.bindPointerEvents(canvas);
+        this.resize();
+      },
+
+      cleanup3D() {
+        try {
+          if (this.renderer && typeof this.renderer.dispose === 'function') {
+            this.renderer.dispose();
+          }
+        } catch (err) {}
+        this.scene = null;
+        this.camera = null;
+        this.renderer = null;
+        this.world = null;
+      },
+
+      makeCountBubbleTexture(orderNum) {
+        const c = document.createElement('canvas');
+        c.width = 128;
+        c.height = 128;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#fef08a';
+        ctx.strokeStyle = '#d97706';
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.arc(64, 64, 52, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#78350f';
+        ctx.font = '900 66px Baloo 2, Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(orderNum), 64, 68);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      makeNumberBadgeTexture(numValue, { isMissing = false, isSolved = false } = {}) {
+        const c = document.createElement('canvas');
+        c.width = 220;
+        c.height = 150;
+        const ctx = c.getContext('2d');
+
+        if (isMissing && !isSolved) {
+          // Ô trống dấu "?" nổi bật màu vàng ấm
+          ctx.fillStyle = '#fef08a';
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 12;
+          ctx.setLineDash([18, 12]);
+          ctx.beginPath();
+          ctx.roundRect(14, 14, 192, 122, 34);
+          ctx.fill();
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#d97706';
+          ctx.font = '900 84px Baloo 2, Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('?', 110, 79);
+        } else {
+          // Thẻ số rõ nét (viền xanh ngọc bích khi vừa điền đúng)
+          ctx.fillStyle = isSolved ? '#d1fae5' : '#ffffff';
+          ctx.strokeStyle = isSolved ? '#10b981' : '#0284c7';
+          ctx.lineWidth = 12;
+          ctx.beginPath();
+          ctx.roundRect(14, 14, 192, 122, 34);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isSolved ? '#065f46' : '#0f172a';
+          ctx.font = '900 86px Baloo 2, Nunito, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(numValue), 110, 79);
+        }
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      makePageHeaderTexture(text, bgColor, borderColor, textColor) {
+        const c = document.createElement('canvas');
+        c.width = 360;
+        c.height = 76;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = bgColor;
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.roundRect(8, 8, 344, 60, 22);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = textColor;
+        ctx.font = '900 28px Baloo 2, Nunito, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(text, 180, 40);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      },
+
+      init3D(container, canvas) {
+        const w = Math.max(300, container.clientWidth || 800);
+        const h = Math.max(260, container.clientHeight || 520);
+
+        this.scene = new THREE.Scene();
+        this.scene.background = new THREE.Color(0xe0f2fe);
+        this.scene.fog = new THREE.FogExp2(0xe0f2fe, 0.008);
+
+        this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 150);
+        this.raycaster = new THREE.Raycaster();
+        this.pointerNdc = new THREE.Vector2();
+
+        this.renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          alpha: false
+        });
+        this.renderer.setSize(w, h, false);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        const hemi = new THREE.HemisphereLight(0xffffff, 0xfde68a, 1.48);
+        hemi.position.set(0, 18, 0);
+        this.scene.add(hemi);
+
+        const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+        sunLight.position.set(6, 17, 9);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        this.scene.add(sunLight);
+
+        this.world = new THREE.Group();
+        this.buildStudyDeskAndOpenBook3D();
+        this.scene.add(this.world);
+        this.updateCamera3D(1);
+      },
+
+      buildStudyDeskAndOpenBook3D() {
+        // Mặt bàn học gỗ pastel ấm áp
+        const desk = new THREE.Mesh(
+          new THREE.PlaneGeometry(70, 70),
+          new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.85 })
+        );
+        desk.rotation.x = -Math.PI / 2;
+        desk.position.y = -0.05;
+        desk.receiveShadow = true;
+        this.world.add(desk);
+
+        // Thảm lót bàn màu xanh mint dịu mắt dưới cuốn sách
+        const deskMat = new THREE.Mesh(
+          new THREE.BoxGeometry(8.8, 0.06, 4.9),
+          new THREE.MeshStandardMaterial({ color: 0xa7f3d0, roughness: 0.7 })
+        );
+        deskMat.position.set(0, 0.0, 0.05);
+        deskMat.receiveShadow = true;
+        this.world.add(deskMat);
+
+        // CUỐN SÁCH TRANH KHỔNG LỒ MỞ RỘNG Ở TRUNG TÂM
+        const bookGroup = new THREE.Group();
+
+        // Bìa cứng màu xanh ngọc bích & cam đào pastel
+        const leftCover = new THREE.Mesh(
+          new THREE.BoxGeometry(3.65, 0.14, 3.85),
+          new THREE.MeshStandardMaterial({ color: 0x14b8a6, roughness: 0.55 })
+        );
+        leftCover.position.set(-1.84, 0.08, 0.05);
+        leftCover.castShadow = true;
+        leftCover.receiveShadow = true;
+        bookGroup.add(leftCover);
+
+        const rightCover = new THREE.Mesh(
+          new THREE.BoxGeometry(3.65, 0.14, 3.85),
+          new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.55 })
+        );
+        rightCover.position.set(1.84, 0.08, 0.05);
+        rightCover.castShadow = true;
+        rightCover.receiveShadow = true;
+        bookGroup.add(rightCover);
+
+        // Gáy sách bo tròn ở giữa
+        const spine = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.14, 3.88, 16),
+          new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.5 })
+        );
+        spine.rotation.x = Math.PI / 2;
+        spine.position.set(0, 0.11, 0.05);
+        bookGroup.add(spine);
+
+        // Hai trang giấy màu kem sáng bóng
+        const pageMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.65 });
+        const leftPage = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.16, 3.62), pageMat);
+        leftPage.position.set(-1.78, 0.18, 0.05);
+        leftPage.receiveShadow = true;
+        bookGroup.add(leftPage);
+
+        const rightPage = new THREE.Mesh(new THREE.BoxGeometry(3.42, 0.16, 3.62), pageMat);
+        rightPage.position.set(1.78, 0.18, 0.05);
+        rightPage.receiveShadow = true;
+        bookGroup.add(rightPage);
+
+        // Dải ruy-băng kẹp sách đỏ hồng thò ra phía dưới gáy sách
+        const ribbon = new THREE.Mesh(
+          new THREE.BoxGeometry(0.22, 0.03, 0.72),
+          new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.4 })
+        );
+        ribbon.position.set(0, 0.16, 2.08);
+        ribbon.rotation.y = 0.08;
+        bookGroup.add(ribbon);
+
+        // Tiêu đề đầu hai trang sách
+        const leftHeader = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.1, 0.44),
+          new THREE.MeshBasicMaterial({
+            map: this.makePageHeaderTexture('TRANG TRÁI', '#ccfbf1', '#14b8a6', '#115e59'),
+            transparent: true
+          })
+        );
+        leftHeader.rotation.x = -Math.PI / 2;
+        leftHeader.position.set(-1.82, 0.27, -1.52);
+        bookGroup.add(leftHeader);
+
+        const rightHeader = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.1, 0.44),
+          new THREE.MeshBasicMaterial({
+            map: this.makePageHeaderTexture('TRANG PHẢI', '#ffedd5', '#f97316', '#9a3412'),
+            transparent: true
+          })
+        );
+        rightHeader.rotation.x = -Math.PI / 2;
+        rightHeader.position.set(1.82, 0.27, -1.52);
+        bookGroup.add(rightHeader);
+
+        this.world.add(bookGroup);
+
+        // ĐỒ DÙNG HỌC TẬP TRANG TRÍ XUNG QUANH SÁCH (BÚT CHÌ MÀU, NGÔI SAO, MÂY MỀM)
+        const pencilSpecs = [
+          { x: -4.15, z: -0.45, rotY: 0.22, color: 0xf43f5e },
+          { x: -3.88, z: 0.35, rotY: -0.15, color: 0x38bdf8 },
+          { x: 4.05, z: -0.3, rotY: -0.25, color: 0xfacc15 },
+          { x: 3.85, z: 0.55, rotY: 0.18, color: 0xa855f7 }
+        ];
+        pencilSpecs.forEach((p) => {
+          const pg = new THREE.Group();
+          const body = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.08, 0.08, 1.65, 10),
+            new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.45 })
+          );
+          body.rotation.x = Math.PI / 2;
+          pg.add(body);
+
+          const tip = new THREE.Mesh(
+            new THREE.ConeGeometry(0.08, 0.28, 10),
+            new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 })
+          );
+          tip.rotation.x = -Math.PI / 2;
+          tip.position.z = -0.96;
+          pg.add(tip);
+
+          const lead = new THREE.Mesh(
+            new THREE.ConeGeometry(0.032, 0.11, 10),
+            new THREE.MeshStandardMaterial({ color: p.color })
+          );
+          lead.rotation.x = -Math.PI / 2;
+          lead.position.z = -1.05;
+          pg.add(lead);
+
+          pg.position.set(p.x, 0.12, p.z);
+          pg.rotation.y = p.rotY;
+          this.world.add(pg);
+        });
+
+        // Những đám mây trắng mềm mại trôi nhẹ phía sau cuốn sách
+        this.decorClouds3D = [];
+        [
+          { x: -4.2, y: 2.3, z: -3.2 },
+          { x: 0.0, y: 2.7, z: -3.6 },
+          { x: 4.3, y: 2.2, z: -3.1 }
+        ].forEach((cp) => {
+          const cg = new THREE.Group();
+          const cMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 });
+          [
+            { dx: 0, dy: 0, r: 0.45 },
+            { dx: -0.38, dy: -0.06, r: 0.34 },
+            { dx: 0.38, dy: -0.06, r: 0.34 }
+          ].forEach((b) => {
+            const puff = new THREE.Mesh(new THREE.SphereGeometry(b.r, 14, 12), cMat);
+            puff.position.set(b.dx, b.dy, 0);
+            cg.add(puff);
+          });
+          cg.position.set(cp.x, cp.y, cp.z);
+          this.world.add(cg);
+          this.decorClouds3D.push({ group: cg, baseX: cp.x });
+        });
+      },
+
+      create3DItemMesh(itemType) {
+        const g = new THREE.Group();
+
+        if (itemType === 'apple') {
+          const body = new THREE.Mesh(
+            new THREE.SphereGeometry(0.2, 18, 16),
+            new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.28 })
+          );
+          body.scale.set(1.06, 0.94, 1.06);
+          body.position.y = 0.19;
+          body.castShadow = true;
+          g.add(body);
+
+          const stem = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.02, 0.028, 0.12, 8),
+            new THREE.MeshStandardMaterial({ color: 0x78350f })
+          );
+          stem.position.y = 0.38;
+          g.add(stem);
+
+          const leaf = new THREE.Mesh(
+            new THREE.SphereGeometry(0.07, 10, 8),
+            new THREE.MeshStandardMaterial({ color: 0x22c55e })
+          );
+          leaf.scale.set(1.4, 0.35, 0.7);
+          leaf.position.set(0.06, 0.4, 0);
+          leaf.rotation.z = 0.3;
+          g.add(leaf);
+          return g;
+        }
+
+        if (itemType === 'duck') {
+          const yellowMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.35 });
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), yellowMat);
+          body.scale.set(1.15, 0.88, 0.92);
+          body.position.set(0, 0.16, 0);
+          body.castShadow = true;
+          g.add(body);
+
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), yellowMat);
+          head.position.set(0.1, 0.32, 0);
+          head.castShadow = true;
+          g.add(head);
+
+          const beak = new THREE.Mesh(
+            new THREE.ConeGeometry(0.055, 0.12, 10),
+            new THREE.MeshStandardMaterial({ color: 0xf97316 })
+          );
+          beak.rotation.z = -Math.PI / 2;
+          beak.position.set(0.24, 0.31, 0);
+          g.add(beak);
+          return g;
+        }
+
+        if (itemType === 'star') {
+          const starShape = new THREE.Shape();
+          const outerR = 0.22;
+          const innerR = 0.1;
+          for (let i = 0; i < 10; i++) {
+            const r = i % 2 === 0 ? outerR : innerR;
+            const ang = (i * Math.PI) / 5 - Math.PI / 2;
+            const sx = Math.cos(ang) * r;
+            const sy = Math.sin(ang) * r;
+            if (i === 0) starShape.moveTo(sx, sy);
+            else starShape.lineTo(sx, sy);
+          }
+          starShape.closePath();
+
+          const starMesh = new THREE.Mesh(
+            new THREE.ExtrudeGeometry(starShape, {
+              depth: 0.1,
+              bevelEnabled: true,
+              bevelThickness: 0.03,
+              bevelSize: 0.03
+            }),
+            new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.25, metalness: 0.15 })
+          );
+          starMesh.position.set(0, 0.22, -0.05);
+          starMesh.castShadow = true;
+          g.add(starMesh);
+          return g;
+        }
+
+        if (itemType === 'flower') {
+          const petalMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.35 });
+          for (let p = 0; p < 5; p++) {
+            const ang = (p * Math.PI * 2) / 5;
+            const petal = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 10), petalMat);
+            petal.scale.set(1.1, 0.55, 1.1);
+            petal.position.set(Math.cos(ang) * 0.13, 0.12, Math.sin(ang) * 0.13);
+            petal.castShadow = true;
+            g.add(petal);
+          }
+          const core = new THREE.Mesh(
+            new THREE.SphereGeometry(0.09, 12, 10),
+            new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 })
+          );
+          core.position.y = 0.15;
+          g.add(core);
+          return g;
+        }
+
+        if (itemType === 'orange') {
+          const body = new THREE.Mesh(
+            new THREE.SphereGeometry(0.2, 18, 16),
+            new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.34 })
+          );
+          body.position.y = 0.2;
+          body.castShadow = true;
+          g.add(body);
+
+          const leaf = new THREE.Mesh(
+            new THREE.SphereGeometry(0.065, 10, 8),
+            new THREE.MeshStandardMaterial({ color: 0x22c55e })
+          );
+          leaf.scale.set(1.4, 0.35, 0.7);
+          leaf.position.set(0.05, 0.4, 0);
+          g.add(leaf);
+          return g;
+        }
+
+        if (itemType === 'strawberry') {
+          const berry = new THREE.Mesh(
+            new THREE.ConeGeometry(0.18, 0.34, 16),
+            new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.32 })
+          );
+          berry.rotation.x = Math.PI;
+          berry.position.y = 0.18;
+          berry.castShadow = true;
+          g.add(berry);
+
+          const cap = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.14, 0.14, 0.045, 10),
+            new THREE.MeshStandardMaterial({ color: 0x16a34a })
+          );
+          cap.position.y = 0.35;
+          g.add(cap);
+          return g;
+        }
+
+        if (itemType === 'fish') {
+          const fishMat = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.32 });
+          const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), fishMat);
+          body.scale.set(1.3, 0.85, 0.72);
+          body.position.set(-0.03, 0.18, 0);
+          body.castShadow = true;
+          g.add(body);
+
+          const tail = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.18, 8), fishMat);
+          tail.rotation.z = Math.PI / 2;
+          tail.position.set(0.22, 0.18, 0);
+          g.add(tail);
+          return g;
+        }
+
+        if (itemType === 'candy') {
+          const candyMat = new THREE.MeshStandardMaterial({ color: 0xc084fc, roughness: 0.28 });
+          const wrapMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.35 });
+          const center = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 12), candyMat);
+          center.scale.set(1.25, 0.9, 0.9);
+          center.position.y = 0.16;
+          center.castShadow = true;
+          g.add(center);
+
+          [-0.22, 0.22].forEach((dx) => {
+            const side = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.15, 8), wrapMat);
+            side.rotation.z = dx < 0 ? -Math.PI / 2 : Math.PI / 2;
+            side.position.set(dx, 0.16, 0);
+            g.add(side);
+          });
+          return g;
+        }
+
+        if (itemType === 'block') {
+          const cube = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, 0.28, 0.28),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.35 })
+          );
+          cube.position.y = 0.14;
+          cube.rotation.y = 0.35;
+          cube.castShadow = true;
+          g.add(cube);
+          return g;
+        }
+
+        // Bánh kem dâu tây xinh xắn
+        const baseCake = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.2, 0.22, 0.2, 18),
+          new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.45 })
+        );
+        baseCake.position.y = 0.1;
+        baseCake.castShadow = true;
+        g.add(baseCake);
+
+        const cream = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.21, 0.21, 0.08, 18),
+          new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+        );
+        cream.position.y = 0.22;
+        g.add(cream);
+
+        const cherry = new THREE.Mesh(
+          new THREE.SphereGeometry(0.065, 12, 10),
+          new THREE.MeshStandardMaterial({ color: 0xe11d48 })
+        );
+        cherry.position.y = 0.3;
+        g.add(cherry);
+        return g;
+      },
+
+      getItemOffsetsInSlot(count) {
+        if (count === 1) return [{ dx: 0, dz: -0.18 }];
+        if (count === 2) return [{ dx: -0.34, dz: -0.18 }, { dx: 0.34, dz: -0.18 }];
+        if (count === 3) return [{ dx: -0.48, dz: -0.18 }, { dx: 0, dz: -0.18 }, { dx: 0.48, dz: -0.18 }];
+        if (count === 4) {
+          return [
+            { dx: -0.34, dz: -0.34 },
+            { dx: 0.34, dz: -0.34 },
+            { dx: -0.34, dz: 0.02 },
+            { dx: 0.34, dz: 0.02 }
+          ];
+        }
+        return [
+          { dx: -0.48, dz: -0.34 },
+          { dx: 0, dz: -0.34 },
+          { dx: 0.48, dz: -0.34 },
+          { dx: -0.26, dz: 0.03 },
+          { dx: 0.26, dz: 0.03 }
+        ];
+      },
+
+      spawnBookPage3D() {
+        const lv = getCurrentLevel();
+        if (this.mode !== '3d' || !this.world) return;
+
+        this.bookSlots3D.forEach((s) => this.world.remove(s.group));
+        this.bookSlots3D = [];
+
+        this.bookItems3D.forEach((it) => this.world.remove(it.root));
+        this.bookItems3D = [];
+
+        lv.slots.forEach((slotData, slotIdx) => {
+          const center = this.slotCenters[slotIdx];
+          const slotGroup = new THREE.Group();
+          slotGroup.position.copy(center);
+
+          // Khung nền minh họa trên trang sách
+          const isTarget = slotData.isMissing;
+          const panelMat = new THREE.MeshStandardMaterial({
+            color: isTarget ? 0xfef9c3 : 0xffffff,
+            roughness: 0.65
+          });
+          const panel = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.04, 1.48), panelMat);
+          panel.position.y = -0.06;
+          panel.receiveShadow = true;
+          slotGroup.add(panel);
+
+          // Viền khung ô (viền vàng sáng ấm áp cho ô chưa có thẻ số)
+          const borderMat = new THREE.MeshStandardMaterial({
+            color: isTarget ? 0xf59e0b : 0xcbd5e1,
+            roughness: 0.45
+          });
+          const topBar = new THREE.Mesh(new THREE.BoxGeometry(2.82, 0.055, 0.07), borderMat);
+          topBar.position.set(0, -0.05, -0.74);
+          slotGroup.add(topBar);
+
+          const botBar = new THREE.Mesh(new THREE.BoxGeometry(2.82, 0.055, 0.07), borderMat);
+          botBar.position.set(0, -0.05, 0.74);
+          slotGroup.add(botBar);
+
+          const leftBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.055, 1.54), borderMat);
+          leftBar.position.set(-1.38, -0.05, 0);
+          slotGroup.add(leftBar);
+
+          const rightBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.055, 1.54), borderMat);
+          rightBar.position.set(1.38, -0.05, 0);
+          slotGroup.add(rightBar);
+
+          // Bảng thẻ số ở góc dưới ô minh họa
+          const isSolved = isTarget && state.solvedMissingNumber !== null;
+          const badgeTex = this.makeNumberBadgeTexture(
+            isSolved ? state.solvedMissingNumber : slotData.count,
+            { isMissing: isTarget, isSolved }
+          );
+          const cardMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.84, 0.56),
+            new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true })
+          );
+          cardMesh.rotation.x = -Math.PI / 2;
+          cardMesh.position.set(0, -0.025, 0.44);
+          slotGroup.add(cardMesh);
+
+          // Vòng hào quang nhấp nháy dịu mắt quanh thẻ "?" của ô mục tiêu
+          let targetHaloMesh = null;
+          if (isTarget) {
+            targetHaloMesh = new THREE.Mesh(
+              new THREE.PlaneGeometry(1.04, 0.72),
+              new THREE.MeshBasicMaterial({
+                color: 0xfacc15,
+                transparent: true,
+                opacity: 0.55
+              })
+            );
+            targetHaloMesh.rotation.x = -Math.PI / 2;
+            targetHaloMesh.position.set(0, -0.032, 0.44);
+            slotGroup.add(targetHaloMesh);
+          }
+
+          this.world.add(slotGroup);
+          this.bookSlots3D.push({
+            slotIdx,
+            group: slotGroup,
+            cardMesh,
+            targetHaloMesh,
+            borderBars: [topBar, botBar, leftBar, rightBar]
+          });
+
+          // Sinh các món đồ 3D trong ô minh họa
+          const offsets = this.getItemOffsetsInSlot(slotData.count);
+          const countedMap = state.countedBySlot[slotIdx] || new Map();
+
+          offsets.forEach((off, itemIdx) => {
+            const root = new THREE.Group();
+            const mesh = this.create3DItemMesh(slotData.itemType);
+            root.add(mesh);
+
+            const orderNum = countedMap.get(itemIdx);
+            const isCounted = typeof orderNum === 'number';
+
+            // Vòng sáng vàng dưới chân đồ vật khi đã chạm đếm
+            const footRing = new THREE.Mesh(
+              new THREE.RingGeometry(0.2, 0.29, 20),
+              new THREE.MeshBasicMaterial({
+                color: 0xfacc15,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.95
+              })
+            );
+            footRing.rotation.x = -Math.PI / 2;
+            footRing.position.y = 0.015;
+            footRing.visible = isCounted;
+            root.add(footRing);
+
+            // Nhãn số thứ tự (1, 2, 3...) trên đầu đồ vật
+            const labelSprite = new THREE.Mesh(
+              new THREE.PlaneGeometry(0.36, 0.36),
+              new THREE.MeshBasicMaterial({
+                map: this.makeCountBubbleTexture(isCounted ? orderNum : 1),
+                transparent: true
+              })
+            );
+            labelSprite.position.set(0, 0.64, 0);
+            labelSprite.visible = isCounted;
+            root.add(labelSprite);
+
+            // Vùng đệm chạm lớn giúp trẻ chạm đếm siêu nhạy
+            const hitSphere = new THREE.Mesh(
+              new THREE.SphereGeometry(0.3, 12, 10),
+              new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitSphere.position.y = 0.2;
+            root.add(hitSphere);
+
+            const basePos = new THREE.Vector3(center.x + off.dx, center.y - 0.02, center.z + off.dz);
+            root.position.copy(basePos);
+
+            root.traverse((ch) => {
+              ch.userData.slotIdx = slotIdx;
+              ch.userData.itemIdx = itemIdx;
+            });
+
+            this.world.add(root);
+            this.bookItems3D.push({
+              slotIdx,
+              itemIdx,
+              root,
+              footRing,
+              labelSprite,
+              basePos,
+              bounceTimer: 0
+            });
+          });
+        });
+      },
+
+      markItemCountedVisual(slotIdx, itemIdx, orderNum) {
+        if (this.mode !== '3d') return;
+        const found = this.bookItems3D.find(
+          (it) => it.slotIdx === slotIdx && it.itemIdx === itemIdx
+        );
+        if (!found) return;
+        found.footRing.visible = true;
+        found.labelSprite.visible = true;
+        found.labelSprite.material.map = this.makeCountBubbleTexture(orderNum);
+        found.labelSprite.material.needsUpdate = true;
+        found.bounceTimer = 0.55;
+      },
+
+      markMissingSlotSolved3D(solvedNum) {
+        if (this.mode !== '3d') return;
+        const missingIdx = getMissingSlotIndex();
+        const slotObj = this.bookSlots3D[missingIdx];
+        if (!slotObj) return;
+
+        slotObj.cardMesh.material.map = this.makeNumberBadgeTexture(solvedNum, {
+          isMissing: true,
+          isSolved: true
+        });
+        slotObj.cardMesh.material.needsUpdate = true;
+
+        if (slotObj.targetHaloMesh) {
+          slotObj.targetHaloMesh.material.color.setHex(0x10b981);
+        }
+        slotObj.borderBars.forEach((bar) => {
+          bar.material.color.setHex(0x10b981);
+        });
+      },
+
+      spawnCelebrationParticles() {
+        const colors = [0xf43f5e, 0xfacc15, 0x10b981, 0x38bdf8, 0xc084fc, 0xf97316];
+        if (this.mode === '3d' && this.world) {
+          this.confetti3D.forEach((c) => this.world.remove(c.mesh));
+          this.confetti3D = [];
+          for (let i = 0; i < 85; i++) {
+            const cm = new THREE.Mesh(
+              new THREE.BoxGeometry(0.18, 0.12, 0.04),
+              new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.3 })
+            );
+            cm.position.set(
+              (Math.random() - 0.5) * 6.2,
+              2.1 + Math.random() * 1.5,
+              (Math.random() - 0.5) * 2.5
+            );
+            this.world.add(cm);
+            this.confetti3D.push({
+              mesh: cm,
+              vx: (Math.random() - 0.5) * 4.5,
+              vy: 2.2 + Math.random() * 2.5,
+              vz: (Math.random() - 0.5) * 3.5,
+              rx: (Math.random() - 0.5) * 9,
+              ry: (Math.random() - 0.5) * 9
+            });
+          }
+        } else {
+          this.confetti2D = [];
+          const hexList = ['#f43f5e', '#facc15', '#10b981', '#38bdf8', '#c084fc', '#f97316'];
+          for (let i = 0; i < 75; i++) {
+            this.confetti2D.push({
+              x: this.w2d * 0.5 + (Math.random() - 0.5) * 420,
+              y: this.h2d * 0.34,
+              vx: (Math.random() - 0.5) * 9,
+              vy: -4.2 - Math.random() * 5.0,
+              color: hexList[i % hexList.length],
+              size: 8 + Math.random() * 6,
+              rot: Math.random() * Math.PI * 2
+            });
+          }
+        }
+      },
+
+      init2D(container, canvas) {
+        this.w2d = Math.max(300, container.clientWidth || 800);
+        this.h2d = Math.max(260, container.clientHeight || 520);
+        this.ctx2d = canvas.getContext('2d');
+      },
+
+      resetCameraSmooth() {
+        this.targetYaw = 0;
+        this.targetPitch = 0.72;
+      },
+
+      updateCamera3D(factor = 0.1) {
+        if (!this.camera) return;
+        this.currentYaw += (this.targetYaw - this.currentYaw) * factor;
+        this.currentPitch += (this.targetPitch - this.currentPitch) * factor;
+
+        const dist = 7.9;
+        const focusY = 0.35;
+        this.camera.position.x = Math.sin(this.currentYaw) * Math.cos(this.currentPitch) * dist;
+        this.camera.position.y = focusY + Math.sin(this.currentPitch) * dist;
+        this.camera.position.z = Math.cos(this.currentYaw) * Math.cos(this.currentPitch) * dist;
+        this.camera.lookAt(0, focusY, 0.18);
+      },
+
+      bindPointerEvents(canvas) {
+        canvas.addEventListener('pointerdown', (e) => {
+          audioSystem.ensureContext();
+          this.ptrDownX = e.clientX;
+          this.ptrDownY = e.clientY;
+          this.lastPtrX = e.clientX;
+          this.lastPtrY = e.clientY;
+
+          const hit = this.hitTestStage(e.clientX, e.clientY);
+          if (hit) {
+            handleStageItemClick(hit.slotIdx, hit.itemIdx);
+            return;
+          }
+
+          if (this.mode === '3d') {
+            this.isDraggingCam = true;
+          }
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (this.mode === '3d' && this.isDraggingCam) {
+            const dx = e.clientX - this.lastPtrX;
+            const dy = e.clientY - this.lastPtrY;
+            this.targetYaw = Math.max(-0.34, Math.min(0.34, this.targetYaw + dx * 0.0055));
+            this.targetPitch = Math.max(0.45, Math.min(0.95, this.targetPitch + dy * 0.004));
+            this.lastPtrX = e.clientX;
+            this.lastPtrY = e.clientY;
+          }
+        });
+
+        window.addEventListener('pointerup', () => {
+          if (this.mode === '3d') {
+            this.isDraggingCam = false;
+          }
+        });
+
+        document.getElementById('btnCamLeft')?.addEventListener('click', () => {
+          this.targetYaw = Math.max(-0.34, this.targetYaw - 0.17);
+        });
+        document.getElementById('btnCamRight')?.addEventListener('click', () => {
+          this.targetYaw = Math.min(0.34, this.targetYaw + 0.17);
+        });
+        document.getElementById('btnCamReset')?.addEventListener('click', () => {
+          this.resetCameraSmooth();
+        });
+      },
+
+      isPointInsideMissingSlot(clientX, clientY) {
+        const canvas = document.getElementById('bookStageCanvas');
+        if (!canvas) return false;
+        const rect = canvas.getBoundingClientRect();
+        const missingIdx = getMissingSlotIndex();
+
+        if (this.mode === '3d' && this.camera) {
+          const center = this.slotCenters[missingIdx];
+          const pt = center.clone().project(this.camera);
+          const sx = rect.left + (pt.x * 0.5 + 0.5) * rect.width;
+          const sy = rect.top + (-pt.y * 0.5 + 0.5) * rect.height;
+          return Math.hypot(clientX - sx, clientY - sy) <= 145;
+        }
+
+        const px = ((clientX - rect.left) / Math.max(1, rect.width)) * this.w2d;
+        const py = ((clientY - rect.top) / Math.max(1, rect.height)) * this.h2d;
+        const b = this.missingSlotBox2D;
+        return px >= b.x - 16 && px <= b.x + b.w + 16 && py >= b.y - 16 && py <= b.y + b.h + 16;
+      },
+
+      hitTestStage(clientX, clientY) {
+        const canvas = document.getElementById('bookStageCanvas');
+        if (!canvas) return null;
+        const rect = canvas.getBoundingClientRect();
+
+        if (this.mode === '3d' && this.camera && this.raycaster) {
+          this.pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+          this.pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+          this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+          const roots = this.bookItems3D.map((it) => it.root);
+          const hits = this.raycaster.intersectObjects(roots, true);
+          if (hits.length > 0) {
+            const ud = hits[0].object.userData;
+            if (typeof ud.slotIdx === 'number' && typeof ud.itemIdx === 'number') {
+              return { slotIdx: ud.slotIdx, itemIdx: ud.itemIdx };
+            }
+          }
+          return null;
+        }
+
+        const px = ((clientX - rect.left) / Math.max(1, rect.width)) * this.w2d;
+        const py = ((clientY - rect.top) / Math.max(1, rect.height)) * this.h2d;
+        for (let i = 0; i < this.hitItems2D.length; i++) {
+          const it = this.hitItems2D[i];
+          if (Math.hypot(px - it.cx, py - it.cy) <= it.r) {
+            return { slotIdx: it.slotIdx, itemIdx: it.itemIdx };
+          }
+        }
+        return null;
+      },
+
+      resize() {
+        const container = document.getElementById('stageContainer');
+        const canvas = document.getElementById('bookStageCanvas');
+        if (!container || !canvas) return;
+
+        const w = Math.max(300, container.clientWidth || 800);
+        const h = Math.max(260, container.clientHeight || 520);
+
+        if (this.mode === '3d' && this.renderer && this.camera) {
+          this.camera.aspect = w / h;
+          this.camera.updateProjectionMatrix();
+          this.renderer.setSize(w, h, false);
+        } else {
+          this.w2d = w;
+          this.h2d = h;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          canvas.width = Math.round(w * dpr);
+          canvas.height = Math.round(h * dpr);
+          if (this.ctx2d) this.ctx2d.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+      },
+
+      render2D() {
+        const ctx = this.ctx2d;
+        if (!ctx) return;
+        const w = this.w2d;
+        const h = this.h2d;
+        const lv = getCurrentLevel();
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Nền bàn học pastel ấm áp
+        const bg = ctx.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, '#e0f2fe');
+        bg.addColorStop(0.55, '#fef9c3');
+        bg.addColorStop(1, '#ffedd5');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        const topMargin = 122;
+        const bottomMargin = 108;
+        const usableH = Math.max(220, h - topMargin - bottomMargin);
+
+        // CUỐN SÁCH TRANH MỞ RỘNG Ở TRUNG TÂM
+        const bookW = Math.min(760, w - 24);
+        const bookH = Math.min(410, usableH - 12);
+        const bookX = (w - bookW) / 2;
+        const bookY = topMargin + (usableH - bookH) / 2;
+
+        // Bìa sách xanh ngọc & cam đào
+        ctx.fillStyle = '#14b8a6';
+        ctx.beginPath();
+        ctx.roundRect(bookX - 8, bookY - 6, bookW / 2 + 8, bookH + 12, 26);
+        ctx.fill();
+
+        ctx.fillStyle = '#fb923c';
+        ctx.beginPath();
+        ctx.roundRect(bookX + bookW / 2, bookY - 6, bookW / 2 + 8, bookH + 12, 26);
+        ctx.fill();
+
+        // Hai trang giấy màu kem bo tròn
+        ctx.fillStyle = '#fffbeb';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(bookX, bookY, bookW / 2 - 3, bookH, 20);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.roundRect(bookX + bookW / 2 + 3, bookY, bookW / 2 - 3, bookH, 20);
+        ctx.fill();
+        ctx.stroke();
+
+        // Gáy sách ở giữa
+        ctx.fillStyle = '#0f766e';
+        ctx.fillRect(bookX + bookW / 2 - 4, bookY - 4, 8, bookH + 8);
+
+        this.hitItems2D = [];
+        const pad = 14;
+        const slotW = bookW / 2 - pad * 2 - 4;
+        const slotH = (bookH - pad * 3) / 2;
+
+        lv.slots.forEach((slotData, slotIdx) => {
+          const isRightPage = slotIdx >= 2;
+          const isBottomRow = slotIdx % 2 === 1;
+          const sx = (isRightPage ? bookX + bookW / 2 + 3 : bookX) + pad;
+          const sy = bookY + pad + (isBottomRow ? slotH + pad : 0);
+
+          const isTarget = slotData.isMissing;
+          const isSolved = isTarget && state.solvedMissingNumber !== null;
+
+          if (isTarget) {
+            this.missingSlotBox2D = { x: sx, y: sy, w: slotW, h: slotH };
+          }
+
+          ctx.fillStyle = isSolved ? '#ecfdf5' : isTarget ? '#fef9c3' : '#ffffff';
+          ctx.strokeStyle = isSolved ? '#10b981' : isTarget ? '#f59e0b' : '#cbd5e1';
+          ctx.lineWidth = isTarget ? 4.5 : 2.5;
+          ctx.beginPath();
+          ctx.roundRect(sx, sy, slotW, slotH, 18);
+          ctx.fill();
+          ctx.stroke();
+
+          // Các món đồ trong ô
+          const countedMap = state.countedBySlot[slotIdx] || new Map();
+          const itemsAreaH = slotH * 0.62;
+          for (let i = 0; i < slotData.count; i++) {
+            const ix = sx + ((i + 0.5) / slotData.count) * slotW;
+            const iy = sy + itemsAreaH * 0.55;
+            const orderNum = countedMap.get(i);
+            const isCounted = typeof orderNum === 'number';
+
+            if (isCounted) {
+              ctx.fillStyle = 'rgba(250, 204, 21, 0.55)';
+              ctx.beginPath();
+              ctx.arc(ix, iy, 19, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            ctx.font = '26px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(slotData.emoji, ix, iy);
+
+            if (isCounted) {
+              ctx.fillStyle = '#fef08a';
+              ctx.strokeStyle = '#d97706';
+              ctx.lineWidth = 2;
+              ctx.beginPath();
+              ctx.arc(ix + 13, iy - 13, 10, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.fillStyle = '#78350f';
+              ctx.font = '900 11px Baloo 2, sans-serif';
+              ctx.fillText(String(orderNum), ix + 13, iy - 12);
+            }
+
+            this.hitItems2D.push({ slotIdx, itemIdx: i, cx: ix, cy: iy, r: 22 });
+          }
+
+          // Thẻ số phía dưới mỗi ô minh họa
+          const badgeW = 64;
+          const badgeH = 38;
+          const bx = sx + (slotW - badgeW) / 2;
+          const by = sy + slotH - badgeH - 8;
+
+          ctx.fillStyle = isSolved ? '#d1fae5' : isTarget ? '#fef08a' : '#f1f5f9';
+          ctx.strokeStyle = isSolved ? '#10b981' : isTarget ? '#f59e0b' : '#0284c7';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect(bx, by, badgeW, badgeH, 12);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = isSolved ? '#065f46' : isTarget ? '#d97706' : '#0f172a';
+          ctx.font = '900 24px Baloo 2, sans-serif';
+          ctx.fillText(
+            isTarget && !isSolved ? '?' : String(isSolved ? state.solvedMissingNumber : slotData.count),
+            bx + badgeW / 2,
+            by + badgeH / 2 + 1
+          );
+        });
+
+        // Pháo hoa giấy 2D
+        this.confetti2D.forEach((c) => {
+          c.x += c.vx;
+          c.y += c.vy;
+          c.vy += 0.2;
+          c.rot += 0.12;
+          ctx.save();
+          ctx.translate(c.x, c.y);
+          ctx.rotate(c.rot);
+          ctx.fillStyle = c.color;
+          ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+          ctx.restore();
+        });
+      },
+
+      loop(nowMs) {
+        requestAnimationFrame((ts) => this.loop(ts));
+
+        let dt = 0.016;
+        if (typeof nowMs === 'number' && typeof this.lastFrameTime === 'number') {
+          dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameTime) / 1000));
+        }
+        this.elapsed += dt;
+        this.lastFrameTime = nowMs;
+        const t = this.elapsed;
+
+        if (this.mode === '3d' && this.renderer && this.scene && this.camera) {
+          try {
+            this.updateCamera3D(0.1);
+
+            // Chuyển động nảy khi chạm đếm và nhảy múa ăn mừng của đồ vật trong ô mục tiêu
+            const missingIdx = getMissingSlotIndex();
+            this.bookItems3D.forEach((it) => {
+              let jumpY = 0;
+              if (it.bounceTimer > 0) {
+                it.bounceTimer = Math.max(0, it.bounceTimer - dt);
+                jumpY = Math.sin((it.bounceTimer / 0.55) * Math.PI) * 0.28;
+              } else if (state.phase === 'celebrate' && it.slotIdx === missingIdx) {
+                jumpY = Math.abs(Math.sin(t * 6.4 + it.itemIdx * 0.7)) * 0.24;
+              }
+              it.root.position.y = it.basePos.y + jumpY;
+            });
+
+            // Nhịp sáng hào quang quanh thẻ "?" của ô còn thiếu
+            const targetSlotObj = this.bookSlots3D[missingIdx];
+            if (targetSlotObj && targetSlotObj.targetHaloMesh) {
+              const s = 1 + Math.sin(t * 4.5) * 0.07;
+              targetSlotObj.targetHaloMesh.scale.set(s, s, 1);
+              targetSlotObj.targetHaloMesh.material.opacity =
+                state.phase === 'celebrate' ? 0.75 : 0.42 + Math.sin(t * 4.5) * 0.22;
+            }
+
+            // Đám mây trôi nhẹ phía sau cuốn sách
+            this.decorClouds3D.forEach((c, idx) => {
+              c.group.position.x = c.baseX + Math.sin(t * 0.35 + idx * 1.4) * 0.35;
+            });
+
+            // Pháo hoa giấy 3D
+            for (let i = this.confetti3D.length - 1; i >= 0; i--) {
+              const cf = this.confetti3D[i];
+              cf.mesh.position.x += cf.vx * dt;
+              cf.mesh.position.y += cf.vy * dt;
+              cf.mesh.position.z += cf.vz * dt;
+              cf.vy -= 4.2 * dt;
+              cf.mesh.rotation.x += cf.rx * dt;
+              cf.mesh.rotation.y += cf.ry * dt;
+              if (cf.mesh.position.y < 0.05) {
+                this.world.remove(cf.mesh);
+                this.confetti3D.splice(i, 1);
+              }
+            }
+
+            this.renderer.render(this.scene, this.camera);
+          } catch (err) {
+            const container = document.getElementById('stageContainer');
+            const canvas = document.getElementById('bookStageCanvas');
+            this.cleanup3D();
+            this.mode = '2d';
+            const badge = document.getElementById('rendererBadge');
+            if (badge) badge.textContent = 'Sách Tranh 2D';
+            if (container && canvas) {
+              this.init2D(container, canvas);
+              this.resize();
+            }
+          }
+        } else {
+          this.render2D();
+        }
+      }
+    };
+
+    // --- 3. ĐIỀU KHIỂN CHẠM ĐẾM & CHỌN/KÉO THẺ SỐ CÒN THIẾU ---
+    function showToast(text) {
+      const el = document.getElementById('toastBanner');
+      if (!el) return;
+      el.textContent = text;
+      el.classList.remove('opacity-0', '-translate-y-2');
+      el.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        el.classList.remove('opacity-100', 'translate-y-0');
+        el.classList.add('opacity-0', '-translate-y-2');
+      }, 2500);
+    }
+
+    function setGuideInstruction(text, { speakNow = false, sfx = null, step = 1 } = {}) {
+      state.lastInstruction = text;
+      const el = document.getElementById('guideInstructionText');
+      if (el) el.textContent = text;
+      if (speakNow) {
+        audioSystem.speak(text, { sfx, step });
+      }
+    }
+
+    function renderLevelStarsBar() {
+      const bar = document.getElementById('levelStarsBar');
+      if (!bar) return;
+      bar.innerHTML = '';
+
+      for (let i = 0; i < LEVELS.length; i++) {
+        const isDone = state.completedLevels.has(i);
+        const isCurrent = i === state.levelIndex;
+        const star = document.createElement('span');
+        star.className =
+          'inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold border-2 transition-all ' +
+          (isDone
+            ? 'bg-amber-300 border-amber-600 text-amber-950 shadow-sm'
+            : isCurrent
+            ? 'bg-teal-100 border-teal-500 text-teal-950 scale-110'
+            : 'bg-slate-100 border-slate-300 text-slate-400');
+        star.textContent = isDone ? '⭐' : String(i + 1);
+        bar.appendChild(star);
+      }
+    }
+
+    function updateCountPill() {
+      const lv = getCurrentLevel();
+      const missingIdx = getMissingSlotIndex(lv);
+      const missingSlot = lv.slots[missingIdx];
+      const countedSize = state.countedBySlot[missingIdx]?.size || 0;
+
+      const pill = document.getElementById('countProgressPill');
+      if (pill) {
+        pill.textContent = `Ô dấu "?": ${countedSize} / ${missingSlot.count} ${missingSlot.emoji}`;
+      }
+
+      const helperBtn = document.getElementById('btnCountNextHelper');
+      if (helperBtn) {
+        helperBtn.disabled = state.phase !== 'playing' || countedSize >= missingSlot.count;
+      }
+    }
+
+    function renderNumberCardsGrid() {
+      const grid = document.getElementById('numberCardsGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      NUMBER_CARD_STYLES.forEach((st) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.num = String(st.num);
+        btn.className = `num-card-btn bg-gradient-to-b ${st.bg} ${st.border} ${st.ink} py-1.5 sm:py-2 px-1 flex flex-col items-center justify-center gap-1 cursor-pointer`;
+
+        let dotsHtml = '<div class="flex flex-wrap items-center justify-center gap-1 px-1 min-h-[14px]">';
+        for (let d = 0; d < st.num; d++) {
+          dotsHtml += `<span class="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full inline-block" style="background:${st.dot}"></span>`;
+        }
+        dotsHtml += '</div>';
+
+        btn.innerHTML = `
+          <span class="font-display font-extrabold text-2xl sm:text-4xl leading-none">${st.num}</span>
+          ${dotsHtml}
+        `;
+
+        bindDraggableNumberCard(btn, st);
+        grid.appendChild(btn);
+      });
+    }
+
+    function bindDraggableNumberCard(btn, styleInfo) {
+      let startX = 0;
+      let startY = 0;
+      let isDragging = false;
+      const floatingEl = document.getElementById('dragFloatingCard');
+
+      btn.addEventListener('pointerdown', (e) => {
+        if (state.phase !== 'playing') return;
+        audioSystem.ensureContext();
+        startX = e.clientX;
+        startY = e.clientY;
+        isDragging = false;
+        btn.setPointerCapture?.(e.pointerId);
+      });
+
+      btn.addEventListener('pointermove', (e) => {
+        if (state.phase !== 'playing') return;
+        const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
+        if (!isDragging && dist > 14 && (e.buttons > 0 || e.pointerType === 'touch')) {
+          isDragging = true;
+          if (floatingEl) {
+            floatingEl.innerHTML = btn.outerHTML;
+            floatingEl.style.width = `${btn.offsetWidth}px`;
+            floatingEl.style.display = 'block';
+          }
+        }
+        if (isDragging && floatingEl) {
+          floatingEl.style.left = `${e.clientX}px`;
+          floatingEl.style.top = `${e.clientY}px`;
+        }
+      });
+
+      const finishCardInteraction = (e) => {
+        if (floatingEl) floatingEl.style.display = 'none';
+        if (state.phase !== 'playing') return;
+
+        if (!isDragging) {
+          handleSelectMissingNumberCard(styleInfo.num);
+        } else {
+          const droppedOnMissing = bookStage.isPointInsideMissingSlot(e.clientX, e.clientY);
+          if (droppedOnMissing) {
+            handleSelectMissingNumberCard(styleInfo.num);
+          } else {
+            showToast('Hãy thả thẻ số vào ô viền vàng có dấu "?" trên trang sách nhé!');
+          }
+        }
+        isDragging = false;
+      };
+
+      btn.addEventListener('pointerup', finishCardInteraction);
+      btn.addEventListener('pointercancel', () => {
+        if (floatingEl) floatingEl.style.display = 'none';
+        isDragging = false;
+      });
+    }
+
+    function startLevel(index, { speakIntro = false } = {}) {
+      state.levelIndex = index % LEVELS.length;
+      state.phase = 'playing';
+      state.countedBySlot = [new Map(), new Map(), new Map(), new Map()];
+      state.activeCountSlotIdx = getMissingSlotIndex();
+      state.solvedMissingNumber = null;
+
+      const lv = getCurrentLevel();
+      document.getElementById('levelBadgePill').textContent = `Trang ${lv.id} / ${LEVELS.length}`;
+      document.getElementById('numberChoiceDock').classList.remove('hidden');
+      document.getElementById('celebrationBar').classList.add('hidden');
+
+      renderLevelStarsBar();
+      renderNumberCardsGrid();
+      updateCountPill();
+
+      bookStage.resetCameraSmooth();
+      bookStage.spawnBookPage3D();
+
+      setGuideInstruction(lv.introSpeech, {
+        speakNow: speakIntro && state.hasInteracted,
+        sfx: 'page_flip'
+      });
+    }
+
+    function handleStageItemClick(slotIdx, itemIdx) {
+      state.hasInteracted = true;
+      const lv = getCurrentLevel();
+      const slotData = lv.slots[slotIdx];
+      if (!slotData) return;
+
+      const slotMap = state.countedBySlot[slotIdx];
+      if (slotMap.has(itemIdx)) {
+        const existingOrder = slotMap.get(itemIdx);
+        bookStage.markItemCountedVisual(slotIdx, itemIdx, existingOrder);
+        audioSystem.speak(`${NUM_CAP[existingOrder]}!`, { sfx: 'count_pop', step: existingOrder });
+        return;
+      }
+
+      const nextOrder = slotMap.size + 1;
+      slotMap.set(itemIdx, nextOrder);
+      bookStage.markItemCountedVisual(slotIdx, itemIdx, nextOrder);
+      updateCountPill();
+
+      if (nextOrder < slotData.count) {
+        audioSystem.speak(`${NUM_CAP[nextOrder]}!`, { sfx: 'count_pop', step: nextOrder });
+      } else {
+        if (slotData.isMissing) {
+          const doneMissingMsg = `${NUM_CAP[nextOrder]}! Có tất cả ${NUM_LOW[slotData.count]} ${slotData.name}. Hãy chọn thẻ số ${slotData.count} bên dưới nhé!`;
+          setGuideInstruction(doneMissingMsg, {
+            speakNow: true,
+            sfx: 'count_pop',
+            step: nextOrder
+          });
+        } else {
+          const compareMsg = `${NUM_CAP[nextOrder]}! Ô này có ${NUM_LOW[slotData.count]} ${slotData.name} và đã gắn thẻ số ${slotData.count} rồi. Cùng đếm ô viền vàng có dấu hỏi chấm nhé!`;
+          setGuideInstruction(compareMsg, {
+            speakNow: true,
+            sfx: 'count_pop',
+            step: nextOrder
+          });
+        }
+      }
+    }
+
+    function handleCountNextHelper() {
+      state.hasInteracted = true;
+      if (state.phase !== 'playing') return;
+
+      const lv = getCurrentLevel();
+      const missingIdx = getMissingSlotIndex(lv);
+      const missingSlot = lv.slots[missingIdx];
+      const slotMap = state.countedBySlot[missingIdx];
+
+      for (let i = 0; i < missingSlot.count; i++) {
+        if (!slotMap.has(i)) {
+          handleStageItemClick(missingIdx, i);
+          return;
+        }
+      }
+    }
+
+    function handleSelectMissingNumberCard(chosenNum) {
+      state.hasInteracted = true;
+      if (state.phase !== 'playing') return;
+
+      const lv = getCurrentLevel();
+      const missingIdx = getMissingSlotIndex(lv);
+      const missingSlot = lv.slots[missingIdx];
+      const targetNum = missingSlot.count;
+
+      if (chosenNum === targetNum) {
+        // Đánh dấu hoàn thành đếm tất cả các món trong ô mục tiêu để hiện đủ số thứ tự 1..N
+        const slotMap = state.countedBySlot[missingIdx];
+        for (let i = 0; i < missingSlot.count; i++) {
+          if (!slotMap.has(i)) {
+            const ord = slotMap.size + 1;
+            slotMap.set(i, ord);
+            bookStage.markItemCountedVisual(missingIdx, i, ord);
+          }
+        }
+
+        state.solvedMissingNumber = chosenNum;
+        state.phase = 'celebrate';
+        state.completedLevels.add(state.levelIndex);
+
+        bookStage.markMissingSlotSolved3D(chosenNum);
+        bookStage.spawnCelebrationParticles();
+        renderLevelStarsBar();
+        updateCountPill();
+
+        document.getElementById('numberChoiceDock').classList.add('hidden');
+        document.getElementById('celebrationBar').classList.remove('hidden');
+
+        // Hiển thị bảng đối chiếu trực quan cả 4 nhóm trên trang sách
+        const summaryWrap = document.getElementById('summaryComparisonWrap');
+        summaryWrap.innerHTML = lv.slots
+          .map((s) => {
+            const highlightCls = s.isMissing
+              ? 'bg-emerald-600 text-white border-emerald-800 scale-105'
+              : 'bg-white text-slate-900 border-slate-300';
+            return `
+              <span class="px-2.5 py-1 rounded-xl border-2 font-display font-bold text-xs sm:text-sm flex items-center gap-1.5 ${highlightCls}">
+                <span>${s.emoji.repeat(s.count)}</span>
+                <span>= ${s.count}</span>
+              </span>
+            `;
+          })
+          .join('');
+
+        const isFinal = state.levelIndex >= LEVELS.length - 1;
+        document.getElementById('btnNextLevelLabel').textContent = isFinal
+          ? 'Đọc lại từ trang 1'
+          : 'Trang tiếp theo';
+
+        const winSpeech = isFinal
+          ? `Tuyệt vời! Đúng chữ số ${targetNum} rồi! Có ${NUM_LOW[targetNum]} ${missingSlot.name}! Hoan hô, cuốn sách tranh học đếm đã hoàn thành đủ sáu trang rồi!`
+          : `Tuyệt vời! Đúng chữ số ${targetNum} rồi! Có ${NUM_LOW[targetNum]} ${missingSlot.name}! Hãy nhấn Trang tiếp theo để khám phá trang sách mới nhé!`;
+
+        audioSystem.playSfx('card_snap');
+        setGuideInstruction(winSpeech, {
+          speakNow: true,
+          sfx: 'win_fanfare'
+        });
+      } else {
+        const cardBtn = document.querySelector(`.num-card-btn[data-num="${chosenNum}"]`);
+        if (cardBtn) {
+          cardBtn.classList.remove('shake-card');
+          void cardBtn.offsetWidth;
+          cardBtn.classList.add('shake-card');
+        }
+
+        const retryMsg = `Chưa đúng rồi, cùng đếm lại số ${missingSlot.name} trong ô viền vàng nhé!`;
+        setGuideInstruction(retryMsg, { speakNow: true, sfx: 'gentle_retry' });
+        showToast('Chưa đúng rồi, cùng đếm lại ô viền vàng nhé!');
+      }
+    }
+
+    // --- 4. GẮN SỰ KIỆN NÚT ĐIỀU KHIỂN ---
+    function bindControls() {
+      document.getElementById('btnCountNextHelper').addEventListener('click', () => {
+        handleCountNextHelper();
+      });
+
+      document.getElementById('btnNextLevel').addEventListener('click', () => {
+        state.hasInteracted = true;
+        if (state.levelIndex >= LEVELS.length - 1) {
+          state.completedLevels.clear();
+          startLevel(0, { speakIntro: true });
+        } else {
+          startLevel(state.levelIndex + 1, { speakIntro: true });
+        }
+      });
+
+      document.getElementById('btnReplayVoice').addEventListener('click', () => {
+        state.hasInteracted = true;
+        audioSystem.speak(state.lastInstruction, { sfx: 'page_flip' });
+      });
+
+      document.getElementById('btnToggleSound').addEventListener('click', () => {
+        state.hasInteracted = true;
+        state.soundEnabled = !state.soundEnabled;
+        const icon = document.getElementById('soundStateIcon');
+        const label = document.getElementById('soundStateLabel');
+
+        if (state.soundEnabled) {
+          icon.textContent = '🎵';
+          label.textContent = 'Âm thanh: Bật';
+          audioSystem.ensureContext();
+          showToast('Đã bật âm thanh.');
+          audioSystem.speak(state.lastInstruction, { sfx: 'page_flip' });
+        } else {
+          audioSystem.stopSpeech();
+          icon.textContent = '🔇';
+          label.textContent = 'Âm thanh: Tắt';
+          showToast('Đã tắt âm thanh.');
+        }
+      });
+
+      document.getElementById('btnResetRound').addEventListener('click', () => {
+        state.hasInteracted = true;
+        startLevel(state.levelIndex, { speakIntro: true });
+        showToast('Đã đặt lại trang sách.');
+      });
+
+      window.addEventListener('resize', () => {
+        bookStage.resize();
+      });
+    }
+
+    // --- 5. KHỞI CHẠY TRÒ CHƠI ---
+    function bootBookGame() {
+      try {
+        audioSystem.init();
+        bindControls();
+        bookStage.init();
+        if (bookStage.mode === '3d') {
+          document.getElementById('cameraControlsBox')?.classList.remove('hidden');
+        }
+        startLevel(0, { speakIntro: false });
+        requestAnimationFrame((ts) => bookStage.loop(ts));
+      } catch (err) {
+        try {
+          const container = document.getElementById('stageContainer');
+          const canvas = document.getElementById('bookStageCanvas');
+          if (container && canvas) {
+            bookStage.init2D(container, canvas);
+            bookStage.mode = '2d';
+            bookStage.resize();
+            startLevel(0, { speakIntro: false });
+            requestAnimationFrame((ts) => bookStage.loop(ts));
+          }
+        } catch (fallbackErr) {}
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootBookGame);
+    } else {
+      bootBookGame();
+    }
+
+    window.addEventListener('load', () => {
+      bookStage.resize();
+    });
+  </script>
+</body>
+</html>
