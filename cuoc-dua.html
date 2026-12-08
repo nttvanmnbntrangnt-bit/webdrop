@@ -1,0 +1,1746 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cuộc Đua - Trò Chơi Toán Mầm Non</title>
+  <style>
+    :root {
+      --cream-bg: #FAF6EE;
+      --mint-soft: #EAF4EE;
+      --sun-soft: #FEF9E7;
+      --sky-top: #E0F2FE;
+      --track-dirt: #F3DEC0;
+      --track-dirt-deep: #E5C59A;
+      --meadow-top: #A7F3D0;
+      --meadow-bottom: #6EE7B7;
+      --fence-white: #FFFDF9;
+      --fence-shadow: #CBD5E1;
+      --ink-main: #1E293B;
+      --ink-soft: #475569;
+      --ok-green: #16A34A;
+      --ok-deep: #15803D;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Arial Rounded MT Bold', 'Nunito', 'Quicksand', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(
+        180deg,
+        var(--sky-top) 0%,
+        var(--sun-soft) 24%,
+        var(--cream-bg) 52%,
+        var(--mint-soft) 76%,
+        var(--meadow-top) 89%,
+        var(--meadow-bottom) 100%
+      );
+      color: var(--ink-main);
+      touch-action: manipulation;
+    }
+
+    #app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Chuyển động dịu mắt: nắng ấm, mây trôi, chú thỏ nhún nhảy chạy, rung nhẹ, nhảy mừng */
+    @keyframes sunWarmPulse {
+      0%, 100% { transform: scale(1); opacity: 0.86; }
+      50% { transform: scale(1.07); opacity: 1; }
+    }
+
+    @keyframes cloudDriftCalm {
+      0% { transform: translateX(-160px); }
+      100% { transform: translateX(calc(100vw + 160px)); }
+    }
+
+    @keyframes bunnyHopRun {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      45% { transform: translateY(-7px) rotate(3deg); }
+      75% { transform: translateY(-2px) rotate(-1deg); }
+    }
+
+    @keyframes bunnyCheerJump {
+      0% { transform: scale(1) translateY(0); }
+      35% { transform: scale(1.16) translateY(-14px); }
+      68% { transform: scale(0.96) translateY(0); }
+      100% { transform: scale(1.08) translateY(-5px); }
+    }
+
+    @keyframes bunnyGentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px) rotate(-2deg); }
+      40% { transform: translateX(8px) rotate(2deg); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    @keyframes rankBadgePop {
+      0% { transform: scale(0.45); opacity: 0; }
+      65% { transform: scale(1.22); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .bunny-running-hop {
+      animation: bunnyHopRun 0.34s ease-in-out infinite;
+    }
+
+    .bunny-cheer-jump {
+      animation: bunnyCheerJump 0.48s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
+
+    .bunny-gentle-shake {
+      animation: bunnyGentleShake 0.44s ease-in-out;
+    }
+
+    .rank-badge-pop {
+      animation: rankBadgePop 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Bối cảnh mùa xuân ấm áp dịu mắt */
+    .spring-backdrop {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      overflow: hidden;
+    }
+
+    .warm-sun-orb {
+      position: absolute;
+      top: 70px;
+      right: clamp(20px, 5vw, 76px);
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #FEF08A 0%, #FDE047 52%, rgba(253, 224, 71, 0) 76%);
+      animation: sunWarmPulse 4.4s ease-in-out infinite;
+    }
+
+    .soft-cloud {
+      position: absolute;
+      opacity: 0.76;
+      animation: cloudDriftCalm 76s linear infinite;
+    }
+
+    .meadow-flowers-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Thanh điều khiển phía trên */
+    .top-header {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 5px 12px;
+      background: rgba(255, 253, 249, 0.96);
+      border-bottom: 3px solid #F59E0B;
+      box-shadow: 0 3px 10px rgba(180, 83, 9, 0.13);
+      flex-shrink: 0;
+    }
+
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-emblem {
+      width: 48px;
+      height: 48px;
+      border-radius: 15px;
+      background: linear-gradient(135deg, #FEF3C7, #DCFCE7);
+      border: 2.5px solid #F59E0B;
+      box-shadow: 0 3px 0 #B45309;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .title-progress-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .title-and-round {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(17px, 2.15vw, 25px);
+      font-weight: 900;
+      color: #B45309;
+      line-height: 1.08;
+    }
+
+    .round-badge {
+      padding: 2px 10px;
+      border-radius: 999px;
+      background: #FEF3C7;
+      border: 2px solid #F59E0B;
+      color: #92400E;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+    }
+
+    .five-stars-track {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .round-star-icon {
+      font-size: 15px;
+      line-height: 1;
+      opacity: 0.32;
+      filter: grayscale(0.75);
+      transition: all 0.22s ease;
+    }
+
+    .round-star-icon.active {
+      opacity: 1;
+      filter: none;
+      transform: scale(1.22);
+    }
+
+    .round-star-icon.done {
+      opacity: 1;
+      filter: none;
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hdr-btn {
+      min-width: 52px;
+      min-height: 52px;
+      padding: 5px 10px;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: transform 0.14s ease;
+    }
+
+    .hdr-btn:active {
+      transform: scale(0.94) translateY(2px);
+    }
+
+    .btn-race-action {
+      background: linear-gradient(180deg, #34D399, #16A34A);
+      color: #ffffff;
+      border: 2px solid #DCFCE7;
+      box-shadow: 0 3px 0 #15803D;
+    }
+
+    .btn-repeat-ask {
+      background: linear-gradient(180deg, #FB7185, #E11D48);
+      color: #ffffff;
+      border: 2px solid #FFE4E6;
+      box-shadow: 0 3px 0 #9F1239;
+    }
+
+    .btn-gentle-hint {
+      background: linear-gradient(180deg, #FDE047, #F59E0B);
+      color: #451A03;
+      border: 2px solid #ffffff;
+      box-shadow: 0 3px 0 #B45309;
+    }
+
+    .btn-voice-toggle {
+      background: linear-gradient(180deg, #A78BFA, #7C3AED);
+      color: #ffffff;
+      border: 2px solid #EDE9FE;
+      box-shadow: 0 3px 0 #5B21B6;
+    }
+
+    .btn-sound-toggle {
+      background: linear-gradient(180deg, #38BDF8, #0284C7);
+      color: #ffffff;
+      border: 2px solid #BAE6FD;
+      box-shadow: 0 3px 0 #075985;
+    }
+
+    .btn-restart-all {
+      background: linear-gradient(180deg, #60A5FA, #2563EB);
+      color: #ffffff;
+      border: 2px solid #DBEAFE;
+      box-shadow: 0 3px 0 #1E40AF;
+    }
+
+    /* Băng rôn câu hỏi thứ tự về đích */
+    .race-question-banner {
+      position: relative;
+      z-index: 20;
+      width: min(98vw, 1280px);
+      margin: 4px auto 2px;
+      padding: 6px 14px;
+      border-radius: 18px;
+      background: rgba(255, 253, 249, 0.96);
+      border: 2.5px solid #F59E0B;
+      box-shadow: 0 3px 9px rgba(180, 83, 9, 0.12);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .race-question-text {
+      margin: 0;
+      font-size: clamp(14px, 1.75vw, 18.5px);
+      font-weight: 900;
+      color: var(--ink-main);
+      line-height: 1.24;
+    }
+
+    .race-state-pill {
+      padding: 4px 12px;
+      border-radius: 12px;
+      background: #FEF3C7;
+      border: 2px solid #F59E0B;
+      color: #92400E;
+      font-size: 12px;
+      font-weight: 900;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .race-state-pill.racing-pill {
+      background: #E0F2FE;
+      border-color: #0284C7;
+      color: #075985;
+    }
+
+    .race-state-pill.finished-pill {
+      background: #DCFCE7;
+      border-color: #16A34A;
+      color: #166534;
+    }
+
+    /* Sân khấu đường đua 5 làn & Bảng xếp hạng đích */
+    .race-stage {
+      position: relative;
+      z-index: 15;
+      width: min(99vw, 1320px);
+      margin: 2px auto;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 2px 6px;
+    }
+
+    /* Hàng rào gỗ trắng thấp phía trên đường đua */
+    .white-picket-fence {
+      width: 100%;
+      height: 18px;
+      flex-shrink: 0;
+      background: repeating-linear-gradient(
+        90deg,
+        var(--fence-white) 0px,
+        var(--fence-white) 24px,
+        rgba(203, 213, 225, 0.45) 24px,
+        rgba(203, 213, 225, 0.45) 34px
+      );
+      border-top: 3px solid var(--fence-white);
+      border-bottom: 3px solid #D97706;
+      border-radius: 10px 10px 0 0;
+      box-shadow: 0 2px 4px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Đường chạy đất nện 5 làn + vạch xuất phát + vạch đích cờ caro */
+    .dirt-race-track {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      border-radius: 18px;
+      background: linear-gradient(180deg, var(--track-dirt) 0%, var(--track-dirt-deep) 100%);
+      border: 3px solid #C89B54;
+      box-shadow: 0 5px 0 #8F6428, 0 8px 18px rgba(143, 100, 40, 0.16);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-evenly;
+      padding: 4px 10px;
+      overflow: hidden;
+    }
+
+    /* Vạch xuất phát bên trái */
+    .start-line-marker {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: clamp(54px, 7.5vw, 94px);
+      width: 8px;
+      background: repeating-linear-gradient(
+        180deg,
+        #0284C7 0px,
+        #0284C7 10px,
+        #ffffff 10px,
+        #ffffff 20px
+      );
+      opacity: 0.75;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .start-line-tag {
+      position: absolute;
+      top: 3px;
+      left: clamp(12px, 2vw, 28px);
+      padding: 2px 8px;
+      border-radius: 8px;
+      background: #0284C7;
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 900;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    /* Vạch đích cờ caro bên phải */
+    .finish-line-strip {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: clamp(72px, 9.2vw, 118px);
+      width: 18px;
+      background-image:
+        linear-gradient(45deg, #1E293B 25%, transparent 25%),
+        linear-gradient(-45deg, #1E293B 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1E293B 75%),
+        linear-gradient(-45deg, transparent 75%, #1E293B 75%);
+      background-size: 12px 12px;
+      background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+      background-color: #ffffff;
+      border-left: 2px solid #E11D48;
+      border-right: 2px solid #E11D48;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .finish-banner-flag {
+      position: absolute;
+      top: 3px;
+      right: clamp(14px, 2.2vw, 32px);
+      padding: 2px 9px;
+      border-radius: 8px;
+      background: #E11D48;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 900;
+      z-index: 7;
+      pointer-events: none;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Từng làn chạy cho 5 chú thỏ */
+    .race-lane {
+      position: relative;
+      z-index: 4;
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      border-bottom: 1.5px dashed rgba(143, 100, 40, 0.34);
+    }
+
+    .race-lane:last-child {
+      border-bottom: none;
+    }
+
+    /* Nút/khối chú thỏ đua di chuyển dọc làn chạy */
+    .racer-bunny-btn {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translate(0, -50%);
+      height: clamp(46px, 7.6vh, 66px);
+      min-width: clamp(54px, 7.2vw, 84px);
+      border: none;
+      background: transparent;
+      padding: 0 4px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      z-index: 10;
+      transition: filter 0.16s ease;
+    }
+
+    .racer-bunny-btn svg {
+      height: 100%;
+      width: auto;
+      overflow: visible;
+      filter: drop-shadow(0 3px 5px rgba(15, 23, 42, 0.18));
+      pointer-events: none;
+    }
+
+    .racer-bunny-btn.winner-selected svg {
+      filter: drop-shadow(0 0 11px rgba(250, 204, 21, 0.98)) drop-shadow(0 4px 8px rgba(22, 163, 74, 0.4));
+    }
+
+    /* Huy hiệu thứ tự về đích trên từng chú thỏ sau khi cán đích */
+    .finish-order-badge {
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 2px solid #ffffff;
+      font-size: clamp(11px, 1.15vw, 13.5px);
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
+      pointer-events: none;
+    }
+
+    .rank-medal-1 {
+      background: linear-gradient(180deg, #FDE047, #EAB308);
+      color: #422006;
+    }
+
+    .rank-medal-2 {
+      background: linear-gradient(180deg, #F1F5F9, #94A3B8);
+      color: #0F172A;
+    }
+
+    .rank-medal-3 {
+      background: linear-gradient(180deg, #FDBA74, #D97706);
+      color: #451A03;
+    }
+
+    .rank-medal-other {
+      background: linear-gradient(180deg, #E0F2FE, #0284C7);
+      color: #ffffff;
+    }
+
+    /* Bảng xếp hạng thứ tự về đích (Thứ 1..Thứ 5) & thẻ hỗ trợ chọn nhanh */
+    .podium-standings-strip {
+      width: 100%;
+      border-radius: 20px;
+      background: rgba(255, 253, 249, 0.96);
+      border: 2.5px solid #F59E0B;
+      box-shadow: 0 4px 0 #B45309;
+      padding: 5px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .standings-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .standings-heading {
+      font-size: clamp(12px, 1.35vw, 14.5px);
+      font-weight: 900;
+      color: #92400E;
+    }
+
+    .standings-cards-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: clamp(6px, 1.1vw, 14px);
+    }
+
+    .standing-choice-chip {
+      min-height: 44px;
+      padding: 4px 8px;
+      border-radius: 14px;
+      background: #FFFDF9;
+      border: 2px solid #CBD5E1;
+      font-family: inherit;
+      font-size: clamp(11.5px, 1.25vw, 13.5px);
+      font-weight: 900;
+      color: #1E293B;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .standing-choice-chip:disabled {
+      opacity: 0.58;
+      cursor: default;
+    }
+
+    .standing-choice-chip.chip-correct {
+      background: #DCFCE7;
+      border-color: #16A34A;
+      color: #14532D;
+      transform: scale(1.03);
+    }
+
+    /* Thanh trạng thái & nút chuyển vòng phía dưới */
+    .bottom-dock {
+      position: relative;
+      z-index: 25;
+      width: 100%;
+      padding: 6px 14px 9px;
+      background: rgba(255, 253, 249, 0.96);
+      border-top: 3px solid #F59E0B;
+      box-shadow: 0 -4px 12px rgba(180, 83, 9, 0.13);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .dock-inner {
+      width: min(98vw, 1280px);
+      min-height: 52px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .result-feedback-box {
+      flex: 1;
+      min-width: 240px;
+      padding: 7px 14px;
+      border-radius: 16px;
+      background: #FEF9C3;
+      border: 2px solid #F59E0B;
+      font-size: clamp(13px, 1.55vw, 16.5px);
+      font-weight: 900;
+      color: #78350F;
+      line-height: 1.24;
+    }
+
+    .result-feedback-box.ok-status {
+      background: #DCFCE7;
+      border-color: #16A34A;
+      color: #14532D;
+    }
+
+    .dock-buttons {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .big-dock-btn {
+      min-width: 56px;
+      min-height: 52px;
+      padding: 7px 18px;
+      border-radius: 18px;
+      font-family: inherit;
+      font-size: clamp(14.5px, 1.65vw, 18px);
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.14s ease;
+    }
+
+    .big-dock-btn:active {
+      transform: scale(0.95) translateY(2px);
+    }
+
+    .btn-next-round {
+      background: linear-gradient(180deg, #34D399, #16A34A);
+      color: #ffffff;
+      border: 2.5px solid #DCFCE7;
+      box-shadow: 0 5px 0 #15803D;
+    }
+
+    /* Canvas pháo giấy nhẹ */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 120;
+    }
+
+    /* Modal chào mừng & Huy Chương Vàng "Vận Động Viên Nhí Tinh Mắt" */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 140;
+      background: rgba(15, 23, 42, 0.62);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-dialog {
+      width: min(94vw, 560px);
+      max-height: 92dvh;
+      overflow-y: auto;
+      border-radius: 30px;
+      background: linear-gradient(180deg, #FFFDF9 0%, #FEF6E4 100%);
+      border: 4px solid #F59E0B;
+      box-shadow: 0 18px 38px rgba(180, 83, 9, 0.25);
+      padding: 22px 24px;
+      text-align: center;
+    }
+
+    .modal-dialog h2 {
+      margin: 8px 0;
+      font-size: clamp(22px, 3.2vw, 31px);
+      font-weight: 900;
+      color: #B45309;
+      line-height: 1.15;
+    }
+
+    .modal-dialog p {
+      margin: 0 0 14px;
+      font-size: clamp(14px, 1.75vw, 17px);
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.45;
+    }
+
+    .five-rounds-recap {
+      text-align: left;
+      background: #ffffff;
+      border: 2.5px solid #FDE68A;
+      border-radius: 18px;
+      padding: 10px 14px;
+      margin-bottom: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 185px;
+      overflow-y: auto;
+    }
+
+    .recap-item-row {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #1E293B;
+      padding: 5px 10px;
+      border-radius: 10px;
+      background: #FEFCE8;
+      border: 1px solid #FDE68A;
+    }
+
+    .modal-cta-btn {
+      width: 100%;
+      min-height: 60px;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #34D399, #16A34A);
+      color: #ffffff;
+      border: 3px solid #DCFCE7;
+      box-shadow: 0 6px 0 #15803D;
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Bối cảnh mùa xuân ấm áp dịu mắt -->
+    <div class="spring-backdrop" aria-hidden="true">
+      <div class="warm-sun-orb"></div>
+
+      <svg class="soft-cloud" style="top: 9%; width: 126px; animation-duration: 76s;" viewBox="0 0 160 70">
+        <path d="M35 55 H125 C140 55 150 45 150 33 C150 22 141 13 130 13 C126 5 117 0 107 0 C95 0 85 7 81 17 C77 14 72 13 66 13 C54 13 44 21 42 32 C31 33 23 41 23 45 C23 51 28 55 35 55 Z" fill="#ffffff"/>
+      </svg>
+      <svg class="soft-cloud" style="top: 16%; width: 94px; animation-duration: 58s; animation-delay: -24s;" viewBox="0 0 160 70">
+        <path d="M35 55 H125 C140 55 150 45 150 33 C150 22 141 13 130 13 C126 5 117 0 107 0 C95 0 85 7 81 17 C77 14 72 13 66 13 C54 13 44 21 42 32 C31 33 23 41 23 45 C23 51 28 55 35 55 Z" fill="#ffffff"/>
+      </svg>
+
+      <!-- Bông hoa nhỏ xinh ở rìa dưới màn hình không che khuất vùng chơi -->
+      <svg class="meadow-flowers-svg" viewBox="0 0 1440 800" preserveAspectRatio="none">
+        <g transform="translate(46, 756)" opacity="0.88">
+          <ellipse cx="-11" cy="4" rx="10" ry="5" transform="rotate(-25 -11 4)" fill="#22C55E"/>
+          <ellipse cx="11" cy="4" rx="10" ry="5" transform="rotate(25 11 4)" fill="#16A34A"/>
+          <circle cx="0" cy="-7" r="5.5" fill="#FDA4AF"/><circle cx="7" cy="-2" r="5.5" fill="#FDA4AF"/>
+          <circle cx="4" cy="6" r="5.5" fill="#FDA4AF"/><circle cx="-4" cy="6" r="5.5" fill="#FDA4AF"/>
+          <circle cx="-7" cy="-2" r="5.5" fill="#FDA4AF"/><circle cx="0" cy="-1" r="4.5" fill="#FDE047"/>
+        </g>
+
+        <g transform="translate(1394, 756)" opacity="0.88">
+          <ellipse cx="-11" cy="4" rx="10" ry="5" transform="rotate(-25 -11 4)" fill="#22C55E"/>
+          <ellipse cx="11" cy="4" rx="10" ry="5" transform="rotate(25 11 4)" fill="#16A34A"/>
+          <circle cx="0" cy="-7" r="5.5" fill="#FBCFE8"/><circle cx="7" cy="-2" r="5.5" fill="#FBCFE8"/>
+          <circle cx="4" cy="6" r="5.5" fill="#FBCFE8"/><circle cx="-4" cy="6" r="5.5" fill="#FBCFE8"/>
+          <circle cx="-7" cy="-2" r="5.5" fill="#FBCFE8"/><circle cx="0" cy="-1" r="4.5" fill="#FDE047"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Thanh điều khiển phía trên -->
+    <header class="top-header">
+      <div class="brand-cluster">
+        <div class="brand-emblem" id="header-bunny-emblem"></div>
+
+        <div class="title-progress-wrap">
+          <div class="title-and-round">
+            <h1 class="game-title">CUỘC ĐUA</h1>
+            <span class="round-badge" id="round-badge">Vòng 1 / 5</span>
+          </div>
+          <div class="five-stars-track" id="five-stars-track" aria-label="Tiến độ 5 vòng chơi"></div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <button id="btn-race-action" type="button" class="hdr-btn btn-race-action" title="Bắt đầu đua hoặc đua lại">
+          <span>🏁</span>
+          <span id="race-action-label">Bắt đầu đua!</span>
+        </button>
+
+        <button id="btn-repeat-ask" type="button" class="hdr-btn btn-repeat-ask" title="Đọc lại yêu cầu">
+          <span>🔊</span>
+          <span>Đọc lại yêu cầu</span>
+        </button>
+
+        <button id="btn-gentle-hint" type="button" class="hdr-btn btn-gentle-hint" title="Nhắc nhẹ">
+          <span>💡</span>
+          <span>Nhắc nhẹ</span>
+        </button>
+
+        <button id="btn-voice-toggle" type="button" class="hdr-btn btn-voice-toggle" title="Bật/Tắt giọng đọc">
+          <span id="voice-icon">🗣️</span>
+          <span id="voice-label">Giọng đọc: Bật</span>
+        </button>
+
+        <button id="btn-sound-toggle" type="button" class="hdr-btn btn-sound-toggle" title="Bật/Tắt âm thanh">
+          <span id="sound-icon">🎵</span>
+          <span id="sound-label">Âm thanh: Bật</span>
+        </button>
+
+        <button id="btn-restart-all" type="button" class="hdr-btn btn-restart-all" title="Chơi lại từ đầu">
+          <span>🔄</span>
+          <span>Chơi lại từ đầu</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Băng rôn câu hỏi thứ tự về đích -->
+    <section class="race-question-banner" aria-live="polite">
+      <p id="race-question-text" class="race-question-text">
+        Chú thỏ nào về thứ nhất?
+      </p>
+      <span id="race-state-pill" class="race-state-pill">
+        Sẵn sàng xuất phát
+      </span>
+    </section>
+
+    <!-- Sân khấu đường đua 5 làn & Bảng xếp hạng đích -->
+    <main class="race-stage">
+      <div class="white-picket-fence" aria-hidden="true"></div>
+
+      <section class="dirt-race-track" id="dirt-race-track" aria-label="Đường đua 5 làn của 5 chú thỏ">
+        <span class="start-line-tag">XUẤT PHÁT</span>
+        <div class="start-line-marker" aria-hidden="true"></div>
+        <span class="finish-banner-flag">🏁 ĐÍCH</span>
+        <div class="finish-line-strip" aria-hidden="true"></div>
+        <div id="race-lanes-container" style="position:relative; z-index:5; flex:1; display:flex; flex-direction:column;"></div>
+      </section>
+
+      <!-- Bảng xếp hạng thứ tự về đích (Thứ 1 .. Thứ 5) & thẻ hỗ trợ chọn -->
+      <section class="podium-standings-strip" id="podium-standings-strip" aria-label="Bảng xếp hạng thứ tự về đích">
+        <div class="standings-top-row">
+          <span class="standings-heading" id="standings-heading">
+            🏆 Bảng xếp hạng về đích (Chạm trực tiếp vào chú thỏ trên đường đua hoặc chọn thẻ bên dưới)
+          </span>
+        </div>
+        <div class="standings-cards-grid" id="standings-cards-grid"></div>
+      </section>
+    </main>
+
+    <!-- Thanh trạng thái & nút chuyển vòng phía dưới -->
+    <footer class="bottom-dock">
+      <div class="dock-inner">
+        <div id="result-feedback-box" class="result-feedback-box">
+          Bấm "Bắt đầu đua!" để 5 chú thỏ chạy tới vạch đích nhé!
+        </div>
+
+        <div class="dock-buttons">
+          <button id="btn-next-round" type="button" class="big-dock-btn btn-next-round hidden">
+            <span>🌟</span>
+            <span>Vòng tiếp theo</span>
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Canvas pháo giấy nhẹ -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- Modal chào mừng -->
+    <div id="welcome-modal" class="modal-overlay">
+      <div class="modal-dialog">
+        <div id="welcome-bunnies-row" style="display:flex; justify-content:center; align-items:center; gap:6px; margin-bottom:6px;"></div>
+        <h2>CUỘC ĐUA</h2>
+        <p>
+          <strong>5 chú thỏ</strong> cùng tranh tài từ vạch xuất phát tới vạch đích! Khi các chú thỏ cán đích, bé hãy quan sát huy hiệu thứ tự và chạm chọn chú thỏ về <strong>thứ nhất, thứ hai hoặc thứ ba</strong> theo câu hỏi nhé!
+        </p>
+        <button id="btn-start-race-modal" type="button" class="modal-cta-btn">
+          🏁 BẮT ĐẦU ĐUA NGAY!
+        </button>
+      </div>
+    </div>
+
+    <!-- Màn hình tổng kết 5/5 vòng: Huy Chương Vàng "Vận Động Viên Nhí Tinh Mắt" -->
+    <div id="medal-modal" class="modal-overlay hidden">
+      <div class="modal-dialog">
+        <svg viewBox="0 0 120 120" width="96" height="96" style="margin:0 auto;">
+          <polygon points="38,72 25,114 46,104 56,116 62,75" fill="#EF4444" stroke="#991B1B" stroke-width="2.5"/>
+          <polygon points="82,72 95,114 74,104 64,116 58,75" fill="#3B82F6" stroke="#1E40AF" stroke-width="2.5"/>
+          <circle cx="60" cy="48" r="37" fill="#FEF08A" stroke="#D97706" stroke-width="4"/>
+          <polygon points="60,22 67,36.5 83,38.8 71.5,50 74.2,66 60,58.5 45.8,66 48.5,50 37,38.8 53,36.5" fill="#FACC15" stroke="#B45309" stroke-width="2.4" stroke-linejoin="round"/>
+        </svg>
+        <h2>HUY CHƯƠNG VÀNG: VẬN ĐỘNG VIÊN NHÍ TINH MẮT</h2>
+        <p>
+          Chúc mừng bé đã hoàn thành xuất sắc cả <strong>5 vòng Cuộc Đua</strong>! Bé quan sát vạch đích cực nhanh và chọn đúng chú thỏ theo số chỉ thứ tự!
+        </p>
+        <div class="five-rounds-recap" id="five-rounds-recap"></div>
+        <button id="btn-restart-from-medal" type="button" class="modal-cta-btn">
+          🔄 Chơi lại từ đầu
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * TRÒ CHƠI GIÁO DỤC MẦM NON: CUỘC ĐUA
+     * Tệp HTML duy nhất hoàn chỉnh (CSS & JS nội tuyến, không dùng thư viện ngoài)
+     * 5 vòng chơi đổi vị trí cán đích của 5 chú thỏ & hỏi lần lượt số chỉ thứ tự:
+     *   Vòng 1: hỏi chú thỏ về thứ nhất (1)
+     *   Vòng 2: hỏi chú thỏ về thứ hai (2)
+     *   Vòng 3: hỏi chú thỏ về thứ ba (3)
+     *   Vòng 4: hỏi chú thỏ về thứ nhất (1)
+     *   Vòng 5: hỏi chú thỏ về thứ ba (3)
+     * =========================================================================
+     */
+
+    const RANK_WORDS_VI = ['', 'thứ nhất', 'thứ hai', 'thứ ba', 'thứ tư', 'thứ năm'];
+    const ROUND_ASK_RANKS = [1, 2, 3, 1, 3];
+
+    // 5 chú thỏ mang 5 sắc áo / khăn cổ / mũ thể thao dễ phân biệt
+    const BUNNY_ROSTER = [
+      { id: 'red', name: 'Thỏ Đỏ', fur: '#FFFDF9', earInner: '#FDA4AF', gear: '#EF4444', gearDark: '#991B1B', capType: 'visor' },
+      { id: 'yellow', name: 'Thỏ Vàng', fur: '#FFFDF9', earInner: '#FDE68A', gear: '#EAB308', gearDark: '#854D0E', capType: 'headband' },
+      { id: 'blue', name: 'Thỏ Xanh Dương', fur: '#FFFDF9', earInner: '#BAE6FD', gear: '#2563EB', gearDark: '#1E3A8A', capType: 'cap' },
+      { id: 'pink', name: 'Thỏ Hồng', fur: '#FFFDF9', earInner: '#FBCFE8', gear: '#EC4899', gearDark: '#831843', capType: 'bow' },
+      { id: 'purple', name: 'Thỏ Tím', fur: '#FFFDF9', earInner: '#E9D5FF', gear: '#8B5CF6', gearDark: '#4C1D95', capType: 'scarf' }
+    ];
+
+    // Thứ tự cán đích (từ hạng 1 đến hạng 5) cho từng vòng để luôn đổi vị trí rõ ràng
+    const ROUND_FINISH_ORDERS = [
+      ['red', 'blue', 'yellow', 'pink', 'purple'],     // Vòng 1: Thỏ Đỏ về Thứ 1
+      ['pink', 'purple', 'red', 'blue', 'yellow'],     // Vòng 2: Thỏ Tím về Thứ 2
+      ['blue', 'yellow', 'green_placeholder', 'red', 'pink'], // sẽ chuẩn hóa bằng roster
+      ['yellow', 'pink', 'blue', 'purple', 'red'],     // Vòng 4: Thỏ Vàng về Thứ 1
+      ['purple', 'red', 'blue', 'yellow', 'pink']      // Vòng 5: Thỏ Xanh Dương về Thứ 3
+    ];
+    ROUND_FINISH_ORDERS[2] = ['blue', 'yellow', 'pink', 'purple', 'red']; // Vòng 3: Thỏ Hồng về Thứ 3
+
+    /**
+     * Minh họa Chú Thỏ Đua SVG nhiều lớp: tai dài có lòng tai hồng, mắt to long lanh,
+     * mũi xinh, má hồng, ria mép, áo/khăn/mũ thể thao nổi bật & biểu cảm vui mừng
+     */
+    function createRacerBunnySVG(bunny, isCheering = false) {
+      return `
+        <svg viewBox="0 0 92 78" aria-hidden="true">
+          <!-- Đuôi bông nhỏ phía sau -->
+          <circle cx="14" cy="54" r="7.5" fill="#FFFFFF" stroke="#94A3B8" stroke-width="2"/>
+
+          <!-- 2 tai dài có lòng tai hồng -->
+          <g transform="rotate(-10 38 24)">
+            <ellipse cx="38" cy="17" rx="6.5" ry="15.5" fill="${bunny.fur}" stroke="#475569" stroke-width="2.2"/>
+            <ellipse cx="38" cy="18" rx="3.4" ry="11" fill="${bunny.earInner}"/>
+          </g>
+          <g transform="rotate(8 49 24)">
+            <ellipse cx="49" cy="17" rx="6.5" ry="15.5" fill="${bunny.fur}" stroke="#475569" stroke-width="2.2"/>
+            <ellipse cx="49" cy="18" rx="3.4" ry="11" fill="${bunny.earInner}"/>
+          </g>
+
+          <!-- Chân nhún nhảy chạy về đích -->
+          <ellipse cx="28" cy="64" rx="9" ry="5.5" fill="${bunny.gear}" stroke="${bunny.gearDark}" stroke-width="2"/>
+          <ellipse cx="52" cy="64" rx="9" ry="5.5" fill="${bunny.gear}" stroke="${bunny.gearDark}" stroke-width="2"/>
+
+          <!-- Áo thể thao màu sắc đặc trưng của chú thỏ -->
+          <path d="M24 44 C24 38 58 38 58 44 L61 60 L21 60 Z" fill="${bunny.gear}" stroke="${bunny.gearDark}" stroke-width="2.4" stroke-linejoin="round"/>
+          <!-- Khăn cổ / dây thể thao phối màu -->
+          <path d="M32 42 L44 48 L54 42" fill="none" stroke="#FEF08A" stroke-width="3" stroke-linecap="round"/>
+
+          <!-- Đầu thỏ tròn bầu bĩnh -->
+          <circle cx="46" cy="34" r="16" fill="${bunny.fur}" stroke="#475569" stroke-width="2.3"/>
+
+          <!-- Mũ lưỡi trai / băng đô thể thao trên đầu -->
+          ${bunny.capType === 'cap' || bunny.capType === 'visor' ? `
+            <path d="M31 25 Q46 14 61 25 Z" fill="${bunny.gear}" stroke="${bunny.gearDark}" stroke-width="2"/>
+            <path d="M55 24 L70 25" stroke="${bunny.gearDark}" stroke-width="3.2" stroke-linecap="round"/>
+          ` : `
+            <path d="M31 24 Q46 17 61 24" fill="none" stroke="${bunny.gear}" stroke-width="4.5" stroke-linecap="round"/>
+          `}
+
+          <!-- Mắt to long lanh & biểu cảm -->
+          <circle cx="51" cy="32" r="3.8" fill="#1E293B"/>
+          <circle cx="52.3" cy="30.6" r="1.4" fill="#ffffff"/>
+
+          <!-- Má hồng & mũi xinh -->
+          <circle cx="44" cy="38" r="3.4" fill="#FDA4AF" opacity="0.88"/>
+          <ellipse cx="58" cy="35" rx="2.6" ry="2" fill="#FB7185"/>
+
+          <!-- Ria mép -->
+          <line x1="56" y1="37" x2="65" y2="35" stroke="#475569" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="56" y1="39.5" x2="65" y2="40" stroke="#475569" stroke-width="1.5" stroke-linecap="round"/>
+
+          <!-- Miệng cười vui -->
+          ${isCheering ? `
+            <path d="M51 41 Q55 46 59 41 Z" fill="#F43F5E" stroke="#881337" stroke-width="1.5"/>
+          ` : `
+            <path d="M51 41 Q54.5 44 58 41" fill="none" stroke="#475569" stroke-width="1.8" stroke-linecap="round"/>
+          `}
+        </svg>
+      `;
+    }
+
+    // Trạng thái trò chơi
+    const state = {
+      voiceEnabled: true,
+      soundEnabled: true,
+      roundIdx: 0,
+      // phase: 'ready' | 'racing' | 'finished' | 'won'
+      phase: 'ready',
+      racers: [], // { bunny, laneIdx, finishRank, progressPct }
+      wrongBunnyIds: [],
+      completedRecaps: [],
+      raceAnimFrame: null,
+      raceStartTime: 0,
+      stepSoundCounter: 0,
+      lastSpeechText: ''
+    };
+
+    // =========================================================================
+    // HỆ THỐNG ÂM THANH (WEB AUDIO API) & GIỌNG ĐỌC TIẾNG VIỆT (SPEECHSYNTHESIS)
+    // =========================================================================
+    let audioCtx = null;
+
+    function getAudioCtx() {
+      if (!state.soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    // Tiếng bước chân nhịp nhàng khi chạy đua
+    function playHopStepSound(pitchIdx = 0) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        const f = 310 + (pitchIdx % 5) * 32;
+        osc.frequency.setValueAtTime(f, now);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.25, now + 0.065);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.085, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      } catch (e) {}
+    }
+
+    // Tiếng còi hiệu xuất phát / cán đích
+    function playRaceHornSound(isFinish = false) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        if (isFinish) {
+          osc.frequency.setValueAtTime(587.33, now);
+          osc.frequency.setValueAtTime(783.99, now + 0.11);
+        } else {
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(587.33, now + 0.1);
+        }
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.2, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } catch (e) {}
+    }
+
+    // Tiếng chuông chiến thắng vui tai khi chọn đúng
+    function playVictoryBellSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((f, idx) => {
+          const t = ctx.currentTime + idx * 0.09;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(f, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.22, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.36);
+        });
+      } catch (e) {}
+    }
+
+    // Âm thanh nhắc nhẹ khi chọn nhầm chú thỏ
+    function playGentleNudgeSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      try {
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(295, now);
+        osc.frequency.linearRampToValueAtTime(215, now + 0.2);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.24);
+      } catch (e) {}
+    }
+
+    // Giọng đọc tiếng Việt (vi-VN) kèm fallback an toàn
+    let lastSpeechAt = 0;
+    let lastSpeechStr = '';
+
+    function speak(text, forceReplay = false) {
+      state.lastSpeechText = text;
+      if (!state.voiceEnabled || !text) return;
+
+      const now = Date.now();
+      if (!forceReplay && text === lastSpeechStr && now - lastSpeechAt < 1500) {
+        return;
+      }
+      lastSpeechStr = text;
+      lastSpeechAt = now;
+
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'vi-VN';
+        utter.rate = 0.94;
+        utter.pitch = 1.08;
+        const voices = window.speechSynthesis.getVoices();
+        const viVoice = voices.find(v => v.lang && v.lang.toLowerCase().includes('vi'));
+        if (viVoice) {
+          utter.voice = viVoice;
+        }
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        // Fallback an toàn nếu trình duyệt không hỗ trợ vi-VN
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+    }
+
+    // =========================================================================
+    // PHÁO GIẤY NHẸ TRÊN CANVAS
+    // =========================================================================
+    const confCanvas = document.getElementById('confetti-canvas');
+    const confCtx = confCanvas.getContext('2d');
+    let confPieces = [];
+    let confRaf = null;
+
+    function resizeConfCanvas() {
+      confCanvas.width = window.innerWidth;
+      confCanvas.height = window.innerHeight;
+    }
+
+    function launchLightConfetti() {
+      resizeConfCanvas();
+      const colors = ['#EF4444', '#FACC15', '#38BDF8', '#EC4899', '#8B5CF6'];
+      for (let i = 0; i < 85; i++) {
+        confPieces.push({
+          x: confCanvas.width * (0.16 + Math.random() * 0.68),
+          y: confCanvas.height * (0.18 + Math.random() * 0.34),
+          vx: (Math.random() - 0.5) * 7.5,
+          vy: -2.7 - Math.random() * 5,
+          w: 8 + Math.random() * 6,
+          h: 5 + Math.random() * 5,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.22,
+          alpha: 0.96,
+          color: colors[i % colors.length]
+        });
+      }
+      if (!confRaf) stepConfetti();
+    }
+
+    function stepConfetti() {
+      confCtx.clearRect(0, 0, confCanvas.width, confCanvas.height);
+      confPieces.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.13;
+        p.rot += p.vRot;
+        p.alpha -= 0.011;
+        if (p.alpha > 0) {
+          confCtx.save();
+          confCtx.globalAlpha = p.alpha;
+          confCtx.translate(p.x, p.y);
+          confCtx.rotate(p.rot);
+          confCtx.fillStyle = p.color;
+          confCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          confCtx.restore();
+        }
+      });
+      confPieces = confPieces.filter(p => p.alpha > 0);
+      if (confPieces.length > 0) {
+        confRaf = requestAnimationFrame(stepConfetti);
+      } else {
+        confRaf = null;
+      }
+    }
+
+    // =========================================================================
+    // QUẢN LÝ 5 VÒNG ĐUA & CHUYỂN ĐỘNG CHẠY ĐUA VỀ ĐÍCH
+    // =========================================================================
+    function getAskedRank() {
+      return ROUND_ASK_RANKS[state.roundIdx];
+    }
+
+    function getRankBadgeStyleClass(rank) {
+      if (rank === 1) return 'rank-medal-1';
+      if (rank === 2) return 'rank-medal-2';
+      if (rank === 3) return 'rank-medal-3';
+      return 'rank-medal-other';
+    }
+
+    function stopRaceAnimation() {
+      if (state.raceAnimFrame) {
+        cancelAnimationFrame(state.raceAnimFrame);
+        state.raceAnimFrame = null;
+      }
+    }
+
+    function renderRoundStars() {
+      const roundNum = state.roundIdx + 1;
+      document.getElementById('round-badge').textContent = `Vòng ${roundNum} / ${ROUND_ASK_RANKS.length}`;
+
+      const track = document.getElementById('five-stars-track');
+      track.innerHTML = '';
+
+      ROUND_ASK_RANKS.forEach((_, idx) => {
+        const star = document.createElement('span');
+        star.className = 'round-star-icon';
+        if (idx < state.roundIdx || (idx === state.roundIdx && state.phase === 'won')) {
+          star.classList.add('done');
+        } else if (idx === state.roundIdx) {
+          star.classList.add('active');
+        }
+        star.textContent = '⭐';
+        track.appendChild(star);
+      });
+    }
+
+    function buildRoundRacers(roundIdx) {
+      const finishOrderIds = ROUND_FINISH_ORDERS[roundIdx % ROUND_FINISH_ORDERS.length];
+      return BUNNY_ROSTER.map((bunny, laneIdx) => {
+        const rankIndex = finishOrderIds.indexOf(bunny.id);
+        const finishRank = rankIndex !== -1 ? rankIndex + 1 : laneIdx + 1;
+        return {
+          bunny,
+          laneIdx,
+          finishRank,
+          progressPct: 0
+        };
+      });
+    }
+
+    function loadRaceRound(idx, autoStartRace = false, shouldSpeak = true) {
+      stopRaceAnimation();
+      state.roundIdx = idx;
+      state.phase = 'ready';
+      state.wrongBunnyIds = [];
+      state.racers = buildRoundRacers(idx);
+
+      const askedRank = getAskedRank();
+      document.getElementById('btn-next-round').classList.add('hidden');
+      document.getElementById('race-action-label').textContent = 'Bắt đầu đua!';
+      document.getElementById('race-question-text').textContent =
+        `Chú thỏ nào về ${RANK_WORDS_VI[askedRank]}?`;
+
+      const pill = document.getElementById('race-state-pill');
+      pill.textContent = 'Sẵn sàng xuất phát';
+      pill.classList.remove('racing-pill', 'finished-pill');
+
+      const box = document.getElementById('result-feedback-box');
+      box.classList.remove('ok-status');
+      box.textContent = `Vòng ${idx + 1}: Bấm "Bắt đầu đua!" để 5 chú thỏ chạy về đích nhé!`;
+
+      renderRoundStars();
+      renderRaceLanes();
+      renderStandingsCards();
+
+      if (autoStartRace) {
+        startFiveBunnyRace(shouldSpeak);
+      } else if (shouldSpeak) {
+        const msg = `Vòng ${idx + 1}! Bấm Bắt đầu đua để xem các chú thỏ chạy về đích nhé!`;
+        state.lastSpeechText = msg;
+        speak(msg, false);
+      }
+    }
+
+    function renderRaceLanes() {
+      const container = document.getElementById('race-lanes-container');
+      container.innerHTML = '';
+
+      const askedRank = getAskedRank();
+      const showFinishBadges = state.phase === 'finished' || state.phase === 'won';
+
+      state.racers.forEach(r => {
+        const lane = document.createElement('div');
+        lane.className = 'race-lane';
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'racer-bunny-btn';
+        btn.dataset.bunnyId = r.bunny.id;
+
+        if (state.phase === 'racing') {
+          btn.classList.add('bunny-running-hop');
+          btn.style.animationDelay = `${(r.laneIdx * 0.06).toFixed(2)}s`;
+        } else if (state.phase === 'won' && r.finishRank === askedRank) {
+          btn.classList.add('bunny-cheer-jump', 'winner-selected');
+        } else if (state.wrongBunnyIds.includes(r.bunny.id)) {
+          btn.classList.add('bunny-gentle-shake');
+        }
+
+        // Vị trí ngang dọc làn chạy: từ 5% (xuất phát) tới 82% (vạch đích)
+        const posPct = 5 + r.progressPct * 77;
+        btn.style.left = `${posPct}%`;
+
+        const isCheering = state.phase === 'won' && r.finishRank === askedRank;
+        btn.innerHTML = createRacerBunnySVG(r.bunny, isCheering);
+
+        if (showFinishBadges) {
+          const badge = document.createElement('span');
+          badge.className = `finish-order-badge rank-badge-pop ${getRankBadgeStyleClass(r.finishRank)}`;
+          badge.textContent = `Về ${r.finishRank}`;
+          btn.appendChild(badge);
+        }
+
+        btn.addEventListener('click', () => handleSelectRacer(r));
+        lane.appendChild(btn);
+        container.appendChild(lane);
+      });
+    }
+
+    function renderStandingsCards() {
+      const grid = document.getElementById('standings-cards-grid');
+      grid.innerHTML = '';
+
+      const canPick = state.phase === 'finished';
+      const askedRank = getAskedRank();
+
+      // Sắp xếp theo thứ tự về đích từ Thứ 1 đến Thứ 5
+      const sortedByRank = [...state.racers].sort((a, b) => a.finishRank - b.finishRank);
+
+      const headingEl = document.getElementById('standings-heading');
+      if (state.phase === 'racing') {
+        headingEl.textContent = '🏃‍♂️ Các chú thỏ đang chạy đua về đích... Bé hãy quan sát nhé!';
+      } else if (state.phase === 'ready') {
+        headingEl.textContent = '🏁 Bấm "Bắt đầu đua!" để 5 chú thỏ xuất phát!';
+      } else {
+        headingEl.textContent = `🏆 Bảng xếp hạng về đích: Bé chạm chú thỏ về ${RANK_WORDS_VI[askedRank]} trên đường đua hoặc thẻ bên dưới!`;
+      }
+
+      sortedByRank.forEach(r => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'standing-choice-chip';
+        chip.disabled = !canPick;
+
+        if (state.phase === 'won' && r.finishRank === askedRank) {
+          chip.classList.add('chip-correct');
+        }
+
+        const labelText = canPick || state.phase === 'won'
+          ? `Thứ ${r.finishRank}: ${r.bunny.name}`
+          : `Làn ${r.laneIdx + 1}: ${r.bunny.name}`;
+
+        chip.innerHTML = `
+          <span style="width:12px; height:12px; border-radius:50%; background:${r.bunny.gear}; border:1.5px solid ${r.bunny.gearDark}; display:inline-block;"></span>
+          <span>${labelText}</span>
+        `;
+
+        chip.addEventListener('click', () => handleSelectRacer(r));
+        grid.appendChild(chip);
+      });
+    }
+
+    function startFiveBunnyRace(shouldSpeakAskAfterFinish = true) {
+      if (state.phase === 'won') return;
+      getAudioCtx();
+      stopRaceAnimation();
+
+      state.phase = 'racing';
+      state.wrongBunnyIds = [];
+      state.stepSoundCounter = 0;
+      state.racers.forEach(r => {
+        r.progressPct = 0;
+      });
+
+      document.getElementById('btn-next-round').classList.add('hidden');
+      document.getElementById('race-action-label').textContent = 'Đua lại';
+
+      const pill = document.getElementById('race-state-pill');
+      pill.textContent = 'Đang chạy đua...';
+      pill.classList.remove('finished-pill');
+      pill.classList.add('racing-pill');
+
+      document.getElementById('result-feedback-box').textContent =
+        'Các chú thỏ đang chạy tới vạch đích... Bé chú ý theo dõi nhé!';
+
+      renderRaceLanes();
+      renderStandingsCards();
+      playRaceHornSound(false);
+
+      const durationMs = 2400;
+      state.raceStartTime = performance.now();
+
+      const stepFrame = (now) => {
+        const elapsed = now - state.raceStartTime;
+        const rawT = Math.min(1, elapsed / durationMs);
+
+        // Mỗi hạng cán đích (1 -> 5) chạm vạch đích ở các mốc khác nhau để thứ tự rõ ràng
+        state.racers.forEach(r => {
+          const finishT = 0.62 + (r.finishRank - 1) * 0.095;
+          const localT = Math.min(1, rawT / finishT);
+          // Nhịp nhún nhảy nhẹ khi chạy
+          const hopWave = Math.sin(localT * Math.PI * 6) * 0.025 * (1 - localT);
+          r.progressPct = Math.min(1, Math.max(0, localT + hopWave));
+        });
+
+        renderRaceLanes();
+
+        const soundBucket = Math.floor(elapsed / 260);
+        if (soundBucket > state.stepSoundCounter && rawT < 0.98) {
+          state.stepSoundCounter = soundBucket;
+          playHopStepSound(soundBucket);
+        }
+
+        if (rawT < 1) {
+          state.raceAnimFrame = requestAnimationFrame(stepFrame);
+        } else {
+          state.raceAnimFrame = null;
+          finishFiveBunnyRace(shouldSpeakAskAfterFinish);
+        }
+      };
+
+      state.raceAnimFrame = requestAnimationFrame(stepFrame);
+    }
+
+    function finishFiveBunnyRace(shouldSpeakQuestion) {
+      state.phase = 'finished';
+      state.racers.forEach(r => {
+        r.progressPct = 1;
+      });
+
+      playRaceHornSound(true);
+      renderRaceLanes();
+      renderStandingsCards();
+
+      const askedRank = getAskedRank();
+      const questionStr = `Chú thỏ nào về ${RANK_WORDS_VI[askedRank]}?`;
+      document.getElementById('race-question-text').textContent = questionStr;
+
+      const pill = document.getElementById('race-state-pill');
+      pill.textContent = 'Đã cán đích!';
+      pill.classList.remove('racing-pill');
+      pill.classList.add('finished-pill');
+
+      const box = document.getElementById('result-feedback-box');
+      box.classList.remove('ok-status');
+      box.textContent = `Các chú thỏ đã cán đích! Bé hãy chạm vào chú thỏ về ${RANK_WORDS_VI[askedRank]} nhé!`;
+
+      state.lastSpeechText = questionStr;
+      if (shouldSpeakQuestion) {
+        setTimeout(() => speak(questionStr, true), 260);
+      }
+    }
+
+    // =========================================================================
+    // XỬ LÝ CHỌN CHÚ THỎ VỀ ĐÍCH THEO SỐ CHỈ THỨ TỰ
+    // =========================================================================
+    function handleSelectRacer(racer) {
+      if (state.phase !== 'finished') return;
+      getAudioCtx();
+
+      const askedRank = getAskedRank();
+
+      if (racer.finishRank !== askedRank) {
+        if (!state.wrongBunnyIds.includes(racer.bunny.id)) {
+          state.wrongBunnyIds.push(racer.bunny.id);
+        }
+        playGentleNudgeSound();
+        renderRaceLanes();
+
+        const gentleNudge =
+          `Chú thỏ này về ${RANK_WORDS_VI[racer.finishRank]} nhé. Con hãy nhìn xem chú nào về ${RANK_WORDS_VI[askedRank]} nào!`;
+        const box = document.getElementById('result-feedback-box');
+        box.classList.remove('ok-status');
+        box.textContent = `💡 ${gentleNudge}`;
+        speak(gentleNudge, true);
+        return;
+      }
+
+      // Chọn đúng chú thỏ theo yêu cầu -> Phát sáng, nhảy vui mừng, đọc kết quả, pháo giấy & chuyển vòng
+      state.phase = 'won';
+      playVictoryBellSound();
+      launchLightConfetti();
+
+      const roundNum = state.roundIdx + 1;
+      if (!state.completedRecaps.some(item => item.roundNum === roundNum)) {
+        state.completedRecaps.push({
+          roundNum,
+          askedRank,
+          winnerName: racer.bunny.name
+        });
+      }
+
+      renderRoundStars();
+      renderRaceLanes();
+      renderStandingsCards();
+
+      const pill = document.getElementById('race-state-pill');
+      pill.textContent = 'Chính xác!';
+      pill.classList.add('finished-pill');
+
+      const winSpeech = `Chính xác! ${racer.bunny.name} đã về ${RANK_WORDS_VI[askedRank]} trong cuộc đua!`;
+      const box = document.getElementById('result-feedback-box');
+      box.classList.add('ok-status');
+      box.textContent = `🎉 ${winSpeech}`;
+      document.getElementById('race-question-text').textContent = winSpeech;
+      state.lastSpeechText = winSpeech;
+
+      const nextBtn = document.getElementById('btn-next-round');
+      nextBtn.classList.remove('hidden');
+      nextBtn.innerHTML = state.roundIdx === ROUND_ASK_RANKS.length - 1
+        ? '<span>🏆</span><span>Nhận Huy Chương</span>'
+        : '<span>🌟</span><span>Vòng tiếp theo</span>';
+
+      speak(winSpeech, true);
+    }
+
+    // =========================================================================
+    // THANH ĐIỀU KHIỂN, NHẮC NHẸ & MÀN HÌNH HUY CHƯƠNG VÀNG
+    // =========================================================================
+    document.getElementById('btn-race-action').addEventListener('click', () => {
+      getAudioCtx();
+      if (state.phase === 'racing') return;
+      if (state.phase === 'won') {
+        loadRaceRound(state.roundIdx, true, true);
+      } else {
+        startFiveBunnyRace(true);
+      }
+    });
+
+    document.getElementById('btn-next-round').addEventListener('click', () => {
+      getAudioCtx();
+      if (state.roundIdx < ROUND_ASK_RANKS.length - 1) {
+        loadRaceRound(state.roundIdx + 1, true, true);
+      } else {
+        openRaceMedalModal();
+      }
+    });
+
+    function openRaceMedalModal() {
+      const recapBox = document.getElementById('five-rounds-recap');
+      recapBox.innerHTML = '';
+
+      state.completedRecaps.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'recap-item-row';
+        row.textContent = `Vòng ${item.roundNum}: Về ${RANK_WORDS_VI[item.askedRank]} → ${item.winnerName}`;
+        recapBox.appendChild(row);
+      });
+
+      document.getElementById('medal-modal').classList.remove('hidden');
+      playVictoryBellSound();
+      launchLightConfetti();
+      speak('Huy Chương Vàng Vận Động Viên Nhí Tinh Mắt! Chúc mừng bé đã hoàn thành xuất sắc cả 5 vòng Cuộc Đua!');
+    }
+
+    function restartEntireRaceGame() {
+      getAudioCtx();
+      state.completedRecaps = [];
+      document.getElementById('medal-modal').classList.add('hidden');
+      loadRaceRound(0, true, true);
+    }
+
+    document.getElementById('btn-restart-all').addEventListener('click', restartEntireRaceGame);
+    document.getElementById('btn-restart-from-medal').addEventListener('click', restartEntireRaceGame);
+
+    document.getElementById('btn-repeat-ask').addEventListener('click', () => {
+      getAudioCtx();
+      playRaceHornSound(false);
+      const askedRank = getAskedRank();
+      const text =
+        state.phase === 'finished'
+          ? `Chú thỏ nào về ${RANK_WORDS_VI[askedRank]}?`
+          : (state.lastSpeechText || `Chú thỏ nào về ${RANK_WORDS_VI[askedRank]}?`);
+      speak(text, true);
+    });
+
+    document.getElementById('btn-gentle-hint').addEventListener('click', () => {
+      getAudioCtx();
+      playHopStepSound(3);
+      const askedRank = getAskedRank();
+
+      if (state.phase === 'ready') {
+        const msg = 'Nhắc nhẹ: Bé bấm nút "Bắt đầu đua!" để 5 chú thỏ chạy về đích nhé!';
+        document.getElementById('result-feedback-box').textContent = `💡 ${msg}`;
+        speak(msg, true);
+        return;
+      }
+
+      if (state.phase === 'racing') {
+        const msg = 'Nhắc nhẹ: Bé nhìn vạch đích bên phải xem chú thỏ nào cán đích trước nhé!';
+        document.getElementById('result-feedback-box').textContent = `💡 ${msg}`;
+        speak(msg, true);
+        return;
+      }
+
+      if (state.phase === 'finished') {
+        const targetRacer = state.racers.find(r => r.finishRank === askedRank);
+        const hintMsg = targetRacer
+          ? `Nhắc nhẹ: Bé tìm chú thỏ có huy hiệu "Về ${askedRank}" (${targetRacer.bunny.name}) nhé!`
+          : `Nhắc nhẹ: Bé tìm chú thỏ về ${RANK_WORDS_VI[askedRank]} nhé!`;
+        document.getElementById('result-feedback-box').textContent = `💡 ${hintMsg}`;
+        speak(hintMsg, true);
+      }
+    });
+
+    document.getElementById('btn-voice-toggle').addEventListener('click', () => {
+      state.voiceEnabled = !state.voiceEnabled;
+      document.getElementById('voice-icon').textContent = state.voiceEnabled ? '🗣️' : '🤐';
+      document.getElementById('voice-label').textContent = state.voiceEnabled ? 'Giọng đọc: Bật' : 'Giọng đọc: Tắt';
+      if (state.voiceEnabled) {
+        speak(state.lastSpeechText || 'Đã bật giọng đọc', true);
+      } else if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    });
+
+    document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('sound-icon').textContent = state.soundEnabled ? '🎵' : '🔇';
+      document.getElementById('sound-label').textContent = state.soundEnabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt';
+      if (state.soundEnabled) {
+        getAudioCtx();
+        playVictoryBellSound();
+      }
+    });
+
+    document.getElementById('btn-start-race-modal').addEventListener('click', () => {
+      getAudioCtx();
+      document.getElementById('welcome-modal').classList.add('hidden');
+      loadRaceRound(0, true, true);
+    });
+
+    window.addEventListener('resize', resizeConfCanvas);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resizeConfCanvas();
+
+      document.getElementById('header-bunny-emblem').innerHTML =
+        `<div style="width:40px; height:36px;">${createRacerBunnySVG(BUNNY_ROSTER[0], true)}</div>`;
+
+      document.getElementById('welcome-bunnies-row').innerHTML = BUNNY_ROSTER
+        .map(b => `<div style="width:52px; height:46px;">${createRacerBunnySVG(b, false)}</div>`)
+        .join('');
+
+      loadRaceRound(0, false, false);
+    });
+  </script>
+</body>
+</html>
